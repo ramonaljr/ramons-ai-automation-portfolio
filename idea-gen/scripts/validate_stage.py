@@ -3,13 +3,13 @@
 import re, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
+from common import load_stage, CRITERIA
 
-CRITERIA = ["demand", "competition", "effort", "money", "fit"]
 IDEA_TYPES = {"startup", "automation", "content"}
 ANGLES = {"market", "players", "complaints"}
 
 def _nonempty_str(v): return isinstance(v, str) and v.strip() != ""
-def _score(v): return isinstance(v, int) and 1 <= v <= 5
+def _score(v): return isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= 5
 
 ITEM_RULES = {
     "check": {
@@ -51,7 +51,10 @@ def _validate_intake(meta):
 def _validate_judge_item(i, item):
     errs = []
     for field in ("scores", "reasons"):
-        d = item.get(field) or {}
+        d = item.get(field)
+        if not isinstance(d, dict):
+            errs.append(f"judge item {i}: '{field}' must be a mapping")
+            continue
         for c in CRITERIA:
             ok = _score(d.get(c)) if field == "scores" else _nonempty_str(d.get(c))
             if not ok:
@@ -68,44 +71,80 @@ def validate(meta):
     if not isinstance(items, list) or not items:
         return [f"{stage}: 'items' must be a non-empty list"]
     errs = []
+    seen = set()
     for i, item in enumerate(items):
+        if not isinstance(item, dict):
+            errs.append(f"{stage} item {i}: must be a mapping")
+            continue
         for field, rule in ITEM_RULES[stage].items():
             if not rule(item.get(field)):
                 errs.append(f"{stage} item {i} ({item.get('id', '?')}): '{field}' missing or invalid")
         if stage == "judge":
             errs += _validate_judge_item(i, item)
+        iid = item.get("id")
+        if isinstance(iid, str):
+            if iid in seen:
+                errs.append(f"{stage}: duplicate id {iid}")
+            seen.add(iid)
+    return errs
+
+def _load_sibling(run, name, errs):
+    try:
+        return load_stage(run / name)[0]
+    except (OSError, ValueError) as e:
+        errs.append(f"sibling file {name} is invalid (not your file): {e}")
+        return None
+
+def _dict_items(meta):
+    items = meta.get("items")
+    return [i for i in items if isinstance(i, dict)] if isinstance(items, list) else []
+
+def cross_check(meta, path):
+    """Check references against sibling stage files in the same run folder."""
+    run = Path(path).parent
+    errs = []
+    if meta.get("stage") == "ideas" and (run / "02-diagnose.md").exists():
+        diag = _load_sibling(run, "02-diagnose.md", errs)
+        if diag is not None:
+            selected = diag.get("selected")
+            if not isinstance(selected, list) or not selected:
+                selected = [i.get("id") for i in _dict_items(diag)]
+            allowed = {s for s in selected if isinstance(s, str)}
+            for item in _dict_items(meta):
+                solves = item.get("solves")
+                for p in solves if isinstance(solves, list) else []:
+                    if not isinstance(p, str) or p not in allowed:
+                        errs.append(f"idea {item.get('id')}: solves {p}, which was not selected at Gate 1")
+    if meta.get("stage") == "judge" and (run / "03-ideas.md").exists():
+        ideas = _load_sibling(run, "03-ideas.md", errs)
+        if ideas is not None:
+            known = [i.get("id") for i in _dict_items(ideas)]
+            judged = [i.get("id") for i in _dict_items(meta)]
+            for jid in judged:
+                if jid not in known:
+                    errs.append(f"judge: {jid} is not an idea in 03-ideas.md")
+            for kid in known:
+                if kid not in judged:
+                    errs.append(f"judge: idea {kid} was not scored")
     return errs
 
 def main(argv):
-    sys.path.insert(0, str(Path(__file__).parent))
-    from common import load_stage
+    if len(argv) != 2:
+        print("usage: validate_stage.py <file.md>")
+        return 1
     path = Path(argv[1])
-    meta, _ = load_stage(path)
-    errs = validate(meta) + cross_check(meta, path)
+    try:
+        meta, _ = load_stage(path)
+    except (OSError, ValueError) as e:
+        print(f"ERROR: {e}")
+        return 1
+    errs = validate(meta)
+    if not errs:
+        errs = cross_check(meta, path)
     for e in errs:
         print(f"ERROR: {e}")
     print("OK" if not errs else f"{len(errs)} error(s)")
     return 1 if errs else 0
-
-def cross_check(meta, path):
-    """Check references against sibling stage files in the same run folder."""
-    from common import load_stage
-    run = Path(path).parent
-    errs = []
-    if meta.get("stage") == "ideas" and (run / "02-diagnose.md").exists():
-        diag, _ = load_stage(run / "02-diagnose.md")
-        allowed = set(diag.get("selected") or [i["id"] for i in diag.get("items", [])])
-        for item in meta.get("items", []):
-            for p in item.get("solves", []):
-                if p not in allowed:
-                    errs.append(f"idea {item.get('id')}: solves {p}, which was not selected at Gate 1")
-    if meta.get("stage") == "judge" and (run / "03-ideas.md").exists():
-        ideas, _ = load_stage(run / "03-ideas.md")
-        known = {i["id"] for i in ideas.get("items", [])}
-        for item in meta.get("items", []):
-            if item.get("id") not in known:
-                errs.append(f"judge: {item.get('id')} is not an idea in 03-ideas.md")
-    return errs
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv))

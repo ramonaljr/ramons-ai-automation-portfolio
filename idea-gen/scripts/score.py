@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 import yaml
 sys.path.insert(0, str(Path(__file__).parent))
-from common import load_stage
+from common import load_stage, CRITERIA
 
 WEIGHTS = Path(__file__).parents[1] / "weights.yaml"
 
@@ -27,13 +27,14 @@ def main(run):
     intake, _ = load_stage(run / "00-intake.md")
     meta, body = load_stage(run / "04-judge.md")
     meta["items"] = rank(meta["items"], load_weights()[intake["idea_type"]])
-    rows = ["| Rank | Idea | Total | " + " | ".join(meta["items"][0]["scores"]) + " |",
-            "|---|---|---|" + "---|" * len(meta["items"][0]["scores"])]
+    rows = ["| Rank | Idea | Total | " + " | ".join(CRITERIA) + " |",
+            "|---|---|---|" + "---|" * len(CRITERIA)]
     for it in meta["items"]:
         rows.append(f"| {it['rank']} | {it['id']} | {it['total']} | "
-                    + " | ".join(str(v) for v in it["scores"].values()) + " |")
+                    + " | ".join(str(it["scores"][c]) for c in CRITERIA) + " |")
     body = body.split("<!-- ranking -->")[0].rstrip() + "\n\n<!-- ranking -->\n" + "\n".join(rows) + "\n"
-    (run / "04-judge.md").write_text("---\n" + yaml.safe_dump(meta, sort_keys=False) + "---\n" + body)
+    fm = yaml.safe_dump(meta, sort_keys=False, allow_unicode=True)
+    (run / "04-judge.md").write_text("---\n" + fm + "---\n" + body, encoding="utf-8")
     print("\n".join(rows))
 
 if __name__ == "__main__":

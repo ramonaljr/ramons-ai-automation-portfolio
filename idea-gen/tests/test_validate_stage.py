@@ -42,3 +42,82 @@ def test_briefs_need_three_next_steps():
 
 def test_empty_items_is_error():
     assert any("items" in e for e in validate({"stage": "ideas", "items": []}))
+
+import subprocess
+SCRIPT = pathlib.Path(__file__).parents[1] / "scripts" / "validate_stage.py"
+
+def run_cli(*args):
+    return subprocess.run([sys.executable, str(SCRIPT), *map(str, args)],
+                          capture_output=True, text=True)
+
+def assert_clean_failure(r):
+    assert r.returncode == 1
+    assert "ERROR" in r.stdout or "usage" in r.stdout.lower()
+    assert "Traceback" not in r.stderr
+
+def test_cli_bad_yaml(tmp_path):
+    f = tmp_path / "x.md"; f.write_text("---\nstage: [oops\n---\n")
+    assert_clean_failure(run_cli(f))
+
+def test_cli_missing_file(tmp_path):
+    assert_clean_failure(run_cli(tmp_path / "nope.md"))
+
+def test_cli_no_front_matter(tmp_path):
+    f = tmp_path / "x.md"; f.write_text("# hi\n")
+    assert_clean_failure(run_cli(f))
+
+def test_cli_list_front_matter(tmp_path):
+    f = tmp_path / "x.md"; f.write_text("---\n- a\n---\n")
+    assert_clean_failure(run_cli(f))
+
+def test_cli_string_item(tmp_path):
+    f = tmp_path / "03-ideas.md"; f.write_text("---\nstage: ideas\nitems: [oops]\n---\n")
+    r = run_cli(f)
+    assert_clean_failure(r)
+    assert "must be a mapping" in r.stdout
+
+def test_cli_judge_scores_string(tmp_path):
+    f = tmp_path / "04-judge.md"
+    f.write_text("---\nstage: judge\nitems:\n  - {id: I1, scores: x, reasons: {}}\n---\n")
+    r = run_cli(f)
+    assert_clean_failure(r)
+    assert "'scores' must be a mapping" in r.stdout
+
+def test_cli_wrong_argc():
+    assert_clean_failure(run_cli())
+
+def test_cli_ok(tmp_path):
+    f = tmp_path / "02-diagnose.md"
+    f.write_text("---\nstage: diagnose\nitems:\n  - {id: P1, pain: a, evidence: [u], severity: 3}\n---\n")
+    r = run_cli(f)
+    assert r.returncode == 0 and r.stdout.strip() == "OK"
+
+def test_cli_cross_check_skipped_when_validate_fails(tmp_path):
+    (tmp_path / "02-diagnose.md").write_text("---\n- broken\n---\n")
+    f = tmp_path / "03-ideas.md"
+    f.write_text("---\nstage: ideas\nitems:\n  - {id: I1, title: t, solves: [], pitch: p}\n---\n")
+    r = run_cli(f)
+    assert_clean_failure(r)
+    assert "sibling" not in r.stdout
+
+def test_bool_score_rejected():
+    meta = {"stage": "diagnose", "items": [
+        {"id": "P1", "pain": "x", "evidence": ["u"], "severity": True}]}
+    assert any("severity" in e for e in validate(meta))
+
+def test_duplicate_ids_reported():
+    item = {"id": "P1", "pain": "x", "evidence": ["u"], "severity": 3}
+    errs = validate({"stage": "diagnose", "items": [item, dict(item)]})
+    assert "diagnose: duplicate id P1" in errs
+
+def test_non_dict_item_reported_and_validation_continues():
+    good = {"id": "P1", "pain": "x", "evidence": ["u"], "severity": 3}
+    bad = {"id": "P2", "pain": "", "evidence": ["u"], "severity": 3}
+    errs = validate({"stage": "diagnose", "items": ["oops", good, bad]})
+    assert "diagnose item 0: must be a mapping" in errs
+    assert any("item 2" in e and "pain" in e for e in errs)
+
+def test_judge_scores_and_reasons_must_be_mappings():
+    errs = validate({"stage": "judge", "items": [{"id": "I1", "scores": "x", "reasons": [1]}]})
+    assert "judge item 0: 'scores' must be a mapping" in errs
+    assert "judge item 0: 'reasons' must be a mapping" in errs
