@@ -1,0 +1,28 @@
+# Stage 3 — Ideate
+
+Input: `00-intake.md`, `02-diagnose.md` (only pain points listed in its `selected` field). Output: `03-ideas.md`.
+
+Generate **15–25 ideas**. Go wide first: obvious, adjacent, and weird. Don't self-censor — Judge filters later.
+
+## Shape by idea_type
+- **startup**: a product or company. Say who pays, and the core mechanism.
+- **automation**: a sellable AI/automation workflow for businesses in this industry. Name trigger → steps → outcome, and the tools (n8n, Claude, CRM, phone/SMS, etc.).
+- **content**: a content asset or campaign aimed at this industry (lead magnet, series, tool, newsletter). Name the format and the hook.
+
+## Rules
+- Every idea has `solves:` with 1+ selected `P#`. Ideas that solve nothing selected are not allowed.
+- At least one idea per selected pain point.
+- Respect constraints from intake (budget/skills/time) — but include 2–3 "stretch" ideas flagged `stretch: true`.
+
+## Output file format
+
+    ---
+    stage: ideas
+    items:
+      - id: I1
+        title: "<short name>"
+        solves: ["P2"]
+        pitch: "<2 sentences: what it is + why it works for that pain>"
+        stretch: false
+    ---
+    # Ideas — <industry>
