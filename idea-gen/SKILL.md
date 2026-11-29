@@ -59,7 +59,8 @@ It rejects unknown or empty ids; on ERROR, show it and ask again.
 
 **6 Report.** Build it only with:
 `uv run --with pyyaml python "<SKILL_DIR>/scripts/build_report.py" "<run>"`
-It fills `templates/report.html` from the run files (escaped text, linked URLs and S# ids, briefs in rank order, Gate selections marked) and writes `<run>/report.html`. On ERROR, show it and stop. Read the claude-artifacts `guide` (pages topic) before publishing, then publish it as a new private artifact with `publish_files` (`report.html` served `as` `index.html`). Give the user the link and the run folder path.
+Then write the dashboard file with `uv run --with pyyaml python "<SKILL_DIR>/scripts/build_run_json.py" "<run>"` (writes `<run>/run.json`; import it in the dashboard's Ideas tab).
+It fills `templates/report.html` from the run files (escaped text, linked URLs and S# ids, briefs in rank order, Gate selections marked) and writes `<run>/report.html`. On ERROR, show it and stop. Read the claude-artifacts `guide` (pages topic) before publishing, then publish it as a new private artifact with `publish_files` (`report.html` served `as` `index.html`). Give the user the link, the run folder path, and the run.json path.
 
 ## Rules
 - Findings go in files, not chat; in chat give a one-line status per stage.
