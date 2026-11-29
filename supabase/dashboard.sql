@@ -171,3 +171,29 @@ create policy "Owner deletes own idea runs" on public.idea_runs
 drop trigger if exists idea_runs_touch on public.idea_runs;
 create trigger idea_runs_touch before update on public.idea_runs
   for each row execute function public.touch_updated_at();
+
+-- ---------- live idea runs (worker on Ramon's Mac) ----------
+alter table public.idea_runs alter column data set default '{}'::jsonb;
+alter table public.idea_runs add column if not exists input  jsonb;
+alter table public.idea_runs add column if not exists status text;
+alter table public.idea_runs add column if not exists stage  text;
+alter table public.idea_runs add column if not exists gate   jsonb;
+alter table public.idea_runs add column if not exists answer jsonb;
+alter table public.idea_runs add column if not exists log    jsonb not null default '[]'::jsonb;
+alter table public.idea_runs add column if not exists error  text;
+
+alter table public.idea_runs drop constraint if exists idea_runs_status_check;
+alter table public.idea_runs add constraint idea_runs_status_check check (
+  status is null or status in ('queued','running','waiting_gate1','waiting_gate2','answered','done','failed','cancelled'));
+
+create index if not exists idea_runs_status_idx on public.idea_runs (status) where status in ('queued','answered','running');
+
+create table if not exists public.idea_worker (
+  owner    uuid primary key references auth.users (id) on delete cascade,
+  seen_at  timestamptz not null default now(),
+  version  text
+);
+alter table public.idea_worker enable row level security;
+drop policy if exists "Owner reads own worker" on public.idea_worker;
+create policy "Owner reads own worker" on public.idea_worker
+  for select to authenticated using (owner = (select auth.uid()));
