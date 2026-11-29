@@ -108,13 +108,40 @@ def cross_check(meta, path):
         if diag is not None:
             selected = diag.get("selected")
             if not isinstance(selected, list) or not selected:
-                selected = [i.get("id") for i in _dict_items(diag)]
-            allowed = {s for s in selected if isinstance(s, str)}
+                errs.append("sibling file 02-diagnose.md has no 'selected' (Gate 1 not done; not your file)")
+            else:
+                allowed = {s for s in selected if isinstance(s, str)}
+                for item in _dict_items(meta):
+                    solves = item.get("solves")
+                    for p in solves if isinstance(solves, list) else []:
+                        if not isinstance(p, str) or p not in allowed:
+                            errs.append(f"idea {item.get('id')}: solves {p}, which was not selected at Gate 1")
+    if meta.get("stage") == "diagnose" and (run / "01-check.md").exists():
+        check = _load_sibling(run, "01-check.md", errs)
+        if check is not None:
+            found = {i.get("id") for i in _dict_items(check) if isinstance(i.get("id"), str)}
             for item in _dict_items(meta):
-                solves = item.get("solves")
-                for p in solves if isinstance(solves, list) else []:
-                    if not isinstance(p, str) or p not in allowed:
-                        errs.append(f"idea {item.get('id')}: solves {p}, which was not selected at Gate 1")
+                evidence = item.get("evidence")
+                for x in evidence if isinstance(evidence, list) else []:
+                    if isinstance(x, str) and x.startswith("http"):
+                        continue
+                    if not isinstance(x, str) or x not in found:
+                        errs.append(f"diagnose {item.get('id')}: evidence {x} is not a finding in 01-check.md")
+    if meta.get("stage") == "briefs" and (run / "04-judge.md").exists():
+        judge = _load_sibling(run, "04-judge.md", errs)
+        if judge is not None:
+            selected = judge.get("selected")
+            if not isinstance(selected, list):
+                errs.append("sibling file 04-judge.md has no 'selected' (Gate 2 not done; not your file)")
+            else:
+                chosen = [s for s in selected if isinstance(s, str)]
+                have = [i.get("id") for i in _dict_items(meta) if isinstance(i.get("id"), str)]
+                for sid in chosen:
+                    if sid not in have:
+                        errs.append(f"briefs: selected idea {sid} has no brief")
+                for bid in have:
+                    if bid not in chosen:
+                        errs.append(f"briefs: {bid} was not selected at Gate 2")
     if meta.get("stage") == "judge" and (run / "03-ideas.md").exists():
         ideas = _load_sibling(run, "03-ideas.md", errs)
         if ideas is not None:
