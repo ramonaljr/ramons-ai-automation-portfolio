@@ -12,18 +12,26 @@ You may run 1–3 targeted WebSearches per idea to sharpen first customers or co
 - **risks**: top 2–3 and how to de-risk
 - **next_steps**: exactly 3 actions for this week
 
+All fields are single strings except `next_steps` (a list of exactly 3 strings). For anything multi-line (problem, risks, first_customers) use a YAML block scalar (`key: |`) and put quotes and links inside it. Brief `id` = the selected idea's id (I#): one brief per selected id, no extras.
+
 ## Output file format
 
     ---
     stage: briefs
     items:
       - id: I4
-        problem: "..."
-        solution: "..."
-        mvp: "..."
-        first_customers: "..."
-        risks: "..."
-        next_steps: ["...", "...", "..."]
+        problem: |
+          <pain, with the strongest evidence quoted and linked>
+        solution: "<what it is>"
+        mvp: "<2-week version>"
+        first_customers: |
+          <who exactly; where to find the first 10>
+        risks: |
+          1. <risk> — <how to de-risk>
+          2. <risk> — <how to de-risk>
+        next_steps: ["<action 1>", "<action 2>", "<action 3>"]
     ---
     # Idea briefs — <industry>
     (one readable section per brief)
+
+(The block above is indented only for display. Write the file starting at column 0 with `---`.)

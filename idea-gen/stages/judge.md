@@ -1,6 +1,6 @@
 # Stage 4 — Judge
 
-You did NOT write these ideas. Be a skeptical investor/operator. Input: `00-intake.md`, `02-diagnose.md`, `03-ideas.md`. Output: `04-judge.md`.
+You did NOT write these ideas. Be a skeptical investor/operator. Input: `00-intake.md`, `01-check.md`, `02-diagnose.md`, `03-ideas.md`. Output: `04-judge.md`.
 
 ## Criteria (score each 1–5, integers only)
 | key | meaning | 5 means |
@@ -12,9 +12,12 @@ You did NOT write these ideas. Be a skeptical investor/operator. Input: `00-inta
 | fit | match with intake constraints and skills | perfect fit |
 
 ## Rules
+- Score EVERY idea in `03-ideas.md` exactly once, using its exact id. Do not add, skip or rename ids (the validator rejects unscored or unknown ids).
 - For each criterion write the **reason first**, then the score. Reasons must point at evidence (`P#`, `S#`) where possible.
+- Write each reason as a double-quoted one-liner; never use a double quote inside it (use single quotes).
 - Use the full range. If more than half your scores for a criterion are the same number, reconsider.
 - Do NOT compute totals or rank — `score.py` does that.
+- Do NOT add a `selected` field; the orchestrator adds it after ranking.
 
 ## Output file format
 
@@ -22,8 +25,15 @@ You did NOT write these ideas. Be a skeptical investor/operator. Input: `00-inta
     stage: judge
     items:
       - id: I1
-        reasons: {demand: "...", competition: "...", effort: "...", money: "...", fit: "..."}
-        scores:  {demand: 4, competition: 3, effort: 5, money: 3, fit: 4}
+        reasons:
+          demand: "<why, citing P#/S#>"
+          competition: "<why>"
+          effort: "<why>"
+          money: "<why>"
+          fit: "<why>"
+        scores: {demand: 4, competition: 3, effort: 5, money: 3, fit: 4}
     ---
     # Judgement — <industry>
     (one paragraph per idea; ranking table is appended by score.py)
+
+(The block above is indented only for display. Write the file starting at column 0 with `---`.)

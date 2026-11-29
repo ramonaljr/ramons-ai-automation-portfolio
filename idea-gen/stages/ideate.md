@@ -10,9 +10,11 @@ Generate **15–25 ideas**. Go wide first: obvious, adjacent, and weird. Don't s
 - **content**: a content asset or campaign aimed at this industry (lead magnet, series, tool, newsletter). Name the format and the hook.
 
 ## Rules
-- Every idea has `solves:` with 1+ selected `P#`. Ideas that solve nothing selected are not allowed.
+- Every idea has `solves:` with 1+ selected `P#`. Ideas that solve nothing selected are not allowed (the validator rejects them).
 - At least one idea per selected pain point.
+- The pitch must name the concrete pain (use the P# wording) so Judge can trace demand to evidence. No generic 'AI platform for X' ideas.
 - Respect constraints from intake (budget/skills/time) — but include 2–3 "stretch" ideas flagged `stretch: true`.
+- Ids are I1, I2, … with no gaps or duplicates. Write `title` and `pitch` as double-quoted one-liners with no double quotes inside.
 
 ## Output file format
 
@@ -26,3 +28,5 @@ Generate **15–25 ideas**. Go wide first: obvious, adjacent, and weird. Don't s
         stretch: false
     ---
     # Ideas — <industry>
+
+(The block above is indented only for display. Write the file starting at column 0 with `---`.)

@@ -9,14 +9,15 @@ Read `00-intake.md` in the run folder for industry, region, idea type, and const
 - **complaints**: real frustrations from operators AND their customers. Search Reddit (`site:reddit.com <industry> frustrating|hate|nightmare|wish`), 1–3★ reviews (G2, Capterra, Google, Trustpilot), industry forums, job posts that reveal manual work.
 
 ## Rules
-- Use WebSearch (and page reads where needed). 6–12 findings. Every finding needs a real URL you actually saw.
-- Quote or paraphrase specifically ("owners say no-shows cost ~$200/slot"), never generic ("the industry faces challenges").
-- If you find fewer than 5 sourced findings, say so plainly in the body under `## Coverage warning`.
+- Use WebSearch (and page reads where needed). 6–12 findings. Every finding needs a real URL you actually saw. Never invent a URL.
+- Quote or paraphrase specifically ('owners say no-shows cost ~$200/slot'), never generic ('the industry faces challenges').
+- Write each `finding` as a double-quoted one-liner and never put a double quote inside it (use single quotes).
+- If you find fewer than 5 sourced findings, or searches return nothing useful, still return the YAML, and put one first line above the list: `# COVERAGE WARNING: <angle> found only N sourced findings`.
 
 ## Output
-Return ONLY a YAML block (the orchestrator merges the three angles into `01-check.md`):
+Return ONLY a YAML list: no prose, no code fences, no front matter, no `stage` key. The orchestrator merges the three lists into `01-check.md` (adds `stage: check`, renumbers ids S1..Sn, and validates):
 
-    - id: S1            # orchestrator renumbers across angles
-      angle: <your angle>
+    - id: S1
+      angle: complaints
       finding: "<one specific sentence>"
       source: "https://..."
