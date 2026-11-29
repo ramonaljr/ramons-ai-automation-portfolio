@@ -1,4 +1,4 @@
-import json, sys, pathlib
+import datetime, json, sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).parents[1] / "scripts"))
 import pytest, yaml
 from build_run_json import build, main, FORMAT
@@ -62,3 +62,15 @@ def test_real_runs(name):
         pytest.skip("real runs are local only")
     d = build(real)
     assert d["ranking"] and d["briefs"] and all(b["id"] in d["selected_ideas"] for b in d["briefs"])
+
+def test_date_keys_serialise(run):
+    _write(run, "05-briefs.md", {"stage": "briefs", "items": [
+        {"id": "I1", "problem": "p", "timeline": {datetime.date(2026, 1, 2): "kickoff"}}]})
+    assert main(["build_run_json.py", str(run)]) == 0
+    data = json.loads((run / "run.json").read_text(encoding="utf-8"))
+    assert data["briefs"][0]["timeline"] == {"2026-01-02": "kickoff"}
+
+def test_items_null_is_error(run, capsys):
+    _write(run, "01-check.md", {"stage": "check", "industry": "x", "items": None})
+    assert main(["build_run_json.py", str(run)]) == 1
+    assert capsys.readouterr().out.strip().splitlines()[-1].startswith("ERROR:")
