@@ -74,3 +74,32 @@ def test_items_null_is_error(run, capsys):
     _write(run, "01-check.md", {"stage": "check", "industry": "x", "items": None})
     assert main(["build_run_json.py", str(run)]) == 1
     assert capsys.readouterr().out.strip().splitlines()[-1].startswith("ERROR:")
+
+def test_partial_builds_from_early_stages(run):
+    for n in ("03-ideas.md", "04-judge.md", "05-briefs.md"):
+        (run / n).unlink()
+    d = build(run, partial=True)
+    assert d["partial"] is True and d["ideas"] == [] and d["briefs"] == [] and d["ranking"] == []
+    assert d["findings"] and d["pains"] and d["selected_ideas"] == []
+    assert d["intake"]["mode"] == "industry"
+
+def test_partial_with_only_intake(tmp_path):
+    _write(tmp_path, "00-intake.md", {"stage": "intake", "industry": "My idea", "idea_type": "startup",
+                                       "region": "none", "constraints": "none", "mode": "idea", "seed": "My idea"})
+    d = build(tmp_path, partial=True)
+    assert d["findings"] == [] and d["ranking"] == []
+    assert d["intake"]["mode"] == "idea" and d["intake"]["seed"] == "My idea"
+
+def test_full_build_still_requires_all_stages(run, capsys):
+    (run / "05-briefs.md").unlink()
+    assert main(["build_run_json.py", str(run)]) == 1
+    assert main(["build_run_json.py", str(run), "--partial"]) == 0
+    data = json.loads((run / "run.json").read_text(encoding="utf-8"))
+    assert data["partial"] is True and data["briefs"] == []
+
+def test_full_build_is_not_partial(run):
+    assert build(run)["partial"] is False
+
+def test_partial_still_rejects_non_list_items(run):
+    _write(run, "01-check.md", {"stage": "check", "industry": "x", "items": None})
+    assert main(["build_run_json.py", str(run), "--partial"]) == 1
