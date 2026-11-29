@@ -14,7 +14,7 @@ Generate **15–25 ideas**. Go wide first: obvious, adjacent, and weird. Don't s
 - At least one idea per selected pain point.
 - The pitch must name the concrete pain (use the P# wording) so Judge can trace demand to evidence. No generic 'AI platform for X' ideas.
 - Respect constraints from intake (budget/skills/time) — but include 2–3 "stretch" ideas flagged `stretch: true`.
-- Ids are I1, I2, … with no gaps or duplicates. Write `title` and `pitch` as double-quoted one-liners with no double quotes inside.
+- Ids are I1, I2, … with no gaps or duplicates. Write `title` and `pitch` as double-quoted one-liners with no double quotes or backslashes inside.
 
 ## Output file format
 

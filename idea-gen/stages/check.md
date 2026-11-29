@@ -11,7 +11,7 @@ Read `00-intake.md` in the run folder for industry, region, idea type, and const
 ## Rules
 - Use WebSearch (and page reads where needed). 6–12 findings. Every finding needs a real URL you actually saw. Never invent a URL.
 - Quote or paraphrase specifically ('owners say no-shows cost ~$200/slot'), never generic ('the industry faces challenges').
-- Write each `finding` as a double-quoted one-liner and never put a double quote inside it (use single quotes).
+- Write each `finding` as a double-quoted one-liner and never put a double quote or backslash inside it (use single quotes).
 - If you find fewer than 5 sourced findings, or searches return nothing useful, still return the YAML, and put one first line above the list: `# COVERAGE WARNING: <angle> found only N sourced findings`.
 
 ## Output

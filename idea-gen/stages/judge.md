@@ -14,7 +14,7 @@ You did NOT write these ideas. Be a skeptical investor/operator. Input: `00-inta
 ## Rules
 - Score EVERY idea in `03-ideas.md` exactly once, using its exact id. Do not add, skip or rename ids (the validator rejects unscored or unknown ids).
 - For each criterion write the **reason first**, then the score. Reasons must point at evidence (`P#`, `S#`) where possible.
-- Write each reason as a double-quoted one-liner; never use a double quote inside it (use single quotes).
+- Write each reason as a double-quoted one-liner; never use a double quote or backslash inside it (use single quotes).
 - Use the full range. If more than half your scores for a criterion are the same number, reconsider.
 - Do NOT compute totals or rank — `score.py` does that.
 - Do NOT add a `selected` field; the orchestrator adds it after ranking.
