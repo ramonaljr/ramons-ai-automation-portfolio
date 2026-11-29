@@ -59,14 +59,9 @@ It rejects unknown or empty ids; on ERROR, show it and ask again.
 
 **5 Refine.** One subagent, `refine` → `05-briefs.md`.
 
-**6 Report.** Fill `<SKILL_DIR>/templates/report.html`, replacing EVERY occurrence of each placeholder (INDUSTRY appears twice) with HTML built from the run files. HTML-escape all text, then turn URLs into `<a href>` links and numbered lines into `<ol>`:
-- `{{INDUSTRY}}`, `{{IDEA_TYPE}}`, `{{DATE}}`: from intake and today's date.
-- `{{BRIEFS}}`: one `<article class="card">` per brief in `05-briefs.md`, in rank order (title from `03-ideas.md`, total from `04-judge.md`).
-- `{{RANKING_TABLE}}`: `<table>` of all scored ideas from `04-judge.md`, ranked: rank, title, solves (P#), total, the five scores.
-- `{{PAIN_TABLE}}`: `<table>` of pain points with severity and evidence, each S# linked to its source URL; mark the Gate 1 selections.
-- `{{SOURCES}}`: `<li>` per finding in `01-check.md`, linking its URL.
-
-Save as `<run>/report.html`. Read the claude-artifacts `guide` (pages topic) before publishing, then publish it as a new private artifact with `publish_files` (`report.html` served `as` `index.html`). Give the user the link and the run folder path.
+**6 Report.** Build it only with:
+`uv run --with pyyaml python "<SKILL_DIR>/scripts/build_report.py" "<run>"`
+It fills `templates/report.html` from the run files (escaped text, linked URLs and S# ids, briefs in rank order, Gate selections marked) and writes `<run>/report.html`. On ERROR, show it and stop. Read the claude-artifacts `guide` (pages topic) before publishing, then publish it as a new private artifact with `publish_files` (`report.html` served `as` `index.html`). Give the user the link and the run folder path.
 
 ## Rules
 - Findings go in files, not chat; in chat give a one-line status per stage.
