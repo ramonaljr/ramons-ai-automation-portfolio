@@ -29,6 +29,10 @@ scripts/seal-dashboard.mjs    NEW: seals the app script into #rv-payload with th
 Artifact "Automation Client Playbook"   source of the desk app; gains the Ideas tab
 ```
 
+## App source
+
+The live desk (with Projects and Calendar) exists only sealed in `#rv-payload`; the "Automation Client Playbook" artifact is an older copy. So `scripts/seal-dashboard.mjs` gets two commands: `unseal` decrypts the live payload into git-ignored `dashboard-src/app.js`, and `seal` encrypts it back into `public/dashboard/index.html`. The key is read from `DASHBOARD_CONTENT_KEY` in `.env.local`, which Ramon fills in; it is never printed. The Ideas tab is written into `dashboard-src/app.js`. The repo is public, so plain app source is never committed.
+
 ## run.json
 
 `{ "format": "idea-gen/run@1", "run": "<run folder name>", "date", "intake": {...}, "findings": [...], "pains": [...], "selected_pains": [...], "ideas": [...], "ranking": [{id, total, scores, reasons}...], "selected_ideas": [...], "briefs": [...] }` — built from the same stage files `build_report.py` reads.
