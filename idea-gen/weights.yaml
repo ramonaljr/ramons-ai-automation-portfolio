@@ -1,0 +1,5 @@
+# idea-gen/weights.yaml — weights per idea type (each row sums to 1.0)
+# effort is scored so that 5 = LOW effort (easier is better)
+startup:    {demand: 0.30, competition: 0.20, effort: 0.15, money: 0.25, fit: 0.10}
+automation: {demand: 0.25, competition: 0.15, effort: 0.25, money: 0.25, fit: 0.10}
+content:    {demand: 0.30, competition: 0.20, effort: 0.20, money: 0.15, fit: 0.15}
