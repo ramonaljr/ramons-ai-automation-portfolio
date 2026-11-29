@@ -134,3 +134,40 @@ create policy "desk_keys: owner reads" on public.desk_keys
   for select to authenticated using (owner = (select auth.uid()));
 
 revoke insert, update, delete on public.desk_keys from anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Idea Generator runs (2026-11-30)
+--
+-- Backs the dashboard's Ideas tab. One row per imported run.json; owner only.
+-- Same owner-only RLS pattern as desk_settings.
+-- ---------------------------------------------------------------------------
+
+create table if not exists public.idea_runs (
+  id          uuid primary key default gen_random_uuid(),
+  owner       uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  run         text not null check (char_length(run) between 1 and 200),
+  data        jsonb not null,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now(),
+  unique (owner, run)
+);
+
+alter table public.idea_runs enable row level security;
+
+drop policy if exists "Owner reads own idea runs" on public.idea_runs;
+drop policy if exists "Owner creates own idea runs" on public.idea_runs;
+drop policy if exists "Owner updates own idea runs" on public.idea_runs;
+drop policy if exists "Owner deletes own idea runs" on public.idea_runs;
+
+create policy "Owner reads own idea runs" on public.idea_runs
+  for select to authenticated using (owner = (select auth.uid()));
+create policy "Owner creates own idea runs" on public.idea_runs
+  for insert to authenticated with check (owner = (select auth.uid()));
+create policy "Owner updates own idea runs" on public.idea_runs
+  for update to authenticated using (owner = (select auth.uid())) with check (owner = (select auth.uid()));
+create policy "Owner deletes own idea runs" on public.idea_runs
+  for delete to authenticated using (owner = (select auth.uid()));
+
+drop trigger if exists idea_runs_touch on public.idea_runs;
+create trigger idea_runs_touch before update on public.idea_runs
+  for each row execute function public.touch_updated_at();
