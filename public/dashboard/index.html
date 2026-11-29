@@ -1222,11 +1222,13 @@ html.walled .ccell{background:var(--glass-2)}
           /* owner comes from the column default auth.uid(); one row per (owner, run) */
           return api("/rest/v1/idea_runs?on_conflict=owner,run", { method: "POST",
             headers: { "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
-            body: JSON.stringify({ run: body.run, data: body.data }) }).then(function () { return loadIdeas(); });
+            body: JSON.stringify({ run: body.run, data: body.data }) })
+            .then(function () { return loadIdeas(); }, function (e) { return loadIdeas().catch(function () {}).then(function () { throw e; }); });
         },
         delete: function () {
           ideaRows = ideaRows.filter(function (r) { return r.id !== id; }); emitIdeas();
-          return api("/rest/v1/idea_runs?id=eq." + encodeURIComponent(id), { method: "DELETE", headers: { Prefer: "return=minimal" } });
+          return api("/rest/v1/idea_runs?id=eq." + encodeURIComponent(id), { method: "DELETE", headers: { Prefer: "return=minimal" } })
+            .then(function () { return loadIdeas(); }, function (e) { return loadIdeas().catch(function () {}).then(function () { throw e; }); });
         }
       };
     },
