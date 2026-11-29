@@ -2,7 +2,7 @@
 
 Input: all prior files; `04-judge.md` front matter has `selected: [I#...]` from Gate 2. Output: `05-briefs.md`, one brief per selected idea.
 
-You may run 1–3 targeted WebSearches per idea to sharpen first customers or competitors.
+For EACH idea, run 1–3 WebSearches before writing its brief. At least one must re-check the prices of the closest competitors or the tools the MVP depends on, since those go stale fastest. Cite what you find with its URL in the brief (e.g. in `risks` or `mvp`). If a search finds nothing newer, say so in one clause and keep the `01-check.md` figure with its S# id. Never invent a URL or a price.
 
 ## Each brief
 - **problem**: the pain, with its strongest evidence quoted/linked

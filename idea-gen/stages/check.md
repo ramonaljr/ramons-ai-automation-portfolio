@@ -15,7 +15,7 @@ Read `00-intake.md` in the run folder for industry, region, idea type, and const
 - If you find fewer than 5 sourced findings, or searches return nothing useful, still return the YAML, and put one first line above the list: `# COVERAGE WARNING: <angle> found only N sourced findings`.
 
 ## Output
-Return ONLY a YAML list: no prose, no code fences, no front matter, no `stage` key. The orchestrator merges the three lists into `01-check.md` (adds `stage: check`, renumbers ids S1..Sn, and validates):
+Write ONLY a YAML list to the file `<run folder>/check-<angle>.yaml` (e.g. `check-market.yaml`): no prose, no code fences, no front matter, no `stage` key. Then reply with the single word `written`, and nothing else; do not repeat the findings in your reply. The orchestrator merges the three files into `01-check.md` (adds `stage: check`, renumbers ids S1..Sn, and validates):
 
     - id: S1
       angle: complaints

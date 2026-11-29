@@ -34,12 +34,10 @@ Run `uv run --with pyyaml python "<SKILL_DIR>/scripts/validate_stage.py" "<file>
 `uv run --with pyyaml python "<SKILL_DIR>/scripts/intake.py" "<run>" "<industry>" <idea_type> "<region>" "<constraints>"`
 (it YAML-quotes everything; empty region/constraints become "none").
 
-**1 Check.** Launch 3 Agent subagents IN PARALLEL (one message), angles `market`, `players`, `complaints`. Merge:
-1. Each returns a bare YAML list, possibly with a first line `# COVERAGE WARNING: ...`. Pull that line out BEFORE parsing (YAML drops comments).
-2. Concatenate the three lists and renumber ids S1..Sn in order.
-3. Write `01-check.md` with `yaml.safe_dump` (front matter `stage: check`, `industry`, `items:`), then a body starting `# Research — <industry>`, with any coverage warnings under `## Coverage warning`.
-4. Validate the file.
-5. If total findings < 5, tell the user and ask (AskUserQuestion): broaden the industry, or continue. To broaden: ask for the broader industry, re-run intake.py with it, then `--rerun check`.
+**1 Check.** Launch 3 Agent subagents IN PARALLEL (one message), angles `market`, `players`, `complaints`. Each writes `<run>/check-<angle>.yaml` and replies `written`. When all three are done:
+1. Merge only with `uv run --with pyyaml python "<SKILL_DIR>/scripts/merge_check.py" "<run>"`. It renumbers ids S1..Sn, keeps coverage warnings, writes `01-check.md` and moves the raw files to `<run>/raw/`. On `ERROR: missing ...`, re-run that one researcher; on a YAML error, send it back to that researcher once.
+2. Validate the file.
+3. If total findings < 5, tell the user and ask (AskUserQuestion): broaden the industry, or continue. To broaden: ask for the broader industry, re-run intake.py with it, then `--rerun check`.
 
 **2 Diagnose.** One subagent, `diagnose` → `02-diagnose.md`.
 
