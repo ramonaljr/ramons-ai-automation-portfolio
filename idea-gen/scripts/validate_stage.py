@@ -14,7 +14,7 @@ def _score(v): return isinstance(v, int) and not isinstance(v, bool) and 1 <= v 
 ITEM_RULES = {
     "check": {
         "id": lambda v: isinstance(v, str) and re.fullmatch(r"S\d+", v),
-        "angle": lambda v: v in ANGLES,
+        "angle": lambda v: isinstance(v, str) and v in ANGLES,
         "finding": _nonempty_str,
         "source": lambda v: isinstance(v, str) and v.startswith("http"),
     },
@@ -44,7 +44,7 @@ def _validate_intake(meta):
     for k in ("industry", "region", "constraints"):
         if not _nonempty_str(meta.get(k)):
             errs.append(f"intake: '{k}' is required")
-    if meta.get("idea_type") not in IDEA_TYPES:
+    if not isinstance(meta.get("idea_type"), str) or meta["idea_type"] not in IDEA_TYPES:
         errs.append(f"intake: idea_type must be one of {sorted(IDEA_TYPES)}")
     return errs
 

@@ -125,3 +125,10 @@ def test_judge_scores_and_reasons_must_be_mappings():
 
 def test_unhashable_stage_is_reported_not_raised():
     assert validate({"stage": ["a"]}) == ["unknown stage: ['a']"]
+
+
+def test_unhashable_idea_type_and_angle_are_reported_not_raised():
+    intake = {"stage": "intake", "industry": "d", "region": "US", "constraints": "c", "idea_type": ["x"]}
+    assert any("idea_type" in e for e in validate(intake))
+    check = {"stage": "check", "items": [{"id": "S1", "angle": {"a": 1}, "finding": "f", "source": "https://x"}]}
+    assert any("angle" in e for e in validate(check))
