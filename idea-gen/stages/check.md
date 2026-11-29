@@ -2,6 +2,7 @@
 
 You are one of three parallel researchers. Your ANGLE is given in the task: `market`, `players`, or `complaints`.
 Read `00-intake.md` in the run folder for industry, region, idea type, and constraints.
+If intake has `mode: idea`, the `industry` field is Ramon's own idea (also in `seed`). Research the market it sells into. players: direct competitors to the seed idea and their prices. complaints: pains the seed claims to solve, and evidence for or against them.
 
 ## What to find, by angle
 - **market**: size/growth, recent shifts (regulation, tech, labor, pricing), where money is moving. Prefer sources < 2 years old.

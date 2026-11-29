@@ -46,6 +46,10 @@ def _validate_intake(meta):
             errs.append(f"intake: '{k}' is required")
     if not isinstance(meta.get("idea_type"), str) or meta["idea_type"] not in IDEA_TYPES:
         errs.append(f"intake: idea_type must be one of {sorted(IDEA_TYPES)}")
+    if meta.get("mode", "industry") not in ("industry", "idea"):
+        errs.append("intake: mode must be industry or idea")
+    if meta.get("mode") == "idea" and not (isinstance(meta.get("seed"), str) and meta["seed"].strip()):
+        errs.append("intake: mode idea needs a non-empty seed")
     return errs
 
 def _validate_judge_item(i, item):

@@ -29,3 +29,18 @@ def test_intake_quotes_free_text_and_validates(tmp_path):
     assert meta["constraints"] == "budget: $500, skills: n8n \\ claude"
     assert meta["region"] == "none"
     assert validate(meta) == []
+
+def test_intake_idea_mode_records_seed(tmp_path):
+    out = write_intake(tmp_path, "AI receptionist for vets", "automation", "US", "", mode="idea")
+    meta, _ = load_stage(out)
+    assert meta["mode"] == "idea" and meta["seed"] == "AI receptionist for vets"
+    assert meta["industry"] == "AI receptionist for vets" and validate(meta) == []
+
+def test_intake_default_mode_is_industry(tmp_path):
+    meta, _ = load_stage(write_intake(tmp_path, "Dental clinics", "startup", "", ""))
+    assert meta["mode"] == "industry" and "seed" not in meta
+
+def test_intake_rejects_bad_mode(tmp_path):
+    meta, _ = load_stage(write_intake(tmp_path, "x", "startup", "", ""))
+    meta["mode"] = "other"
+    assert any("mode" in e for e in validate(meta))
