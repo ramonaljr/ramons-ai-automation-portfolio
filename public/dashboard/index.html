@@ -716,6 +716,15 @@ html.walled .ccell{background:var(--glass-2)}
 }
 @media (max-width:760px){.engbar{border-radius:22px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* ---------- ideas ---------- */
+#ideadetail{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;padding-bottom:64px}
+#ideadetail .ibar{display:flex;gap:8px;flex-wrap:wrap;margin:0}
+#ideadetail .card h2{font-size:21px}
+#ideadetail .ilbl{font-family:var(--f-mono);font-size:11px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);margin:14px 0 4px}
+#ideadetail .card p,#ideadetail .card li,#ideadetail .tool li{font-size:14px;color:var(--ink-2);margin:0 0 6px}
+#ideadetail .tool ul,#ideadetail .tool ol,#ideadetail .card ol{margin:0;padding-left:20px}
+#ideadetail .tool h2{font-size:22px}
+#idealist .gcard h2{font-size:21px}
 </style>
 </head>
 <body>
@@ -732,6 +741,7 @@ html.walled .ccell{background:var(--glass-2)}
   <symbol id="i-gd" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 21H20"/></symbol>
   <symbol id="i-tk" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M8.5 7h7M8.5 11.5h1M12 11.5h1M15.5 11.5h0M8.5 15.5h1M12 15.5h1M15.5 15.5v1"/></symbol>
   <symbol id="i-tp" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></symbol>
+  <symbol id="i-id" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V17h5v-1.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></symbol>
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="3"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></symbol>
   <symbol id="i-set" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
   <symbol id="i-img" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-5 4 4 2.5-2.5L20 18"/></symbol>
@@ -788,6 +798,7 @@ html.walled .ccell{background:var(--glass-2)}
       <a href="#guides" data-tab="guides" title="Guides"><svg class="i"><use href="#i-gd"/></svg><span class="lbl">Guides</span><span class="count" id="gcount"></span></a>
       <a href="#tools" data-tab="tools" title="Tools"><svg class="i"><use href="#i-tk"/></svg><span class="lbl">Tools</span></a>
       <a href="#templates" data-tab="templates" title="Templates"><svg class="i"><use href="#i-tp"/></svg><span class="lbl">Templates</span><span class="count">23</span></a>
+      <a href="#ideas" data-tab="ideas" title="Ideas"><svg class="i"><use href="#i-id"/></svg><span class="lbl">Ideas</span><span class="count" id="icount"></span></a>
     </nav></div>
     <div class="acts">
       <button class="ibtn" type="button" id="setbtn" aria-label="Settings: wallpaper and glass" title="Settings"><svg class="i"><use href="#i-set"/></svg></button>
@@ -1008,6 +1019,18 @@ html.walled .ccell{background:var(--glass-2)}
       <p data-rise>All 20 live in Google Drive: <a href="#" id="tfolder" target="_blank" rel="noopener">Client Document Templates folder ↗</a>. Make a copy for each client, then fill the <span class="mono">{{PLACEHOLDERS}}</span>.</p>
     </div>
     <div class="tgroups" id="tgroups"></div>
+  </section>
+
+  <section id="v-ideas" hidden>
+    <div class="ghead">
+      <span class="eyebrow" data-rise>Idea Generator</span>
+      <h1 data-rise>Ideas</h1>
+      <p data-rise>Runs from /idea-gen. Import a run.json, read the briefs, and send an idea to a client's Opportunity Matrix.</p>
+      <div data-rise><button class="btn" id="ideaimport" type="button">Import run.json</button>
+        <input type="file" id="ideafile" accept="application/json,.json" hidden></div>
+    </div>
+    <div id="idealist" class="ggrid"></div>
+    <div id="ideadetail" hidden></div>
   </section>
 </main>
 
