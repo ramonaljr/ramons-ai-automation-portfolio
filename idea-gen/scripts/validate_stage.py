@@ -2,6 +2,7 @@
 """Validate an idea-gen stage file. Usage: validate_stage.py <file.md>  (exit 1 on errors)"""
 import re, sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).parent))
 
 CRITERIA = ["demand", "competition", "effort", "money", "fit"]
 IDEA_TYPES = {"startup", "automation", "content"}
@@ -87,7 +88,24 @@ def main(argv):
     return 1 if errs else 0
 
 def cross_check(meta, path):
-    return []  # filled in by Task 3
+    """Check references against sibling stage files in the same run folder."""
+    from common import load_stage
+    run = Path(path).parent
+    errs = []
+    if meta.get("stage") == "ideas" and (run / "02-diagnose.md").exists():
+        diag, _ = load_stage(run / "02-diagnose.md")
+        allowed = set(diag.get("selected") or [i["id"] for i in diag.get("items", [])])
+        for item in meta.get("items", []):
+            for p in item.get("solves", []):
+                if p not in allowed:
+                    errs.append(f"idea {item.get('id')}: solves {p}, which was not selected at Gate 1")
+    if meta.get("stage") == "judge" and (run / "03-ideas.md").exists():
+        ideas, _ = load_stage(run / "03-ideas.md")
+        known = {i["id"] for i in ideas.get("items", [])}
+        for item in meta.get("items", []):
+            if item.get("id") not in known:
+                errs.append(f"judge: {item.get('id')} is not an idea in 03-ideas.md")
+    return errs
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv))
