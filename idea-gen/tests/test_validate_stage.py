@@ -121,3 +121,7 @@ def test_judge_scores_and_reasons_must_be_mappings():
     errs = validate({"stage": "judge", "items": [{"id": "I1", "scores": "x", "reasons": [1]}]})
     assert "judge item 0: 'scores' must be a mapping" in errs
     assert "judge item 0: 'reasons' must be a mapping" in errs
+
+
+def test_unhashable_stage_is_reported_not_raised():
+    assert validate({"stage": ["a"]}) == ["unknown stage: ['a']"]

@@ -65,7 +65,7 @@ def validate(meta):
     stage = meta.get("stage")
     if stage == "intake":
         return _validate_intake(meta)
-    if stage not in ITEM_RULES:
+    if not isinstance(stage, str) or stage not in ITEM_RULES:
         return [f"unknown stage: {stage!r}"]
     items = meta.get("items")
     if not isinstance(items, list) or not items:
