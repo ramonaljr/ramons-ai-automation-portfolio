@@ -2,7 +2,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { seal, unseal, readPayload, writePayload } from "./seal-dashboard.mjs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { seal, unseal, readPayload, writePayload, parseEnvKey } from "./seal-dashboard.mjs";
 
 const key = randomBytes(32).toString("hex");
 const page = (p) => `<html><body><script type="application/octet-stream" id="rv-payload">${p}</script></body></html>`;
@@ -28,4 +33,31 @@ test("round-trips through the real page's payload tag shape (multi-line, surroun
   assert.equal(unseal(readPayload(html), key), "window.x = 1;");
   assert.ok(html.includes('<script src="/dashboard/config.js"></script>'));
   assert.ok(html.includes("<script>var after = 1;</script>"));
+});
+
+test("cli runs when invoked through a symlinked path", () => {
+  const dir = mkdtempSync(join(tmpdir(), "seal-link-"));
+  const link = join(dir, "seal-link.mjs");
+  symlinkSync(join(dirname(fileURLToPath(import.meta.url)), "seal-dashboard.mjs"), link);
+  const r = spawnSync(process.execPath, [link, "bogus"], {
+    env: { ...process.env, DASHBOARD_CONTENT_KEY: randomBytes(32).toString("hex") }, encoding: "utf8",
+  });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /usage/);
+});
+
+test("parseEnvKey accepts plain, export, quotes and trailing comments", () => {
+  const k = "ab".repeat(32);
+  assert.equal(parseEnvKey(`DASHBOARD_CONTENT_KEY=${k}\n`), k);
+  assert.equal(parseEnvKey(`export DASHBOARD_CONTENT_KEY=${k}`), k);
+  assert.equal(parseEnvKey(`DASHBOARD_CONTENT_KEY="${k}"`), k);
+  assert.equal(parseEnvKey(`DASHBOARD_CONTENT_KEY='${k}'`), k);
+  assert.equal(parseEnvKey(`OTHER=1\nexport DASHBOARD_CONTENT_KEY='${k}'  # desk key\n`), k);
+  assert.equal(parseEnvKey(`DASHBOARD_CONTENT_KEY=${k} # c`), k);
+});
+test("parseEnvKey: absent -> null, unreadable line -> throws", () => {
+  assert.equal(parseEnvKey("OTHER=1\n"), null);
+  assert.equal(parseEnvKey(""), null);
+  assert.throws(() => parseEnvKey("DASHBOARD_CONTENT_KEY=notahexkey"), /could not be read/);
+  assert.throws(() => parseEnvKey('DASHBOARD_CONTENT_KEY="abc'), /could not be read/);
 });

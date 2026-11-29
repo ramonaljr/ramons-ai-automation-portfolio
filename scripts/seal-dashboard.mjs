@@ -4,8 +4,8 @@
 // Key: DASHBOARD_CONTENT_KEY (64 hex chars, = desk_keys.content_key) from the env or .env.local.
 // The key is never printed.
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { readFileSync, writeFileSync, mkdirSync, existsSync, renameSync, realpathSync } from "node:fs";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join } from "node:path";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -37,12 +37,21 @@ export function writePayload(html, b64) {
   if (!RE.test(html)) throw new Error("no #rv-payload script in the page");
   return html.replace(RE, (_, a, __, c) => a + b64 + c);
 }
+export function parseEnvKey(text) {
+  const lines = String(text).split(/\r?\n/).filter((l) => l.includes("DASHBOARD_CONTENT_KEY"));
+  for (const line of lines) {
+    const m = line.match(/^\s*(?:export\s+)?DASHBOARD_CONTENT_KEY\s*=\s*(?:"([0-9a-fA-F]+)"|'([0-9a-fA-F]+)'|([0-9a-fA-F]+))\s*(?:#.*)?$/);
+    if (m) return m[1] || m[2] || m[3];
+  }
+  if (lines.length) throw new Error("DASHBOARD_CONTENT_KEY in .env.local could not be read");
+  return null;
+}
 function loadKey() {
   if (process.env.DASHBOARD_CONTENT_KEY) return process.env.DASHBOARD_CONTENT_KEY;
   const f = join(ROOT, ".env.local");
   if (existsSync(f)) {
-    const m = readFileSync(f, "utf8").match(/^\s*DASHBOARD_CONTENT_KEY\s*=\s*"?([0-9a-fA-F]+)"?\s*$/m);
-    if (m) return m[1];
+    const k = parseEnvKey(readFileSync(f, "utf8"));
+    if (k) return k;
   }
   throw new Error("DASHBOARD_CONTENT_KEY is not set (add it to .env.local)");
 }
@@ -57,12 +66,13 @@ function cli(cmd) {
     const src = readFileSync(SRC, "utf8");
     const out = writePayload(html, seal(src, key));
     if (unseal(readPayload(out), key) !== src) throw new Error("seal check failed");
-    writeFileSync(PAGE, out);
+    writeFileSync(PAGE + ".tmp", out);
+    renameSync(PAGE + ".tmp", PAGE);
     console.log("sealed dashboard-src/app.js into public/dashboard/index.html");
   } else {
     throw new Error("usage: node scripts/seal-dashboard.mjs unseal|seal");
   }
 }
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (process.argv[1] && existsSync(process.argv[1]) && pathToFileURL(realpathSync(process.argv[1])).href === import.meta.url) {
   try { cli(process.argv[2]); } catch (e) { console.error("ERROR: " + e.message); process.exit(1); }
 }
