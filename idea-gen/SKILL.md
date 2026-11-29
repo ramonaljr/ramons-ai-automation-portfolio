@@ -12,7 +12,7 @@ description: Generate evidence-backed ideas for an industry through staged check
 `/idea-gen "<industry>" [--type startup|automation|content] [--resume <run-folder>] [--rerun <stage>]`
 
 ## Run folder
-`./runs/YYYY-MM-DD-<industry-slug>/`. **If a stage file already exists, skip that stage** (that is how `--resume` works).
+`./runs/YYYY-MM-DD-<industry-slug>/`. **If a stage file already exists, skip that stage** (that is how `--resume` works). A gate is done only when its `selected` key is in the front matter: on resume, if `02-diagnose.md` or `04-judge.md` exists without `selected`, run that gate before going on (for Gate 2, re-run `score.py` first; it is idempotent).
 
 `--rerun <stage>` deletes that stage's file and every later one, then continues. Files: intake=`00-intake.md`, check=`01-check.md`, diagnose=`02-diagnose.md`, ideate=`03-ideas.md`, judge=`04-judge.md`, refine=`05-briefs.md`.
 
