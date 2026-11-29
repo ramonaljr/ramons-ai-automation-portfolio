@@ -1194,6 +1194,49 @@ html.walled .ccell{background:var(--glass-2)}
     }
   };
 
+  /* ---------- ideas: public.idea_runs (one row per imported run.json) ---------- */
+  var ideaRows = [], ideaListeners = [], ideasLoaded = false;
+  function ideaDoc(r) { return { id: r.id, run: r.run, data: r.data, createdAt: r.created_at }; }
+  function emitIdeas() {
+    var snap = {
+      docs: ideaRows.map(function (d) { return { id: d.id, data: function () { var c = Object.assign({}, d); delete c.id; return c; } }; }),
+      metadata: { fromCache: false, hasPendingWrites: false }
+    };
+    ideaListeners.forEach(function (l) { try { l.next(snap); } catch (e) { console.error(e); } });
+  }
+  function loadIdeas() {
+    return api("/rest/v1/idea_runs?select=id,run,data,created_at&order=created_at.desc").then(json).then(function (data) {
+      ideaRows = (data || []).map(ideaDoc); ideasLoaded = true; emitIdeas();
+    });
+  }
+  var ideas = {
+    doc: function (id) {
+      id = id || newId();
+      return {
+        id: id,
+        set: function (body) {
+          var row = { id: id, run: body.run, data: body.data };
+          ideaRows = [ideaDoc(Object.assign({ created_at: new Date().toISOString() }, row))]
+            .concat(ideaRows.filter(function (r) { return r.id !== id && r.run !== body.run; }));
+          emitIdeas();
+          /* owner comes from the column default auth.uid(); one row per (owner, run) */
+          return api("/rest/v1/idea_runs?on_conflict=owner,run", { method: "POST",
+            headers: { "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
+            body: JSON.stringify({ run: body.run, data: body.data }) }).then(function () { return loadIdeas(); });
+        },
+        delete: function () {
+          ideaRows = ideaRows.filter(function (r) { return r.id !== id; }); emitIdeas();
+          return api("/rest/v1/idea_runs?id=eq." + encodeURIComponent(id), { method: "DELETE", headers: { Prefer: "return=minimal" } });
+        }
+      };
+    },
+    onSnapshot: function (next, err) {
+      var l = { next: next }; ideaListeners.push(l);
+      if (ideasLoaded) emitIdeas(); else loadIdeas().catch(function (e) { console.error(e); if (err) err(e); });
+      return function () { ideaListeners = ideaListeners.filter(function (x) { return x !== l; }); };
+    }
+  };
+
   /* ---------- desk settings ---------- */
   var signed = {};
   function signAll(ids) {
@@ -1229,6 +1272,7 @@ html.walled .ccell{background:var(--glass-2)}
   var db = {
     collection: function (name) {
       if (name === "engagements") return engagements;
+      if (name === "ideas") return ideas;
       if (name === "settings") return { doc: function () { return settingsDoc; } };
       throw new Error("Unknown collection " + name);
     }
