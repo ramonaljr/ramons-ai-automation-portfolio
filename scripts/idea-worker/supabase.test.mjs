@@ -41,27 +41,33 @@ test("nextJob reads the oldest due queued or answered row for the owner", async 
   assert.equal(m[1] + m[3], `${URL_}/rest/v1/idea_runs?status=in.(queued,answered)&owner=eq.${OWNER}&&order=created_at.asc&limit=1&select=*`);
 });
 
-test("nextJob falls back to a waiting_reply row with a pending answer and attaches _reply", async () => {
-  const reply = { id: "m2", kind: "gate", answered_at: "2026-01-01T00:00:00Z" };
+test("nextJob falls back to a waiting_reply row with a pending answer and attaches _reply (one message query)", async () => {
+  const old = { id: "m1", run_id: "w2", kind: "question", answered_at: "2026-01-01T00:00:00Z" };
+  const reply = { id: "m2", run_id: "w2", kind: "question", answered_at: "2026-01-02T00:00:00Z" };
+  const other = { id: "m3", run_id: "zzz", kind: "question", answered_at: "2026-01-03T00:00:00Z" };
   const { db, calls } = mk([
     { status: 200, body: [] },
     { status: 200, body: [{ id: "w1" }, { id: "w2" }] },
-    { status: 200, body: [] },
-    { status: 200, body: [reply] },
+    { status: 200, body: [other, reply, old] },   // newest first, as the query orders them
   ]);
   const job = await db.nextJob();
   assert.equal(job.id, "w2");
   assert.deepEqual(job._reply, reply);
-  assert.equal(calls.length, 4);
+  assert.equal(calls.length, 3, "no per-run lookups");
   assert.equal(calls[1].url, `${URL_}/rest/v1/idea_runs?status=eq.waiting_reply&owner=eq.${OWNER}&order=created_at.asc&limit=20&select=*`);
-  assert.match(calls[2].url, /idea_messages\?run_id=eq\.w1&/);
-  assert.match(calls[3].url, /idea_messages\?run_id=eq\.w2&/);
+  assert.equal(calls[2].url, `${URL_}/rest/v1/idea_messages?owner=eq.${OWNER}&kind=eq.question&answered_at=not.is.null&meta->>consumed=is.null&run_id=in.(w1,w2)&order=at.desc&select=*`);
 });
 
 test("nextJob returns null when nothing is queued and no waiting row has an answer", async () => {
   const { db, calls } = mk([{ status: 200, body: [] }, { status: 200, body: [{ id: "w1" }] }, { status: 200, body: [] }]);
   assert.equal(await db.nextJob(), null);
   assert.equal(calls.length, 3);
+});
+
+test("nextJob makes no message query when nobody is waiting", async () => {
+  const { db, calls } = mk([{ status: 200, body: [] }, { status: 200, body: [] }]);
+  assert.equal(await db.nextJob(), null);
+  assert.equal(calls.length, 2);
 });
 
 test("postMessage inserts a row with owner and returns it; body is truncated to 4000", async () => {
@@ -95,11 +101,11 @@ test("messages lists a run's messages oldest first, optionally since a time", as
   assert.equal(calls[1].url, `${URL_}/rest/v1/idea_messages?run_id=eq.r1&owner=eq.${OWNER}&at=gt.2026-01-01T00%3A00%3A00.000Z&order=at.asc&select=*`);
 });
 
-test("pendingAnswer returns the newest answered, unconsumed question or gate, or null", async () => {
+test("pendingAnswer returns the newest answered, unconsumed question (never a gate), or null", async () => {
   const { db, calls } = mk([{ status: 200, body: [{ id: "m" }] }, { status: 200, body: [] }]);
   assert.deepEqual(await db.pendingAnswer("r&1"), { id: "m" });
   assert.equal(calls[0].method, "GET");
-  assert.equal(calls[0].url, `${URL_}/rest/v1/idea_messages?run_id=eq.r%261&owner=eq.${OWNER}&kind=in.(question,gate)&answered_at=not.is.null&meta->>consumed=is.null&order=at.desc&limit=1&select=*`);
+  assert.equal(calls[0].url, `${URL_}/rest/v1/idea_messages?run_id=eq.r%261&owner=eq.${OWNER}&kind=eq.question&answered_at=not.is.null&meta->>consumed=is.null&order=at.desc&limit=1&select=*`);
   assert.equal(await db.pendingAnswer("r1"), null);
 });
 
