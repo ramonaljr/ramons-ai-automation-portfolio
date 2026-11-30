@@ -1,5 +1,7 @@
 # Stage 4 — Judge
 
+**In v2:** The orchestrator delegates this to a subagent; the subagent writes only the file named in its task. It must be a fresh `thinker` that did not write the ideas.
+
 You did NOT write these ideas. Be a skeptical investor/operator. Input: `00-intake.md`, `01-check.md`, `02-diagnose.md`, `03-ideas.md`. Output: `04-judge.md`.
 
 ## Criteria (score each 1–5, integers only)

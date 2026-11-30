@@ -1,5 +1,7 @@
 # Stage 3 — Ideate
 
+**In v2:** The orchestrator delegates this to a subagent (a `thinker`); the subagent writes only the file named in its task.
+
 Input: `00-intake.md`, `02-diagnose.md` (only pain points listed in its `selected` field). Output: `03-ideas.md`.
 
 Generate **15–25 ideas (10–15 in `mode: idea`, see below)**. Go wide first: obvious, adjacent, and weird. Don't self-censor — Judge filters later.
