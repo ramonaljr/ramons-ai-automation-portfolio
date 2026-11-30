@@ -52,8 +52,10 @@ def _validate_outcome_intake(meta):
     if "mode" in meta and meta["mode"] != "industry":
         errs.append("intake: flow outcome does not support mode idea")
     for k in ("business", "size", "volumes", "avg_job_value", "handled_by", "tools", "budget", "region"):
-        if not _nonempty_str(meta.get(k)):
+        if k not in meta:
             errs.append(f"intake: '{k}' is required for the outcome flow")
+        elif not _nonempty_str(meta[k]):
+            errs.append(f"intake: '{k}' must be a non-empty string")
     proc = meta.get("process")
     if not isinstance(proc, dict) or not all(_nonempty_str(proc.get(k)) for k in ("start", "end")):
         errs.append("intake: 'process' must be a mapping with non-empty start and end")

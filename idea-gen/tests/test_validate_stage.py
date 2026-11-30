@@ -513,3 +513,12 @@ def test_flow_other_than_outcome_rejected():
 
 def test_v2_automation_intake_still_valid():
     assert validate({**_INTAKE, "pipeline": "automation", "process": "quoting", "tools": "none"}) == []
+
+
+def test_outcome_intake_non_string_vs_missing_messages():
+    errs = validate({**_OUTCOME, "avg_job_value": 150})
+    assert any("avg_job_value" in e and "must be a non-empty string" in e for e in errs)
+    errs = validate({**_OUTCOME, "region": ""})
+    assert any("region" in e and "must be a non-empty string" in e for e in errs)
+    errs = validate({k: v for k, v in _OUTCOME.items() if k != "region"})
+    assert any("region" in e and "is required" in e for e in errs)

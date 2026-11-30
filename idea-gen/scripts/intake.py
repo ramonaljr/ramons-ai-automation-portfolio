@@ -16,12 +16,22 @@ DEFAULT_BUDGET = "under $200 a month in software, solo builder, no custom code"
 OUTCOME_KEYS = ("business", "size", "process", "outcome", "volumes", "avg_job_value", "handled_by",
                 "tools", "budget", "region", "engagement_id", "engagement")
 
+COERCE_KEYS = ("business", "size", "volumes", "avg_job_value", "handled_by", "tools", "budget", "region")
+
+def _scalar_str(v):
+    """int/float answers (not bool) become strings, so `avg_job_value: 150` works."""
+    return str(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else v
+
 def write_outcome_intake(run, d):
     """Outcome-flow intake (`pipeline: automation`, `flow: outcome`): structured values pass through,
     the budget default is applied, and the result is validated before anything is written."""
     meta = {"stage": "intake", "pipeline": "automation", "flow": "outcome"}
     for k in OUTCOME_KEYS:
         v = d.get(k)
+        if k in COERCE_KEYS:
+            v = _scalar_str(v)
+        elif k == "outcome" and isinstance(v, dict) and isinstance(v.get("kpis"), list):
+            v = {**v, "kpis": [_scalar_str(x) for x in v["kpis"]]}
         if isinstance(v, str):
             v = v.strip()
         if k == "budget" and not v:

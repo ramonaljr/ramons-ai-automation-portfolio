@@ -169,3 +169,17 @@ def test_intake_json_outcome_invalid_is_rejected(tmp_path):
 def test_intake_json_unknown_flow_rejected(tmp_path):
     r = _run_json(tmp_path, {"pipeline": "automation", "flow": "other", "industry": "x", "process": "p"})
     assert r.returncode == 1 and "flow" in r.stdout
+
+
+def test_intake_json_outcome_coerces_numbers_to_strings(tmp_path):
+    r = _run_json(tmp_path, _outcome_payload(avg_job_value=150, volumes=12.5, region=1, budget=200,
+                                             outcome={"statement": "x", "kpis": [95, "booked jobs"]}))
+    assert r.returncode == 0, r.stdout
+    meta, _ = load_stage(tmp_path / "run" / "00-intake.md")
+    assert meta["avg_job_value"] == "150" and meta["volumes"] == "12.5" and meta["region"] == "1"
+    assert meta["budget"] == "200" and meta["outcome"]["kpis"] == ["95", "booked jobs"]
+    assert validate(meta) == []
+
+def test_intake_json_outcome_does_not_coerce_bools_or_lists(tmp_path):
+    r = _run_json(tmp_path, _outcome_payload(avg_job_value=True))
+    assert r.returncode == 1 and "avg_job_value" in r.stdout
