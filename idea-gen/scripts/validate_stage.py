@@ -5,7 +5,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 sys.path.insert(0, str(Path(__file__).parent))
 from common import load_stage, CRITERIA
-from spec import validate_spec, design_errs
+from spec import validate_spec, design_errs, FILL_RE
 from next_stage import pipeline_of
 
 IDEA_TYPES = {"startup", "automation", "content"}
@@ -247,8 +247,8 @@ def _id_list(v, prefix):
     return isinstance(v, list) and len(v) > 0 and all(_id_ok(x, prefix) for x in v)
 
 def _is_auto_briefs(meta, path=None):
-    """Briefs follow the run's pipeline; with no path, the business rules apply."""
-    return path is not None and pipeline_of(Path(path).parent) == "automation"
+    """Briefs follow the run's pipeline (v2 automation or outcome); with no path, the business rules apply."""
+    return path is not None and pipeline_of(Path(path).parent) in ("automation", "outcome")
 
 def _range_errs(where, d, errs, unit=False, basis=False):
     """low/high numbers >= 0 with low <= high; optionally a unit and a basis."""
@@ -697,6 +697,62 @@ def _validate_auto_briefs(meta):
         if not _str_list(it.get("build_outline"), 3): errs.append(f"{w}: 'build_outline' must be a list of at least 3 strings")
     return errs
 
+CHECK_AT = ("week1", "week4", "week12")
+
+def _validate_outcome_briefs(meta):
+    errs = []
+    items = meta.get("items")
+    if not isinstance(items, list) or not items:
+        return ["briefs: 'items' must be a non-empty list"]
+    _unique_ids("briefs", "item", items, "A", errs)
+    for i, it in enumerate(items):
+        if not isinstance(it, dict): continue
+        w = f"briefs item {i} ({it.get('id', '?')})"
+        for k in ("promise", "pilot"):
+            if not _nonempty_str(it.get(k)): errs.append(f"{w}: '{k}' missing or invalid")
+        kpis = it.get("kpis")
+        if not isinstance(kpis, list) or not kpis:
+            errs.append(f"{w}: 'kpis' must be a non-empty list of {{kpi, baseline, target, measure, check_at}}")
+        else:
+            for j, k in enumerate(kpis):
+                kw = f"{w}: kpis {j} ({k.get('kpi', '?') if isinstance(k, dict) else '?'})"
+                if not isinstance(k, dict):
+                    errs.append(f"{kw}: must be a mapping"); continue
+                for f in ("kpi", "measure"):
+                    if not _nonempty_str(k.get(f)): errs.append(f"{kw}: '{f}' missing or invalid")
+                for f in ("baseline", "target"):
+                    if not (_nonempty_str(k.get(f)) and re.search(r"\d", k[f])):
+                        errs.append(f"{kw}: '{f}' must be a string with a number")
+                ca = k.get("check_at")
+                if not isinstance(ca, dict) or set(ca) != set(CHECK_AT) or not all(_nonempty_str(v) for v in ca.values()):
+                    errs.append(f"{kw}: 'check_at' must have exactly {', '.join(CHECK_AT)}, each a non-empty string")
+        if not (isinstance(it.get("risks"), list) and it["risks"] and _str_list(it["risks"])):
+            errs.append(f"{w}: 'risks' must be a list of at least 1 string")
+        if not _str_list(it.get("build_outline"), 3): errs.append(f"{w}: 'build_outline' must be a list of at least 3 strings")
+        if not _str_list(it.get("client_inputs")): errs.append(f"{w}: 'client_inputs' must be a list of strings (empty when the build needs none)")
+        if "pricing" in it: errs += _pricing_errs(w, it["pricing"])
+    return errs
+
+def _pricing_errs(w, p):
+    errs = []
+    if not isinstance(p, dict):
+        return [f"{w}: 'pricing' must be a mapping"]
+    _range_errs(f"{w}: pricing setup_usd", p.get("setup_usd"), errs)
+    _range_errs(f"{w}: pricing monthly_usd", p.get("monthly_usd"), errs)
+    fee = p.get("outcome_fee")
+    if fee is not None:
+        if not isinstance(fee, dict) or set(fee) not in ({"per", "usd"}, {"share_pct"}):
+            errs.append(f"{w}: pricing outcome_fee must be {{per, usd}} or {{share_pct}}")
+        elif "share_pct" in fee:
+            if not (_num(fee["share_pct"]) and 0 < fee["share_pct"] <= 100):
+                errs.append(f"{w}: pricing outcome_fee share_pct must be a number above 0 and up to 100")
+        elif not (_nonempty_str(fee["per"]) and _num(fee["usd"])):
+            errs.append(f"{w}: pricing outcome_fee needs 'per' (text) and 'usd' (a number >= 0)")
+    if not (_nonempty_str(p.get("math")) and re.search(r"\d", p["math"])):
+        errs.append(f"{w}: pricing 'math' must show the arithmetic (text with numbers)")
+    if not _str_list(p.get("assumptions"), 1): errs.append(f"{w}: pricing 'assumptions' must be a non-empty list of strings")
+    return errs
+
 _AUTO_VALIDATORS = {"problems": _validate_problems}
 
 def validate(meta, path=None):
@@ -714,6 +770,8 @@ def validate(meta, path=None):
     if stage == "map":
         return _validate_map(meta, path)
     if stage == "briefs" and _is_auto_briefs(meta, path):
+        if pipeline_of(Path(path).parent) == "outcome":
+            return _validate_outcome_briefs(meta)
         return _validate_auto_briefs(meta)
     if not isinstance(stage, str) or stage not in ITEM_RULES:
         return [f"unknown stage: {stage!r}"]
@@ -839,6 +897,58 @@ def _outcome_impact_cross_check(meta, run):
         errs.append("02-map.md has no economics.owner_hour_usd (not your file)")
     return errs
 
+def _fill_labels(v, out):
+    """Labels of every {{fill_in:label}} in a spec, at any depth."""
+    if isinstance(v, str):
+        out.update(m.group(1).strip() for m in FILL_RE.finditer(v) if m.group(1) and m.group(1).strip())
+    elif isinstance(v, dict):
+        for x in v.values(): _fill_labels(x, out)
+    elif isinstance(v, list):
+        for x in v: _fill_labels(x, out)
+    return out
+
+def _outcome_briefs_cross_check(meta, run):
+    errs = []
+    items = [i for i in meta.get("items") if isinstance(i, dict)] if isinstance(meta.get("items"), list) else []
+    imp = _load_sibling(run, "05-impact.md", errs)
+    chosen = _selected_ids(imp, "05-impact.md", "the build stop", errs) if imp is not None else None
+    if chosen is not None:
+        have = [i.get("id") for i in items]
+        for sid in sorted(chosen):
+            if sid not in have: errs.append(f"briefs: selected automation {sid} has no brief")
+        for bid in have:
+            if bid not in chosen: errs.append(f"briefs: {bid} was not selected at the build stop")
+    value = {i["id"]: i.get("usd_month") for i in _dict_items(imp)} if imp is not None else {}
+    design = _load_sibling(run, "04-design.md", errs)
+    autos = {a["id"]: a for a in meta_items(design, "automations")} if design is not None else {}
+    intake = _load_sibling(run, "00-intake.md", errs)
+    out = intake.get("outcome") if intake is not None else None
+    kpis = {k for k in (out.get("kpis") if isinstance(out, dict) else None) or [] if isinstance(k, str)}
+    for it in items:
+        w = f"briefs item {it.get('id', '?')}"
+        a = autos.get(it.get("id"))
+        moved = {m.get("kpi") for m in (a.get("moves") if a else None) or [] if isinstance(m, dict)}
+        for j, k in enumerate(it.get("kpis") if isinstance(it.get("kpis"), list) else []):
+            name = k.get("kpi") if isinstance(k, dict) else None
+            if not isinstance(name, str): continue
+            if kpis and name not in kpis: errs.append(f"{w}: kpis {j}: {name!r} is not a KPI in 00-intake.md")
+            elif a is not None and name not in moved:
+                errs.append(f"{w}: kpis {j}: {name!r} is not one of the KPIs this automation moves in 04-design.md")
+        if a is not None:
+            have = [x.lower() for x in it.get("client_inputs") if isinstance(x, str)] if isinstance(it.get("client_inputs"), list) else []
+            for label in sorted(_fill_labels(a.get("spec"), set())):
+                if not any(label.lower() in x for x in have):
+                    errs.append(f"{w}: client_inputs must include the FILL_IN {label!r} from this automation's spec")
+        pr, v = it.get("pricing"), value.get(it.get("id"))
+        mo = pr.get("monthly_usd") if isinstance(pr, dict) else None
+        if isinstance(mo, dict) and isinstance(v, dict) and _num(mo.get("high")) and _num(v.get("high")) and mo["high"] > v["high"]:
+            errs.append(f"{w}: pricing monthly_usd high ({mo['high']}) is above the automation's usd_month high ({v['high']}) in 05-impact.md")
+    return errs
+
+def meta_items(meta, key):
+    v = meta.get(key)
+    return [i for i in v if isinstance(i, dict) and isinstance(i.get("id"), str)] if isinstance(v, list) else []
+
 def _auto_cross_check(meta, run):
     errs, stage, cache = [], meta.get("stage"), {}
     items = [i for i in (meta.get("automations") if stage == "design" else meta.get("items")) or []
@@ -906,6 +1016,8 @@ def cross_check(meta, path):
         return _outcome_design_cross_check(meta, run)
     if stage == "impact" and pipeline_of(run) == "outcome":
         return _outcome_impact_cross_check(meta, run)
+    if stage == "briefs" and pipeline_of(run) == "outcome":
+        return _outcome_briefs_cross_check(meta, run)
     if stage in AUTO_STAGES or (stage == "briefs" and _is_auto_briefs(meta, path)):
         return _auto_cross_check(meta, run)
     if meta.get("stage") == "ideas" and (run / "02-diagnose.md").exists():

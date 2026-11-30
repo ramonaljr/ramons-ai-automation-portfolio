@@ -183,3 +183,28 @@ def test_auto_impact_example_validates_in_an_outcome_run(tmp_path):
     # the example covers A1 only; the other automations are rightly reported as missing
     errs = cross_check(meta, p)
     assert sorted(e.split(":")[1].split()[1] for e in errs) == ["A2", "A3"] and len(errs) == 2
+
+
+def test_auto_briefs_prompt_contract():
+    text = read("auto-briefs.md")
+    for needle in ("`promise`", "`kpis`", "`check_at`", "**exactly** `week1`, `week4`, `week12`", "`risks`", "`build_outline`",
+                   "`client_inputs`", "every `{{fill_in:label}}` label", "`pilot`", "`pricing` (optional)", "`setup_usd`",
+                   "`monthly_usd`", "`outcome_fee`", "{share_pct:", "`math`", "`assumptions`", "must not exceed",
+                   "intake `business` name", "does not move is rejected", "05-impact.md", "04-design.md", "02-map.md"):
+        assert needle in text, needle
+    assert "briefs-auto.md" not in text
+    assert not any(w in text.lower() for w in (" pains", " ideas"))
+
+
+def test_auto_briefs_example_validates_in_an_outcome_run(tmp_path):
+    from validate_stage import cross_check
+    fx = pathlib.Path(__file__).parent / "fixtures" / "outcome"
+    run = tmp_path / "run"
+    run.mkdir()
+    for name in ("00-intake.md", "01-research.md", "02-map.md", "04-design.md", "05-impact.md"):
+        (run / name).write_text((fx / name).read_text())
+    p = run / "06-briefs.md"
+    p.write_text(example_block("auto-briefs.md"))
+    meta, _ = load_stage(p)
+    assert validate(meta, p) == []
+    assert cross_check(meta, p) == ["briefs: selected automation A3 has no brief"]

@@ -750,3 +750,58 @@ def test_outcome_map_blocks_are_ignored_without_a_path():
     assert validate(meta) == []
     meta["baseline"] = "junk"
     assert validate(meta) == []  # no run folder: the v2 map rules apply
+
+
+# ---- outcome briefs (06-briefs.md) ----
+def _obr(orun, fn):
+    shutil.copy(OUTCOME_FIXTURE / "06-briefs.md", orun / "06-briefs.md")
+    return mutate(orun, "06-briefs.md", fn)
+
+def test_outcome_briefs_fixture_validates():
+    assert all_errors(OUTCOME_FIXTURE / "06-briefs.md") == []
+    r = run_cli(OUTCOME_FIXTURE / "06-briefs.md")
+    assert r.returncode == 0 and r.stdout.strip() == "OK"
+
+def test_outcome_briefs_need_a_brief_per_selected_automation(orun):
+    has(_obr(orun, lambda m: m["items"].pop()), "A3", "no brief")
+    has(_obr(orun, lambda m: m["items"].append(dict(m["items"][0], id="A2"))), "A2", "not selected")
+
+def test_outcome_briefs_missing_client_input_for_a_fill_in_fails(orun):
+    has(_obr(orun, lambda m: m["items"][0].update(client_inputs=["The owner phone number for alerts"])), "A1", "business number")
+    has(_obr(orun, lambda m: m["items"][1].update(client_inputs=[])), "A3", "Jobber API URL")
+    assert _obr(orun, lambda m: m["items"][0].update(client_inputs=["BUSINESS NUMBER", "Owner Phone number"])) == []  # case-insensitive, substring
+
+def test_outcome_briefs_pricing_is_optional_but_checked(orun):
+    assert _obr(orun, lambda m: m["items"][0].pop("pricing")) == []
+    has(_obr(orun, lambda m: m["items"][0]["pricing"].pop("math")), "pricing", "math")
+    has(_obr(orun, lambda m: m["items"][0]["pricing"].update(assumptions=[])), "assumptions")
+    has(_obr(orun, lambda m: m["items"][0]["pricing"]["setup_usd"].update(low=5000)), "setup_usd", "low must be <= high")
+    has(_obr(orun, lambda m: m["items"][0]["pricing"].pop("monthly_usd")), "monthly_usd")
+    has(_obr(orun, lambda m: m["items"][0]["pricing"].update(outcome_fee={"per": "job"})), "outcome_fee")
+    has(_obr(orun, lambda m: m["items"][0]["pricing"].update(outcome_fee={"share_pct": 120})), "share_pct")
+    assert _obr(orun, lambda m: m["items"][0]["pricing"].update(outcome_fee={"share_pct": 10})) == []
+    assert _obr(orun, lambda m: m["items"][0]["pricing"].pop("outcome_fee")) == []
+    has(_obr(orun, lambda m: m["items"][0]["pricing"]["monthly_usd"].update(high=9000)), "monthly_usd high", "usd_month")
+
+def test_outcome_briefs_kpi_rules(orun):
+    has(_obr(orun, lambda m: m["items"][0]["kpis"][0].update(kpi="happiness")), "happiness", "00-intake.md")
+    has(_obr(orun, lambda m: m["items"][0]["kpis"][0].update(kpi="booked jobs per week")), "04-design.md")
+    has(_obr(orun, lambda m: m["items"][0]["kpis"][0].update(target="much better")), "target", "number")
+    has(_obr(orun, lambda m: m["items"][0]["kpis"][0]["check_at"].pop("week12")), "check_at")
+    has(_obr(orun, lambda m: m["items"][0]["kpis"][0].pop("measure")), "measure")
+    has(_obr(orun, lambda m: m["items"][0].update(kpis=[])), "kpis")
+
+def test_outcome_briefs_field_rules(orun):
+    has(_obr(orun, lambda m: m["items"][0].pop("promise")), "promise")
+    has(_obr(orun, lambda m: m["items"][0].pop("pilot")), "pilot")
+    has(_obr(orun, lambda m: m["items"][0].update(risks=[])), "risks")
+    has(_obr(orun, lambda m: m["items"][0].update(build_outline=["a", "b"])), "build_outline")
+    has(_obr(orun, lambda m: m["items"][0].pop("client_inputs")), "client_inputs")
+
+def test_v2_briefs_still_use_v2_rules_in_an_automation_folder(run):
+    assert all_errors(run / "06-briefs.md") == []
+    has(mutate(run, "06-briefs.md", lambda m: m["items"][0].pop("summary")), "summary")
+
+def test_business_briefs_unaffected_by_outcome_dispatch():
+    item = {"id": "I1", "problem": "p", "solution": "s", "mvp": "m", "first_customers": "f", "risks": "r", "next_steps": ["a", "b", "c"]}
+    assert validate({"stage": "briefs", "items": [item]}) == []
