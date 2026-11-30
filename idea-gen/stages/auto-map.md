@@ -21,7 +21,7 @@ Map how the process in intake `process` runs TODAY, from `process.start` to `pro
 ## Baseline: where each KPI stands today
 `baseline` has **exactly one entry per intake `outcome.kpis` string**, with `kpi` copied character for character. Each entry is `value: {low, high, unit}` (a range, `low` <= `high`) and `basis`.
 - `unit: pct` (or `%`, `percent`) values are capped at 100.
-- Copy the KPIs exactly as the intake gives them; every one is higher-is-better (intake rule), so a better process means a higher baseline value. If a KPI reads as something to reduce (no-shows, missed calls, days), do not flip or rename it: say so in your summary line for the chat so the intake can be fixed.
+- Copy the KPIs exactly as intake gives them. Give every baseline a `direction: increase` or `direction: decrease` based on the requested outcome. For example, answered leads % increases and quote turnaround days decreases.
 - Base the range on the research (benchmarks and process findings). Widen it when sources disagree; keep both, do not average.
 - With no research for a KPI, estimate from the intake volumes and `avg_job_value`, and say so: `basis: "assumption: <arithmetic and inputs>"`.
 
@@ -41,7 +41,7 @@ Map how the process in intake `process` runs TODAY, from `process.start` to `pro
 - `owner_hour_usd`: what an hour of the owner's or worker's time is worth. Use a wage finding as the floor when one exists.
 
 ## Proposed targets
-`proposed_targets` is optional; when you include it, it has **one entry per intake KPI**, `{kpi, target: {low, high}}`, in the baseline's unit. Aim for a realistic improvement: **close about half to two-thirds of the gap between the baseline and the best benchmark** in the research (a baseline of 67-70 pct against a best case of 95 gives a target of about 83-88). A pct target is capped at 100, and `low` <= `high`. With no benchmark, size the target from what fixing the leaks would recover, and leave the whole block out if you cannot defend a number for every KPI (the targets script then proposes a default). Targets must be realistic for this size.
+`proposed_targets` is optional; when you include it, it has **one entry per intake KPI**, `{kpi, target: {low, high}}`, in the baseline's unit. Aim for a realistic improvement: **close about half to two-thirds of the gap between the baseline and the best benchmark** in the research (a baseline of 67-70 pct against a best case of 95 gives a target of about 83-88). Move the target in the KPI's direction. A pct target is capped at 100, and `low` <= `high`. With no benchmark, size the target from what fixing the leaks would recover, and leave the whole block out if you cannot defend a number for every KPI (the targets script then proposes a default). Targets must be realistic for this size.
 
 ## Rules
 - Every number is a range with a basis. Never invent a number: with no finding behind it, write an `assumption:` basis that states the reasoning. No market-size or growth figures.

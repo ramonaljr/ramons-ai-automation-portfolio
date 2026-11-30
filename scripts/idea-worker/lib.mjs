@@ -155,7 +155,11 @@ export function parseClaudeJson(stdout, now = new Date()) {
   // Only a failed call can be a usage limit; a successful result may merely mention "rate limit".
   const failed = j.is_error === true || (typeof j.subtype === "string" && j.subtype.startsWith("error"));
   const limited = failed && (LIMIT_RE.test(result) || LIMIT_RE.test(raw));
-  return { sessionId: j.session_id ?? null, isError: !!j.is_error, result, limited, resetAt: limited ? parseReset(result || raw, now) : null };
+  const usage = ["input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"]
+    .flatMap(key => Number.isSafeInteger(j.usage?.[key]) && j.usage[key] >= 0 ? [[key, j.usage[key]]] : []);
+  return { sessionId: j.session_id ?? null, isError: failed, result, limited,
+    resetAt: limited ? parseReset(result || raw, now) : null,
+    ...(usage.length ? { usage: Object.fromEntries(usage) } : {}) };
 }
 
 // Session ids per stage, kept in <stateDir>/.sessions.json (the state dir is outside the run folder). Missing or corrupt file = empty.
@@ -220,6 +224,14 @@ const GATE_STOP = { gate1: 1, gate2: 2, targets: 1, build: 2 };
 // Outcome stage -> its prompt file in idea-gen/stages (intake and the v2 stages keep their own names).
 const OUTCOME_PROMPT = { intake: "auto-intake", research: "auto-research", map: "auto-map", design: "auto-design", impact: "auto-impact", briefs: "auto-briefs" };
 const RESEARCH_ANGLES = ["process", "tools", "failures", "benchmarks"];
+const STAGE_AGENTS = {
+  intake: [],
+  check: ["researcher", "checker"],
+  research: ["researcher", "checker"],
+  problems: ["thinker", "checker"],
+  refine: ["researcher", "thinker"],
+  briefs: ["researcher", "thinker"],
+};
 
 // Stop: the run was cancelled (or its row deleted). Shutdown: the worker is exiting.
 // Pause: a Claude usage limit was hit; the run goes back to the queue until resetAt.
@@ -253,9 +265,16 @@ export function gateItems(ns, pipeline, data = {}) {
       return { id: i.id, label: a.name ?? a.title ?? a.label ?? a.spec?.name ?? i.id, impact: i.impact, effort: i.effort };
     });
   }
-  if (ns === "gate1") return arr(d.pains).map(p => ({ id: p.id, label: p.pain, severity: p.severity }));
+  if (ns === "gate1") return arr(d.pains).map(p => ({ id: p.id, label: p.pain, severity: p.severity,
+    ...(Array.isArray(p.evidence) ? { evidence: p.evidence } : {}) }));
   const ideas = new Map(arr(d.ideas).map(i => [i.id, i]));
-  return arr(d.ranking).map(r => ({ id: r.id, label: ideas.get(r.id)?.title ?? r.id, total: r.total }));
+  return arr(d.ranking).map(r => {
+    const idea = ideas.get(r.id);
+    return { id: r.id, label: idea?.title ?? r.id, total: r.total,
+      ...(idea?.pitch ? { pitch: idea.pitch } : {}),
+      ...(r.scores ? { scores: r.scores } : {}),
+      ...(r.reasons ? { reasons: r.reasons } : {}) };
+  });
 }
 const GATE_BODY = { pains: "Pick the pain points to solve", ideas: "Pick the ideas to turn into briefs",
   problems: "Pick the problems to solve", automations: "Pick the automations to build", targets: "Confirm or edit your targets" };
@@ -381,11 +400,13 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
   const consumeAll = async (msgs) => { for (const m of msgs) await db.consume(m); };
 
   let pending = null;   // answered question to resume: { stage, text, reply }
-  const header = async (stage) => {
+  const header = async (stage, resume) => {
     const kind = await pipe();
     const file = kind === "outcome" && OUTCOME_PROMPT[stage] ? OUTCOME_PROMPT[stage]
       : stage === "intake" ? "intake-chat" : stage === "briefs" && kind === "automation" ? "briefs-auto" : stage;
-    return `Run folder: ${dir}\nPipeline: ${await pipe()}. Stage: ${stage}.\nRead "${SKILL_DIR}/stages/orchestrator.md", then "${SKILL_DIR}/stages/${file}.md", and run the stage.`;
+    const rules = resume ? "Continue using the stage instructions already in this session."
+      : `Read "${SKILL_DIR}/stages/orchestrator.md", then "${SKILL_DIR}/stages/${file}.md", and run the stage.`;
+    return `Run folder: ${dir}\nPipeline: ${kind}. Stage: ${stage}.\n${rules}`;
   };
 
   // A gate is "answered" when its stage file carries `selected` (outcome map: `targets`), and only the
@@ -402,12 +423,17 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
   // A usage limit retries once on the fallback model, else pauses the whole run.
   const turn = async (stage, lines, resumeId) => {
     let model = M.orch, resume = resumeId || undefined, fell = false;
-    const prompt = [await header(stage), ...lines].join("\n");
+    const prompt = [await header(stage, resume), ...lines].join("\n");
+    const defs = agentSet();
+    const names = stage === "map" && (await pipe()) === "automation" ? ["researcher", "thinker"]
+      : STAGE_AGENTS[stage] ?? ["thinker"];
+    const stageAgents = Object.fromEntries(names.map(name => [name, defs[name]]));
     for (;;) {
       let sessionId;
       if (!resume) { sessionId = randomUUID(); store.set(stage, sessionId); }
-      const r = await run("claude", claudeArgs(prompt, model, dir, { agents: agentSet(), sessionId, resume }));
+      const r = await run("claude", claudeArgs(prompt, model, dir, { agents: names.length ? stageAgents : undefined, sessionId, resume }));
       const parsed = parseClaudeJson(r.stdout.trim() ? r.stdout : r.stderr);
+      if (parsed.usage) log(`[${row.run}] ${stage}: ${model} usage ${JSON.stringify(parsed.usage)}`);
       if (parsed.limited) {
         if (!fell && model === M.orch && M.orchFallback !== M.orch) {
           fell = true; model = M.orchFallback;
@@ -602,10 +628,10 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
     if (row.status === "answered") {
       const kind = await pipe(), P = PIPELINES[kind];
       const ns = await nextStage();
-      if (!(ns in P.gates)) {
+      if (!(ns in P.gates) || (row.gate?.message_id && row.stage !== ns)) {
         // Either the answer was already applied before a crash (the stage file has `selected` and
         // we are past the gate) or the stage behind the gate is re-running and the answer is stale.
-        const applied = P.afterGate1.includes(ns);
+        const applied = !(ns in P.gates) && P.afterGate1.includes(ns);
         for (const g of Object.keys(P.gates)) await consumeAll(await openGates(g));
         await note(ns, applied ? "answer already applied" : "answer discarded, earlier stage is re-running", { status: "running", gate: null, answer: null });
       } else {
@@ -629,13 +655,16 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
           const old = await openGates(ns), gkind = gateFor(ns, kind).kind, last = old.at(-1);
           let items = last?.options?.items ?? (targetsGate ? JSON.parse(await py("targets.py", "propose", dir)) : gateItems(ns, kind, row.data));
           if (targetsGate) items = withSubmitted(items, row.answer?.targets);
-          await post({ role: "ai", kind: "gate",
+          const replaces = row.gate?.message_id;
+          const retry = replaces && old.find(m => !m.answered_at && m.meta?.replaces === replaces);
+          const message = retry || await post({ role: "ai", kind: "gate",
             body: targetsGate ? `${GATE_BODY.targets}. Your last answer was rejected: ${clean(bad, 300)}` : last?.body ?? GATE_BODY[gkind],
             options: targetsGate ? { ...(last?.options ?? {}), kind: gkind, items, error: clean(bad, 300) } : last?.options ?? { kind: gkind, items },
-            meta: { stage: ns } });
-          await consumeAll(old);
+            meta: { stage: ns, ...(replaces ? { replaces } : {}) } });
+          if (!message?.id) throw new Error(`Could not publish the ${ns} approval`);
+          await consumeAll(old.filter(m => m.id !== message.id));
           await note(ns, `answer rejected (${bad}); ${targetsGate ? "edit the targets" : "pick"} again`,
-            { status: `waiting_gate${GATE_STOP[ns]}`, gate: gateFor(ns, kind), answer: null }, "final");
+            { status: `waiting_gate${GATE_STOP[ns]}`, gate: { kind: gkind, message_id: message.id }, answer: null });
           return;
         }
         await consumeAll(await openGates(ns));
@@ -689,9 +718,14 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
         const data = await partial(), kind = gateFor(ns, pk).kind;
         // targets: the chooser items are what targets.py proposes from the map
         const items = ns === "targets" ? JSON.parse(await py("targets.py", "propose", dir)) : gateItems(ns, pk, data);
-        await write({ status: `waiting_gate${GATE_STOP[ns]}`, gate: { kind }, stage: ns, data }, "final");
-        await post({ role: "ai", kind: "gate", body: GATE_BODY[kind], options: { kind, items }, meta: { stage: ns } });
-        await note(ns, ns === "targets" ? "waiting for your targets" : "waiting for your picks", {}, "final");
+        if (ns === "targets") data.map.proposed_targets = items;
+        const old = await openGates(ns);
+        const message = old.findLast(m => !m.answered_at && m.options?.kind === kind)
+          || await post({ role: "ai", kind: "gate", body: GATE_BODY[kind], options: { kind, items }, meta: { stage: ns } });
+        if (!message?.id) throw new Error(`Could not publish the ${ns} approval`);
+        await consumeAll(old.filter(m => m.id !== message.id));
+        await note(ns, ns === "targets" ? "waiting for your targets" : "waiting for your picks",
+          { status: `waiting_gate${GATE_STOP[ns]}`, gate: { kind, message_id: message.id }, data });
         return;
       } else if (ns === "report") {
         await py("build_run_json.py", dir);

@@ -7,6 +7,7 @@ FIXTURE = pathlib.Path(__file__).parent / "fixtures" / "outcome"
 sys.path.insert(0, str(ROOT / "scripts"))
 from common import load_stage
 from next_stage import next_stage
+from targets import build, propose
 
 
 def _run_dir(tmp_path, drop=()):
@@ -46,6 +47,18 @@ def test_propose_fallback_is_baseline_times_1_5_capped_for_pct(tmp_path):
     got = {e["kpi"]: e for e in json.loads(out)}
     assert got["answered leads %"]["target"] == {"low": 100, "high": 100}   # 100.5 and 105 capped
     assert got["booked jobs per week"]["target"] == {"low": 16.5, "high": 22.5}
+
+
+def test_lower_is_better_targets_keep_their_direction():
+    kpi = "response time"
+    meta = {"baseline": [{"kpi": kpi, "direction": "decrease",
+                          "value": {"low": 25, "high": 30, "unit": "minutes"}}]}
+    card = propose(meta)[0]
+    assert card["direction"] == "decrease"
+    assert card["target"] == {"low": 16.67, "high": 20}
+    selected = build(meta, [{"kpi": kpi, "target": {"low": 3, "high": 5}}])[0]
+    assert selected["direction"] == "decrease"
+    assert selected["target"] == {"low": 3, "high": 5}
 
 
 def test_apply_writes_targets_and_passes_gate(tmp_path):

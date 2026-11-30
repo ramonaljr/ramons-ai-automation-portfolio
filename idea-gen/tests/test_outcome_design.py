@@ -116,6 +116,21 @@ def test_moves_unit_must_match_the_baseline_unit(tmp_path):
     assert any("answered leads %" in e and "unit" in e and "pct" in e for e in errs)
 
 
+def test_moves_follow_explicit_decrease_and_legacy_increase(tmp_path):
+    run = _run(tmp_path)
+    path = run / "02-map.md"
+    meta, body = load_stage(path)
+
+    def decrease(design):
+        design["automations"][0]["moves"][0]["delta"] = {"low": -20, "high": -15, "unit": "pct"}
+
+    assert any("direction (increase)" in e for e in _errs(run, decrease))
+    meta["baseline"][0]["direction"] = "decrease"
+    path.write_text("---\n" + yaml.safe_dump(meta, sort_keys=False) + "---\n" + body)
+    assert _errs(run, decrease) == []
+    assert any("direction (decrease)" in e for e in _errs(run))
+
+
 def test_pct_unit_aliases_count_as_the_same_unit(tmp_path):
     run = _run(tmp_path)
     meta, body = load_stage(run / "02-map.md")

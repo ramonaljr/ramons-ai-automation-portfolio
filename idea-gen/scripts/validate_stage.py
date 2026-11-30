@@ -250,15 +250,19 @@ def _is_auto_briefs(meta, path=None):
     """Briefs follow the run's pipeline (v2 automation or outcome); with no path, the business rules apply."""
     return path is not None and pipeline_of(Path(path).parent) in ("automation", "outcome")
 
-def _range_errs(where, d, errs, unit=False, basis=False):
-    """low/high numbers >= 0 with low <= high; optionally a unit and a basis."""
+def _range_errs(where, d, errs, unit=False, basis=False, signed=False):
+    """Validate an ordered numeric range, non-negative by default."""
     if not isinstance(d, dict):
         errs.append(f"{where}: must be a mapping with low and high")
         return
     ok = True
     for k in ("low", "high"):
-        if not _num(d.get(k)):
-            errs.append(f"{where}: '{k}' must be a number >= 0"); ok = False
+        v = d.get(k)
+        valid = (isinstance(v, (int, float)) and not isinstance(v, bool)
+                 and -float("inf") < v < float("inf")) if signed else _num(v)
+        if not valid:
+            bounds = "" if signed else " >= 0"
+            errs.append(f"{where}: '{k}' must be a number{bounds}"); ok = False
     if ok and d["low"] > d["high"]:
         errs.append(f"{where}: low must be <= high")
     if unit and not _nonempty_str(d.get("unit")):
@@ -364,13 +368,16 @@ def _basis_err(where, v, errs):
     if not _oc_basis_ok(v):
         errs.append(f"{where}: 'basis' must cite an S# finding or start with 'assumption' or 'intake'")
 
-def _oc_range_errs(where, d, errs, unit=False, basis=False):
-    _range_errs(where, d, errs, unit=unit)
+def _oc_range_errs(where, d, errs, unit=False, basis=False, signed=False):
+    _range_errs(where, d, errs, unit=unit, signed=signed)
     if not isinstance(d, dict):
         return
     if unit and _nonempty_str(d.get("unit")) and d["unit"].strip().lower() in PCT_UNITS \
             and _num(d.get("high")) and d["high"] > 100:
         errs.append(f"{where}: a pct value cannot be above 100")
+    if signed and unit and _nonempty_str(d.get("unit")) and d["unit"].strip().lower() in PCT_UNITS \
+            and isinstance(d.get("low"), (int, float)) and d["low"] < -100:
+        errs.append(f"{where}: a pct change cannot be below -100")
     if basis:
         _basis_err(where, d.get("basis"), errs)
 
@@ -393,6 +400,8 @@ def _outcome_map_errs(meta, step_ids):
             if not isinstance(b, dict):
                 errs.append(f"{w}: must be a mapping"); continue
             if not _nonempty_str(b.get("kpi")): errs.append(f"{w}: 'kpi' missing or invalid")
+            if "direction" in b and b["direction"] not in ("increase", "decrease"):
+                errs.append(f"{w}: direction must be increase or decrease")
             _oc_range_errs(f"{w}: value", b.get("value"), errs, unit=True)
             _basis_err(w, b.get("basis"), errs)
     # leaks
@@ -592,7 +601,7 @@ def _outcome_design_errs(w, a):
         for j, m in enumerate(moves):
             if not isinstance(m, dict) or not _nonempty_str(m.get("kpi")):
                 errs.append(f"{w}: moves {j} must be a mapping with a 'kpi'"); continue
-            _oc_range_errs(f"{w}: moves {j} ({m['kpi']}) delta", m.get("delta"), errs, unit=True)
+            _oc_range_errs(f"{w}: moves {j} ({m['kpi']}) delta", m.get("delta"), errs, unit=True, signed=True)
             _basis_err(f"{w}: moves {j} ({m['kpi']})", m.get("basis"), errs)
     nt = a.get("new_tools")
     if nt is not None:
@@ -850,6 +859,9 @@ def _outcome_design_cross_check(meta, run):
         if isinstance(targets, list) else set()
     if not targeted:
         errs.append("02-map.md has no 'targets' (the targets gate is not done; not your file)")
+    baseline = mp.get("baseline")
+    directions = {b["kpi"]: b.get("direction", "increase") for b in baseline
+                  if isinstance(b, dict) and isinstance(b.get("kpi"), str)} if isinstance(baseline, list) else {}
     fixed = set()
     for i, a in enumerate(autos):
         w = f"automation {i} ({a.get('id', '?')})"
@@ -866,6 +878,14 @@ def _outcome_design_cross_check(meta, run):
             du = m["delta"].get("unit") if isinstance(m.get("delta"), dict) else None
             if bu and isinstance(du, str) and _unit_key(du) != _unit_key(bu):
                 errs.append(f"{w}: moves {j} ({m['kpi']}): delta unit {du!r} must match the baseline unit {bu!r} in 02-map.md")
+            delta = m.get("delta")
+            if isinstance(delta, dict):
+                direction = directions.get(m["kpi"], "increase")
+                low, high = delta.get("low"), delta.get("high")
+                wrong_sign = (isinstance(high, (int, float)) and high > 0 if direction == "decrease"
+                              else isinstance(low, (int, float)) and low < 0)
+                if wrong_sign:
+                    errs.append(f"{w}: moves {j} ({m['kpi']}): delta must follow the baseline direction ({direction})")
         lanes = mp.get("lanes")
         if isinstance(lanes, list):
             for j, s in enumerate(a.get("future_steps") if isinstance(a.get("future_steps"), list) else []):
@@ -873,7 +893,7 @@ def _outcome_design_cross_check(meta, run):
                     errs.append(f"{w} step {j} ({s.get('id', '?')}): lane {s.get('lane')!r} is not a lane in 02-map.md")
     for lid, lk in leaks.items():
         if lk.get("kpi") in targeted and lid not in fixed:
-            errs.append(f"design: leak {lid} drags down the targeted KPI {lk['kpi']!r} but no automation fixes it")
+            errs.append(f"design: leak {lid} affects the targeted KPI {lk['kpi']!r} but no automation fixes it")
     return errs
 
 def _outcome_impact_cross_check(meta, run):

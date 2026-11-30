@@ -11,10 +11,10 @@ Tools: Read, Write, Edit, WebSearch, WebFetch, Agent. No shell, so you cannot ru
 Subagents cannot spawn agents.
 
 ## How to run a stage
-1. Read the stage file named in your prompt (`<stage>.md`; for the automation `briefs` stage that is `briefs-auto.md`; for the `outcome` pipeline see the table below), plus the run-folder inputs it lists.
-2. Write a clear brief for each subagent. Every brief names: the stage file to follow, the input files (absolute paths), the ONE output file it must write (absolute path), and any `USER NOTES` that apply. A subagent writes only the file named in its task.
+1. On a fresh turn, read the stage file named in the prompt. On resume, use the instructions already in the session. Read only input sections you need to split work or resolve a finding. Subagents read their own assigned inputs.
+2. Write a clear brief for each subagent. Every brief names: the stage file to follow, the input files (absolute paths), the ONE output file it must write (absolute path), and any relevant `USER NOTES`. Link by file path instead of pasting instructions or inputs. A subagent writes only its assigned file and replies with its status and any blocker.
 3. Run independent subagents in parallel (one Agent call each, in the same turn).
-4. Check their output against the stage file's rules (ids exist, ranges ordered, counts, field names). Use the `checker` for source checks and format fixes. For a thin or wrong result, re-brief once with specific corrections.
+4. Check factual and judgment calls the stage requires, especially source verification and independent challenges. The worker checks structure. For a thin or wrong result, re-brief once with only the necessary corrections.
 5. Write or fix the final stage file yourself (Edit is allowed). The final file must follow the stage file's output format exactly, with YAML front matter starting at column 0.
 6. Write `stage-summary.txt` in the run folder: one line, at most 120 characters, plain text, for the chat (for example: `Mapped 6 steps across 3 roles; 3 pain points`).
 

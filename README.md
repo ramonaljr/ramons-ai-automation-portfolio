@@ -66,7 +66,7 @@
 
 The dashboard's **Ideas** tab turns a rough industry or process into researched, ranked ideas. It has two sections: **Automation** ideas (map a process, find where it loses time or money, design the automated version) and **Business** ideas (what could be sold). Each run starts as a chat: the AI asks a few questions (with options and defaults), you pick at two gates, and you can send notes while it works.
 
-**How it runs.** A worker on the Mac polls Supabase and advances each run with headless Claude Code (`claude -p`). Opus orchestrates every stage; Sonnet and Haiku subagents do the research, thinking and checking. The sessions are locked down: no Bash, no MCP, no user settings, a clean environment, and file access scoped to the run folder.
+**How it runs.** A worker on the Mac polls Supabase and advances each run with headless Claude Code (`claude -p`). Opus orchestrates every stage. Each stage loads only the Sonnet and Haiku subagents it can use, and intake runs without subagents. When Claude provides token counts, the worker logs input, output and cache counts by stage. The sessions are locked down: no Bash, no MCP, no user settings, a clean environment, and file access scoped to the run folder.
 
 **Automation runs (outcome flow).** An Automation run is built around a business outcome: a baseline, a target for each KPI (in dollars and hours), and an optional pricing offer. Start it with a niche and an outcome in the composer, or pick a client under **For client**; the run's input gets `flow: outcome`. The stages are intake, research, map, your targets (stop 1), design, impact, your build (stop 2), briefs, exports and report. Business runs and older Automation runs (`auto@1`) are unchanged.
 

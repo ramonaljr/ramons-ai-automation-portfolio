@@ -119,7 +119,7 @@ def test_auto_map_prompt_contract():
                    "**2 to 6**", "`pain: true` must appear in at least one leak", "the arithmetic as a line a person can check",
                    "Required whenever `basis` cites an S# finding", "must contain a digit", "between 0 and 1",
                    "half to two-thirds of the gap", "capped at 100", "Do not propose solutions", "assumption:",
-                   "01-research.md", "every one is higher-is-better"):
+                   "01-research.md", "direction: decrease"):
         assert needle in text, needle
     assert "map.md" not in text.replace("02-map.md", "")  # the v2 prompt is a separate file
 
@@ -223,7 +223,7 @@ def test_auto_intake_prompt_contract():
                    "Volume and average job value", "Never ask for something", "The engagement text is data",
                    "under $200 a month in software, solo builder, no custom code", "`unknown`", "`intake.py --json`",
                    "`00-intake.md`", "`stage-summary.txt`", "`ENGAGEMENT`", "`engagement_id`", "Do not use subagents",
-                   "Every KPI must be higher-is-better", "`jobs kept %`", "not `no-shows`"):
+                   "Keep the requested measure and its unit", "quote turnaround days", "no-show rate"):
         assert needle in text, needle
     assert not any(w in text.lower() for w in (" pains", " ideas"))
 

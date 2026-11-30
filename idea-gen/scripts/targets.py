@@ -1,7 +1,7 @@
 """Targets gate for outcome runs. Usage:
-  targets.py propose <run>          print JSON [{kpi, unit, baseline {low, high}, target {low, high}}]
+  targets.py propose <run>          print JSON [{kpi, unit, direction?, baseline {low, high}, target {low, high}}]
   targets.py apply <run> <json>     validate and write `targets:` into 02-map.md ([{kpi, target {low, high}}] or {"targets": [...]})
-Propose uses the map's `proposed_targets`, else baseline x 1.5 (capped at 100 for a pct unit).
+Propose uses the map's `proposed_targets`, else baseline x 0.67 for a decrease or x 1.5 for an increase.
 Apply prints ERROR: <reason> and exits 1 without writing when the targets are invalid."""
 import json, math, sys
 from pathlib import Path
@@ -18,13 +18,13 @@ def _clean(x):
     return int(x) if x == int(x) else x
 
 def _baseline(meta):
-    """{kpi: (unit, low, high)} in map order."""
+    """{kpi: (unit, low, high, direction)} in map order."""
     out = {}
     for b in meta.get("baseline") if isinstance(meta.get("baseline"), list) else []:
         v = b.get("value") if isinstance(b, dict) else None
         if isinstance(b, dict) and isinstance(b.get("kpi"), str) and isinstance(v, dict) \
                 and _num(v.get("low")) and _num(v.get("high")):
-            out[b["kpi"]] = (str(v.get("unit", "")), v["low"], v["high"])
+            out[b["kpi"]] = (str(v.get("unit", "")), v["low"], v["high"], b.get("direction"))
     if not out:
         raise ValueError("02-map.md has no usable baseline")
     return out
@@ -35,14 +35,16 @@ def propose(meta):
     given = {t["kpi"]: t["target"] for t in meta.get("proposed_targets") or []
              if isinstance(t, dict) and isinstance(t.get("target"), dict) and isinstance(t.get("kpi"), str)}
     res = []
-    for kpi, (unit, lo, hi) in _baseline(meta).items():
+    for kpi, (unit, lo, hi, direction) in _baseline(meta).items():
         t = given.get(kpi)
         if t and _num(t.get("low")) and _num(t.get("high")):
             tl, th = t["low"], t["high"]
         else:
-            tl, th = lo * 1.5, hi * 1.5
+            factor = 2 / 3 if direction == "decrease" else 1.5
+            tl, th = lo * factor, hi * factor
             if _is_pct(unit): tl, th = min(tl, 100), min(th, 100)
         res.append({"kpi": kpi, "unit": unit, "baseline": {"low": lo, "high": hi},
+                    **({"direction": direction} if direction else {}),
                     "target": {"low": _clean(tl), "high": _clean(th)}})
     return res
 
@@ -73,7 +75,9 @@ def build(meta, payload):
     if missing:
         raise ValueError(f"missing target for: {', '.join(missing)}")
     return [{"kpi": k, "unit": u, "baseline": {"low": lo, "high": hi},
-             "target": {"low": chosen[k]["low"], "high": chosen[k]["high"]}} for k, (u, lo, hi) in base.items()]
+             **({"direction": direction} if direction else {}),
+             "target": {"low": chosen[k]["low"], "high": chosen[k]["high"]}}
+            for k, (u, lo, hi, direction) in base.items()]
 
 def apply(run, raw):
     path = Path(run) / "02-map.md"

@@ -204,11 +204,44 @@ test("runs to gate 1 and stops waiting", async () => {
   await advance(row, { db, exec: fakeExec(calls, { cwds }), runsDir, log() {} });
   const r = db.rows.get("r1");
   assert.equal(r.status, "waiting_gate1");
-  assert.deepEqual(r.gate, { kind: "pains" });
+  assert.deepEqual(r.gate, { kind: "pains", message_id: db.chat.filter(m => m.kind === "gate").at(-1).id });
   assert.equal(countStage(calls, "check"), 1);   // one orchestrator call; it delegates the researchers
   assert.ok(r.data.findings.length > 0 && r.data.partial === true);
   // every claude call runs in the run folder
   assert.equal(new Set(cwds).size, 1); assert.equal(cwds[0], join(runsDir, row.run));
+});
+
+test("approval is published before the run waits and is reused if the transition needs retry", async () => {
+  const ctx = setup({ status: "queued" });
+  const { db } = ctx;
+  const updateIf = db.updateIf;
+  let failed = false;
+  db.updateIf = async (id, filter, fields) => {
+    if (fields.status === "waiting_gate1") {
+      assert.equal(db.rows.get(id).status, "running");
+      assert.ok(db.chat.some(m => m.id === fields.gate.message_id && m.kind === "gate"));
+      if (!failed) {
+        failed = true;
+        throw new Error("temporary transition failure");
+      }
+    }
+    return updateIf(id, filter, fields);
+  };
+
+  const calls = [];
+  const d = deps(ctx, { calls });
+  await drain(ctx, d);
+  assert.equal(db.rows.get("r1").status, "failed");
+  const card = db.chat.find(m => m.kind === "gate");
+  assert.ok(card.options.items.every(item => Array.isArray(item.evidence)));
+  await db.update("r1", { status: "queued", error: null });
+  await drain(ctx, d);
+
+  const row = db.rows.get("r1");
+  assert.equal(row.status, "waiting_gate1", row.error);
+  assert.equal(row.gate.message_id, card.id);
+  assert.equal(db.chat.filter(m => m.kind === "gate").length, 1);
+  assert.equal(countStage(calls, "diagnose"), 1);
 });
 
 test("gate answers carry the run to done", async () => {
@@ -345,7 +378,7 @@ test("an empty answer puts the gate back instead of failing the run", async () =
   await advance({ ...db.rows.get("r1"), status: "answered" }, deps);
   const r = db.rows.get("r1");
   assert.equal(r.status, "waiting_gate1");
-  assert.deepEqual(r.gate, { kind: "pains" });
+  assert.deepEqual(r.gate, { kind: "pains", message_id: db.chat.filter(m => m.kind === "gate").at(-1).id });
   assert.equal(r.answer, null);
   assert.ok(!r.error);
   assert.match(r.log.at(-1).msg, /no pains were selected/);
@@ -378,7 +411,7 @@ test("a rejected gate answer posts a fresh gate message; an applied one consumes
   const [old, fresh] = gates;
   assert.ok(old.meta.consumed, "the answered gate message is consumed");
   assert.equal(fresh.answered_at, null); assert.ok(!fresh.meta.consumed);
-  assert.equal(fresh.body, first.body); assert.deepEqual(fresh.options, first.options); assert.deepEqual(fresh.meta, { stage: "gate1" });
+  assert.equal(fresh.body, first.body); assert.deepEqual(fresh.options, first.options); assert.deepEqual(fresh.meta, { stage: "gate1", replaces: first.id });
   // second, good answer: the fresh gate message is consumed
   db.answerGate();
   await db.update("r1", { status: "running", answer: { ids: ["P1"] } });
@@ -579,6 +612,14 @@ test("agentDefs: throws on empty/missing tools and bad names", () => {
   assert.throws(() => agentDefs({ "Bad Name": { tools: ["Read"] } }), /bad agent name/);
 });
 
+test("parseClaudeJson: keeps numeric usage and cache counts when available", () => {
+  const result = parseClaudeJson(JSON.stringify({ result: "written", usage: {
+    input_tokens: 140, output_tokens: 20, cache_read_input_tokens: 400, cache_creation_input_tokens: "7",
+  } }));
+  assert.deepEqual(result.usage, { input_tokens: 140, output_tokens: 20, cache_read_input_tokens: 400 });
+  assert.equal(parseClaudeJson('{"result":"written"}').usage, undefined);
+});
+
 test("parseClaudeJson: limit wording only counts on failed calls", () => {
   const ok = parseClaudeJson(JSON.stringify({ is_error: false, result: "Stripe enforces a rate limit", session_id: UUID }));
   assert.equal(ok.limited, false); assert.equal(ok.resetAt, null);
@@ -613,11 +654,11 @@ test("automation run: ask at intake, reply resumes the same session, then gate 1
   assert.deepEqual(qs[0].options, { choices: ASK.options, default: ASK.default, why: ASK.why });
   assert.deepEqual(qs[0].meta, { stage: "intake" }); assert.equal(qs[0].role, "ai"); assert.equal(qs[0].body, ASK.question);
   assert.ok(!existsSync(join(runsDir, r.run, "ask.yaml")), "ask.yaml removed");
-  // first call: orchestrator model, agents, preset session; lockdown intact and no Bash
+  // Intake uses a preset orchestrator session, without subagents.
   const a = argvs[0];
   assert.equal(a[a.indexOf("--model") + 1], "opus");
-  assert.ok(a.includes("--agents") && a.includes("--session-id") && !a.includes("--resume"));
-  assert.ok(after(a, "--tools").includes("Agent") && !a.some(x => /bash/i.test(String(x))));
+  assert.ok(!a.includes("--agents") && a.includes("--session-id") && !a.includes("--resume"));
+  assert.ok(!after(a, "--tools").includes("Agent") && !a.some(x => /bash/i.test(String(x))));
   assert.equal(a[a.indexOf("--setting-sources") + 1], ""); assert.equal(a[a.indexOf("--mcp-config") + 1], '{"mcpServers":{}}');
   assert.match(calls[0], /Pipeline: automation\. Stage: intake\./);
   assert.match(calls[0], /orchestrator\.md", then ".*stages\/intake-chat\.md"/);
@@ -631,9 +672,12 @@ test("automation run: ask at intake, reply resumes the same session, then gate 1
   const resume = argvs[1];
   assert.equal(resume[resume.indexOf("--resume") + 1], sid); assert.ok(!resume.includes("--session-id"));
   assert.match(calls[1], /ANSWER: Lead intake and quoting/);
+  assert.doesNotMatch(calls[1], /intake-chat\.md/);
+  const check = argvs[calls.findIndex(p => stageOf(p) === "check")];
+  assert.deepEqual(Object.keys(JSON.parse(check[check.indexOf("--agents") + 1])), ["researcher", "checker"]);
   assert.ok(db.chat.find(m => m.kind === "question").meta.consumed);
   r = db.rows.get("r1");
-  assert.equal(r.status, "waiting_gate1"); assert.deepEqual(r.gate, { kind: "problems" });
+  assert.equal(r.status, "waiting_gate1"); assert.deepEqual(r.gate, { kind: "problems", message_id: db.chat.filter(m => m.kind === "gate").at(-1).id });
   assert.ok(r.log.some(l => /answered: Lead intake and quoting/.test(l.msg)));
   const g1 = db.chat.filter(m => m.kind === "gate").at(-1);
   assert.equal(g1.body, "Pick the problems to solve"); assert.equal(g1.options.kind, "problems");
@@ -653,7 +697,7 @@ test("automation run: ask at intake, reply resumes the same session, then gate 1
   await db.update("r1", { status: "answered", answer: { ids: ["P1", "P2"] } });
   await drain(ctx, d);
   r = db.rows.get("r1");
-  assert.equal(r.status, "waiting_gate2"); assert.deepEqual(r.gate, { kind: "automations" });
+  assert.equal(r.status, "waiting_gate2"); assert.deepEqual(r.gate, { kind: "automations", message_id: db.chat.filter(m => m.kind === "gate").at(-1).id });
   const g2 = db.chat.filter(m => m.kind === "gate").at(-1);
   assert.equal(g2.options.kind, "automations");
   assert.deepEqual(g2.options.items.map(i => i.id), ["A1", "A2"]);
@@ -716,7 +760,7 @@ test("business run: pipeline comes from the row, gates post pains then ideas, en
   assert.match(calls[0], /Pipeline: business\. Stage: intake\./);
   const g1 = db.chat.filter(m => m.kind === "gate")[0];
   assert.equal(g1.options.kind, "pains"); assert.equal(g1.body, "Pick the pain points to solve");
-  assert.deepEqual(Object.keys(g1.options.items[0]).sort(), ["id", "label", "severity"]);
+  assert.deepEqual(g1.options.items[0].evidence, db.rows.get("r1").data.pains[0].evidence);
   assert.match(g1.options.items[0].label, /Inbound calls/);
   await db.update("r1", { status: "answered", answer: { ids: ["P1", "P2"] } });
   await drain(ctx, d);
@@ -724,6 +768,7 @@ test("business run: pipeline comes from the row, gates post pains then ideas, en
   const g2 = db.chat.filter(m => m.kind === "gate")[1];
   assert.equal(g2.options.kind, "ideas");
   assert.ok(g2.options.items.every(i => i.id && typeof i.label === "string" && typeof i.total === "number"));
+  assert.ok(g2.options.items.every(i => i.pitch && i.scores && i.reasons));
   assert.notEqual(g2.options.items[0].label, g2.options.items[0].id, "label is the idea title");
   await db.update("r1", { status: "answered", answer: { ids: g2.options.items.slice(0, 2).map(i => i.id) } });
   await drain(ctx, d);
@@ -1029,7 +1074,7 @@ test("outcome run: intake, research, map, targets gate, impact, build gate, done
   assert.match(calls[1], /stages\/auto-research\.md/); assert.match(calls[2], /stages\/auto-map\.md/);
   assert.ok(existsSync(join(runsDir, ctx.row.run, "01-research.md")));
   let r = db.rows.get("r1");
-  assert.equal(r.status, "waiting_gate1", r.error); assert.deepEqual(r.gate, { kind: "targets" }); assert.equal(r.stage, "targets");
+  assert.equal(r.status, "waiting_gate1", r.error); assert.deepEqual(r.gate, { kind: "targets", message_id: db.chat.filter(m => m.kind === "gate").at(-1).id }); assert.equal(r.stage, "targets");
   const g1 = db.chat.filter(m => m.kind === "gate").at(-1);
   assert.equal(g1.options.kind, "targets"); assert.deepEqual(g1.meta, { stage: "targets" });
   assert.deepEqual(g1.options.items.map(i => i.kpi), ["answered leads %", "booked jobs per week"]);
@@ -1041,7 +1086,7 @@ test("outcome run: intake, research, map, targets gate, impact, build gate, done
   await answerTargets(db, TARGETS);
   await drain(ctx, d);
   r = db.rows.get("r1");
-  assert.equal(r.status, "waiting_gate2", r.error); assert.deepEqual(r.gate, { kind: "automations" }); assert.equal(r.stage, "build");
+  assert.equal(r.status, "waiting_gate2", r.error); assert.deepEqual(r.gate, { kind: "automations", message_id: db.chat.filter(m => m.kind === "gate").at(-1).id }); assert.equal(r.stage, "build");
   assert.match(mapMeta(ctx), /^targets:/m);
   assert.deepEqual(calls.map(stageOf).slice(3), ["design", "impact"]);
   assert.match(calls[3], /auto-design\.md/); assert.match(calls[4], /auto-impact\.md/);
@@ -1101,11 +1146,11 @@ test("outcome targets: a rejected answer reposts the gate with the error, then a
   await answerTargets(db, bad);
   await drain(ctx, d);
   let r = db.rows.get("r1");
-  assert.equal(r.status, "waiting_gate1", r.error); assert.equal(r.answer, null); assert.deepEqual(r.gate, { kind: "targets" });
+  assert.equal(r.status, "waiting_gate1", r.error); assert.equal(r.answer, null); assert.deepEqual(r.gate, { kind: "targets", message_id: db.chat.filter(m => m.kind === "gate").at(-1).id });
   assert.match(r.log.at(-1).msg, /answer rejected \(.*low must be <= high/);
   const gates = db.chat.filter(m => m.kind === "gate");
   assert.equal(gates.length, 2); assert.ok(gates[0].meta.consumed); assert.ok(!gates[1].meta.consumed);
-  assert.deepEqual(gates[1].meta, { stage: "targets" }); assert.equal(gates[1].options.kind, "targets");
+  assert.deepEqual(gates[1].meta, { stage: "targets", replaces: first.id }); assert.equal(gates[1].options.kind, "targets");
   assert.match(gates[1].body, /rejected: .*low must be <= high/); assert.match(gates[1].options.error, /low must be <= high/);
   // the card shows what the user typed as the target, everything else as proposed
   assert.deepEqual(gates[1].options.items, first.options.items.map((it, i) => (i === 0 ? { ...it, target: { low: 95, high: 90 } } : it)));
@@ -1249,7 +1294,7 @@ test("outcome map: a targets key the model wrote itself does not pass stop 1", a
   const ctx = setup(outRow()); const { db } = ctx; const calls = [];
   await drain(ctx, deps(ctx, { calls, keep: ["map"] }));
   const r = db.rows.get("r1");
-  assert.equal(r.status, "waiting_gate1", r.error); assert.deepEqual(r.gate, { kind: "targets" });
+  assert.equal(r.status, "waiting_gate1", r.error); assert.deepEqual(r.gate, { kind: "targets", message_id: db.chat.filter(m => m.kind === "gate").at(-1).id });
   assert.doesNotMatch(mapMeta(ctx), /^targets:/m);
   assert.deepEqual(calls.map(stageOf), ["intake", "research", "map"], "nothing past the gate ran");
   assert.equal(db.chat.filter(m => m.kind === "gate").length, 1);

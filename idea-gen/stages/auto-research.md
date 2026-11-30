@@ -13,7 +13,7 @@ You are one researcher. Your ANGLE is given in the task. Read `00-intake.md` in 
 Skip market size and growth. The later stages need how the work is done, how it fails and what it costs, not how big the industry is.
 
 ## Rules
-- Use WebSearch and open the pages. 4 to 12 findings. Every finding needs a real https URL **you opened**. Never invent a URL and never cite a page you only saw in a search snippet.
+- Use WebSearch and open the pages. Aim for 4 to 6 distinct findings. Add more, up to 12, only to cover a material gap. Every finding needs a real https URL **you opened**. Never invent a URL and never cite a page you only saw in a search snippet.
 - `quote` is copied **verbatim** from the page you opened: at most 25 words, same spelling and numbers, no ellipses stitched from two places. A checker will open every source and drop any finding whose quote is not on the page.
 - `finding` is one specific sentence in your own words. **Every number in `finding` must also appear in `quote`** (so `$61,550` in the finding means `$61,550` in the quote). Do not compute, round or convert numbers in `finding`; if a number needs arithmetic, leave it out and let the Map stage do the maths.
 - `kind` is one of: `vendor` (the page sells the solution or a rival tool), `forum` (Reddit, trade forums), `review` (customer or operator reviews), `gov` (government or regulator), `survey` (a survey or study by a non-vendor), `job_post` (job listings, freelance job posts), `secondary` (news, blog or report quoting someone else).
@@ -46,7 +46,7 @@ Write ONLY a YAML list to `<run folder>/research-<angle>.yaml` (for example `res
       size: "owner-run service business"
 
 ## After you write (orchestrator, not the researcher)
-1. For each `research-<angle>.yaml`, run a Haiku-class `checker` subagent (the `checker` agent, which uses `${IDEA_LIGHT_MODEL}`). It opens each `source` and confirms the `quote` is on the page, word for word. It deletes the findings that fail from the file (Edit) and reports `id`, `angle` and the reason for each: page not reachable, quote not on the page, number differs, page does not support the finding.
+1. For each `research-<angle>.yaml`, run a Haiku-class `checker` subagent (the `checker` agent, which uses `${IDEA_LIGHT_MODEL}`). It opens each distinct `source` once per check and confirms every `quote` about that source is on the page, word for word. It deletes the findings that fail from the file (Edit) and reports `id`, `angle` and the reason for each: page not reachable, quote not on the page, number differs, page does not support the finding.
 2. The orchestrator writes the dropped findings to `<run folder>/research-dropped.yaml`, a list of `{angle, id, source, reason}` (ids as they were in the angle file, before the merge). Write it even when nothing was dropped (`[]`).
-3. If an angle is now under 4 findings, re-brief its researcher once with the gap; if it is still under 4, make the first line of the angle file `# COVERAGE WARNING: <angle> found only N sourced findings` with N the real count (the validator checks N).
+3. If an angle is now under 4 findings, re-brief its researcher once with only the gap and verify the new quotes; if it is still under 4, make the first line of the angle file `# COVERAGE WARNING: <angle> found only N sourced findings` with N the real count (the validator checks N).
 4. Stop there: the worker merges and validates after your turn; do not write 01-research.md by hand. It merges the four angle files into `01-research.md` (`stage: research`, `business` from intake, ids renumbered S1..Sn) and runs the validator.

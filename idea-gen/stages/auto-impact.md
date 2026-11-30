@@ -8,7 +8,7 @@ Input: `00-intake.md`, `01-research.md` (findings S1..Sn), `02-map.md` (baseline
 
 ## Fields per automation
 - `id`: the automation id (`A1`...), exactly the ids in `04-design.md`.
-- `usd_month`: `{low, high, calc, basis}`, dollars a month this automation gains, **after it works as designed**. Build it from the automation's `moves` and the `economics` in `02-map.md` (avg ticket, close rate, owner hour). Never more than the leaks it `fixes` cost in `02-map.md`, and never count a job that another automation already recovers.
+- `usd_month`: `{low, high, calc, basis}`, dollars a month this automation gains, **after it works as designed**. Treat a decrease in a lower-is-better KPI as a gain (e.g. 20 minutes saved for a -20 minute change). Build the value from the automation's `moves` and the `economics` in `02-map.md` (avg ticket, close rate, owner hour). Never more than the leaks it `fixes` cost in `02-map.md`, and never count a job that another automation already recovers.
   - `low` and `high` are numbers of 0 or more, `low` <= `high`. The low end is what happens if it half-works.
   - `calc`: the arithmetic as a line a person can check, with numbers for low and high (it must contain a number).
   - `basis`: S# findings from `01-research.md` that actually back the number (each cited finding must exist and contain a digit), or `"assumption: ..."` / `"intake: ..."` saying where the numbers come from. When unsure, use `assumption`.
