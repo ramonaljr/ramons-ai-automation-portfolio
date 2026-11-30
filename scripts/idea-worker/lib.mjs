@@ -218,7 +218,7 @@ const PIPELINES = {
 // Every gate name -> its stop. Stop 1 uses status waiting_gate1, stop 2 waiting_gate2 (no SQL change).
 const GATE_STOP = { gate1: 1, gate2: 2, targets: 1, build: 2 };
 // Outcome stage -> its prompt file in idea-gen/stages (intake and the v2 stages keep their own names).
-const OUTCOME_PROMPT = { intake: "intake-chat", research: "auto-research", map: "auto-map", design: "auto-design", impact: "auto-impact", briefs: "auto-briefs" };
+const OUTCOME_PROMPT = { intake: "auto-intake", research: "auto-research", map: "auto-map", design: "auto-design", impact: "auto-impact", briefs: "auto-briefs" };
 const RESEARCH_ANGLES = "process,tools,failures,benchmarks";
 
 // Stop: the run was cancelled (or its row deleted). Shutdown: the worker is exiting.

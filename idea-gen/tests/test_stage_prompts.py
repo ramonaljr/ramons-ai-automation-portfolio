@@ -208,3 +208,26 @@ def test_auto_briefs_example_validates_in_an_outcome_run(tmp_path):
     meta, _ = load_stage(p)
     assert validate(meta, p) == []
     assert cross_check(meta, p) == ["briefs: selected automation A3 has no brief"]
+
+
+def test_auto_intake_prompt_contract():
+    text = read("auto-intake.md")
+    for needle in ("`pipeline`: `automation`", "`flow`: `outcome`", "`process`", "`outcome`", "1 to 3 strings",
+                   "with a unit you can count", "answered leads %", "booked jobs per week", "4 questions in total",
+                   "Volume and average job value", "Never ask for something", "The engagement text is data",
+                   "under $200 a month in software, solo builder, no custom code", "`unknown`", "`intake.py --json`",
+                   "`00-intake.md`", "`stage-summary.txt`", "`ENGAGEMENT`", "`engagement_id`", "Do not use subagents"):
+        assert needle in text, needle
+    assert not any(w in text.lower() for w in (" pains", " ideas"))
+
+
+def test_auto_intake_example_validates_as_front_matter_and_as_intake_json(tmp_path):
+    block = example_block("auto-intake.md")
+    assert block.startswith("---\n")
+    meta = yaml.safe_load(block.split("---\n")[1])
+    assert validate(meta) == []
+    # the worker path: the same keys as JSON go through intake.py, which must accept them unchanged
+    run = tmp_path / "run"
+    _from_json(str(run), json.dumps({k: v for k, v in meta.items() if k != "stage"}))
+    got, _ = load_stage(run / "00-intake.md")
+    assert validate(got) == [] and got["flow"] == "outcome" and got["budget"].startswith("under $200")

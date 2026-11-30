@@ -1011,7 +1011,7 @@ test("outcome run: intake, research, map, targets gate, impact, build gate, done
   await drain(ctx, d);
   // intake prompt: pipeline outcome, automation section, flow and the capped engagement block
   assert.match(calls[0], /Pipeline: outcome\. Stage: intake\./);
-  assert.match(calls[0], /stages\/intake-chat\.md/);
+  assert.match(calls[0], /stages\/auto-intake\.md/);
   assert.match(calls[0], /SECTION: automation\nFLOW: outcome\nENGAGEMENT ID: eng-1\nENGAGEMENT: \{"client":"Hollis Plumbing"/);
   const eng = /ENGAGEMENT: (.*)/.exec(calls[0])[1];
   assert.ok(eng.length <= 2000, `engagement is capped: ${eng.length}`);
