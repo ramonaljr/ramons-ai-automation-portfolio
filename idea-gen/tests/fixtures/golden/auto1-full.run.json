@@ -1,0 +1,885 @@
+{
+ "format": "idea-gen/auto@1",
+ "run": "RUN",
+ "date": "DATE",
+ "partial": false,
+ "pipeline": "automation",
+ "models": {},
+ "intake": {
+  "stage": "intake",
+  "pipeline": "automation",
+  "industry": "Plumbing contractors",
+  "idea_type": "automation",
+  "region": "Phoenix, AZ, USA",
+  "constraints": "Owner-operators and crews of 2-8 plumbers; no dedicated office manager; budget under $200 a month for software",
+  "mode": "industry",
+  "process": "Lead intake and quoting: from a customer's first call or web form to a sent quote and follow-up",
+  "tools": "Jobber, QuickBooks, Google Workspace, Twilio"
+ },
+ "findings": [
+  {
+   "id": "S1",
+   "angle": "complaints",
+   "finding": "Home-service owners say a lead that waits more than an hour for a reply is usually gone to the next plumber on the list.",
+   "source": "https://www.reddit.com/r/Plumbing/comments/1c2x9ab/how_fast_do_you_answer_new_leads/"
+  },
+  {
+   "id": "S2",
+   "angle": "complaints",
+   "finding": "Small contractors report spending evenings writing quotes by hand after a full day on site, and quotes often go out two or more days after the visit.",
+   "source": "https://www.reddit.com/r/HVAC/comments/1d8k3vq/quoting_takes_all_my_evenings/"
+  },
+  {
+   "id": "S3",
+   "angle": "players",
+   "finding": "Field-service software such as Jobber and Housecall Pro offers online booking and quote templates, but follow-up texts and triage of urgent calls need add-ons or manual work.",
+   "source": "https://www.getjobber.com/features/quoting-software/"
+  },
+  {
+   "id": "S4",
+   "angle": "market",
+   "finding": "Trade associations describe a steady shortage of office staff in small plumbing firms, so the owner or a spouse often answers phones in between jobs.",
+   "source": "https://www.phccweb.org/news/small-contractor-office-staffing/"
+  }
+ ],
+ "map": {
+  "lanes": [
+   "Customer",
+   "Office",
+   "Plumber"
+  ],
+  "steps": [
+   {
+    "id": "M1",
+    "lane": "Customer",
+    "label": "Calls or fills in web form",
+    "tool": "Phone / website",
+    "minutes": 5,
+    "pain": false
+   },
+   {
+    "id": "M2",
+    "lane": "Office",
+    "label": "Log lead and call back",
+    "tool": "Notebook + Google Sheets",
+    "minutes": 15,
+    "pain": true
+   },
+   {
+    "id": "M3",
+    "lane": "Plumber",
+    "label": "Site visit and measure",
+    "tool": "Phone camera",
+    "minutes": 60,
+    "pain": false
+   },
+   {
+    "id": "M4",
+    "lane": "Office",
+    "label": "Write quote by hand",
+    "tool": "Word template",
+    "minutes": 45,
+    "pain": true
+   },
+   {
+    "id": "M5",
+    "lane": "Office",
+    "label": "Chase the quote by phone",
+    "tool": "Phone + email",
+    "minutes": 20,
+    "pain": true
+   }
+  ],
+  "edges": [
+   [
+    "M1",
+    "M2"
+   ],
+   [
+    "M2",
+    "M3"
+   ],
+   [
+    "M3",
+    "M4"
+   ],
+   [
+    "M4",
+    "M5"
+   ]
+  ]
+ },
+ "problems": [
+  {
+   "id": "P1",
+   "problem": "New leads wait hours for a first reply, and urgent calls sit in the same queue as quote requests.",
+   "steps": [
+    "M2"
+   ],
+   "root_cause": "The only person who logs leads is also on the phone or on site, and nothing sorts emergencies from routine requests.",
+   "cost": {
+    "low": 4,
+    "high": 8,
+    "unit": "leads_month",
+    "basis": "S1"
+   }
+  },
+  {
+   "id": "P2",
+   "problem": "Quotes go out two or more days after the site visit and eat evenings.",
+   "steps": [
+    "M4"
+   ],
+   "root_cause": "Each quote is typed from scratch from photos and notes instead of from a template filled by the visit data.",
+   "cost": {
+    "low": 5,
+    "high": 9,
+    "unit": "hours_week",
+    "basis": "S2"
+   }
+  },
+  {
+   "id": "P3",
+   "problem": "Sent quotes are rarely followed up, so open quotes quietly expire.",
+   "steps": [
+    "M5"
+   ],
+   "root_cause": "Follow-up depends on someone remembering to call; there is no reminder or sequence.",
+   "cost": {
+    "low": 2,
+    "high": 5,
+    "unit": "leads_month",
+    "basis": "assumption"
+   }
+  }
+ ],
+ "selected_problems": [
+  "P1",
+  "P2"
+ ],
+ "automations": [
+  {
+   "id": "A1",
+   "solves": [
+    "P1"
+   ],
+   "future_steps": [
+    {
+     "id": "M1",
+     "lane": "Customer",
+     "label": "Calls or fills in web form",
+     "tool": "Phone / website",
+     "minutes": 5,
+     "pain": false,
+     "automated": false
+    },
+    {
+     "id": "M2",
+     "lane": "Office",
+     "label": "AI triages and texts back",
+     "tool": "Claude + Twilio",
+     "minutes": 0,
+     "pain": false,
+     "automated": true
+    },
+    {
+     "id": "M3",
+     "lane": "Office",
+     "label": "Emergency alert to on-call",
+     "tool": "Slack",
+     "minutes": 0,
+     "pain": false,
+     "automated": true
+    },
+    {
+     "id": "M4",
+     "lane": "Plumber",
+     "label": "Site visit and measure",
+     "tool": "Phone camera",
+     "minutes": 60,
+     "pain": false,
+     "automated": false
+    }
+   ],
+   "human_steps": [
+    "On-call plumber confirms emergency jobs by phone",
+    "Office reviews the triage log each morning"
+   ],
+   "tools": [
+    "Twilio",
+    "Claude",
+    "Slack",
+    "Google Sheets"
+   ],
+   "spec": {
+    "name": "Instant lead triage",
+    "trigger": {
+     "kind": "webhook",
+     "name": "New lead from web form or missed call",
+     "config": {
+      "path": "new-lead"
+     }
+    },
+    "steps": [
+     {
+      "id": "s1",
+      "kind": "ai",
+      "name": "Triage the lead",
+      "config": {
+       "prompt": "Classify the lead as emergency or routine and draft a short reply.",
+       "json_keys": [
+        "urgent",
+        "reply"
+       ]
+      },
+      "next": [
+       "s2"
+      ]
+     },
+     {
+      "id": "s2",
+      "kind": "if",
+      "name": "Emergency?",
+      "config": {
+       "condition": "{{ $json.urgent }}"
+      },
+      "next": {
+       "True": [
+        "s3"
+       ],
+       "False": [
+        "s4"
+       ]
+      }
+     },
+     {
+      "id": "s3",
+      "kind": "sms_send",
+      "name": "Text the on-call plumber",
+      "config": {
+       "from": "{{fill_in}}",
+       "to": "{{fill_in}}",
+       "body": "Emergency lead, call back now"
+      }
+     },
+     {
+      "id": "s4",
+      "kind": "slack_post",
+      "name": "Queue for the office",
+      "config": {
+       "channel": "#leads",
+       "text": "New routine lead with a drafted reply"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "A2",
+   "solves": [
+    "P2"
+   ],
+   "future_steps": [
+    {
+     "id": "M1",
+     "lane": "Plumber",
+     "label": "Site visit and measure",
+     "tool": "Phone camera",
+     "minutes": 60,
+     "pain": false,
+     "automated": false
+    },
+    {
+     "id": "M2",
+     "lane": "Office",
+     "label": "Pull visit notes and prices",
+     "tool": "Jobber API",
+     "minutes": 0,
+     "pain": false,
+     "automated": true
+    },
+    {
+     "id": "M3",
+     "lane": "Office",
+     "label": "Draft quote and email it to the office",
+     "tool": "Claude + Gmail",
+     "minutes": 2,
+     "pain": false,
+     "automated": true
+    }
+   ],
+   "human_steps": [
+    "Office skims each drafted quote before it is sent to the customer"
+   ],
+   "tools": [
+    "Jobber",
+    "Gmail",
+    "Claude"
+   ],
+   "spec": {
+    "name": "Same-day quote drafts",
+    "trigger": {
+     "kind": "schedule",
+     "name": "Every evening",
+     "config": {
+      "cron": "0 18 * * 1-5"
+     }
+    },
+    "steps": [
+     {
+      "id": "s1",
+      "kind": "http",
+      "name": "Fetch the day visit notes",
+      "config": {
+       "method": "GET",
+       "url": "{{fill_in:visits API url}}"
+      },
+      "next": [
+       "s2"
+      ]
+     },
+     {
+      "id": "s2",
+      "kind": "ai",
+      "name": "Draft the quote",
+      "config": {
+       "prompt": "Write a quote email from today's visit notes.",
+       "json_keys": [
+        "subject",
+        "body"
+       ]
+      },
+      "next": [
+       "s3"
+      ]
+     },
+     {
+      "id": "s3",
+      "kind": "email_send",
+      "name": "Email the draft to the office",
+      "config": {
+       "to": "{{fill_in:office reviewer email}}",
+       "subject": "{{ $json.subject }}",
+       "body": "{{ $json.body }}"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "impact": [
+  {
+   "id": "A1",
+   "metrics": [
+    {
+     "name": "Leads saved",
+     "low": 3,
+     "high": 6,
+     "unit": "leads_month",
+     "basis": "S1"
+    },
+    {
+     "name": "Office time saved",
+     "low": 3,
+     "high": 5,
+     "unit": "hours_week",
+     "basis": "assumption"
+    }
+   ],
+   "effort_hours": {
+    "low": 8,
+    "high": 14
+   },
+   "payback_weeks": {
+    "low": 4,
+    "high": 10
+   },
+   "impact": 4,
+   "effort": 2
+  },
+  {
+   "id": "A2",
+   "metrics": [
+    {
+     "name": "Quote writing time saved",
+     "low": 4,
+     "high": 7,
+     "unit": "hours_week",
+     "basis": "S2"
+    }
+   ],
+   "effort_hours": {
+    "low": 16,
+    "high": 28
+   },
+   "payback_weeks": {
+    "low": 8,
+    "high": 16
+   },
+   "impact": 3,
+   "effort": 4
+  }
+ ],
+ "selected_automations": [
+  "A1"
+ ],
+ "briefs": [
+  {
+   "id": "A1",
+   "summary": "Every new lead gets a reply within a minute. An AI step sorts emergencies from routine requests, texts the on-call plumber for emergencies and queues the rest, with a drafted reply, for the office.",
+   "kpis": [
+    "Median time to first reply under 5 minutes",
+    "Share of leads that get a reply within an hour above 95 percent",
+    "Leads lost to slow replies down by half within 8 weeks"
+   ],
+   "risks": [
+    "The AI mislabels an emergency as routine, so keep a human check and a keyword override for words like flood or gas",
+    "Texting customers needs consent wording and an opt-out line"
+   ],
+   "build_outline": [
+    "Create the intake webhook and point the web form and missed-call forwarding at it",
+    "Write the triage prompt and test it on 30 past leads",
+    "Add the emergency branch that texts the on-call plumber",
+    "Add the Slack queue for routine leads and a morning review of the log"
+   ]
+  }
+ ],
+ "exports": {
+  "A1": {
+   "n8n": {
+    "name": "Instant lead triage",
+    "nodes": [
+     {
+      "id": "UUID",
+      "name": "New lead from web form or missed call",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+       0,
+       0
+      ],
+      "parameters": {
+       "path": "new-lead",
+       "httpMethod": "POST",
+       "responseMode": "onReceived",
+       "options": {}
+      },
+      "notes": "Webhook URL: https://<your-n8n-host>/webhook/new-lead (POST). Test URL uses /webhook-test/.",
+      "notesInFlow": true
+     },
+     {
+      "id": "UUID",
+      "name": "Triage the lead",
+      "type": "@n8n/n8n-nodes-langchain.anthropic",
+      "typeVersion": 1,
+      "position": [
+       220,
+       0
+      ],
+      "parameters": {
+       "resource": "text",
+       "operation": "message",
+       "modelId": {
+        "__rl": true,
+        "mode": "id",
+        "value": "FILL_IN"
+       },
+       "messages": {
+        "values": [
+         {
+          "content": "Classify the lead as emergency or routine and draft a short reply.\n\nReply with only a JSON object with keys: urgent, reply."
+         }
+        ]
+       },
+       "options": {}
+      },
+      "notes": "Fill in before activating: modelId (Claude model to use)\nThe reply is JSON; the next node splits it into: urgent, reply.\nCredential: attach Anthropic API (anthropicApi).",
+      "notesInFlow": true
+     },
+     {
+      "id": "UUID",
+      "name": "Parse Triage the lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+       440,
+       0
+      ],
+      "parameters": {
+       "mode": "runOnceForEachItem",
+       "jsCode": "// Turns the AI text reply into separate fields: urgent, reply\nconst keys = [\"urgent\", \"reply\"];\nconst j = $json || {};\nlet raw = '';\nif (j.content && j.content[0] && typeof j.content[0].text === 'string') raw = j.content[0].text;\nelse if (typeof j.text === 'string') raw = j.text;\nelse if (typeof j.output === 'string') raw = j.output;\nelse if (j.output && typeof j.output === 'object') raw = JSON.stringify(j.output);\nconst out = {};\nfor (const k of keys) out[k] = null;\nout.parse_error = null;\ntry {\n  const m = raw.match(/\\{[\\s\\S]*\\}/);\n  const parsed = JSON.parse(m ? m[0] : raw);\n  for (const k of keys) if (parsed[k] !== undefined) out[k] = parsed[k];\n} catch (e) {\n  out.parse_error = 'Could not read the AI reply as JSON: ' + e.message;\n}\nreturn { json: out };\n"
+      },
+      "notes": "Splits the AI reply into fields. If the reply is not valid JSON, parse_error is set and the keys are null.",
+      "notesInFlow": true
+     },
+     {
+      "id": "UUID",
+      "name": "Emergency?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+       660,
+       0
+      ],
+      "parameters": {
+       "conditions": {
+        "options": {
+         "caseSensitive": true,
+         "leftValue": "",
+         "typeValidation": "loose",
+         "version": 3
+        },
+        "conditions": [
+         {
+          "id": "UUID",
+          "leftValue": "={{ $json.urgent }}",
+          "rightValue": "",
+          "operator": {
+           "type": "boolean",
+           "operation": "true",
+           "singleValue": true
+          }
+         }
+        ],
+        "combinator": "and"
+       },
+       "options": {}
+      }
+     },
+     {
+      "id": "UUID",
+      "name": "Text the on-call plumber",
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+       880,
+       0
+      ],
+      "parameters": {
+       "resource": "sms",
+       "operation": "send",
+       "from": "FILL_IN",
+       "to": "FILL_IN",
+       "message": "Emergency lead, call back now"
+      },
+      "notes": "Fill in before activating: from, to\nCredential: attach Twilio API (twilioApi).",
+      "notesInFlow": true
+     },
+     {
+      "id": "UUID",
+      "name": "Queue for the office",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+       880,
+       160
+      ],
+      "parameters": {
+       "select": "channel",
+       "channelId": {
+        "__rl": true,
+        "mode": "name",
+        "value": "#leads"
+       },
+       "text": "New routine lead with a drafted reply",
+       "otherOptions": {}
+      },
+      "notes": "Credential: attach Slack API (slackApi).",
+      "notesInFlow": true
+     }
+    ],
+    "connections": {
+     "New lead from web form or missed call": {
+      "main": [
+       [
+        {
+         "node": "Triage the lead",
+         "type": "main",
+         "index": 0
+        }
+       ]
+      ]
+     },
+     "Triage the lead": {
+      "main": [
+       [
+        {
+         "node": "Parse Triage the lead",
+         "type": "main",
+         "index": 0
+        }
+       ]
+      ]
+     },
+     "Parse Triage the lead": {
+      "main": [
+       [
+        {
+         "node": "Emergency?",
+         "type": "main",
+         "index": 0
+        }
+       ]
+      ]
+     },
+     "Emergency?": {
+      "main": [
+       [
+        {
+         "node": "Text the on-call plumber",
+         "type": "main",
+         "index": 0
+        }
+       ],
+       [
+        {
+         "node": "Queue for the office",
+         "type": "main",
+         "index": 0
+        }
+       ]
+      ]
+     }
+    },
+    "settings": {
+     "executionOrder": "v1"
+    },
+    "pinData": {}
+   },
+   "make": {
+    "name": "Instant lead triage",
+    "flow": [
+     {
+      "id": 1,
+      "module": "gateway:CustomWebHook",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+       "path": "new-lead"
+      },
+      "metadata": {
+       "designer": {
+        "x": 0,
+        "y": 0
+       }
+      }
+     },
+     {
+      "id": 2,
+      "module": "anthropic-claude:createAMessage",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+       "prompt": "Classify the lead as emergency or routine and draft a short reply.\n\nReply with only a JSON object with keys: urgent, reply.",
+       "json_keys": [
+        "urgent",
+        "reply"
+       ]
+      },
+      "metadata": {
+       "designer": {
+        "x": 300,
+        "y": 0
+       }
+      }
+     },
+     {
+      "id": 3,
+      "module": "json:ParseJSON",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+       "json": "{{fill_in:AI reply text}}"
+      },
+      "metadata": {
+       "designer": {
+        "x": 600,
+        "y": 0
+       },
+       "note": "Parses the AI reply into: urgent, reply. Map the AI module's text output into 'json' and pick or create a data structure with these keys."
+      }
+     },
+     {
+      "id": 6,
+      "module": "builtin:BasicRouter",
+      "version": 1,
+      "routes": [
+       {
+        "flow": [
+         {
+          "id": 4,
+          "module": "twilio:createMessage",
+          "version": 1,
+          "parameters": {},
+          "mapper": {
+           "from": "{{fill_in}}",
+           "to": "{{fill_in}}",
+           "body": "Emergency lead, call back now"
+          },
+          "metadata": {
+           "designer": {
+            "x": 1500,
+            "y": 0
+           }
+          },
+          "filter": {
+           "name": "true",
+           "conditions": [
+            [
+             {
+              "a": "{{ $json.urgent }}",
+              "o": "exist"
+             }
+            ]
+           ]
+          }
+         }
+        ]
+       },
+       {
+        "flow": [
+         {
+          "id": 5,
+          "module": "slack:CreateMessage",
+          "version": 4,
+          "parameters": {},
+          "mapper": {
+           "channel": "#leads",
+           "text": "New routine lead with a drafted reply"
+          },
+          "metadata": {
+           "designer": {
+            "x": 1500,
+            "y": 160
+           }
+          },
+          "filter": {
+           "name": "false",
+           "conditions": [
+            [
+             {
+              "a": "{{ $json.urgent }}",
+              "o": "exist"
+             }
+            ]
+           ]
+          }
+         }
+        ]
+       }
+      ],
+      "metadata": {
+       "designer": {
+        "x": 900,
+        "y": 0
+       }
+      }
+     }
+    ],
+    "metadata": {
+     "instant": true,
+     "version": 1,
+     "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "autoCommitTriggerLast": true,
+      "sequential": false,
+      "confidential": false,
+      "dataloss": false,
+      "dlq": false
+     },
+     "designer": {
+      "orphans": []
+     }
+    }
+   },
+   "zapier": {
+    "format": "zapier-steps@1",
+    "title": "Instant lead triage",
+    "steps": [
+     {
+      "n": 1,
+      "app": "Webhooks by Zapier",
+      "event": "Catch Hook",
+      "fields": {
+       "path": "new-lead"
+      },
+      "note": "Trigger: New lead from web form or missed call"
+     },
+     {
+      "n": 2,
+      "app": "Anthropic (Claude)",
+      "event": "Send Message",
+      "fields": {
+       "prompt": "Classify the lead as emergency or routine and draft a short reply.\n\nReply with only a JSON object with keys: urgent, reply.",
+       "json_keys": [
+        "urgent",
+        "reply"
+       ]
+      },
+      "note": "Triage the lead"
+     },
+     {
+      "n": 3,
+      "app": "Code by Zapier",
+      "event": "Run Javascript",
+      "fields": {
+       "input": "{{fill_in:AI reply text}}",
+       "json_keys": [
+        "urgent",
+        "reply"
+       ]
+      },
+      "note": "Parse the AI reply (JSON) into: urgent, reply. Map the AI step's text into the input, then use the parsed keys in later steps. Fill in the {{fill_in}} values yourself."
+     },
+     {
+      "n": 4,
+      "app": "Paths by Zapier",
+      "event": "Path",
+      "fields": {
+       "condition": "{{ $json.urgent }}"
+      },
+      "note": "Emergency?"
+     },
+     {
+      "n": 5,
+      "app": "Twilio",
+      "event": "Send SMS",
+      "fields": {
+       "from": "{{fill_in}}",
+       "to": "{{fill_in}}",
+       "body": "Emergency lead, call back now"
+      },
+      "note": "Text the on-call plumber Fill in the {{fill_in}} values yourself; connect your own account."
+     },
+     {
+      "n": 6,
+      "app": "Slack",
+      "event": "Send Channel Message",
+      "fields": {
+       "channel": "#leads",
+       "text": "New routine lead with a drafted reply"
+      },
+      "note": "Queue for the office"
+     }
+    ],
+    "paths": [
+     {
+      "after": 4,
+      "condition": "{{ $json.urgent }}",
+      "branches": {
+       "true": [
+        5
+       ],
+       "false": [
+        6
+       ]
+      }
+     }
+    ]
+   },
+   "errors": {}
+  }
+ }
+}

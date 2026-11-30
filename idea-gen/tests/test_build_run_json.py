@@ -179,3 +179,140 @@ def test_models_yaml_picked_up(run, auto_run):
     for r in (run, auto_run):
         (r / "models.yaml").write_text("research: sonnet\njudge: opus\nwriter: haiku\n")
         assert build(r)["models"] == {"research": "sonnet", "judge": "opus", "writer": "haiku"}
+
+# ---- golden: auto@1 and run@1 output stays byte-identical (date normalised) ----
+import os, re
+GOLDEN = pathlib.Path(__file__).parent / "fixtures" / "golden"
+
+def _golden_text(run, partial=False):
+    args = ["build_run_json.py", str(run)] + (["--partial"] if partial else [])
+    assert main(args) == 0
+    text = (run / "run.json").read_text(encoding="utf-8")
+    text = re.sub(r'"date": "\d{4}-\d{2}-\d{2}"', '"date": "DATE"', text)
+    text = re.sub(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", "UUID", text)  # n8n node ids are random
+    return text.replace(run.name, "RUN")
+
+def _check_golden(name, text):
+    path = GOLDEN / name
+    if os.environ.get("GOLDEN_UPDATE"):
+        GOLDEN.mkdir(exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    assert text == path.read_text(encoding="utf-8")
+
+def test_golden_auto1_full(auto_run):
+    assert exports_main(["exports.py", str(auto_run)]) == 0
+    _check_golden("auto1-full.run.json", _golden_text(auto_run))
+
+def test_golden_auto1_partial(auto_run):
+    for n in ("03-problems.md", "04-design.md", "05-impact.md", "06-briefs.md"):
+        (auto_run / n).unlink()
+    _check_golden("auto1-partial.run.json", _golden_text(auto_run, partial=True))
+
+def test_golden_business_full(run):
+    _check_golden("business-full.run.json", _golden_text(run))
+
+# ---- outcome flow (auto@2) ----
+OUT_FIX = pathlib.Path(__file__).parent / "fixtures" / "outcome"
+
+@pytest.fixture
+def out_run(tmp_path):
+    r = tmp_path / "out-run"
+    shutil.copytree(OUT_FIX, r)
+    return r
+
+def test_outcome_full(out_run):
+    assert exports_main(["exports.py", str(out_run)]) == 0
+    d = build(out_run)
+    assert d["format"] == "idea-gen/auto@2" and d["pipeline"] == "automation" and d["partial"] is False
+    assert set(d) == {"format", "run", "date", "partial", "pipeline", "flow", "models", "intake", "findings",
+                      "map", "automations", "impact", "selected_automations", "briefs", "exports"}
+    assert d["intake"]["business"] == "Hollis Plumbing & Drain" and d["intake"]["industry"] == "Hollis Plumbing & Drain"
+    assert d["findings"][0]["quote"] and {"kind", "size"} <= set(d["findings"][0])
+    assert set(d["map"]) == {"lanes", "steps", "edges", "baseline", "leaks", "economics", "targets", "proposed_targets"}
+    assert [t["kpi"] for t in d["map"]["targets"]] == ["answered leads %", "booked jobs per week"]
+    assert [a["id"] for a in d["automations"]] == ["A1", "A2", "A3"]
+    assert [i["id"] for i in d["impact"]] == ["A1", "A2", "A3"]
+    assert {i["id"]: i["rank"] for i in d["impact"]} == {"A1": 1, "A2": 3, "A3": 2}
+    assert all("payback_weeks" in i and "outcome_per_hour" in i for i in d["impact"])
+    assert d["selected_automations"] == ["A1", "A3"]
+    assert [b["id"] for b in d["briefs"]] == ["A1", "A3"]
+    assert set(d["briefs"][0]["kpis"][0]["check_at"]) == {"week1", "week4", "week12"}
+    assert set(d["exports"]) == {"A1", "A3"}
+    a1 = d["exports"]["A1"]
+    assert a1["n8n"] and a1["checklist"].startswith("# n8n setup checklist: A1")
+
+def test_outcome_intake_without_industry_falls_back_to_business(out_run):
+    assert "industry" not in load_stage_meta(out_run / "00-intake.md")
+    assert build(out_run)["intake"]["industry"] == "Hollis Plumbing & Drain"
+
+def load_stage_meta(p):
+    return yaml.safe_load(p.read_text().split("---")[1])
+
+def test_outcome_checklist_absent_is_null(out_run):
+    ex = out_run / "exports"; ex.mkdir()
+    (ex / "A1.n8n.json").write_text('{"nodes": []}')
+    a1 = build(out_run)["exports"]["A1"]
+    assert a1["checklist"] is None and a1["n8n"] == {"nodes": []}
+    (ex / "A1.checklist.md").write_text("# list\n\nstep\n")
+    assert build(out_run)["exports"]["A1"]["checklist"] == "# list\n\nstep"
+
+def test_outcome_proposed_targets_optional(out_run):
+    text = (out_run / "02-map.md").read_text()
+    meta = load_stage_meta(out_run / "02-map.md")
+    meta.pop("proposed_targets")
+    body = text.split("---", 2)[2]
+    _write(out_run, "02-map.md", meta, body)
+    assert "proposed_targets" not in build(out_run)["map"]
+
+# partial at every stage: files present up to and including the stage
+OUT_STAGE_FILES = {
+    "research": ["01-research.md"],
+    "map": ["01-research.md", "02-map.md"],
+    "design": ["01-research.md", "02-map.md", "04-design.md"],
+    "impact": ["01-research.md", "02-map.md", "04-design.md", "05-impact.md"],
+    "briefs": ["01-research.md", "02-map.md", "04-design.md", "05-impact.md", "06-briefs.md"],
+}
+
+@pytest.mark.parametrize("stage", list(OUT_STAGE_FILES))
+def test_outcome_partial_by_stage(out_run, stage):
+    keep = set(OUT_STAGE_FILES[stage]) | {"00-intake.md"}
+    for f in out_run.glob("0*.md"):
+        if f.name not in keep:
+            f.unlink()
+    assert main(["build_run_json.py", str(out_run), "--partial"]) == 0
+    d = json.loads((out_run / "run.json").read_text(encoding="utf-8"))
+    assert d["format"] == "idea-gen/auto@2" and d["partial"] is True and d["intake"]["business"]
+    assert bool(d["findings"]) == ("01-research.md" in keep)
+    assert bool(d["map"]) == ("02-map.md" in keep)
+    assert bool(d["automations"]) == ("04-design.md" in keep)
+    assert bool(d["impact"]) == ("05-impact.md" in keep) and bool(d["selected_automations"]) == ("05-impact.md" in keep)
+    assert bool(d["briefs"]) == ("06-briefs.md" in keep)
+    assert d["exports"] == {}
+
+def test_outcome_partial_targets_stage_has_no_targets_yet(out_run):
+    meta = load_stage_meta(out_run / "02-map.md")
+    meta.pop("targets")
+    _write(out_run, "02-map.md", meta)
+    for n in ("04-design.md", "05-impact.md", "06-briefs.md"):
+        (out_run / n).unlink()
+    d = build(out_run, partial=True)
+    assert d["map"]["targets"] is None and d["map"]["proposed_targets"] and d["map"]["baseline"]
+    assert main(["build_run_json.py", str(out_run)]) == 1  # a full build needs targets
+
+def test_outcome_partial_build_stage_has_impact_selected_empty(out_run):
+    meta = load_stage_meta(out_run / "05-impact.md")
+    meta.pop("selected")
+    _write(out_run, "05-impact.md", meta)
+    (out_run / "06-briefs.md").unlink()
+    d = build(out_run, partial=True)
+    assert d["selected_automations"] == [] and len(d["impact"]) == 3 and d["briefs"] == []
+
+def test_outcome_partial_exports_stage(out_run):
+    assert exports_main(["exports.py", str(out_run)]) == 0
+    d = build(out_run, partial=True)
+    assert set(d["exports"]) == {"A1", "A3"} and d["exports"]["A3"]["checklist"]
+
+def test_outcome_full_requires_all(out_run, capsys):
+    (out_run / "06-briefs.md").unlink()
+    assert main(["build_run_json.py", str(out_run)]) == 1
+    assert capsys.readouterr().out.strip().splitlines()[-1].startswith("ERROR:")

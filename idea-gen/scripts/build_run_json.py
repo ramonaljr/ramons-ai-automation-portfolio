@@ -10,6 +10,7 @@ import yaml
 
 FORMAT = "idea-gen/run@1"
 AUTO_FORMAT = "idea-gen/auto@1"
+AUTO2_FORMAT = "idea-gen/auto@2"
 
 def _strkeys(o):
     if isinstance(o, dict):
@@ -25,12 +26,18 @@ def _models(run):
         return {}
     return m if isinstance(m, dict) else {}
 
-def _exports(run, ids):
+def _exports(run, ids, checklist=False):
     out = {}
     d = run / "exports"
     for aid in ids:
         entry = {"n8n": None, "make": None, "zapier": None, "errors": {}}
         found = False
+        if checklist:
+            cf = d / f"{aid}.checklist.md"
+            entry["checklist"] = None
+            if cf.exists():
+                found = True
+                entry["checklist"] = cf.read_text(encoding="utf-8", errors="replace").strip()
         for name in ("n8n", "make", "zapier"):
             jf, ef = d / f"{aid}.{name}.json", d / f"{aid}.{name}.error"
             if ef.exists():
@@ -73,6 +80,36 @@ def _build_auto(run, partial, meta, items):
     data["exports"] = _exports(run, [a.get("id") for a in autos if isinstance(a, dict)])
     return data
 
+def _build_outcome(run, partial, meta, items):
+    intake, research, mp = meta("00-intake.md"), meta("01-research.md"), meta("02-map.md")
+    design, impact, briefs = meta("04-design.md"), meta("05-impact.md"), meta("06-briefs.md")
+    autos = design.get("automations", []) if partial else design["automations"]
+    if not partial:
+        for k in ("lanes", "steps", "edges", "baseline", "leaks", "economics", "targets"):
+            mp[k]
+    intake = dict(intake)
+    if not intake.get("industry") and intake.get("business"):
+        intake["industry"] = intake["business"]  # outcome intakes name a business, not an industry
+    mp_out = {k: mp.get(k) for k in ("lanes", "steps", "edges", "baseline", "leaks", "economics", "targets")} if mp else {}
+    if mp and mp.get("proposed_targets") is not None:
+        mp_out["proposed_targets"] = mp["proposed_targets"]
+    data = {
+        "format": AUTO2_FORMAT, "run": run.name, "date": datetime.date.today().isoformat(),
+        "partial": partial, "pipeline": "automation", "flow": "outcome", "models": _models(run),
+        "intake": intake,
+        "findings": items(research),
+        "map": mp_out,
+        "automations": autos,
+        "impact": items(impact),
+        "selected_automations": impact.get("selected") or [],
+        "briefs": items(briefs),
+    }
+    for k in ("findings", "automations", "impact", "briefs"):
+        if not isinstance(data[k], list):
+            raise ValueError(f"{k}: expected a list of items")
+    data["exports"] = _exports(run, [a.get("id") for a in autos if isinstance(a, dict)], checklist=True)
+    return data
+
 def build(run, partial=False):
     run = Path(run)
 
@@ -90,6 +127,8 @@ def build(run, partial=False):
         return m.get("items", []) if partial else m["items"]
 
     pipeline = pipeline_of(run)
+    if pipeline == "outcome":
+        return _build_outcome(run, partial, meta, items)
     if pipeline == "automation":
         return _build_auto(run, partial, meta, items)
     intake = meta("00-intake.md")

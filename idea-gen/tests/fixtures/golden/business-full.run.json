@@ -1,0 +1,140 @@
+{
+ "format": "idea-gen/RUN@1",
+ "RUN": "RUN",
+ "date": "DATE",
+ "partial": false,
+ "pipeline": "legacy",
+ "models": {},
+ "intake": {
+  "industry": "Pets & <Vets>",
+  "idea_type": "automation",
+  "region": "US",
+  "constraints": "none",
+  "seed": null,
+  "mode": "industry"
+ },
+ "findings": [
+  {
+   "id": "S1",
+   "angle": "market",
+   "finding": "a <b> finding",
+   "source": "https://ex.com/a?x=1&y=2"
+  },
+  {
+   "id": "S2",
+   "angle": "complaints",
+   "finding": "f2",
+   "source": "https://ex.com/b"
+  }
+ ],
+ "pains": [
+  {
+   "id": "P1",
+   "pain": "slow",
+   "evidence": [
+    "S1"
+   ],
+   "severity": 3
+  },
+  {
+   "id": "P2",
+   "pain": "pricey",
+   "evidence": [
+    "S2",
+    "https://ex.com/c"
+   ],
+   "severity": 5
+  }
+ ],
+ "selected_pains": [
+  "P2"
+ ],
+ "ideas": [
+  {
+   "id": "I1",
+   "title": "Low one",
+   "solves": [
+    "P2"
+   ],
+   "pitch": "p"
+  },
+  {
+   "id": "I2",
+   "title": "Top <one>",
+   "solves": [
+    "P2"
+   ],
+   "pitch": "p"
+  }
+ ],
+ "ranking": [
+  {
+   "id": "I2",
+   "total": 3.9,
+   "scores": {
+    "demand": 4,
+    "competition": 3,
+    "effort": 5,
+    "money": 2,
+    "fit": 4
+   },
+   "reasons": {
+    "demand": "ok",
+    "competition": "ok",
+    "effort": "ok",
+    "money": "ok",
+    "fit": "ok"
+   }
+  },
+  {
+   "id": "I1",
+   "total": 2.1,
+   "scores": {
+    "demand": 4,
+    "competition": 3,
+    "effort": 5,
+    "money": 2,
+    "fit": 4
+   },
+   "reasons": {
+    "demand": "ok",
+    "competition": "ok",
+    "effort": "ok",
+    "money": "ok",
+    "fit": "ok"
+   }
+  }
+ ],
+ "selected_ideas": [
+  "I1",
+  "I2"
+ ],
+ "briefs": [
+  {
+   "id": "I1",
+   "problem": "p1",
+   "solution": "s",
+   "mvp": "m",
+   "first_customers": "f",
+   "risks": "r",
+   "next_steps": [
+    "a",
+    "b",
+    "c"
+   ]
+  },
+  {
+   "id": "I2",
+   "problem": "See S1 and https://ex.com/z. <script>x</script>",
+   "solution": "s",
+   "mvp": "m",
+   "first_customers": "f",
+   "risks": "1. first risk\n2. second risk",
+   "next_steps": [
+    "a",
+    "b",
+    "c"
+   ]
+  }
+ ]
+}
