@@ -809,3 +809,11 @@ def test_v2_briefs_still_use_v2_rules_in_an_automation_folder(run):
 def test_business_briefs_unaffected_by_outcome_dispatch():
     item = {"id": "I1", "problem": "p", "solution": "s", "mvp": "m", "first_customers": "f", "risks": "r", "next_steps": ["a", "b", "c"]}
     assert validate({"stage": "briefs", "items": [item]}) == []
+
+@pytest.mark.parametrize("flow", ["Outcome", "outcomes", "", None, "auto"])
+def test_intake_flow_typos_rejected(flow):
+    errs = validate({**_OUTCOME, "flow": flow})
+    assert any("flow must be outcome" in e for e in errs)
+
+def test_intake_without_flow_still_valid_for_v2_automation():
+    assert not any("flow" in e for e in validate({**_INTAKE, "pipeline": "automation", "process": "p", "tools": "t"}))

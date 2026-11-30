@@ -87,6 +87,8 @@ def _build_outcome(run, partial, meta, items):
     if not partial:
         for k in ("lanes", "steps", "edges", "baseline", "leaks", "economics", "targets"):
             mp[k]
+        if mp["targets"] is None:
+            raise ValueError("02-map.md: targets is empty (the targets gate has not been answered)")
     intake = dict(intake)
     if not intake.get("industry") and intake.get("business"):
         intake["industry"] = intake["business"]  # outcome intakes name a business, not an industry
@@ -164,7 +166,7 @@ def main(argv):
     partial = "--partial" in args
     args = [a for a in args if a != "--partial"]
     if len(args) != 1:
-        print("usage: build_run_json.py <run> [--partial]")
+        print("ERROR: usage: build_run_json.py <run> [--partial]")
         return 1
     path = Path(args[0]) / "run.json"
     try:

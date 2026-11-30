@@ -316,3 +316,19 @@ def test_outcome_full_requires_all(out_run, capsys):
     (out_run / "06-briefs.md").unlink()
     assert main(["build_run_json.py", str(out_run)]) == 1
     assert capsys.readouterr().out.strip().splitlines()[-1].startswith("ERROR:")
+
+def test_outcome_full_rejects_null_targets(out_run, capsys):
+    p = out_run / "02-map.md"
+    text = p.read_text(encoding="utf-8")
+    meta = load_stage_meta(p)
+    meta["targets"] = None
+    import yaml
+    body = text.split("\n---\n", 1)[1]
+    p.write_text("---\n" + yaml.safe_dump(meta, sort_keys=False, allow_unicode=True) + "---\n" + body, encoding="utf-8")
+    assert main(["build_run_json.py", str(out_run)]) == 1
+    assert capsys.readouterr().out.strip().splitlines()[-1].startswith("ERROR:")
+    assert build(out_run, partial=True)["map"]["targets"] is None
+
+def test_usage_line_is_an_error(capsys):
+    assert main(["build_run_json.py"]) == 1
+    assert capsys.readouterr().out.strip().startswith("ERROR: usage:")
