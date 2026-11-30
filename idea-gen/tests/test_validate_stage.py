@@ -456,3 +456,60 @@ def test_design_json_keys_must_be_valid(run):
 def test_map_wait_minutes_is_optional_but_must_be_a_number(run):
     assert mutate(run, "02-map.md", lambda m: m["steps"][1].update(wait_minutes=240)) == []
     has(mutate(run, "02-map.md", lambda m: m["steps"][1].update(wait_minutes="soon")), "wait_minutes")
+
+
+# ---- outcome flow intake ----
+_OUTCOME = {
+    "stage": "intake", "pipeline": "automation", "flow": "outcome",
+    "business": "Acme Plumbing", "size": "1-5 people",
+    "process": {"start": "Customer calls", "end": "Invoice paid"},
+    "outcome": {"statement": "Get paid faster", "kpis": ["days to payment", "no-show rate"]},
+    "volumes": "unknown", "avg_job_value": "$350", "handled_by": "the owner", "tools": "QuickBooks, Google Sheets",
+    "budget": "under $200 a month in software, solo builder, no custom code", "region": "US",
+}
+
+def test_outcome_intake_valid():
+    assert validate(dict(_OUTCOME)) == []
+
+def test_outcome_intake_optional_engagement_valid():
+    ok = {**_OUTCOME, "engagement_id": "123e4567-e89b-12d3-a456-426614174000",
+          "engagement": {"client": "Acme", "project": "Billing", "notes": "n"}}
+    assert validate(ok) == []
+
+def test_outcome_intake_missing_kpis():
+    bad = {**_OUTCOME, "outcome": {"statement": "Get paid faster"}}
+    assert any("kpis" in e for e in validate(bad))
+    assert any("kpis" in e for e in validate({**_OUTCOME, "outcome": {"statement": "x", "kpis": []}}))
+
+def test_outcome_intake_too_many_kpis():
+    bad = {**_OUTCOME, "outcome": {"statement": "x", "kpis": ["a", "b", "c", "d"]}}
+    assert any("kpis" in e for e in validate(bad))
+
+def test_outcome_intake_bad_engagement_id():
+    for v in ("not-a-uuid", "", 5, "123e4567e89b12d3a456426614174000"):
+        assert any("engagement_id" in e for e in validate({**_OUTCOME, "engagement_id": v}))
+
+def test_outcome_intake_engagement_too_long():
+    bad = {**_OUTCOME, "engagement": {"client": "c", "project": "p", "notes": "x" * 2000}}
+    assert any("engagement" in e for e in validate(bad))
+    ok = {**_OUTCOME, "engagement": {"client": "c", "project": "p", "notes": "x" * 1990}}
+    assert validate(ok) == []
+    assert any("engagement" in e for e in validate({**_OUTCOME, "engagement": {"client": 1}}))
+
+def test_outcome_intake_rejects_idea_mode():
+    assert any("mode" in e for e in validate({**_OUTCOME, "mode": "idea", "seed": "s"}))
+
+def test_outcome_intake_missing_fields():
+    for k in ("business", "size", "volumes", "avg_job_value", "handled_by", "tools", "budget", "region"):
+        assert any(k in e for e in validate({kk: v for kk, v in _OUTCOME.items() if kk != k})), k
+    bad = {**_OUTCOME, "process": {"start": "a"}}
+    assert any("process" in e for e in validate(bad))
+    assert any("process" in e for e in validate({**_OUTCOME, "process": "text"}))
+
+def test_flow_other_than_outcome_rejected():
+    assert any("flow" in e for e in validate({**_INTAKE, "pipeline": "automation", "process": "p",
+                                              "tools": "t", "flow": "other"}))
+    assert any("flow" in e for e in validate({**_OUTCOME, "pipeline": "business"}))
+
+def test_v2_automation_intake_still_valid():
+    assert validate({**_INTAKE, "pipeline": "automation", "process": "quoting", "tools": "none"}) == []

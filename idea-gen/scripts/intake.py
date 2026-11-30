@@ -1,13 +1,41 @@
 """Write 00-intake.md safely.
 Usage: intake.py <run-folder> <industry> <idea_type> <region> <constraints> [industry|idea]
    or: intake.py <run-folder> --json   (JSON object on stdin: pipeline, industry, idea_type, region,
-       constraints, mode, seed, process, tools)
+       constraints, mode, seed, process, tools;
+       or flow: outcome with business, size, process{start,end}, outcome{statement,kpis}, volumes,
+       avg_job_value, handled_by, tools, budget, region, engagement_id, engagement)
 Values are YAML-quoted by safe_dump, so free text like 'budget: $500' is fine. Empty region/constraints/tools become 'none'."""
 import json, sys
 from pathlib import Path
 import yaml
+sys.path.insert(0, str(Path(__file__).parent))
+from validate_stage import _validate_outcome_intake
 
 PIPELINES = ("business", "automation")
+DEFAULT_BUDGET = "under $200 a month in software, solo builder, no custom code"
+OUTCOME_KEYS = ("business", "size", "process", "outcome", "volumes", "avg_job_value", "handled_by",
+                "tools", "budget", "region", "engagement_id", "engagement")
+
+def write_outcome_intake(run, d):
+    """Outcome-flow intake (`pipeline: automation`, `flow: outcome`): structured values pass through,
+    the budget default is applied, and the result is validated before anything is written."""
+    meta = {"stage": "intake", "pipeline": "automation", "flow": "outcome"}
+    for k in OUTCOME_KEYS:
+        v = d.get(k)
+        if isinstance(v, str):
+            v = v.strip()
+        if k == "budget" and not v:
+            v = DEFAULT_BUDGET
+        if v is not None and v != "":
+            meta[k] = v
+    errs = _validate_outcome_intake(meta)
+    if errs:
+        raise ValueError("; ".join(errs))
+    run = Path(run); run.mkdir(parents=True, exist_ok=True)
+    out = run / "00-intake.md"
+    out.write_text("---\n" + yaml.safe_dump(meta, sort_keys=False, allow_unicode=True)
+                   + f"---\n# Intake — {meta['business']}\n", encoding="utf-8")
+    return out
 
 def write_intake(run, industry, idea_type, region, constraints, mode="industry",
                  pipeline="business", seed="", process="", tools=""):
@@ -34,6 +62,15 @@ def _from_json(run, text):
     if not isinstance(d, dict):
         raise ValueError("JSON must be an object")
     pipeline = d.get("pipeline") or "business"
+    flow = d.get("flow")
+    if flow is not None:
+        if flow != "outcome":
+            raise ValueError("flow must be outcome when present")
+        if pipeline != "automation":
+            raise ValueError("flow outcome needs pipeline automation")
+        if d.get("mode") not in (None, "", "industry"):
+            raise ValueError("flow outcome does not support mode idea")
+        return write_outcome_intake(run, d)
     if pipeline not in PIPELINES:
         raise ValueError(f"pipeline must be one of {list(PIPELINES)}")
     for k, v in d.items():

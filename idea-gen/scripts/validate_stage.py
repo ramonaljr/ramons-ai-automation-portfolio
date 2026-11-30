@@ -41,8 +41,49 @@ ITEM_RULES = {
     },
 }
 
+UUID_RE = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+ENGAGEMENT_MAX = 2000
+
+def _validate_outcome_intake(meta):
+    """Intake for `pipeline: automation` + `flow: outcome` runs."""
+    errs = []
+    if meta.get("pipeline") != "automation":
+        errs.append("intake: flow outcome needs pipeline automation")
+    if "mode" in meta and meta["mode"] != "industry":
+        errs.append("intake: flow outcome does not support mode idea")
+    for k in ("business", "size", "volumes", "avg_job_value", "handled_by", "tools", "budget", "region"):
+        if not _nonempty_str(meta.get(k)):
+            errs.append(f"intake: '{k}' is required for the outcome flow")
+    proc = meta.get("process")
+    if not isinstance(proc, dict) or not all(_nonempty_str(proc.get(k)) for k in ("start", "end")):
+        errs.append("intake: 'process' must be a mapping with non-empty start and end")
+    out = meta.get("outcome")
+    if not isinstance(out, dict):
+        errs.append("intake: 'outcome' must be a mapping with statement and kpis")
+    else:
+        if not _nonempty_str(out.get("statement")):
+            errs.append("intake: 'outcome.statement' is required")
+        kpis = out.get("kpis")
+        if not (isinstance(kpis, list) and 1 <= len(kpis) <= 3 and all(_nonempty_str(k) for k in kpis)):
+            errs.append("intake: 'outcome.kpis' must be a list of 1 to 3 non-empty strings")
+    if "engagement_id" in meta:
+        eid = meta["engagement_id"]
+        if not (isinstance(eid, str) and UUID_RE.fullmatch(eid)):
+            errs.append("intake: 'engagement_id' must be a uuid string")
+    if "engagement" in meta:
+        eng = meta["engagement"]
+        if not isinstance(eng, dict) or not all(isinstance(v, str) for v in eng.values()):
+            errs.append("intake: 'engagement' must be a mapping of strings")
+        elif sum(len(v) for v in eng.values()) > ENGAGEMENT_MAX:
+            errs.append(f"intake: 'engagement' is longer than {ENGAGEMENT_MAX} characters")
+    return errs
+
 def _validate_intake(meta):
     errs = []
+    if "flow" in meta:
+        if meta["flow"] != "outcome":
+            return ["intake: flow must be outcome when present"]
+        return _validate_outcome_intake(meta)
     for k in ("industry", "region", "constraints"):
         if not _nonempty_str(meta.get(k)):
             errs.append(f"intake: '{k}' is required")

@@ -135,3 +135,37 @@ def test_select_main_accepts_separator_and_errors_on_bad_ids(tmp_path, capsys):
     assert capsys.readouterr().out.startswith("ERROR:")
     assert main(["select_ids.py", str(f), "--evil"]) == 1
     assert capsys.readouterr().out.startswith("ERROR:")
+
+
+def _outcome_payload(**over):
+    d = {"pipeline": "automation", "flow": "outcome", "business": "Acme Plumbing", "size": "1-5 people",
+         "process": {"start": "Customer calls", "end": "Invoice paid"},
+         "outcome": {"statement": "Get paid faster", "kpis": ["days to payment"]},
+         "volumes": "unknown", "avg_job_value": "$350", "handled_by": "the owner",
+         "tools": "QuickBooks", "region": "US"}
+    d.update(over)
+    return d
+
+def test_intake_json_outcome_applies_budget_default(tmp_path):
+    for extra in ({}, {"budget": ""}, {"budget": None}):
+        r = _run_json(tmp_path, _outcome_payload(**extra))
+        assert r.returncode == 0, r.stdout
+        meta, _ = load_stage(tmp_path / "run" / "00-intake.md")
+        assert meta["budget"] == "under $200 a month in software, solo builder, no custom code"
+        assert meta["flow"] == "outcome" and meta["outcome"]["kpis"] == ["days to payment"]
+        assert meta["process"] == {"start": "Customer calls", "end": "Invoice paid"}
+        assert validate(meta) == []
+
+def test_intake_json_outcome_keeps_given_budget(tmp_path):
+    r = _run_json(tmp_path, _outcome_payload(budget="$50 a month"))
+    assert r.returncode == 0
+    assert load_stage(tmp_path / "run" / "00-intake.md")[0]["budget"] == "$50 a month"
+
+def test_intake_json_outcome_invalid_is_rejected(tmp_path):
+    r = _run_json(tmp_path, _outcome_payload(outcome={"statement": "x", "kpis": []}))
+    assert r.returncode == 1 and r.stdout.startswith("ERROR:") and "kpis" in r.stdout
+    assert not (tmp_path / "run" / "00-intake.md").exists()
+
+def test_intake_json_unknown_flow_rejected(tmp_path):
+    r = _run_json(tmp_path, {"pipeline": "automation", "flow": "other", "industry": "x", "process": "p"})
+    assert r.returncode == 1 and "flow" in r.stdout
