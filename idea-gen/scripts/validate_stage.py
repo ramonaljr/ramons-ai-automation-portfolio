@@ -550,7 +550,8 @@ def _validate_problems(meta):
     _selected_errs("problems", meta, ids, errs)
     return errs
 
-def _validate_design(meta):
+def _validate_design(meta, path=None):
+    outcome = path is not None and pipeline_of(Path(path).parent) == "outcome"
     errs = []
     autos = meta.get("automations")
     if not isinstance(autos, list) or not autos:
@@ -559,7 +560,8 @@ def _validate_design(meta):
     for i, a in enumerate(autos):
         if not isinstance(a, dict): continue
         w = f"automation {i} ({a.get('id', '?')})"
-        if not _id_list(a.get("solves"), "P"): errs.append(f"{w}: 'solves' must be a non-empty list of P# ids")
+        if not outcome and not _id_list(a.get("solves"), "P"):
+            errs.append(f"{w}: 'solves' must be a non-empty list of P# ids")
         _steps_errs(w, a.get("future_steps"), None, errs, automated=True)
         if not _str_list(a.get("human_steps")): errs.append(f"{w}: 'human_steps' must be a list of strings")
         if not _str_list(a.get("tools"), 1): errs.append(f"{w}: 'tools' must be a non-empty list of strings")
@@ -569,6 +571,49 @@ def _validate_design(meta):
             spec_errs = validate_spec(a["spec"])
             errs += [f"automation {i} spec: {e}" for e in spec_errs]
             errs += [f"automation {i} spec: {e}" for e in design_errs(a["spec"])]
+        if outcome:
+            errs += _outcome_design_errs(w, a)
+    return errs
+
+NEW_TOOLS_MAX = 2
+
+def _outcome_design_errs(w, a):
+    errs = []
+    if not _id_list(a.get("fixes"), "L"): errs.append(f"{w}: 'fixes' must be a non-empty list of L# leak ids")
+    moves = a.get("moves")
+    if not isinstance(moves, list) or not moves:
+        errs.append(f"{w}: 'moves' must be a non-empty list of {{kpi, delta, basis}}")
+    else:
+        for j, m in enumerate(moves):
+            if not isinstance(m, dict) or not _nonempty_str(m.get("kpi")):
+                errs.append(f"{w}: moves {j} must be a mapping with a 'kpi'"); continue
+            _oc_range_errs(f"{w}: moves {j} ({m['kpi']}) delta", m.get("delta"), errs, unit=True)
+            _basis_err(f"{w}: moves {j} ({m['kpi']})", m.get("basis"), errs)
+    nt = a.get("new_tools")
+    if nt is not None:
+        if not isinstance(nt, list) or len(nt) > NEW_TOOLS_MAX:
+            errs.append(f"{w}: 'new_tools' must be a list of at most {NEW_TOOLS_MAX} items")
+        else:
+            for j, t in enumerate(nt):
+                if not isinstance(t, dict) or not _nonempty_str(t.get("name")):
+                    errs.append(f"{w}: new_tools {j} must be a mapping with a 'name'")
+                elif not _num(t.get("usd_month")):
+                    errs.append(f"{w}: new_tools {j} ({t['name']}): 'usd_month' must be a number >= 0")
+    spec = a.get("spec")
+    sids = {s["id"] for s in spec.get("steps") if isinstance(s, dict) and isinstance(s.get("id"), str)} \
+        if isinstance(spec, dict) and isinstance(spec.get("steps"), list) else set()
+    for j, s in enumerate(a.get("future_steps") if isinstance(a.get("future_steps"), list) else []):
+        if not isinstance(s, dict): continue
+        ref = s.get("spec_steps")
+        sw = f"{w} step {j} ({s.get('id', '?')})"
+        if ref is None:
+            if s.get("automated") is True:
+                errs.append(f"{sw}: automated step needs 'spec_steps' (the spec step ids that do it)")
+        elif not _id_list(ref, "s"):
+            errs.append(f"{sw}: 'spec_steps' must be a non-empty list of s# ids")
+        else:
+            for r in ref:
+                if r not in sids: errs.append(f"{sw}: spec_steps {r} is not a step in this automation's spec")
     return errs
 
 def _validate_impact(meta):
@@ -612,13 +657,14 @@ def _validate_auto_briefs(meta):
         if not _str_list(it.get("build_outline"), 3): errs.append(f"{w}: 'build_outline' must be a list of at least 3 strings")
     return errs
 
-_AUTO_VALIDATORS = {"problems": _validate_problems,
-                    "design": _validate_design, "impact": _validate_impact}
+_AUTO_VALIDATORS = {"problems": _validate_problems, "impact": _validate_impact}
 
 def validate(meta, path=None):
     stage = meta.get("stage")
     if stage == "intake":
         return _validate_intake(meta)
+    if stage == "design":
+        return _validate_design(meta, path)
     if isinstance(stage, str) and stage in _AUTO_VALIDATORS:
         return _AUTO_VALIDATORS[stage](meta)
     if stage == "research":
@@ -683,6 +729,48 @@ def _basis_errs(w, basis, run, cache, errs):
     if cache["found"] is not None and basis not in cache["found"]:
         errs.append(f"{w}: basis {basis} is not a finding in 01-check.md")
 
+def _outcome_design_cross_check(meta, run):
+    errs = []
+    intake = _load_sibling(run, "00-intake.md", errs)
+    out = intake.get("outcome") if intake is not None else None
+    kpis = {k for k in (out.get("kpis") if isinstance(out, dict) else None) or [] if isinstance(k, str)}
+    mp = _load_sibling(run, "02-map.md", errs)
+    autos = [a for a in meta.get("automations") if isinstance(a, dict)] if isinstance(meta.get("automations"), list) else []
+    if mp is None:
+        return errs
+    leaks = {lk["id"]: lk for lk in mp.get("leaks") if isinstance(lk, dict) and isinstance(lk.get("id"), str)} \
+        if isinstance(mp.get("leaks"), list) else {}
+    targets = mp.get("targets")
+    targeted = {t["kpi"] for t in targets if isinstance(t, dict) and isinstance(t.get("kpi"), str)} \
+        if isinstance(targets, list) else set()
+    if not targeted:
+        errs.append("02-map.md has no 'targets' (the targets gate is not done; not your file)")
+    fixed = set()
+    for i, a in enumerate(autos):
+        w = f"automation {i} ({a.get('id', '?')})"
+        for lid in a.get("fixes") if isinstance(a.get("fixes"), list) else []:
+            if lid not in leaks: errs.append(f"{w}: fixes {lid}, which is not a leak in 02-map.md")
+            else: fixed.add(lid)
+        for j, m in enumerate(a.get("moves") if isinstance(a.get("moves"), list) else []):
+            if not (isinstance(m, dict) and isinstance(m.get("kpi"), str)):
+                continue
+            if kpis and m["kpi"] not in kpis:
+                errs.append(f"{w}: moves {j}: {m['kpi']!r} is not a KPI in 00-intake.md")
+                continue
+            bu = _baseline_unit(mp.get("baseline"), m["kpi"])
+            du = m["delta"].get("unit") if isinstance(m.get("delta"), dict) else None
+            if bu and isinstance(du, str) and du.strip().lower() != bu:
+                errs.append(f"{w}: moves {j} ({m['kpi']}): delta unit {du!r} must match the baseline unit {bu!r} in 02-map.md")
+        lanes = mp.get("lanes")
+        if isinstance(lanes, list):
+            for j, s in enumerate(a.get("future_steps") if isinstance(a.get("future_steps"), list) else []):
+                if isinstance(s, dict) and s.get("lane") not in lanes:
+                    errs.append(f"{w} step {j} ({s.get('id', '?')}): lane {s.get('lane')!r} is not a lane in 02-map.md")
+    for lid, lk in leaks.items():
+        if lk.get("kpi") in targeted and lid not in fixed:
+            errs.append(f"design: leak {lid} drags down the targeted KPI {lk['kpi']!r} but no automation fixes it")
+    return errs
+
 def _auto_cross_check(meta, run):
     errs, stage, cache = [], meta.get("stage"), {}
     items = [i for i in (meta.get("automations") if stage == "design" else meta.get("items")) or []
@@ -746,6 +834,8 @@ def cross_check(meta, path):
     stage = meta.get("stage")
     if stage == "map" and pipeline_of(run) == "outcome":
         return _outcome_map_cross_check(meta, run)
+    if stage == "design" and pipeline_of(run) == "outcome":
+        return _outcome_design_cross_check(meta, run)
     if stage in AUTO_STAGES or (stage == "briefs" and _is_auto_briefs(meta, path)):
         return _auto_cross_check(meta, run)
     if meta.get("stage") == "ideas" and (run / "02-diagnose.md").exists():

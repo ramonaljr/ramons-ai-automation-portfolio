@@ -129,3 +129,30 @@ def test_auto_map_example_validates_in_an_outcome_run(tmp_path):
     meta, _ = load_stage(run / "02-map.md")
     assert validate(meta, run / "02-map.md") == [] and cross_check(meta, run / "02-map.md") == []
     assert len(meta["steps"]) <= 9
+
+
+def test_auto_design_prompt_contract():
+    text = read("auto-design.md")
+    for needle in ("`fixes`", "`moves`", "`spec_steps`", "`new_tools`", "at most 2", "json_keys", "wait_approval",
+                   "example.com", "{{fill_in:", "at most 15 steps", "`targets`", "Both branches must be non-empty",
+                   "the validator rejects the design otherwise", "unit` copied from that KPI's `baseline`",
+                   "a lane that exists in `02-map.md`", "00-intake.md", "01-research.md", "02-map.md"):
+        assert needle in text, needle
+    assert "selected at Gate 1" not in text and "`solves`" not in text
+    assert "design.md" not in text.replace("04-design.md", "")  # the v2 prompt is a separate file
+
+
+def test_auto_design_example_validates_in_an_outcome_run(tmp_path):
+    from validate_stage import cross_check
+    fx = pathlib.Path(__file__).parent / "fixtures" / "outcome"
+    run = tmp_path / "run"
+    run.mkdir()
+    for name in ("00-intake.md", "01-research.md", "02-map.md"):
+        (run / name).write_text((fx / name).read_text())
+    p = run / "04-design.md"
+    p.write_text(example_block("auto-design.md"))
+    meta, _ = load_stage(p)
+    assert validate(meta, p) == []
+    # the example designs A1 only, so the other targeted leak (L3) is rightly reported as unfixed
+    errs = cross_check(meta, p)
+    assert [e for e in errs if "L3" not in e] == [] and len(errs) == 1
