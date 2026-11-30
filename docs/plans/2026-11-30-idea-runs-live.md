@@ -1,5 +1,7 @@
 # Live Idea Runs in the Dashboard Implementation Plan
 
+> **Superseded in part by** [idea runs v2](2026-11-30-idea-runs-v2-design.md): chat, Opus orchestration, the Automation pipeline and per-role models (`IDEA_MODEL` is now `IDEA_WORKER_MODEL`; the old name still works as a fallback).
+
 > **For Claude:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task-by-task. Implementers and reviewers run on Sonnet (Haiku for small tasks); Opus only orchestrates.
 
 **Goal:** Ramon starts an idea run from the dashboard's Ideas tab, which has two sections: Automation and Business ideas. He watches it live, answers both gates there, and reads the output there. A worker on his Mac runs the `idea-gen` stages with `claude -p`.
@@ -15,7 +17,7 @@
 Design: `docs/plans/2026-11-30-idea-runs-live-design.md`.
 
 **Ground rules for every task**
-- `REPO="/Users/ramonvallejerajr/Developer/Ramon's AI Automation Portfolio"`. Always quote it: it contains spaces and an apostrophe.
+- `REPO=$(git rev-parse --show-toplevel)`. Always quote it when used: the path can contain spaces or an apostrophe.
 - Never print, cat or grep-output the `rv-payload` base64 line in `public/dashboard/index.html`, or any value in `.env.local`. Use `grep -n` plus line ranges that exclude the payload lines.
 - Never commit `dashboard-src/`, `runs/` or `.env*`.
 - Run Python tests with `uv run --with pyyaml --with pytest pytest idea-gen/tests -q`.

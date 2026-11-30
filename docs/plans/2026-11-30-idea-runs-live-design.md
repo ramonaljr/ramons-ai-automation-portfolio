@@ -1,5 +1,7 @@
 # Live idea runs in the dashboard — Design
 
+> **Superseded in part by** [idea runs v2](2026-11-30-idea-runs-v2-design.md): chat, Opus orchestration, the Automation pipeline and per-role models (`IDEA_MODEL` is now `IDEA_WORKER_MODEL`; the old name still works as a fallback).
+
 **Date:** 2026-11-30
 **Status:** Approved
 **Builds on:** `2026-11-30-idea-generator-dashboard-design.md` (Ideas tab with Import)
