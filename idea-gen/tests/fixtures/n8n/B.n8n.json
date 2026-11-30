@@ -32,9 +32,11 @@
       ],
       "parameters": {
         "method": "GET",
-        "url": "https://api.example.com/data",
+        "url": "FILL_IN",
         "options": {}
-      }
+      },
+      "notes": "Fill in before activating: url (data API url)",
+      "notesInFlow": true
     },
     {
       "id": "<id>",
@@ -65,7 +67,9 @@
         "options": {
           "valueInputMode": "USER_ENTERED"
         }
-      }
+      },
+      "notes": "Fill in before activating: documentId (Google spreadsheet to append to)\nMake sure the sheet has a header row matching the incoming fields.\nCredential: attach Google Sheets OAuth2 (googleSheetsOAuth2Api).",
+      "notesInFlow": true
     }
   ],
   "connections": {

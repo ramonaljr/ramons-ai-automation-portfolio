@@ -15,7 +15,9 @@
         "httpMethod": "POST",
         "responseMode": "onReceived",
         "options": {}
-      }
+      },
+      "notes": "Webhook URL: https://<your-n8n-host>/webhook/missed-call (POST). Test URL uses /webhook-test/.",
+      "notesInFlow": true
     },
     {
       "id": "<id>",
@@ -32,17 +34,35 @@
         "modelId": {
           "__rl": true,
           "mode": "id",
-          "value": "claude-sonnet-4-5"
+          "value": "FILL_IN"
         },
         "messages": {
           "values": [
             {
-              "content": "=Classify {{ $json.body }}"
+              "content": "=Classify {{ $json.body }}\n\nReply with only a JSON object with keys: urgent, reply."
             }
           ]
         },
         "options": {}
-      }
+      },
+      "notes": "Fill in before activating: modelId (Claude model to use)\nThe reply is JSON; the next node splits it into: urgent, reply.\nCredential: attach Anthropic API (anthropicApi).",
+      "notesInFlow": true
+    },
+    {
+      "id": "<id>",
+      "name": "Parse Triage",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Turns the AI text reply into separate fields: urgent, reply\nconst keys = [\"urgent\", \"reply\"];\nconst j = $json || {};\nlet raw = '';\nif (j.content && j.content[0] && typeof j.content[0].text === 'string') raw = j.content[0].text;\nelse if (typeof j.text === 'string') raw = j.text;\nelse if (typeof j.output === 'string') raw = j.output;\nelse if (j.output && typeof j.output === 'object') raw = JSON.stringify(j.output);\nconst out = {};\nfor (const k of keys) out[k] = null;\nout.parse_error = null;\ntry {\n  const m = raw.match(/\\{[\\s\\S]*\\}/);\n  const parsed = JSON.parse(m ? m[0] : raw);\n  for (const k of keys) if (parsed[k] !== undefined) out[k] = parsed[k];\n} catch (e) {\n  out.parse_error = 'Could not read the AI reply as JSON: ' + e.message;\n}\nreturn { json: out };\n"
+      },
+      "notes": "Splits the AI reply into fields. If the reply is not valid JSON, parse_error is set and the keys are null.",
+      "notesInFlow": true
     },
     {
       "id": "<id>",
@@ -50,7 +70,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
       "position": [
-        440,
+        660,
         0
       ],
       "parameters": {
@@ -84,7 +104,7 @@
       "type": "n8n-nodes-base.twilio",
       "typeVersion": 1,
       "position": [
-        660,
+        880,
         0
       ],
       "parameters": {
@@ -94,7 +114,7 @@
         "to": "FILL_IN",
         "message": "Urgent call"
       },
-      "notes": "Fill in before activating: from, to",
+      "notes": "Fill in before activating: from, to\nCredential: attach Twilio API (twilioApi).",
       "notesInFlow": true
     },
     {
@@ -103,7 +123,7 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.7,
       "position": [
-        660,
+        880,
         160
       ],
       "parameters": {
@@ -115,7 +135,9 @@
         },
         "text": "New lead",
         "otherOptions": {}
-      }
+      },
+      "notes": "Credential: attach Slack API (slackApi).",
+      "notesInFlow": true
     }
   ],
   "connections": {
@@ -131,6 +153,17 @@
       ]
     },
     "Triage": {
+      "main": [
+        [
+          {
+            "node": "Parse Triage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Triage": {
       "main": [
         [
           {

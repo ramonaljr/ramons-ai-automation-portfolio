@@ -1,0 +1,9 @@
+name: "Quote request with approval"
+trigger: {kind: form, name: "Quote form", config: {title: "Request a quote", fields: [Name, Email, Job details]}}
+steps:
+  - {id: s1, kind: http, name: "Fetch price list", config: {method: POST, url: "{{fill_in:price list API url}}", body: {customer: "{{ $json.Name }}"}, headers: {X-Source: quote-form}, auth: bearer}, next: [s2]}
+  - {id: s2, kind: ai, name: "Draft quote", config: {prompt: "Write a quote reply for {{ $json.Name }}", json_keys: [subject, body]}, next: [s3]}
+  - {id: s3, kind: wait_approval, name: "Owner approves", config: {via: slack}, next: [s4]}
+  - {id: s4, kind: email_send, name: "Send quote", config: {to: "{{ $json.Email }}", subject: "{{ $json.subject }}", body: "{{ $json.body }}", customer_facing: true}, next: [s5]}
+  - {id: s5, kind: slack_post, name: "Tell the team", config: {channel: "#quotes", text: "Quote sent"}, next: [s6]}
+  - {id: s6, kind: sheets_append, name: "Log it", config: {sheet: Quotes}}

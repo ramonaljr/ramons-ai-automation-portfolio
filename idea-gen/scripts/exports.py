@@ -3,7 +3,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import load_stage
 from spec import validate_spec
-from to_n8n import to_n8n, validate_n8n
+from to_n8n import to_n8n, validate_n8n, n8n_checklist
 from to_make import to_make, validate_make
 from to_zapier import to_zapier, validate_zapier
 
@@ -19,7 +19,7 @@ def export_run(run):
     out = run / "exports"
     out.mkdir(exist_ok=True)
     for aid in selected:
-        for old in list(out.glob(f"{aid}.*.json")) + list(out.glob(f"{aid}.*.error")):
+        for old in list(out.glob(f"{aid}.*.json")) + list(out.glob(f"{aid}.*.error")) + list(out.glob(f"{aid}.checklist.md")):
             old.unlink()
         spec = (autos.get(aid) or {}).get("spec")
         if spec is None:
@@ -40,6 +40,10 @@ def export_run(run):
                 (out / f"{aid}.{name}.json").write_text(json.dumps(obj, indent=2) + "\n")
             except Exception as e:
                 (out / f"{aid}.{name}.error").write_text(f"{type(e).__name__}: {e}\n")
+        try:
+            (out / f"{aid}.checklist.md").write_text(n8n_checklist(spec, aid) + "\n")
+        except Exception as e:
+            (out / f"{aid}.checklist.error").write_text(f"{type(e).__name__}: {e}\n")
     (out / ".done").write_text("")
     return out
 

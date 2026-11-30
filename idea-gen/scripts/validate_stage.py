@@ -4,7 +4,7 @@ import re, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from common import load_stage, CRITERIA
-from spec import validate_spec
+from spec import validate_spec, design_errs
 from next_stage import pipeline_of
 
 IDEA_TYPES = {"startup", "automation", "content"}
@@ -121,6 +121,8 @@ def _step_errs(where, s, lanes, errs, automated=False):
         errs.append(f"{where}: 'label' must be non-empty and at most 40 characters")
     if not isinstance(s.get("tool"), str): errs.append(f"{where}: 'tool' must be a string")
     if not _num(s.get("minutes")): errs.append(f"{where}: 'minutes' must be a number >= 0")
+    if "wait_minutes" in s and not _num(s["wait_minutes"]):
+        errs.append(f"{where}: 'wait_minutes' must be a number >= 0 when present")
     if not isinstance(s.get("pain"), bool): errs.append(f"{where}: 'pain' must be true or false")
     if automated and not isinstance(s.get("automated"), bool):
         errs.append(f"{where}: 'automated' must be true or false")
@@ -217,7 +219,9 @@ def _validate_design(meta):
         if "spec" not in a:
             errs.append(f"{w}: 'spec' missing")
         else:
-            errs += [f"automation {i} spec: {e}" for e in validate_spec(a["spec"])]
+            spec_errs = validate_spec(a["spec"])
+            errs += [f"automation {i} spec: {e}" for e in spec_errs]
+            errs += [f"automation {i} spec: {e}" for e in design_errs(a["spec"])]
     return errs
 
 def _validate_impact(meta):
@@ -348,6 +352,10 @@ def _auto_cross_check(meta, run):
         allowed = _selected_ids(prob, "03-problems.md", "Gate 1", errs) if prob is not None else None
         mp = _load_sibling(run, "02-map.md", errs)
         lanes = mp.get("lanes") if mp is not None else None
+        if allowed is not None:
+            covered = {p for a in items for p in (a.get("solves") if isinstance(a.get("solves"), list) else [])}
+            for p in sorted(allowed - covered):
+                errs.append(f"design: problem {p} was selected at Gate 1 but no automation solves it")
         for i, a in enumerate(items):
             w = f"automation {i} ({a.get('id', '?')})"
             for p in a.get("solves") if isinstance(a.get("solves"), list) else []:

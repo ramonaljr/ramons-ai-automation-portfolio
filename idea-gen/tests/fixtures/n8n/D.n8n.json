@@ -15,7 +15,7 @@
           "com.twilio.messaging.inbound-message.received"
         ]
       },
-      "notes": "Fill in before activating: number",
+      "notes": "Fill in before activating: number\nTwilio number from the spec: FILL_IN. Point that number's incoming-message webhook at this trigger.\nCredential: attach Twilio API (twilioApi).",
       "notesInFlow": true
     },
     {
@@ -33,7 +33,9 @@
         "email": "={{ $json.email }}",
         "authentication": "appToken",
         "additionalFields": {}
-      }
+      },
+      "notes": "Credential: attach HubSpot App Token (hubspotAppToken).",
+      "notesInFlow": true
     }
   ],
   "connections": {

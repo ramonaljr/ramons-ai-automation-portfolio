@@ -395,3 +395,64 @@ def test_business_briefs_validate_without_path_or_in_business_run(tmp_path):
 def test_business_shaped_brief_in_automation_folder_fails(run):
     f = run / "06-briefs.md"; f.write_text(BUSINESS_BRIEF)
     has(all_errors(f), "briefs item 0", "summary")
+
+
+# ---- design rules (wave 2) ----
+def _a1_spec(m): return m["automations"][0]["spec"]
+
+def test_design_ai_json_ref_must_be_in_json_keys(run):
+    def f(m): _a1_spec(m)["steps"][0]["config"]["json_keys"] = ["reply"]
+    has(mutate(run, "04-design.md", f), "automation 0 spec:", "$json.urgent", "json_keys")
+
+def test_design_ai_json_ref_without_json_keys(run):
+    def f(m): _a1_spec(m)["steps"][0]["config"].pop("json_keys")
+    has(mutate(run, "04-design.md", f), "$json.urgent", "s1")
+
+def test_design_customer_facing_sms_after_ai_needs_approval(run):
+    def f(m):
+        st = _a1_spec(m)["steps"]
+        st[2]["config"]["to"] = "{{ $json.phone }}"
+        st[0]["config"]["json_keys"] = ["urgent", "phone"]
+    has(mutate(run, "04-design.md", f), "customer-facing", "wait_approval")
+
+def test_design_customer_facing_flag_needs_approval_and_wait_fixes_it(run):
+    def flag(m): _a1_spec(m)["steps"][2]["config"]["customer_facing"] = True
+    has(mutate(run, "04-design.md", flag), "customer-facing", "s3")
+    def fix(m):
+        st = _a1_spec(m)["steps"]
+        st[1]["next"]["true"] = ["s5"]
+        st.append({"id": "s5", "kind": "wait_approval", "name": "Approve", "config": {"via": "slack"}, "next": ["s3"]})
+    assert mutate(run, "04-design.md", fix) == []
+
+def test_design_customer_facing_false_opts_out(run):
+    def f(m):
+        st = _a1_spec(m)["steps"]
+        st[2]["config"]["to"] = "{{ $json.phone }}"
+        st[2]["config"]["customer_facing"] = False
+        st[0]["config"]["json_keys"] = ["urgent", "phone"]
+    assert mutate(run, "04-design.md", f) == []
+
+@pytest.mark.parametrize("url", ["https://api.example.com/x", "http://localhost:3000/hook", "https://example.org/a"])
+def test_design_rejects_placeholder_hosts(run, url):
+    def f(m): _a1_spec(m)["steps"][3]["config"]["text"] = url
+    has(mutate(run, "04-design.md", f), "placeholder host")
+
+def test_design_if_needs_both_branches(run):
+    def f(m): _a1_spec(m)["steps"][1]["next"] = {"true": ["s3"], "false": []}
+    has(mutate(run, "04-design.md", f), "if step", "'false' branch")
+    def g(m): _a1_spec(m)["steps"][1]["next"] = {"true": ["s3", "s4"]}
+    has(mutate(run, "04-design.md", g), "'false' branch")
+
+def test_design_every_selected_problem_must_be_solved(run):
+    has(mutate(run, "04-design.md", lambda m: m["automations"][1].update(solves=["P1"])),
+        "P2", "no automation solves it")
+
+def test_design_json_keys_must_be_valid(run):
+    def f(m): _a1_spec(m)["steps"][0]["config"]["json_keys"] = []
+    has(mutate(run, "04-design.md", f), "json_keys must be")
+    def g(m): _a1_spec(m)["steps"][3]["config"]["json_keys"] = ["x"]
+    has(mutate(run, "04-design.md", g), "only allowed on ai steps")
+
+def test_map_wait_minutes_is_optional_but_must_be_a_number(run):
+    assert mutate(run, "02-map.md", lambda m: m["steps"][1].update(wait_minutes=240)) == []
+    has(mutate(run, "02-map.md", lambda m: m["steps"][1].update(wait_minutes="soon")), "wait_minutes")

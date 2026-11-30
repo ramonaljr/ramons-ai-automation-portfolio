@@ -5,6 +5,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from catalog import load_catalog
 
 FILL = "{{fill_in}}"
+# {{fill_in}}, {{ fill_in }} or {{fill_in:label}} (label: letters, digits, space, dot, dash)
+FILL_RE = re.compile(r"\{\{\s*fill_in(?::([\w .-]+))?\s*\}\}")
+JSON_REF_RE = re.compile(r"\$json\.([A-Za-z_]\w*)")
+BAD_URL_RE = re.compile(r"(?<![\w-])(example\.(?:com|org)|localhost)(?![\w-])", re.I)
+REPLY_INSTRUCTION = "Reply with only a JSON object with keys: {keys}."
 MAX_STEPS = 15
 SECRET_RE = re.compile(r"\bsk-[A-Za-z0-9_-]{20,}|xox[abpr]-|AKIA[0-9A-Z]{12}|-----BEGIN|[A-Fa-f0-9]{32,}")
 B64_RUN = re.compile(r"[A-Za-z0-9+=]{40,}")
@@ -15,6 +20,19 @@ def looks_like_secret(text):
         return True
     # long base64-ish run (no "/", so URL paths do not match) mixing letters and digits
     return any(re.search(r"[A-Za-z]", m) and re.search(r"\d", m) for m in B64_RUN.findall(text))
+
+
+def has_fill(v):
+    return isinstance(v, str) and FILL_RE.search(v) is not None
+
+
+def ai_prompt(cfg):
+    """An ai step's prompt, with the JSON reply instruction appended when json_keys is set."""
+    prompt = str(cfg.get("prompt", ""))
+    keys = cfg.get("json_keys")
+    if isinstance(keys, list) and keys:
+        prompt = prompt.rstrip() + "\n\n" + REPLY_INSTRUCTION.format(keys=", ".join(str(k) for k in keys))
+    return prompt
 
 
 def _strings(v):
@@ -81,6 +99,7 @@ def validate_spec(spec):
             errs.append(f"step {sid}: kind '{k}' is not a step kind")
         else:
             errs += _config_errs(f"step {sid}", k, s, cat)
+            errs += _json_keys_errs(f"step {sid}", k, s)
             nxt = s.get("next")
             if k == "if":
                 if nxt is not None and not (isinstance(nxt, dict) and set(branches(nxt)) <= {"true", "false"}):
@@ -115,6 +134,19 @@ def _config_errs(where, kind, obj, cat):
     cfg = obj.get("config")
     cfg = cfg if isinstance(cfg, dict) else {}
     return [f"{where}: missing config key '{key}' for {kind}" for key in cat[kind].get("config", []) if key not in cfg]
+
+
+def _json_keys_errs(where, kind, obj):
+    cfg = obj.get("config")
+    if not isinstance(cfg, dict) or "json_keys" not in cfg:
+        return []
+    keys = cfg["json_keys"]
+    if kind != "ai":
+        return [f"{where}: json_keys is only allowed on ai steps"]
+    if not (isinstance(keys, list) and keys and all(isinstance(k, str) and re.fullmatch(r"[A-Za-z_]\w*", k) for k in keys)
+            and len(set(keys)) == len(keys)):
+        return [f"{where}: json_keys must be a non-empty list of unique names (letters, digits, underscore)"]
+    return []
 
 
 def _unreachable(steps, graph, ids):
@@ -156,6 +188,88 @@ def _has_cycle(graph, ids):
         return False
 
     return any(n not in state and visit(n) for n in list(graph) if isinstance(n, str))
+
+
+CUSTOMER_KINDS = ("sms_send", "email_send")
+
+
+def is_customer_facing(step):
+    """customer_facing: true/false on the step wins; otherwise an sms_send/email_send whose `to`
+    is a data expression (not a placeholder, not a literal staff address) goes to a customer."""
+    cfg = step.get("config") if isinstance(step.get("config"), dict) else {}
+    flag = cfg.get("customer_facing")
+    if isinstance(flag, bool):
+        return flag
+    if step.get("kind") not in CUSTOMER_KINDS:
+        return False
+    to = cfg.get("to")
+    return isinstance(to, str) and "{{" in to and not FILL_RE.fullmatch(to.strip())
+
+
+def _succ_ids(step):
+    try:
+        return [t for t in _targets(step) if isinstance(t, str)]
+    except TypeError:
+        return []
+
+
+def design_errs(spec):
+    """Extra rules for specs inside 04-design.md (validate_spec stays the loose, export-time check)."""
+    errs = []
+    if not isinstance(spec, dict) or not isinstance(spec.get("steps"), list):
+        return errs
+    graph = {s.get("id"): s for s in spec["steps"] if isinstance(s, dict) and isinstance(s.get("id"), str)}
+    # no placeholder hosts
+    for text in _strings(spec):
+        m = BAD_URL_RE.search(text)
+        if m:
+            errs.append(f"'{m.group(1)}' is a placeholder host; use \"{{{{fill_in}}}}\" instead")
+            break
+    # an if step needs both branches filled
+    for sid, s in graph.items():
+        if s.get("kind") == "if":
+            nxt = s.get("next")
+            b = branches(nxt) if isinstance(nxt, dict) else {}
+            for lab in ("true", "false"):
+                if not b.get(lab):
+                    errs.append(f"step {sid}: if step needs a non-empty '{lab}' branch")
+    # $json.<key> after an ai step must be one of that step's json_keys
+    for aid, a in graph.items():
+        if a.get("kind") != "ai":
+            continue
+        cfg = a.get("config") if isinstance(a.get("config"), dict) else {}
+        keys = cfg.get("json_keys") if isinstance(cfg.get("json_keys"), list) else []
+        seen, todo = set(), _succ_ids(a)
+        while todo:
+            n = todo.pop()
+            if n in seen or n not in graph:
+                continue
+            seen.add(n)
+            todo += _succ_ids(graph[n])
+        for n in sorted(seen):
+            for text in _strings(graph[n].get("config")):
+                for key in JSON_REF_RE.findall(text):
+                    if key not in keys:
+                        errs.append(f"step {n}: $json.{key} comes after ai step {aid}, whose reply is text; "
+                                    f"add '{key}' to {aid} config.json_keys")
+    # ai output must not reach a customer without wait_approval
+    for aid, a in graph.items():
+        if a.get("kind") != "ai":
+            continue
+        seen, todo = set(), _succ_ids(a)
+        while todo:
+            n = todo.pop()
+            if n in seen or n not in graph:
+                continue
+            seen.add(n)
+            st = graph[n]
+            if st.get("kind") == "wait_approval":
+                continue
+            if is_customer_facing(st):
+                errs.append(f"step {n}: customer-facing {st.get('kind')} is reachable from ai step {aid} "
+                            f"without a wait_approval step in between")
+            todo += _succ_ids(st)
+    return list(dict.fromkeys(errs))
 
 
 def main(argv):

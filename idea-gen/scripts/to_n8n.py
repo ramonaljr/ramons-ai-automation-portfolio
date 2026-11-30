@@ -1,11 +1,18 @@
-import sys, uuid
+import copy, json, sys, uuid
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from catalog import load_catalog
-from spec import FILL, _strings, branches
+from spec import FILL_RE, ai_prompt, branches
 
 GRID = 220
 BRANCH = 160
+FILL_IN = "FILL_IN"
+CODE_TYPE = "n8n-nodes-base.code"
+# Nodes this converter adds itself; they are not spec kinds, so they are not in the catalog.
+INTERNAL = {"_parse": {"type": CODE_TYPE, "v": 2}}
+DEFAULT_FORM_FIELDS = ["Name", "Phone", "Address", "Issue", "Urgency"]
+HTTP_AUTH = {"bearer": ("httpBearerAuth", "Header Auth / Bearer"), "basic": ("httpBasicAuth", "Basic Auth"),
+             "header": ("httpHeaderAuth", "Header Auth")}
 
 
 def _succ(step):
@@ -16,19 +23,27 @@ def _succ(step):
     return [(None, t) for t in nxt or []]
 
 
-FILL_IN = "FILL_IN"
+def _fill(v, fills, key):
+    """Replace {{fill_in}} / {{fill_in:label}} with FILL_IN, in strings at any depth; record (key, label)."""
+    if isinstance(v, str):
+        def sub(m):
+            fills.append((key, (m.group(1) or "").strip() or None))
+            return FILL_IN
+        return FILL_RE.sub(sub, v)
+    if isinstance(v, dict):
+        return {k: _fill(x, fills, key) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_fill(x, fills, key) for x in v]
+    return v
+
+
+def _expr(v):
+    """A string with {{ }} is an n8n expression and needs the leading '='."""
+    return "=" + v if isinstance(v, str) and "{{" in v else v
 
 
 def _val(v, fills, key):
-    """Placeholders become FILL_IN (recorded in fills); anything with {{ becomes an n8n expression."""
-    if not isinstance(v, str):
-        return v
-    if FILL in v:
-        fills.append(key)
-        v = v.replace(FILL, FILL_IN)
-    if "{{" in v:
-        return "=" + v
-    return v
+    return _expr(_fill(v, fills, key))
 
 
 def _rl(value, mode="id"):
@@ -37,17 +52,68 @@ def _rl(value, mode="id"):
 
 def _assignments(fields):
     items = fields.items() if isinstance(fields, dict) else [("fields", fields)]
-    return {"assignments": [{"id": str(uuid.uuid4()), "name": str(k), "value": v, "type": "string"} for k, v in items]}
+    return {"assignments": [{"id": str(uuid.uuid4()), "name": str(k), "value": _expr(v), "type": "string"}
+                            for k, v in items]}
 
 
-# Per-kind mappers: spec config (already placeholder/expression-processed) -> n8n parameters.
+def _json_body(body):
+    return _expr(body if isinstance(body, str) else json.dumps(body))
+
+
+def _http(c):
+    p = {"method": c["method"], "url": c["url"], "options": {}}
+    if c.get("headers"):
+        hdrs = c["headers"]
+        pairs = hdrs.items() if isinstance(hdrs, dict) else [("headers", hdrs)]
+        p["sendHeaders"] = True
+        p["specifyHeaders"] = "keypair"
+        p["headerParameters"] = {"parameters": [{"name": str(k), "value": _expr(v)} for k, v in pairs]}
+    if c.get("body") is not None and c.get("body") != "":
+        p["sendBody"] = True
+        p["specifyBody"] = "json"
+        p["jsonBody"] = _json_body(c["body"])
+    auth = c.get("auth")
+    if auth and str(auth).lower() not in ("none", "no"):
+        ctype, _name = HTTP_AUTH.get(str(auth).lower(), HTTP_AUTH["header"])
+        p["authentication"] = "genericCredentialType"
+        p["genericAuthType"] = ctype
+    return p
+
+
+def _parse_code(keys):
+    return (
+        "// Turns the AI text reply into separate fields: " + ", ".join(keys) + "\n"
+        "const keys = " + json.dumps(keys) + ";\n"
+        "const j = $json || {};\n"
+        "let raw = '';\n"
+        "if (j.content && j.content[0] && typeof j.content[0].text === 'string') raw = j.content[0].text;\n"
+        "else if (typeof j.text === 'string') raw = j.text;\n"
+        "else if (typeof j.output === 'string') raw = j.output;\n"
+        "else if (j.output && typeof j.output === 'object') raw = JSON.stringify(j.output);\n"
+        "const out = {};\n"
+        "for (const k of keys) out[k] = null;\n"
+        "out.parse_error = null;\n"
+        "try {\n"
+        "  const m = raw.match(/\\{[\\s\\S]*\\}/);\n"
+        "  const parsed = JSON.parse(m ? m[0] : raw);\n"
+        "  for (const k of keys) if (parsed[k] !== undefined) out[k] = parsed[k];\n"
+        "} catch (e) {\n"
+        "  out.parse_error = 'Could not read the AI reply as JSON: ' + e.message;\n"
+        "}\n"
+        "return { json: out };\n"
+    )
+
+
+# Per-kind mappers: spec config (placeholder/expression-processed) -> n8n parameters.
 MAPPERS = {
     "webhook": lambda c: {"path": c["path"], "httpMethod": "POST", "responseMode": "onReceived", "options": {}},
     "schedule": lambda c: {"rule": {"interval": [{"field": "cronExpression", "expression": c["cron"]}]}},
-    "form": lambda c: {"formTitle": c["title"], "formFields": {"values": [{"fieldLabel": "Name"}]}, "options": {}},
-    "email_in": lambda c: {"mailbox": c["mailbox"], "postProcessAction": "read", "options": {}},
+    "form": lambda c: {"formTitle": c["title"], "formFields": {"values": [
+        {"fieldLabel": str(n)} for n in (c["fields"] if isinstance(c.get("fields"), list) and c["fields"]
+                                         else DEFAULT_FORM_FIELDS)]}, "options": {}},
+    "email_in": lambda c: {"mailbox": c.get("folder") or "INBOX", "postProcessAction": "read", "options": {}},
     "sms_in": lambda c: {"updates": ["com.twilio.messaging.inbound-message.received"]},
-    "http": lambda c: {"method": c["method"], "url": c["url"], "options": {}},
+    "http": _http,
     "if": lambda c: {
         "conditions": {
             "options": {"caseSensitive": True, "leftValue": "", "typeValidation": "loose", "version": 3},
@@ -58,8 +124,9 @@ MAPPERS = {
         "options": {},
     },
     "set": lambda c: {"mode": "manual", "assignments": _assignments(c["fields"]), "options": {}},
+    # The model is chosen in n8n (FILL_IN); no model id is hard-coded here.
     "ai": lambda c: {"resource": "text", "operation": "message",
-                     "modelId": _rl("claude-sonnet-4-5"),
+                     "modelId": _rl(c.get("model") or FILL_IN),
                      "messages": {"values": [{"content": c["prompt"]}]}, "options": {}},
     "email_send": lambda c: {"resource": "message", "operation": "send", "sendTo": c["to"],
                              "subject": c["subject"], "message": c["body"], "options": {}},
@@ -74,18 +141,113 @@ MAPPERS = {
     "wait_approval": lambda c: {"resume": "webhook", "options": {}},
     "crm_upsert": lambda c: {"resource": "contact", "operation": "upsert", "email": c["email"],
                              "authentication": "appToken", "additionalFields": {}},
+    "_parse": lambda c: {"mode": "runOnceForEachItem", "jsCode": _parse_code(c["keys"])},
 }
 
 
+def _meta(kind, cat):
+    return INTERNAL[kind] if kind in INTERNAL else cat[kind]["n8n"]
+
+
 def _params(obj):
-    """Returns (parameters, placeholder_keys). Notes never go inside parameters."""
+    """Returns (parameters, fills, cfg). fills = [(parameter key, label)]. Notes never go inside parameters."""
     fills = []
-    cfg = {k: _val(v, fills, k) for k, v in (obj.get("config") or {}).items()}
-    return MAPPERS[obj["kind"]](cfg), fills
+    raw = dict(obj.get("config") or {})
+    if obj["kind"] == "ai":
+        raw["prompt"] = ai_prompt(raw)
+    if obj["kind"] == "http":  # nested body/headers/auth keep their shape; only top-level strings become expressions
+        cfg = {k: (_fill(v, fills, k) if k in ("body", "headers") else _val(v, fills, k)) for k, v in raw.items()}
+    else:
+        cfg = {k: _val(v, fills, k) for k, v in raw.items()}
+    params = MAPPERS[obj["kind"]](cfg)
+    if obj["kind"] == "ai" and params["modelId"]["value"] == FILL_IN:
+        fills.append(("modelId", "Claude model to use"))
+    if obj["kind"] == "sheets_append":
+        fills.append(("documentId", "Google spreadsheet to append to"))
+    return params, fills, cfg
 
 
-def to_n8n(spec):
+def _credential(obj, cat, cfg):
+    """The credential a node needs (name + n8n type), or None."""
+    if obj["kind"] == "http":
+        auth = str(cfg.get("auth") or "").lower()
+        if auth and auth not in ("none", "no"):
+            ctype, name = HTTP_AUTH.get(auth, HTTP_AUTH["header"])
+            return f"{name} ({ctype})"
+        return None
+    if obj["kind"] in INTERNAL:
+        return None
+    return cat[obj["kind"]]["n8n"].get("credential")
+
+
+def _extra_notes(obj, cfg):
+    """Kind-specific hints that are not placeholders."""
+    kind, notes = obj["kind"], []
+    if kind == "webhook":
+        notes.append(f"Webhook URL: https://<your-n8n-host>/webhook/{cfg.get('path')} (POST). Test URL uses /webhook-test/.")
+    elif kind == "sms_in":
+        notes.append(f"Twilio number from the spec: {cfg.get('number')}. Point that number's incoming-message webhook at this trigger.")
+    elif kind == "email_in":
+        notes.append(f"n8n reads one IMAP folder, not an address: set the folder (default INBOX) and use the IMAP login for {cfg.get('mailbox')}.")
+    elif kind == "form":
+        notes.append("Form URL is shown in this node once the workflow is saved.")
+    elif kind == "sheets_append":
+        notes.append("Make sure the sheet has a header row matching the incoming fields.")
+    elif kind == "ai":
+        if cfg.get("json_keys"):
+            notes.append("The reply is JSON; the next node splits it into: " + ", ".join(cfg["json_keys"]) + ".")
+    elif kind == "wait_approval":
+        notes.append("Resumes when the approver opens the resume URL sent by the node before this one.")
+    elif kind == "_parse":
+        notes.append("Splits the AI reply into fields. If the reply is not valid JSON, parse_error is set and the keys are null.")
+    return notes
+
+
+def _prepare(spec):
+    """Copy of the spec with converter-added steps: a JSON parse step after each ai step that
+    declares json_keys, and a notify step (carrying the resume URL) before each wait_approval."""
+    spec = copy.deepcopy(spec)
+    steps = [s for s in spec.get("steps") or [] if isinstance(s, dict)]
+    has_slack = any(s.get("kind") == "slack_post" for s in steps)
+    out = []
+    for s in steps:
+        if s.get("kind") == "wait_approval":
+            nid = f"{s['id']}_notify"
+            if has_slack:
+                notify = {"id": nid, "kind": "slack_post", "name": "Send approval link",
+                          "config": {"channel": "{{fill_in:approval channel}}",
+                                     "text": "Approval needed: " + str(spec.get("name", "")) + ". Approve here: {{$execution.resumeUrl}}"},
+                          "next": [s["id"]]}
+            else:
+                notify = {"id": nid, "kind": "email_send", "name": "Send approval link",
+                          "config": {"to": "{{fill_in:approver email}}", "subject": "Approval needed: " + str(spec.get("name", "")),
+                                     "body": "Approve here: {{$execution.resumeUrl}}"},
+                          "next": [s["id"]]}
+            for o in steps:
+                nxt = o.get("next")
+                if isinstance(nxt, list):
+                    o["next"] = [nid if t == s["id"] else t for t in nxt]
+                elif isinstance(nxt, dict):
+                    o["next"] = {k: [nid if t == s["id"] else t for t in (v or [])] for k, v in nxt.items()}
+            out.append(notify)
+        out.append(s)
+    steps, out = out, []
+    for s in steps:
+        out.append(s)
+        keys = (s.get("config") or {}).get("json_keys") if s.get("kind") == "ai" else None
+        if keys:
+            pid = f"{s['id']}_parse"
+            out.append({"id": pid, "kind": "_parse", "name": f"Parse {s.get('name') or s['kind']}",
+                        "config": {"keys": list(keys)}, "next": s.get("next")})
+            s["next"] = [pid]
+    spec["steps"] = out
+    return spec
+
+
+def build_n8n(spec):
+    """Returns (workflow, info). info lists per node: name, kind, fills, credential, notes, config."""
     cat = load_catalog()
+    spec = _prepare(spec)
     steps = {s["id"]: s for s in spec.get("steps") or []}
     trig = spec["trigger"]
     items = [("trigger", trig)] + [(sid, s) for sid, s in steps.items()]
@@ -102,7 +264,6 @@ def to_n8n(spec):
         edges[sid] = _succ(s)
     # depth = longest path from trigger; y from first-visit branch offsets
     depth, ypos = {"trigger": 0}, {"trigger": 0}
-    order = ["trigger"]
     for _ in range(len(items) + 1):
         for src in list(depth):
             for label, t in edges.get(src, []):
@@ -113,10 +274,18 @@ def to_n8n(spec):
     for key, _o in items:
         depth.setdefault(key, 0)
         ypos.setdefault(key, 0)
-    nodes = []
+    nodes, info = [], []
     for key, obj in items:
-        meta = cat[obj["kind"]]["n8n"]
-        params, fills = _params(obj)
+        meta = _meta(obj["kind"], cat)
+        params, fills, cfg = _params(obj)
+        cred = _credential(obj, cat, cfg)
+        notes = []
+        if fills:
+            parts = [k if not lab else f"{k} ({lab})" for k, lab in dict.fromkeys(fills)]
+            notes.append("Fill in before activating: " + ", ".join(parts))
+        notes += _extra_notes(obj, cfg)
+        if cred:
+            notes.append(f"Credential: attach {cred}.")
         node = {
             "id": str(uuid.uuid4()),
             "name": names[key],
@@ -125,10 +294,12 @@ def to_n8n(spec):
             "position": [GRID * depth[key], ypos[key]],
             "parameters": params,
         }
-        if fills:
-            node["notes"] = "Fill in before activating: " + ", ".join(dict.fromkeys(fills))
+        if notes:
+            node["notes"] = "\n".join(notes)
             node["notesInFlow"] = True
         nodes.append(node)
+        info.append({"name": names[key], "kind": obj["kind"], "fills": list(dict.fromkeys(fills)),
+                     "credential": cred, "notes": notes, "config": cfg})
     connections = {}
     for key, obj in items:
         out = edges.get(key, [])
@@ -141,14 +312,55 @@ def to_n8n(spec):
             connections[names[key]] = {"main": arrays}
         else:
             connections[names[key]] = {"main": [[{"node": names[t], "type": "main", "index": 0} for _l, t in out]]}
-    return {"name": spec["name"], "nodes": nodes, "connections": connections,
-            "settings": {"executionOrder": "v1"}, "pinData": {}}
+    wf = {"name": spec["name"], "nodes": nodes, "connections": connections,
+          "settings": {"executionOrder": "v1"}, "pinData": {}}
+    return wf, info
+
+
+def to_n8n(spec):
+    return build_n8n(spec)[0]
+
+
+def n8n_checklist(spec, aid=""):
+    """Markdown setup checklist for the n8n export: placeholders, credentials, webhook wiring."""
+    wf, info = build_n8n(spec)
+    title = f"{aid}: " if aid else ""
+    lines = [f"# n8n setup checklist: {title}{wf['name']}", "",
+             "Import the .n8n.json file (n8n: Workflows > Import from file), then work through this list.", ""]
+    lines += ["## 1. Fill in these values", ""]
+    fills = [(i["name"], k, lab) for i in info for k, lab in i["fills"]]
+    lines += [f"- [ ] `{n}`, field `{k}`" + (f": {lab}" if lab else "") for n, k, lab in fills] or ["- None."]
+    lines += ["", "## 2. Attach credentials", "",
+              "The export never contains credentials. Open each node below and pick or create the credential.", ""]
+    creds = [(i["name"], i["credential"]) for i in info if i["credential"]]
+    lines += [f"- [ ] `{n}`: {c}" for n, c in creds] or ["- None needed."]
+    lines += ["", "## 3. Wire the trigger", ""]
+    wires = []
+    for i in info[:1]:
+        c, k = i["config"], i["kind"]
+        if k == "webhook":
+            wires.append(f"Point the sender at https://<your-n8n-host>/webhook/{c.get('path')} (POST); use /webhook-test/ while testing.")
+        elif k == "form":
+            wires.append("Share the form URL shown in the Form Trigger node after you save.")
+        elif k == "sms_in":
+            wires.append(f"In Twilio, set the incoming-message webhook of {c.get('number')} to the URL the Twilio Trigger node shows.")
+        elif k == "email_in":
+            wires.append(f"Set the IMAP folder (default INBOX) and log in as {c.get('mailbox')}.")
+        elif k == "schedule":
+            wires.append(f"Check the schedule ({c.get('cron')}) and the workflow time zone.")
+    if any(i["kind"] == "wait_approval" for i in info):
+        wires.append("Approval step: the resume URL is sent by the 'Send approval link' node; test it once before going live.")
+    lines += [f"- [ ] {w}" for w in wires] or ["- None."]
+    lines += ["", "## 4. Before you activate", "",
+              "- [ ] Run once with test data and check each node's output.",
+              "- [ ] Turn the workflow on (Active switch).", ""]
+    return "\n".join(lines)
 
 
 def validate_n8n(obj):
     errs = []
     cat = load_catalog()
-    types = {m["n8n"]["type"] for m in cat.values()}
+    types = {m["n8n"]["type"] for m in cat.values()} | {CODE_TYPE}
     required = {m["n8n"]["type"]: m["n8n"].get("required", []) for m in cat.values()}
     nodes = obj.get("nodes") or []
     names = [n.get("name") for n in nodes]

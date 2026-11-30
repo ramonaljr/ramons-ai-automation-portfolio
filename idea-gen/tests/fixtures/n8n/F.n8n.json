@@ -1,0 +1,72 @@
+{
+  "name": "Inbox to sheet",
+  "nodes": [
+    {
+      "id": "<id>",
+      "name": "Quotes inbox",
+      "type": "n8n-nodes-base.emailReadImap",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "mailbox": "INBOX",
+        "postProcessAction": "read",
+        "options": {}
+      },
+      "notes": "Fill in before activating: mailbox (quotes mailbox address)\nn8n reads one IMAP folder, not an address: set the folder (default INBOX) and use the IMAP login for FILL_IN.\nCredential: attach IMAP (imap).",
+      "notesInFlow": true
+    },
+    {
+      "id": "<id>",
+      "name": "Log email",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "FILL_IN"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Inbox"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": null
+        },
+        "options": {
+          "valueInputMode": "USER_ENTERED"
+        }
+      },
+      "notes": "Fill in before activating: documentId (Google spreadsheet to append to)\nMake sure the sheet has a header row matching the incoming fields.\nCredential: attach Google Sheets OAuth2 (googleSheetsOAuth2Api).",
+      "notesInFlow": true
+    }
+  ],
+  "connections": {
+    "Quotes inbox": {
+      "main": [
+        [
+          {
+            "node": "Log email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

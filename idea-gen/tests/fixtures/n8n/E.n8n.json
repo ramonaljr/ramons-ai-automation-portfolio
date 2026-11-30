@@ -1,0 +1,318 @@
+{
+  "name": "Quote request with approval",
+  "nodes": [
+    {
+      "id": "<id>",
+      "name": "Quote form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "formTitle": "Request a quote",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Name"
+            },
+            {
+              "fieldLabel": "Email"
+            },
+            {
+              "fieldLabel": "Job details"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "Form URL is shown in this node once the workflow is saved.",
+      "notesInFlow": true
+    },
+    {
+      "id": "<id>",
+      "name": "Fetch price list",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "FILL_IN",
+        "options": {},
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Source",
+              "value": "quote-form"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"customer\": \"{{ $json.Name }}\"}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth"
+      },
+      "notes": "Fill in before activating: url (price list API url)\nCredential: attach Header Auth / Bearer (httpBearerAuth).",
+      "notesInFlow": true
+    },
+    {
+      "id": "<id>",
+      "name": "Draft quote",
+      "type": "@n8n/n8n-nodes-langchain.anthropic",
+      "typeVersion": 1,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "resource": "text",
+        "operation": "message",
+        "modelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "FILL_IN"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=Write a quote reply for {{ $json.Name }}\n\nReply with only a JSON object with keys: subject, body."
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "Fill in before activating: modelId (Claude model to use)\nThe reply is JSON; the next node splits it into: subject, body.\nCredential: attach Anthropic API (anthropicApi).",
+      "notesInFlow": true
+    },
+    {
+      "id": "<id>",
+      "name": "Parse Draft quote",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Turns the AI text reply into separate fields: subject, body\nconst keys = [\"subject\", \"body\"];\nconst j = $json || {};\nlet raw = '';\nif (j.content && j.content[0] && typeof j.content[0].text === 'string') raw = j.content[0].text;\nelse if (typeof j.text === 'string') raw = j.text;\nelse if (typeof j.output === 'string') raw = j.output;\nelse if (j.output && typeof j.output === 'object') raw = JSON.stringify(j.output);\nconst out = {};\nfor (const k of keys) out[k] = null;\nout.parse_error = null;\ntry {\n  const m = raw.match(/\\{[\\s\\S]*\\}/);\n  const parsed = JSON.parse(m ? m[0] : raw);\n  for (const k of keys) if (parsed[k] !== undefined) out[k] = parsed[k];\n} catch (e) {\n  out.parse_error = 'Could not read the AI reply as JSON: ' + e.message;\n}\nreturn { json: out };\n"
+      },
+      "notes": "Splits the AI reply into fields. If the reply is not valid JSON, parse_error is set and the keys are null.",
+      "notesInFlow": true
+    },
+    {
+      "id": "<id>",
+      "name": "Send approval link",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "FILL_IN"
+        },
+        "text": "=Approval needed: Quote request with approval. Approve here: {{$execution.resumeUrl}}",
+        "otherOptions": {}
+      },
+      "notes": "Fill in before activating: channel (approval channel)\nCredential: attach Slack API (slackApi).",
+      "notesInFlow": true
+    },
+    {
+      "id": "<id>",
+      "name": "Owner approves",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "resume": "webhook",
+        "options": {}
+      },
+      "notes": "Resumes when the approver opens the resume URL sent by the node before this one.",
+      "notesInFlow": true
+    },
+    {
+      "id": "<id>",
+      "name": "Send quote",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $json.Email }}",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.body }}",
+        "options": {}
+      },
+      "notes": "Credential: attach Gmail OAuth2 (gmailOAuth2).",
+      "notesInFlow": true
+    },
+    {
+      "id": "<id>",
+      "name": "Tell the team",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        1540,
+        0
+      ],
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#quotes"
+        },
+        "text": "Quote sent",
+        "otherOptions": {}
+      },
+      "notes": "Credential: attach Slack API (slackApi).",
+      "notesInFlow": true
+    },
+    {
+      "id": "<id>",
+      "name": "Log it",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1760,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "FILL_IN"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Quotes"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": null
+        },
+        "options": {
+          "valueInputMode": "USER_ENTERED"
+        }
+      },
+      "notes": "Fill in before activating: documentId (Google spreadsheet to append to)\nMake sure the sheet has a header row matching the incoming fields.\nCredential: attach Google Sheets OAuth2 (googleSheetsOAuth2Api).",
+      "notesInFlow": true
+    }
+  ],
+  "connections": {
+    "Quote form": {
+      "main": [
+        [
+          {
+            "node": "Fetch price list",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch price list": {
+      "main": [
+        [
+          {
+            "node": "Draft quote",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft quote": {
+      "main": [
+        [
+          {
+            "node": "Parse Draft quote",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Draft quote": {
+      "main": [
+        [
+          {
+            "node": "Send approval link",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send approval link": {
+      "main": [
+        [
+          {
+            "node": "Owner approves",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Owner approves": {
+      "main": [
+        [
+          {
+            "node": "Send quote",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send quote": {
+      "main": [
+        [
+          {
+            "node": "Tell the team",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tell the team": {
+      "main": [
+        [
+          {
+            "node": "Log it",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

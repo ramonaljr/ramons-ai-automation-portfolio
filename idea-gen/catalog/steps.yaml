@@ -21,13 +21,13 @@ form:
   config: [title]
 email_in:
   trigger: true
-  n8n: {type: n8n-nodes-base.emailReadImap, v: 2.2, required: [mailbox]}
+  n8n: {type: n8n-nodes-base.emailReadImap, v: 2.2, required: [mailbox], credential: "IMAP (imap)"}
   make: {module: "email:ActionGetEmails", version: 3, verified: false}
   zapier: {app: Email by Zapier, event: New Inbound Email}
   config: [mailbox]
 sms_in:
   trigger: true
-  n8n: {type: n8n-nodes-base.twilioTrigger, v: 1, required: [updates]}
+  n8n: {type: n8n-nodes-base.twilioTrigger, v: 1, required: [updates], credential: "Twilio API (twilioApi)"}
   make: {module: "twilio:watchIncomingSMS", version: 1, verified: false}
   zapier: {app: Twilio, event: New SMS}
   config: [number]
@@ -47,27 +47,27 @@ set:
   zapier: {app: Formatter by Zapier, event: Utilities}
   config: [fields]
 ai:
-  n8n: {type: "@n8n/n8n-nodes-langchain.anthropic", v: 1, required: [resource, operation, modelId, messages]}
+  n8n: {type: "@n8n/n8n-nodes-langchain.anthropic", v: 1, required: [resource, operation, modelId, messages], credential: "Anthropic API (anthropicApi)"}
   make: {module: "anthropic-claude:createAMessage", version: 1, verified: false}
   zapier: {app: Anthropic (Claude), event: Send Message}
   config: [prompt]
 email_send:
-  n8n: {type: n8n-nodes-base.gmail, v: 2.2, required: [sendTo, subject, message]}
+  n8n: {type: n8n-nodes-base.gmail, v: 2.2, required: [sendTo, subject, message], credential: "Gmail OAuth2 (gmailOAuth2)"}
   make: {module: "google-email:sendAnEmail", version: 4, verified: false}
   zapier: {app: Gmail, event: Send Email}
   config: [to, subject, body]
 sheets_append:
-  n8n: {type: n8n-nodes-base.googleSheets, v: 4.7, required: [operation, documentId, sheetName]}
+  n8n: {type: n8n-nodes-base.googleSheets, v: 4.7, required: [operation, documentId, sheetName], credential: "Google Sheets OAuth2 (googleSheetsOAuth2Api)"}
   make: {module: "google-sheets:addRow", version: 2, verified: false}
   zapier: {app: Google Sheets, event: Create Spreadsheet Row}
   config: [sheet]
 sms_send:
-  n8n: {type: n8n-nodes-base.twilio, v: 1, required: [resource, operation, from, to, message]}
+  n8n: {type: n8n-nodes-base.twilio, v: 1, required: [resource, operation, from, to, message], credential: "Twilio API (twilioApi)"}
   make: {module: "twilio:createMessage", version: 1, verified: false}
   zapier: {app: Twilio, event: Send SMS}
   config: [from, to, body]
 slack_post:
-  n8n: {type: n8n-nodes-base.slack, v: 2.7, required: [select, channelId, text]}
+  n8n: {type: n8n-nodes-base.slack, v: 2.7, required: [select, channelId, text], credential: "Slack API (slackApi)"}
   make: {module: "slack:CreateMessage", version: 4, verified: false}
   zapier: {app: Slack, event: Send Channel Message}
   config: [channel, text]
@@ -77,7 +77,7 @@ wait_approval:
   zapier: {app: Delay by Zapier, event: Delay Until}
   config: [via]
 crm_upsert:
-  n8n: {type: n8n-nodes-base.hubspot, v: 2.2, required: [resource, operation, email]}
+  n8n: {type: n8n-nodes-base.hubspot, v: 2.2, required: [resource, operation, email], credential: "HubSpot App Token (hubspotAppToken)"}
   make: {module: "hubspotcrm:createUpdateContact", version: 2, verified: false}
   zapier: {app: HubSpot, event: Create or Update Contact}
   config: [email]

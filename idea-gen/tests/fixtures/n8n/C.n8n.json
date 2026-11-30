@@ -16,11 +16,25 @@
           "values": [
             {
               "fieldLabel": "Name"
+            },
+            {
+              "fieldLabel": "Phone"
+            },
+            {
+              "fieldLabel": "Address"
+            },
+            {
+              "fieldLabel": "Issue"
+            },
+            {
+              "fieldLabel": "Urgency"
             }
           ]
         },
         "options": {}
-      }
+      },
+      "notes": "Form URL is shown in this node once the workflow is saved.",
+      "notesInFlow": true
     },
     {
       "id": "<id>",
@@ -38,7 +52,9 @@
         "subject": "Thanks",
         "message": "We got your message",
         "options": {}
-      }
+      },
+      "notes": "Credential: attach Gmail OAuth2 (gmailOAuth2).",
+      "notesInFlow": true
     },
     {
       "id": "<id>",
@@ -66,17 +82,39 @@
     },
     {
       "id": "<id>",
-      "name": "Approve",
-      "type": "n8n-nodes-base.wait",
-      "typeVersion": 1.1,
+      "name": "Send approval link",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
       "position": [
         660,
         0
       ],
       "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "FILL_IN",
+        "subject": "Approval needed: Gmail follow-up",
+        "message": "=Approve here: {{$execution.resumeUrl}}",
+        "options": {}
+      },
+      "notes": "Fill in before activating: to (approver email)\nCredential: attach Gmail OAuth2 (gmailOAuth2).",
+      "notesInFlow": true
+    },
+    {
+      "id": "<id>",
+      "name": "Approve",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
         "resume": "webhook",
         "options": {}
-      }
+      },
+      "notes": "Resumes when the approver opens the resume URL sent by the node before this one.",
+      "notesInFlow": true
     }
   ],
   "connections": {
@@ -103,6 +141,17 @@
       ]
     },
     "Tag": {
+      "main": [
+        [
+          {
+            "node": "Send approval link",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send approval link": {
       "main": [
         [
           {

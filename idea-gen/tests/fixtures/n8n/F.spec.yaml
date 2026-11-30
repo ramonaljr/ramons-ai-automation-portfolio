@@ -1,0 +1,4 @@
+name: "Inbox to sheet"
+trigger: {kind: email_in, name: "Quotes inbox", config: {mailbox: "{{fill_in:quotes mailbox address}}"}}
+steps:
+  - {id: s1, kind: sheets_append, name: "Log email", config: {sheet: Inbox}}

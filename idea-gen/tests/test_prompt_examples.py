@@ -47,6 +47,10 @@ def test_auto_stage_examples_validate(name, out, tmp_path):
     run = tmp_path / "run"
     shutil.copytree(FIXTURE, run)
     (run / out).write_text(example_block(name), encoding="utf-8")
+    if name == "design.md":  # the example designs one automation; Gate 1 picked just its problem
+        prob, body = load_stage(run / "03-problems.md")
+        prob["selected"] = ["P1"]
+        (run / "03-problems.md").write_text("---\n" + yaml.safe_dump(prob, sort_keys=False) + "---\n" + body, encoding="utf-8")
     meta, _ = load_stage(run / out)
     assert validate(meta, run / out) == []
     assert cross_check(meta, run / out) == []
