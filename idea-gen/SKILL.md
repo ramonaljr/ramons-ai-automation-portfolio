@@ -72,6 +72,13 @@ The CLI flow above still works unchanged. Runs started from the dashboard differ
 - Automation runs follow their own stage list from `scripts/next_stage.py`: check, map, problems, gate1, design, impact, gate2, briefs, exports (Business runs keep the stages above).
 - They produce workflow exports for n8n, Make and Zapier (`scripts/exports.py`).
 
+## Outcome automation runs (v3)
+
+An automation intake with `flow: outcome` runs the outcome pipeline (`next_stage.py --pipeline` prints `outcome`): intake, research (`01-research.md`), map (`02-map.md`), targets (stop 1), design (`04-design.md`), impact (`05-impact.md`), build (stop 2), briefs (`06-briefs.md`), exports, report. Stage prompts are `stages/auto-*.md`.
+- `targets.py propose <run>` prints proposed targets; `targets.py apply <run> <json>` writes them into `02-map.md` (exit 1 on invalid input).
+- `score_auto.py <run>` computes payback and outcome per build hour in `05-impact.md`. The model never writes those keys.
+- `build_run_json.py <run>` writes `run.json` as `idea-gen/auto@2`.
+
 ## Rules
 - Findings go in files, not chat; in chat give a one-line status per stage.
 - Never invent sources. Never do Judge's scoring yourself.
