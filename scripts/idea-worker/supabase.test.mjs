@@ -26,7 +26,7 @@ test("claim sends a conditional PATCH and returns the row, or null when lost", a
   assert.equal(c.method, "PATCH");
   assert.equal(c.url, `${URL_}/rest/v1/idea_runs?id=eq.a&status=eq.queued&owner=eq.${OWNER}`);
   assert.equal(c.headers.Prefer, "return=representation");
-  assert.deepEqual(JSON.parse(c.body), { status: "running" });
+  assert.deepEqual(JSON.parse(c.body), { status: "running", retry_after: null });
   assert.equal(await db.claim("a", "queued"), null);
 });
 

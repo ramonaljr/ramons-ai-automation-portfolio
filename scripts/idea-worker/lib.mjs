@@ -186,6 +186,7 @@ const RUN_RE = /^\d{4}-\d{2}-\d{2}-[a-z0-9-]+$/;
 const STAGE_RE = /^[a-z0-9]{1,20}$/;
 const SESSION_RE = /no conversation found|session .*not found/i;
 const PAUSE_MS = 30 * 60 * 1000;
+const MAX_PAUSES = 6;   // 6 x 30 min: a run still limited after that fails instead of looping forever
 
 // Per pipeline: stage output files, the file each gate selects from, the stages whose files are
 // re-validated on resume (latest first) and the stages that only run once gate 1 has been answered.
@@ -319,6 +320,7 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
   const askFile = join(dir, "ask.yaml");
   const readJson = (f) => { try { const o = JSON.parse(readFileSync(f, "utf8")); return o && typeof o === "object" && !Array.isArray(o) ? o : {}; } catch { return {}; } };
   const rm = (f) => rmSync(f, { force: true });
+  const pauseFile = join(stateDir, ".pauses.json");
   const post = (msg) => db.postMessage(row.id, msg);
   let agents = null, lastModel = null;
   const agentSet = () => (agents ??= agentDefs(JSON.parse(readFileSync(join(SKILL_DIR, "stages", "agents.json"), "utf8")), M));
@@ -376,6 +378,7 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
         throw new Error(`${stage}: claude exited ${r.code}: ${(r.stderr || r.stdout).slice(-300)}`);
       }
       lastModel = model;
+      rm(pauseFile);   // a call went through: the limit streak is over
       return;
     }
   };
@@ -587,12 +590,23 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
       return;
     }
     if (e instanceof Pause) {
-      // a usage limit is not a failure: queue the run until the limit resets
+      // a usage limit is not a failure: queue the run until the limit resets, but not forever
+      const streak = (readJson(pauseFile).n || 0) + 1;
+      if (streak > MAX_PAUSES) {
+        rm(pauseFile);
+        const msg = "Usage limit still hit after 3 hours; press Retry later";
+        logLines = [...logLines, { at: now(), stage: cur, msg: `failed: ${msg}` }];
+        log(`[${row.run}] ${cur}: failed: ${msg}`);
+        await db.updateIf(row.id, FILTER.final, { stage: cur, log: logLines, status: "failed", error: msg });
+        return;
+      }
+      writeFileSync(pauseFile, JSON.stringify({ n: streak }));
       const at = e.resetAt || new Date(Date.now() + PAUSE_MS).toISOString();
       logLines = [...logLines, { at: now(), stage: cur, msg: `paused: Claude usage limit, resumes after ${at}` }];
       log(`[${row.run}] ${cur}: paused until ${at}`);
       const ok = await db.updateIf(row.id, "eq.running", { status: "queued", retry_after: at, log: logLines });
-      if (ok) await post({ role: "system", kind: "status", body: `Paused: Claude usage limit. Resumes around ${new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` }).catch(() => {});
+      // the chat only hears about the first pause of a streak
+      if (ok && streak === 1) await post({ role: "system", kind: "status", body: `Paused: Claude usage limit. Resumes around ${new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` }).catch(() => {});
       return;
     }
     const msg = clean(e.message, 1000);

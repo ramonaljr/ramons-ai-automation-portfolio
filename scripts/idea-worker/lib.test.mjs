@@ -850,6 +850,31 @@ test("usage limit with no fallback queues the run with retry_after and tells the
   assert.equal(db.rows.get("r1").status, "waiting_gate1");
 });
 
+test("repeated usage-limit pauses: one chat message per streak, then the run fails after 6", async () => {
+  const ctx = setup(autoRow()); const { db } = ctx;
+  const d = deps(ctx, { limit: () => "You've hit your session limit", models: { orch: "opus", work: "s", light: "h", orchFallback: "opus" } });
+  for (let i = 1; i <= 6; i++) {
+    await drain(ctx, d);
+    assert.equal(db.rows.get("r1").status, "queued", `pause ${i}`);
+    await db.update("r1", { retry_after: new Date(Date.now() - 1000).toISOString() });
+  }
+  assert.equal(db.chat.filter(m => m.kind === "status" && /^Paused/.test(m.body)).length, 1, "only the first pause is announced");
+  await drain(ctx, d);
+  const r = db.rows.get("r1");
+  assert.equal(r.status, "failed"); assert.equal(r.error, "Usage limit still hit after 3 hours; press Retry later");
+});
+
+test("a successful call resets the pause streak", async () => {
+  const ctx = setup(autoRow()); const { db } = ctx;
+  const lim = deps(ctx, { limit: () => "You've hit your session limit", models: { orch: "opus", work: "s", light: "h", orchFallback: "opus" } });
+  await drain(ctx, lim);
+  assert.ok(existsSync(join(ctx.runsDir, ".state", ctx.row.run || db.rows.get("r1").run, ".pauses.json")));
+  await db.update("r1", { retry_after: new Date(Date.now() - 1000).toISOString() });
+  await drain(ctx, deps(ctx, {}));
+  assert.ok(!existsSync(join(ctx.runsDir, ".state", db.rows.get("r1").run, ".pauses.json")));
+  assert.equal(db.rows.get("r1").status, "waiting_gate1");
+});
+
 test("a limit with no reset time waits 30 minutes; a non-limit error still fails the run", async () => {
   const ctx = setup(autoRow()); const { db } = ctx;
   await drain(ctx, deps(ctx, { limit: () => "You've hit your weekly limit", models: { orch: "opus", work: "s", light: "h", orchFallback: "opus" } }));

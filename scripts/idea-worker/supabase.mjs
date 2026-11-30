@@ -61,10 +61,11 @@ export function makeDb({ url, key, owner, fetch = globalThis.fetch, backoffMs = 
       const rows = await req(`idea_runs?id=eq.${enc(id)}&status=${statusFilter}&${own}`, { method: "PATCH", body: fields, prefer: "return=representation" });
       return rows[0] ?? null;
     },
-    // conditional update: only the first caller wins, so a claim can't be taken twice
+    // conditional update: only the first caller wins, so a claim can't be taken twice.
+    // Claiming also clears retry_after (a stale value would block the next re-queue check).
     async claim(id, fromStatus) {
       const rows = await req(`idea_runs?id=eq.${enc(id)}&status=eq.${enc(fromStatus)}&${own}`,
-        { method: "PATCH", body: { status: "running" }, prefer: "return=representation" });
+        { method: "PATCH", body: { status: "running", retry_after: null }, prefer: "return=representation" });
       return rows[0] ?? null;
     },
     // Oldest due queued/answered run; failing that, a waiting_reply run whose question has been answered.
