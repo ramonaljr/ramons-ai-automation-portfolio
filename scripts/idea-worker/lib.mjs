@@ -70,7 +70,7 @@ export function claudeArgs(prompt, model, runDir) {
   return ["-p", prompt, "--model", model, "--permission-mode", "acceptEdits",
     "--tools", "Read", "Write", "Edit", "WebSearch", "WebFetch",
     "--allowedTools", `Read(${run}/**)`, `Read(${skill}/stages/**)`, `Edit(${run}/**)`, "WebSearch", "WebFetch",
-    "--disallowedTools", `Read(${repo}/**/.env*)`, `Read(${repo}/.env*)`, "Read(~/.ssh/**)", `Edit(${skill}/**)`, `Edit(${repo}/**/.env*)`,
+    "--disallowedTools", `Read(${repo}/**/.env*)`, `Read(${repo}/.env*)`, "Read(~/.ssh/**)", "WebFetch(domain:localhost)", "WebFetch(domain:127.0.0.1)", "WebFetch(domain:0.0.0.0)", "WebFetch(domain:169.254.169.254)", `Edit(${skill}/**)`, `Edit(${repo}/**/.env*)`,
     "--setting-sources", "", "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}'];
 }
 
@@ -125,7 +125,12 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
     const abort = (w) => () => { why ??= w; ac.abort(); };
     const onShutdown = abort("shutdown"), onExtra = abort("sibling");
     shutdown?.addEventListener("abort", onShutdown); extra?.addEventListener("abort", onExtra);
-    const timer = setInterval(async () => { if (await cancelled()) abort("cancel")(); }, cancelPollMs);
+    let inFlight = false;
+    const timer = setInterval(async () => {
+      if (inFlight) return;
+      inFlight = true;
+      try { if (await cancelled()) abort("cancel")(); } finally { inFlight = false; }
+    }, cancelPollMs);
     try {
       const r = await exec(cmd, args, { cwd: dir, signal: ac.signal });
       if (why === "cancel") throw new Stop();
@@ -171,7 +176,7 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
       const v = await run(c, a);
       if (v.code !== 0) {
         const errs = errLines(v);
-        if (v.code !== 1 || errs.length === 0 || errs.some(l => l.includes("(not your file)") || l.includes("not your file")))
+        if (v.code !== 1 || errs.length === 0 || errs.some(l => l.includes("not your file") || l.includes("Errno")))
           throw new Error(`validate_stage could not judge ${STAGE_FILE[stage]}: ${errText(v)}`);
         renameSync(file, `${file}.invalid-${Date.now()}`);
         await note(stage, `existing ${STAGE_FILE[stage]} failed validation on resume (kept as .invalid), re-running: ${errs[0]}`);
@@ -189,7 +194,15 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
       } else {
         const ids = (row.answer?.ids || []).filter(x => typeof x === "string" && x.trim());
         let bad = ids.length === 0 ? `no ${GATE_WHAT[ns]} were selected` : null;
-        if (!bad) { try { await py("select_ids.py", join(dir, GATE_FILE[ns]), ids.join(",")); } catch (e) { if (e instanceof Stop || e instanceof Shutdown) throw e; bad = e.message; } }
+        if (!bad) {
+          // only a clean verdict (exit 1 with an ERROR line) is a bad answer; anything else fails the run
+          const [c, a] = PY("select_ids.py", join(dir, GATE_FILE[ns]), ids.join(","));
+          const r = await run(c, a);
+          if (r.code !== 0) {
+            if (r.code === 1 && errLines(r).length > 0) bad = errLines(r).join("; ");
+            else throw new Error(`select_ids.py: ${errText(r)}`);
+          }
+        }
         if (bad) {
           // a bad answer is not a failed run: put the gate back and let Ramon answer again
           await note(ns, `answer rejected (${bad}); pick again`,
@@ -253,6 +266,8 @@ const sleep = (ms, signal) => new Promise((res) => {
 });
 
 // One poll: claim the oldest job and advance it. Returns true if a job was handled.
+const failures = new Map();   // row id -> consecutive poll failures
+export const MAX_POLL_FAILURES = 3;
 export async function tick({ db, deps, advanceFn = advance, log = console.log }) {
   let claimed = null;
   try {
@@ -264,11 +279,22 @@ export async function tick({ db, deps, advanceFn = advance, log = console.log })
     // re-queued after a restart but still holds an answer is treated as answered too.
     const status = row.status === "queued" && claimed.answer?.ids ? "answered" : row.status;
     await advanceFn({ ...claimed, status }, deps);
+    failures.delete(claimed.id);
     return true;
   } catch (e) {
     log(`poll error: ${e.message}`);
     // best effort: don't leave a claimed row stuck in "running" (startup also re-queues it)
-    if (claimed) { try { await db.updateIf(claimed.id, "eq.running", { status: "queued" }); } catch { /* db unreachable */ } }
+    if (claimed) {
+      const n = (failures.get(claimed.id) || 0) + 1;
+      failures.set(claimed.id, n);
+      try {
+        if (n >= MAX_POLL_FAILURES) {
+          failures.delete(claimed.id);
+          const msg = String(e.message).replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, 1000);
+          await db.updateIf(claimed.id, "neq.cancelled", { status: "failed", error: `gave up after ${n} attempts: ${msg}` });
+        } else await db.updateIf(claimed.id, "eq.running", { status: "queued" });
+      } catch { /* db unreachable */ }
+    }
     return false;
   }
 }

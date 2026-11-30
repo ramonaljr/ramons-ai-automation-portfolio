@@ -26,6 +26,10 @@ const log = (m) => console.log(`${new Date().toISOString()} ${m}`);
 const ac = new AbortController();
 for (const sig of ["SIGTERM", "SIGINT"]) process.on(sig, () => { log(`${sig}: finishing the current step, then exiting`); ac.abort(); });
 
+for (const ev of ["uncaughtException", "unhandledRejection"]) {
+  process.on(ev, (err) => { log(`${ev}: ${err?.message ?? err}; shutting down`); ac.abort(); });
+}
+
 log(`idea worker started (model ${model})`);
 await runWorker({ db, deps: { db, model, log }, log, signal: ac.signal });
 log("idea worker stopped");

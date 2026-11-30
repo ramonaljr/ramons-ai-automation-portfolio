@@ -73,6 +73,7 @@ test("claudeArgs: locked down, path-scoped, no Bash, no MCP, no user settings", 
   assert.ok(allowed.includes(`Read(//${run.slice(1)}/**)`) && allowed.includes(`Edit(//${run.slice(1)}/**)`));
   assert.ok(allowed.includes(`Read(//${SKILL_DIR.slice(1)}/stages/**)`));
   assert.ok(denied.some(d => d.startsWith("Read(") && d.includes(".env")) && denied.includes("Read(~/.ssh/**)"));
+  for (const h of ["localhost", "127.0.0.1", "0.0.0.0", "169.254.169.254"]) assert.ok(denied.includes(`WebFetch(domain:${h})`), h);
   assert.ok(denied.some(d => d.startsWith("Edit(") && d.includes(SKILL_DIR.slice(1))));
   assert.equal(a[a.indexOf("--setting-sources") + 1], "");
   assert.ok(a.includes("--strict-mcp-config"));
@@ -351,6 +352,27 @@ test("resume: a sibling-file error does not move the file aside", async () => {
   const before = readdirSync(join(runsDir, row.run)).sort();
   await db.update("r1", { status: "running", gate: null });
   const exec = async (c, a, o) => a.some?.(x => String(x).endsWith("validate_stage.py")) ? { code: 1, stdout: "ERROR: sibling file 03-ideas.md is invalid (not your file): x\n", stderr: "" } : deps.exec(c, a, o);
+  await advance(db.rows.get("r1"), { ...deps, exec });
+  assert.equal(db.rows.get("r1").status, "failed");
+  assert.deepEqual(readdirSync(join(runsDir, row.run)).sort(), before);
+});
+
+test("select_ids crashing (not a clean ERROR verdict) fails the run instead of re-asking", async () => {
+  const { runsDir, row, db } = setup();
+  const deps = { db, exec: fakeExec([]), runsDir, log() {} };
+  await advance(row, deps);
+  await db.update("r1", { status: "running", answer: { ids: ["P1"] } });
+  const exec = async (c, a, o) => a.some?.(x => String(x).endsWith("select_ids.py")) ? { code: 2, stdout: "", stderr: "Traceback boom" } : deps.exec(c, a, o);
+  await advance({ ...db.rows.get("r1"), status: "answered" }, { ...deps, exec });
+  assert.equal(db.rows.get("r1").status, "failed");
+});
+
+test("resume: an Errno line is an I/O error, not a verdict; the file stays", async () => {
+  const ctx = setup(); const { db, runsDir, row } = ctx;
+  const deps = await toGate2(ctx, []);
+  const before = readdirSync(join(runsDir, row.run)).sort();
+  await db.update("r1", { status: "running", gate: null });
+  const exec = async (c, a, o) => a.some?.(x => String(x).endsWith("validate_stage.py")) ? { code: 1, stdout: "ERROR: [Errno 5] Input/output error: 'x'\n", stderr: "" } : deps.exec(c, a, o);
   await advance(db.rows.get("r1"), { ...deps, exec });
   assert.equal(db.rows.get("r1").status, "failed");
   assert.deepEqual(readdirSync(join(runsDir, row.run)).sort(), before);

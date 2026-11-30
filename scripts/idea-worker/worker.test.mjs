@@ -72,3 +72,16 @@ test("runWorker hands the shutdown signal to advance", async () => {
   await runWorker({ db, deps: {}, log: quiet, pollMs: 5, heartbeatMs: 1000, signal: ac.signal, advanceFn: async (_r, d) => { got = d.signal; ac.abort(); } });
   assert.equal(got, ac.signal);
 });
+
+test("a row that keeps failing is failed after 3 attempts instead of re-queued forever", async () => {
+  const updates = [];
+  const db = { nextJob: async () => ({ id: "loop1", status: "queued" }), claim: async () => ({ id: "loop1", status: "running" }),
+    updateIf: async (...a) => { updates.push(a); return {}; } };
+  const advanceFn = async () => { throw new Error("always broken"); };
+  for (let i = 0; i < 3; i++) await tick({ db, deps: {}, advanceFn, log: quiet });
+  assert.deepEqual(updates[0], ["loop1", "eq.running", { status: "queued" }]);
+  assert.deepEqual(updates[1], ["loop1", "eq.running", { status: "queued" }]);
+  assert.equal(updates[2][1], "neq.cancelled");
+  assert.equal(updates[2][2].status, "failed");
+  assert.match(updates[2][2].error, /always broken/);
+});
