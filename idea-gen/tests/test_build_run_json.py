@@ -110,3 +110,72 @@ def test_partial_tolerates_half_written_stage_file(run, capsys):
     data = json.loads((run / "run.json").read_text(encoding="utf-8"))
     assert data["findings"] == []
     assert main(["build_run_json.py", str(run)]) == 1
+
+# ---- automation pipeline (auto@1) ----
+import shutil
+from exports import main as exports_main
+
+AUTO_FIX = pathlib.Path(__file__).parent / "fixtures" / "auto"
+
+@pytest.fixture
+def auto_run(tmp_path):
+    r = tmp_path / "auto-run"
+    shutil.copytree(AUTO_FIX, r)
+    return r
+
+def test_auto_full(auto_run):
+    assert exports_main(["exports.py", str(auto_run)]) == 0
+    d = build(auto_run)
+    assert d["format"] == "idea-gen/auto@1" and d["pipeline"] == "automation"
+    assert d["run"] == "auto-run" and d["partial"] is False and d["models"] == {}
+    assert d["intake"]["industry"] == "Plumbing contractors"
+    assert len(d["findings"]) == 4 and len(d["problems"]) == 3
+    assert d["selected_problems"] == ["P1", "P2"] and d["selected_automations"] == ["A1"]
+    assert set(d["map"]) == {"lanes", "steps", "edges"} and len(d["map"]["steps"]) == 5
+    assert [a["id"] for a in d["automations"]][:2] == ["A1", "A2"] and "spec" in d["automations"][0]
+    assert [i["id"] for i in d["impact"]][:2] == ["A1", "A2"] and d["briefs"][0]["id"] == "A1"
+    assert "A1" in d["exports"] and "A2" not in d["exports"]
+    a1 = d["exports"]["A1"]
+    assert set(a1) == {"n8n", "make", "zapier", "errors"}
+    assert all(a1[k] is not None for k in ("n8n", "make", "zapier")) or a1["errors"]
+
+def test_auto_exports_errors_and_bad_json(auto_run):
+    ex = auto_run / "exports"; ex.mkdir()
+    (ex / "A1.n8n.json").write_text('{"nodes": []}')
+    (ex / "A1.make.error").write_text("boom\n")
+    (ex / "A1.zapier.json").write_text("{not json")
+    a1 = build(auto_run)["exports"]["A1"]
+    assert a1["n8n"] == {"nodes": []} and a1["make"] is None and a1["zapier"] is None
+    assert a1["errors"]["make"] == "boom" and "zapier" in a1["errors"]
+
+def test_auto_partial_early_stages(auto_run):
+    for n in ("03-problems.md", "04-design.md", "05-impact.md", "06-briefs.md"):
+        (auto_run / n).unlink()
+    (auto_run / "02-map.md").write_text("---\nstage: map\nlanes: [A\n---\n")  # unparseable
+    d = build(auto_run, partial=True)
+    assert d["format"] == "idea-gen/auto@1" and d["partial"] is True
+    assert d["findings"] and d["map"] == {} and d["problems"] == [] and d["automations"] == []
+    assert d["impact"] == [] and d["briefs"] == [] and d["exports"] == {}
+
+def test_auto_partial_only_00_to_02(auto_run):
+    for n in ("03-problems.md", "04-design.md", "05-impact.md", "06-briefs.md"):
+        (auto_run / n).unlink()
+    d = build(auto_run, partial=True)
+    assert len(d["map"]["steps"]) == 5 and d["selected_problems"] == [] and d["briefs"] == []
+
+def test_auto_full_requires_all(auto_run, capsys):
+    (auto_run / "06-briefs.md").unlink()
+    assert main(["build_run_json.py", str(auto_run)]) == 1
+    assert capsys.readouterr().out.strip().splitlines()[-1].startswith("ERROR:")
+
+def test_business_keeps_run1_with_pipeline(run):
+    d = build(run)
+    assert d["format"] == "idea-gen/run@1" and d["pipeline"] == "legacy" and d["models"] == {}
+    (run / "00-intake.md").write_text(
+        "---\nstage: intake\npipeline: business\nindustry: x\nidea_type: startup\nregion: US\nconstraints: none\n---\n")
+    assert build(run)["pipeline"] == "business"
+
+def test_models_yaml_picked_up(run, auto_run):
+    for r in (run, auto_run):
+        (r / "models.yaml").write_text("research: sonnet\njudge: opus\nwriter: haiku\n")
+        assert build(r)["models"] == {"research": "sonnet", "judge": "opus", "writer": "haiku"}

@@ -5,8 +5,11 @@ import datetime, json, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from common import load_stage
+from next_stage import pipeline_of
+import yaml
 
 FORMAT = "idea-gen/run@1"
+AUTO_FORMAT = "idea-gen/auto@1"
 
 def _strkeys(o):
     if isinstance(o, dict):
@@ -14,6 +17,61 @@ def _strkeys(o):
     if isinstance(o, list):
         return [_strkeys(v) for v in o]
     return o
+
+def _models(run):
+    try:
+        m = yaml.safe_load((run / "models.yaml").read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError, UnicodeDecodeError):
+        return {}
+    return m if isinstance(m, dict) else {}
+
+def _exports(run, ids):
+    out = {}
+    d = run / "exports"
+    for aid in ids:
+        entry = {"n8n": None, "make": None, "zapier": None, "errors": {}}
+        found = False
+        for name in ("n8n", "make", "zapier"):
+            jf, ef = d / f"{aid}.{name}.json", d / f"{aid}.{name}.error"
+            if ef.exists():
+                found = True
+                entry["errors"][name] = ef.read_text(encoding="utf-8", errors="replace").strip()
+            if jf.exists():
+                found = True
+                try:
+                    entry[name] = json.loads(jf.read_text(encoding="utf-8"))
+                except (ValueError, OSError) as e:
+                    entry["errors"].setdefault(name, f"unparseable JSON: {e}")
+        if found:
+            out[aid] = entry
+    return out
+
+def _build_auto(run, partial, meta, items):
+    intake, check, mp = meta("00-intake.md"), meta("01-check.md"), meta("02-map.md")
+    prob, design, impact, briefs = (meta("03-problems.md"), meta("04-design.md"),
+                                    meta("05-impact.md"), meta("06-briefs.md"))
+    autos = design.get("automations", []) if partial else design["automations"]
+    if not partial:
+        for k in ("lanes", "steps", "edges"):
+            mp[k]
+    data = {
+        "format": AUTO_FORMAT, "run": run.name, "date": datetime.date.today().isoformat(),
+        "partial": partial, "pipeline": "automation", "models": _models(run),
+        "intake": dict(intake),
+        "findings": items(check),
+        "map": {k: mp.get(k) for k in ("lanes", "steps", "edges")} if mp else {},
+        "problems": items(prob),
+        "selected_problems": prob.get("selected") or [],
+        "automations": autos,
+        "impact": items(impact),
+        "selected_automations": impact.get("selected") or [],
+        "briefs": items(briefs),
+    }
+    for k in ("findings", "problems", "automations", "impact", "briefs"):
+        if not isinstance(data[k], list):
+            raise ValueError(f"{k}: expected a list of items")
+    data["exports"] = _exports(run, [a.get("id") for a in autos if isinstance(a, dict)])
+    return data
 
 def build(run, partial=False):
     run = Path(run)
@@ -31,6 +89,9 @@ def build(run, partial=False):
     def items(m):
         return m.get("items", []) if partial else m["items"]
 
+    pipeline = pipeline_of(run)
+    if pipeline == "automation":
+        return _build_auto(run, partial, meta, items)
     intake = meta("00-intake.md")
     check = meta("01-check.md")
     diag = meta("02-diagnose.md")
@@ -42,6 +103,8 @@ def build(run, partial=False):
         "run": run.name,
         "date": datetime.date.today().isoformat(),
         "partial": partial,
+        "pipeline": pipeline,
+        "models": _models(run),
         "intake": {**{k: intake.get(k) for k in ("industry", "idea_type", "region", "constraints", "seed")},
                    "mode": intake.get("mode", "industry")},
         "findings": items(check),
