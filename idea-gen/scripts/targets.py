@@ -3,7 +3,7 @@
   targets.py apply <run> <json>     validate and write `targets:` into 02-map.md ([{kpi, target {low, high}}] or {"targets": [...]})
 Propose uses the map's `proposed_targets`, else baseline x 1.5 (capped at 100 for a pct unit).
 Apply prints ERROR: <reason> and exits 1 without writing when the targets are invalid."""
-import json, sys
+import json, math, sys
 from pathlib import Path
 import yaml
 sys.path.insert(0, str(Path(__file__).parent))
@@ -11,7 +11,7 @@ from common import load_stage
 
 PCT_UNITS = ("pct", "%", "percent")   # same convention as validate_stage.PCT_UNITS
 
-def _num(v): return isinstance(v, (int, float)) and not isinstance(v, bool) and v == v
+def _num(v): return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
 
 def _clean(x):
     x = round(x, 2)

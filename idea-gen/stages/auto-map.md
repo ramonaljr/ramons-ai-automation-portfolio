@@ -11,7 +11,7 @@ Map how the process in intake `process` runs TODAY, from `process.start` to `pro
 - `steps`: **at most 10 steps (the validator rejects more); aim for 9 or fewer.** Merge trivial steps.
   - Include the trigger's failure path as its own step when the research shows it happens (the call that rings out, the voicemail nobody returns). Mark it `pain: true` if it loses customers.
   - `id`: `M1`, `M2`, ... unique. `lane`: one of `lanes`, exactly as written.
-  - `label`: what happens today, at most 40 characters, plain words. **No solution words**: no AI, bot, chatbot, automation, automate, auto-anything, Zapier, Make.com, n8n or workflow. The validator rejects them.
+  - `label`: what happens today, at most 40 characters, plain words. **No solution words**: no AI, GPT, bot, chatbot, autoresponder, automate or automation, auto-reply, auto-respond, auto-text, auto-send, auto-schedule, Zapier, Make.com or n8n. The validator rejects them. Plain words such as "workflow", "automatic" or "auto body shop" are fine.
   - `tool`: what is used today (may be empty). Only tools from intake `tools` or the research; do not invent tools.
   - `minutes`: hands-on minutes per run (0 or more): time a person works, not waiting.
   - `wait_minutes` (optional, 0 or more): elapsed delay when nobody is working on it. Omit when there is no meaningful wait.

@@ -349,7 +349,8 @@ OUTCOME_MAP_MAX_STEPS = 10
 LEAKS_MIN, LEAKS_MAX = 2, 6
 PCT_UNITS = ("pct", "%", "percent")
 SOLUTION_WORDS = re.compile(
-    r"\b(?:ai|gpt|chatgpt|bots?|chatbots?|autoresponders?|automat\w*|zapier|make\.com|n8n|workflows?)\b|\bauto-\w*", re.I)
+    r"\b(?:ai|gpt|chatgpt|bots?|chatbots?|autoresponders?|automate[sd]?|automations?|zapier|make\.com|n8n)\b"
+    r"|\bauto-?(?:reply|respond\w*|text|send|schedul\w*)", re.I)
 S_REF = re.compile(r"\bS\d+\b")
 
 def _cited(basis):
@@ -359,6 +360,10 @@ def _oc_basis_ok(v):
     """A basis is free text that cites at least one S# finding, or starts with 'assumption' or 'intake'."""
     return _nonempty_str(v) and (bool(_cited(v)) or v.strip().lower().startswith(("assumption", "intake")))
 
+def _basis_err(where, v, errs):
+    if not _oc_basis_ok(v):
+        errs.append(f"{where}: 'basis' must cite an S# finding or start with 'assumption' or 'intake'")
+
 def _oc_range_errs(where, d, errs, unit=False, basis=False):
     _range_errs(where, d, errs, unit=unit)
     if not isinstance(d, dict):
@@ -366,8 +371,8 @@ def _oc_range_errs(where, d, errs, unit=False, basis=False):
     if unit and _nonempty_str(d.get("unit")) and d["unit"].strip().lower() in PCT_UNITS \
             and _num(d.get("high")) and d["high"] > 100:
         errs.append(f"{where}: a pct value cannot be above 100")
-    if basis and not _oc_basis_ok(d.get("basis")):
-        errs.append(f"{where}: 'basis' must cite an S# finding or start with 'assumption' or 'intake'")
+    if basis:
+        _basis_err(where, d.get("basis"), errs)
 
 def _outcome_map_errs(meta, step_ids):
     errs = []
@@ -389,8 +394,7 @@ def _outcome_map_errs(meta, step_ids):
                 errs.append(f"{w}: must be a mapping"); continue
             if not _nonempty_str(b.get("kpi")): errs.append(f"{w}: 'kpi' missing or invalid")
             _oc_range_errs(f"{w}: value", b.get("value"), errs, unit=True)
-            if not _oc_basis_ok(b.get("basis")):
-                errs.append(f"{w}: 'basis' must cite an S# finding or start with 'assumption' or 'intake'")
+            _basis_err(w, b.get("basis"), errs)
     # leaks
     leaks = meta.get("leaks")
     covered = set()
@@ -414,8 +418,7 @@ def _outcome_map_errs(meta, step_ids):
             _oc_range_errs(f"{w}: outcome_loss", lk.get("outcome_loss"), errs, unit=True)
             _oc_range_errs(f"{w}: usd_month", lk.get("usd_month"), errs)
             basis, calc = lk.get("basis"), lk.get("calc")
-            if not _oc_basis_ok(basis):
-                errs.append(f"{w}: 'basis' must cite an S# finding or start with 'assumption' or 'intake'")
+            _basis_err(w, basis, errs)
             if _cited(basis) and not _nonempty_str(calc):
                 errs.append(f"{w}: 'calc' is required when the basis cites an S# finding")
             if calc is not None and _nonempty_str(calc) and not re.search(r"\d", calc):
@@ -446,8 +449,7 @@ def _outcome_map_errs(meta, step_ids):
             for i, t in enumerate(pt):
                 if not isinstance(t, dict) or not _nonempty_str(t.get("kpi")):
                     errs.append(f"proposed_targets {i}: must be a mapping with a 'kpi'"); continue
-                _oc_range_errs(f"proposed_targets {i} ({t['kpi']}): target", t.get("target"), errs,
-                               unit=False)
+                _oc_range_errs(f"proposed_targets {i} ({t['kpi']}): target", t.get("target"), errs)
                 u = _baseline_unit(base, t["kpi"])
                 if u in PCT_UNITS and isinstance(t.get("target"), dict) and _num(t["target"].get("high")) \
                         and t["target"]["high"] > 100:

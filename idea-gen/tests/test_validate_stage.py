@@ -727,6 +727,12 @@ def test_outcome_map_step_limits_and_labels(orun):
                  "Automation logs the job", "n8n workflow runs"):
         has(_omap(orun, lambda m: m["steps"][3].update(label=word)), "M4", "solution word")
     assert _omap(orun, lambda m: m["steps"][3].update(label="Calls back and makes a quote")) == []
+    for ok in ("Auto-body shop intake", "Reads the automatic reply", "Opens the workflow in Jobber",
+               "Fills in the work flow sheet", "Sends the text himself", "Checks the autopay list"):
+        assert _omap(orun, lambda m: m["steps"][3].update(label=ok)) == [], ok
+    for word in ("AI chatbot answers", "Auto-text the customer", "Autoresponder replies", "Auto-schedules the job",
+                 "Autoreply goes out", "Job is automated", "Automates the quote"):
+        has(_omap(orun, lambda m: m["steps"][3].update(label=word)), "M4", "solution word")
     has(_omap(orun, lambda m: m["steps"][1].update(wait_minutes=-5)), "wait_minutes")
 
 def test_v2_map_unchanged_in_outcome_free_folder(run):

@@ -12,7 +12,7 @@ from next_stage import next_stage
 def _run_dir(tmp_path, drop=()):
     run = tmp_path / "run"
     shutil.copytree(FIXTURE, run)
-    (run / "04-design.md").unlink()   # a run sitting at the targets gate
+    (run / "04-design.md").unlink(missing_ok=True)   # a run sitting at the targets gate
     meta, body = load_stage(run / "02-map.md")
     for k in drop:
         meta.pop(k, None)
@@ -88,6 +88,16 @@ def test_apply_rejects_and_leaves_file_unchanged(tmp_path, bad, frag):
     before = (run / "02-map.md").read_text()
     code, out = _cli("apply", run, json.dumps(bad))
     assert code == 1 and out.startswith("ERROR:") and frag in out
+    assert (run / "02-map.md").read_text() == before
+
+
+def test_apply_rejects_infinity_and_nan(tmp_path):
+    run = _run_dir(tmp_path, drop=("targets",))
+    before = (run / "02-map.md").read_text()
+    for raw in ('[{"kpi": "booked jobs per week", "target": {"low": 14, "high": Infinity}}]',
+                '[{"kpi": "booked jobs per week", "target": {"low": NaN, "high": 18}}]'):
+        code, out = _cli("apply", run, raw)
+        assert code == 1 and out.startswith("ERROR:")
     assert (run / "02-map.md").read_text() == before
 
 
