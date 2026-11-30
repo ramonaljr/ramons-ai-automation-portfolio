@@ -1,0 +1,28 @@
+import sys, pathlib, yaml
+sys.path.insert(0, str(pathlib.Path(__file__).parents[1] / "scripts"))
+from exports import main
+from test_spec import spec
+
+def _run(tmp_path, bad_spec=False):
+    good = spec()
+    bad = spec(); bad["steps"][0]["kind"] = "teleport"
+    design = {"stage": "design", "automations": [{"id": "A1", "spec": bad if bad_spec else good}, {"id": "A2", "spec": good}]}
+    (tmp_path / "04-design.md").write_text("---\n" + yaml.safe_dump(design) + "---\nbody\n")
+    (tmp_path / "05-impact.md").write_text("---\nstage: impact\nselected: [A1]\n---\nbody\n")
+
+def test_exports_selected_only(tmp_path):
+    _run(tmp_path)
+    assert main(["exports.py", str(tmp_path)]) == 0
+    names = sorted(p.name for p in (tmp_path / "exports").iterdir())
+    assert names == [".done", "A1.make.json", "A1.n8n.json", "A1.zapier.json"]
+
+def test_broken_spec_writes_errors(tmp_path):
+    _run(tmp_path, bad_spec=True)
+    assert main(["exports.py", str(tmp_path)]) == 0
+    names = sorted(p.name for p in (tmp_path / "exports").iterdir())
+    assert names == [".done", "A1.make.error", "A1.n8n.error", "A1.zapier.error"]
+    assert "teleport" in (tmp_path / "exports" / "A1.n8n.error").read_text()
+
+def test_missing_inputs(tmp_path, capsys):
+    assert main(["exports.py", str(tmp_path)]) == 1
+    assert "ERROR:" in capsys.readouterr().out
