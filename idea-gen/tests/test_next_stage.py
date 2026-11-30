@@ -67,3 +67,34 @@ def test_pipeline_cli(tmp_path, capsys):
 def test_unreadable_intake_is_legacy(tmp_path, text):
     (tmp_path / "00-intake.md").write_text(text)
     assert pipeline_of(tmp_path) == "legacy"
+
+
+def test_outcome_order(tmp_path):
+    r = tmp_path
+    _w(r, "00-intake.md", "stage: intake\npipeline: automation\nflow: outcome\n"); assert next_stage(r) == "research"
+    _w(r, "01-research.md", "stage: research\n"); assert next_stage(r) == "map"
+    _w(r, "02-map.md", "stage: map\n"); assert next_stage(r) == "targets"
+    _w(r, "02-map.md", "stage: map\ntargets: []\n"); assert next_stage(r) == "targets"
+    _w(r, "02-map.md", "stage: map\ntargets: [M2]\n"); assert next_stage(r) == "design"
+    _w(r, "04-design.md", "stage: design\n"); assert next_stage(r) == "impact"
+    _w(r, "05-impact.md", "stage: impact\n"); assert next_stage(r) == "build"
+    _w(r, "05-impact.md", "stage: impact\nselected: []\n"); assert next_stage(r) == "build"
+    _w(r, "05-impact.md", "stage: impact\nselected: [A1]\n"); assert next_stage(r) == "briefs"
+    _w(r, "06-briefs.md", "stage: briefs\n"); assert next_stage(r) == "exports"
+    (r / "exports").mkdir(); (r / "exports" / ".done").write_text("")
+    assert next_stage(r) == "report"
+
+def test_outcome_pipeline_of(tmp_path):
+    _w(tmp_path, "00-intake.md", "stage: intake\npipeline: automation\nflow: outcome\n")
+    assert pipeline_of(tmp_path) == "outcome"
+    _w(tmp_path, "00-intake.md", "stage: intake\npipeline: automation\n")
+    assert pipeline_of(tmp_path) == "automation"
+    _w(tmp_path, "00-intake.md", "stage: intake\npipeline: business\nflow: outcome\n")
+    assert pipeline_of(tmp_path) == "business"
+    _w(tmp_path, "00-intake.md", "stage: intake\npipeline: automation\nflow: other\n")
+    assert pipeline_of(tmp_path) == "automation"
+
+def test_outcome_pipeline_cli(tmp_path, capsys):
+    _w(tmp_path, "00-intake.md", "stage: intake\npipeline: automation\nflow: outcome\n")
+    assert main(["next_stage.py", str(tmp_path), "--pipeline"]) == 0
+    assert capsys.readouterr().out.strip() == "outcome"
