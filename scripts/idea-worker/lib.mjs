@@ -388,6 +388,16 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
     return `Run folder: ${dir}\nPipeline: ${await pipe()}. Stage: ${stage}.\nRead "${SKILL_DIR}/stages/orchestrator.md", then "${SKILL_DIR}/stages/${file}.md", and run the stage.`;
   };
 
+  // A gate is "answered" when its stage file carries `selected` (outcome map: `targets`), and only the
+  // worker's select_ids.py / targets.py may write that. Drop a key the agent wrote itself, right after the
+  // turn that wrote the stage file and before it is validated or gated. Keyed to the turn's own stage, so
+  // an answer the worker recorded earlier is never touched.
+  const stripGateAnswer = async (stage) => {
+    const P = PIPELINES[await pipe()], f = P.files[stage];
+    if (!f || !Object.values(P.gates).includes(f) || !existsSync(join(dir, f))) return;
+    await py("strip_key.py", join(dir, f), (await pipe()) === "outcome" && stage === "map" ? "targets" : "selected");
+  };
+
   // One orchestrator call. resumeId continues that session; otherwise a fresh preset session.
   // A usage limit retries once on the fallback model, else pauses the whole run.
   const turn = async (stage, lines, resumeId) => {
@@ -413,6 +423,7 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
       }
       lastModel = model;
       rm(pauseFile);   // a call went through: the limit streak is over
+      await stripGateAnswer(stage);
       return;
     }
   };
@@ -616,7 +627,8 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
           // gate message is already answered in the chat, so post a fresh one with the same choices.
           // A rejected targets answer carries the reason in the message and its options.
           const old = await openGates(ns), gkind = gateFor(ns, kind).kind, last = old.at(-1);
-          const items = last?.options?.items ?? (targetsGate ? JSON.parse(await py("targets.py", "propose", dir)) : gateItems(ns, kind, row.data));
+          let items = last?.options?.items ?? (targetsGate ? JSON.parse(await py("targets.py", "propose", dir)) : gateItems(ns, kind, row.data));
+          if (targetsGate) items = withSubmitted(items, row.answer?.targets);
           await post({ role: "ai", kind: "gate",
             body: targetsGate ? `${GATE_BODY.targets}. Your last answer was rejected: ${clean(bad, 300)}` : last?.body ?? GATE_BODY[gkind],
             options: targetsGate ? { ...(last?.options ?? {}), kind: gkind, items, error: clean(bad, 300) } : last?.options ?? { kind: gkind, items },
@@ -630,6 +642,7 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
         await note(ns, targetsGate ? "targets confirmed" : `selected ${ids.join(", ")}`, { status: "running", gate: null, answer: null });
       }
     }
+    let scored = false;   // impact scored in this pass already
     for (;;) {
       if (shutdown?.aborted) throw new Shutdown();
       if (await cancelled()) throw new Stop();
@@ -649,7 +662,11 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
         await py("merge_check.py", dir, "--stage", "research", "--angles", RESEARCH_ANGLES, "--out", "01-research.md", "--name-key", "business");
         if (await validateFile("research", join(dir, "01-research.md"))) return;
       } else if (ns in PIPELINES[await pipe()].gates) {
-        const pk = await pipe(), data = await partial(), kind = gateFor(ns, pk).kind;
+        const pk = await pipe();
+        // The impact file may have been written (and accepted on resume) without scoring, e.g. after a
+        // crash between the turn and score_auto.py. Scoring is idempotent, so run it before the gate.
+        if (ns === "build" && pk === "outcome" && !scored && await scoreAndValidate("impact", join(dir, PIPELINES.outcome.files.impact))) return;
+        const data = await partial(), kind = gateFor(ns, pk).kind;
         // targets: the chooser items are what targets.py proposes from the map
         const items = ns === "targets" ? JSON.parse(await py("targets.py", "propose", dir)) : gateItems(ns, pk, data);
         await write({ status: `waiting_gate${GATE_STOP[ns]}`, gate: { kind }, stage: ns, data }, "final");
@@ -670,7 +687,7 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
         await note(ns, "running");
         if (await orchestrate(ns)) return;
         const file = join(dir, PIPELINES[await pipe()].files[ns]);
-        if ((await pipe()) === "outcome" && ns === "impact") { if (await scoreAndValidate(ns, file)) return; }
+        if ((await pipe()) === "outcome" && ns === "impact") { if (await scoreAndValidate(ns, file)) return; scored = true; }
         else if (await validateFile(ns, file)) return;
         if (ns === "judge") await py("score.py", dir);
       }
@@ -710,6 +727,22 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
     log(`[${row.run}] ${cur}: failed: ${msg}`);
     await db.updateIf(row.id, FILTER.final, { stage: cur, log: logLines, status: "failed", error: msg });
   }
+}
+
+// A rejected targets answer is reposted with what the user typed as each item's target, so the card shows
+// their edits next to the error. Only known KPIs, only low/high that are numbers or short strings.
+const submittedVal = (v) => (typeof v === "number" ? v : typeof v === "string" ? clean(v, 40) : undefined);
+export function withSubmitted(items, submitted) {
+  if (!Array.isArray(submitted)) return items;
+  const typed = new Map();
+  for (const t of submitted) if (t && typeof t === "object" && typeof t.kpi === "string" && t.target && typeof t.target === "object") typed.set(t.kpi, t.target);
+  return arr(items).map(it => {
+    const t = typed.get(it.kpi);
+    if (!t) return it;
+    const target = { ...(it.target || {}) };
+    for (const k of ["low", "high"]) { const v = submittedVal(t[k]); if (v !== undefined) target[k] = v; }
+    return { ...it, target };
+  });
 }
 
 export const gateFor = (ns, pipeline = "business") =>

@@ -40,7 +40,8 @@ const askYaml = (a) => `question: ${JSON.stringify(a.question)}\noptions: ${JSON
 //   limit   (model) => reset text | null              answers that model with a usage-limit error
 //   lost    resume calls fail with "No conversation found"
 //   intake  overrides the intake.json the chat would write
-function fakeExec(calls, { failValidateOnce = false, cwds = [], argvs = [], askOnce = {}, limit = null, lost = false, intake = null, plantDone = false } = {}) {
+//   keep    stages that keep the fixture's gate answer (`targets` / `selected`) like a model that wrote one itself
+function fakeExec(calls, { failValidateOnce = false, cwds = [], argvs = [], askOnce = {}, limit = null, lost = false, intake = null, plantDone = false, keep = [] } = {}) {
   let failed = false;
   const reply = (args, extra = {}) => ({ code: 0, stderr: "", stdout: JSON.stringify({ type: "result", is_error: false, result: "ok",
     session_id: args[args.indexOf(args.includes("--resume") ? "--resume" : "--session-id") + 1], ...extra }) });
@@ -69,12 +70,12 @@ function fakeExec(calls, { failValidateOnce = false, cwds = [], argvs = [], askO
     } else if (outcome && stage === "research") {
       for (const angle of ["process", "tools", "failures", "benchmarks"]) cpSync(join(OUT_FIX, `research-${angle}.yaml`), join(dir, `research-${angle}.yaml`));
     } else if (outcome && OUT_MAP[stage]) {
-      writeFileSync(join(dir, OUT_MAP[stage]), (OUT_STRIP[stage] || ((t) => t))(readFileSync(join(OUT_FIX, OUT_MAP[stage]), "utf8")));
+      writeFileSync(join(dir, OUT_MAP[stage]), (keep.includes(stage) ? (t) => t : OUT_STRIP[stage] || ((t) => t))(readFileSync(join(OUT_FIX, OUT_MAP[stage]), "utf8")));
     } else if (auto && AUTO_MAP[stage]) {
       // an injected agent claiming the exports stage is finished
       if (plantDone) { mkdirSync(join(dir, "exports"), { recursive: true }); writeFileSync(join(dir, "exports", ".done"), ""); }
       // gate selections are made by the worker, so the fixture's `selected` line is dropped
-      writeFileSync(join(dir, AUTO_MAP[stage]), readFileSync(join(AUTO_FIX, AUTO_MAP[stage]), "utf8").replace(/^selected:.*\n/m, ""));
+      writeFileSync(join(dir, AUTO_MAP[stage]), readFileSync(join(AUTO_FIX, AUTO_MAP[stage]), "utf8").replace(/^selected:.*\n/m, (m) => (keep.includes(stage) ? m : "")));
     } else if (MAP[stage]) cpSync(join(FIX, MAP[stage]), join(dir, MAP[stage]));
     writeFileSync(join(dir, "stage-summary.txt"), `Did ${stage} (${model})\n`);
     return reply(args);
@@ -1080,7 +1081,8 @@ test("outcome targets: a rejected answer reposts the gate with the error, then a
   assert.equal(gates.length, 2); assert.ok(gates[0].meta.consumed); assert.ok(!gates[1].meta.consumed);
   assert.deepEqual(gates[1].meta, { stage: "targets" }); assert.equal(gates[1].options.kind, "targets");
   assert.match(gates[1].body, /rejected: .*low must be <= high/); assert.match(gates[1].options.error, /low must be <= high/);
-  assert.deepEqual(gates[1].options.items, first.options.items);
+  // the card shows what the user typed as the target, everything else as proposed
+  assert.deepEqual(gates[1].options.items, first.options.items.map((it, i) => (i === 0 ? { ...it, target: { low: 95, high: 90 } } : it)));
   assert.doesNotMatch(mapMeta(ctx), /^targets:/m, "nothing was written");
   assert.deepEqual(calls.map(stageOf), ["intake", "research", "map"], "no claude call for a rejected answer");
   // an unknown KPI and an empty answer are rejected the same way
@@ -1171,4 +1173,93 @@ test("a row re-queued after a restart that still holds a targets answer is advan
   const db = { nextJob: async () => ({ id: "a", status: "queued" }), claim: async () => ({ id: "a", status: "running", answer: { targets: TARGETS } }) };
   let seen; await tick({ db, deps: {}, advanceFn: async (row) => { seen = row; }, log() {} });
   assert.equal(seen.status, "answered");
+});
+
+test("outcome targets: a rejected answer reposts the user's own values, and a second rejection keeps editing them", async () => {
+  const ctx = setup(outRow()); const { db } = ctx;
+  const d = deps(ctx);
+  await drain(ctx, d);
+  const first = db.chat.filter(m => m.kind === "gate").at(-1);
+  db.answerGate();
+  // KPI 1 edited and invalid; KPI 2 edited and fine; an unknown KPI and a junk value are ignored
+  await answerTargets(db, [{ kpi: "answered leads %", target: { low: 95, high: 90 } }, { kpi: "booked jobs per week", target: { low: 20, high: "x".repeat(100) } }, { kpi: "nope", target: { low: 1, high: 2 } }, 7, null]);
+  await drain(ctx, d);
+  let g = db.chat.filter(m => m.kind === "gate").at(-1);
+  assert.deepEqual(g.options.items.map(i => i.kpi), first.options.items.map(i => i.kpi));
+  assert.deepEqual(g.options.items[0].target, { low: 95, high: 90 });
+  assert.equal(g.options.items[1].target.low, 20); assert.equal(g.options.items[1].target.high, "x".repeat(40));
+  assert.deepEqual(g.options.items[0].baseline, first.options.items[0].baseline);
+  // a second bad answer: items not resubmitted keep the previous card's values
+  db.answerGate();
+  await answerTargets(db, [{ kpi: "answered leads %", target: { low: 99, high: 50 } }]);
+  await drain(ctx, d);
+  g = db.chat.filter(m => m.kind === "gate").at(-1);
+  assert.deepEqual(g.options.items[0].target, { low: 99, high: 50 });
+  assert.equal(g.options.items[1].target.low, 20);
+});
+
+test("outcome impact: a crash before scoring leaves an unscored 05-impact.md; the resume scores it before the build gate", async () => {
+  const ctx = setup(outRow()); const { db, runsDir } = ctx; const calls = [];
+  const d = deps(ctx, { calls });
+  await drain(ctx, d); await answerTargets(db, TARGETS); await drain(ctx, d);
+  assert.equal(db.rows.get("r1").status, "waiting_gate2", db.rows.get("r1").error);
+  // what a crash between the impact turn and score_auto.py leaves behind
+  const f = join(runsDir, ctx.row.run, "05-impact.md");
+  writeFileSync(f, OUT_STRIP.impact(readFileSync(f, "utf8")).replace(/^  payback_weeks: .*\n/gm, ""));
+  assert.doesNotMatch(readFileSync(f, "utf8"), /rank:/);
+  const n = calls.length;
+  await db.update("r1", { status: "queued" });
+  await drain(ctx, d);
+  const r = db.rows.get("r1");
+  assert.equal(r.status, "waiting_gate2", r.error);
+  assert.equal(calls.length, n, "no claude call: only scoring ran");
+  const g = db.chat.filter(m => m.kind === "gate").at(-1);
+  assert.deepEqual(g.options.items.map(i => i.rank), [1, 2, 3]);
+  assert.deepEqual(g.options.items.map(i => i.id), ["A1", "A3", "A2"]);
+  assert.match(readFileSync(f, "utf8"), /rank:/);
+});
+
+test("outcome map: a targets key the model wrote itself does not pass stop 1", async () => {
+  const ctx = setup(outRow()); const { db } = ctx; const calls = [];
+  await drain(ctx, deps(ctx, { calls, keep: ["map"] }));
+  const r = db.rows.get("r1");
+  assert.equal(r.status, "waiting_gate1", r.error); assert.deepEqual(r.gate, { kind: "targets" });
+  assert.doesNotMatch(mapMeta(ctx), /^targets:/m);
+  assert.deepEqual(calls.map(stageOf), ["intake", "research", "map"], "nothing past the gate ran");
+  assert.equal(db.chat.filter(m => m.kind === "gate").length, 1);
+  // the worker's own answer is not stripped by anything that runs later
+  await answerTargets(db, TARGETS);
+  await drain(ctx, deps(ctx, { calls }));
+  assert.equal(db.rows.get("r1").status, "waiting_gate2", db.rows.get("r1").error);
+  assert.match(mapMeta(ctx), /^targets:/m);
+});
+
+test("outcome impact: a selected key the model wrote itself does not pass stop 2, and the worker's own survives", async () => {
+  const ctx = setup(outRow()); const { db, runsDir } = ctx; const calls = [];
+  await drain(ctx, deps(ctx, { calls }));
+  await answerTargets(db, TARGETS);
+  await drain(ctx, deps(ctx, { calls, keep: ["impact"] }));
+  const r = db.rows.get("r1");
+  assert.equal(r.status, "waiting_gate2", r.error);
+  assert.doesNotMatch(readFileSync(join(runsDir, ctx.row.run, "05-impact.md"), "utf8"), /^selected:/m);
+  assert.deepEqual(calls.map(stageOf), ["intake", "research", "map", "design", "impact"]);
+  await db.update("r1", { status: "answered", answer: { ids: ["A1", "A3"] } });
+  await drain(ctx, deps(ctx, { calls }));
+  assert.equal(db.rows.get("r1").status, "done", db.rows.get("r1").error);
+  assert.deepEqual(db.rows.get("r1").data.selected_automations, ["A1", "A3"]);
+});
+
+test("v2 automation: a selected key the model wrote into the problems or impact file does not pass either gate", async () => {
+  const ctx = setup(autoRow()); const { db, runsDir } = ctx; const calls = [];
+  await drain(ctx, deps(ctx, { calls, keep: ["problems", "impact"] }));
+  let r = db.rows.get("r1");
+  assert.equal(r.status, "waiting_gate1", r.error);
+  assert.doesNotMatch(readFileSync(join(runsDir, ctx.row.run, "03-problems.md"), "utf8"), /^selected:/m);
+  assert.ok(!calls.some(p => /Stage: design/.test(p)));
+  await db.update("r1", { status: "answered", answer: { ids: ["P1", "P2"] } });
+  await drain(ctx, deps(ctx, { calls, keep: ["impact"] }));
+  r = db.rows.get("r1");
+  assert.equal(r.status, "waiting_gate2", r.error);
+  assert.doesNotMatch(readFileSync(join(runsDir, ctx.row.run, "05-impact.md"), "utf8"), /^selected:/m);
+  assert.match(readFileSync(join(runsDir, ctx.row.run, "03-problems.md"), "utf8"), /^selected:/m, "the worker's own gate 1 pick stays");
 });
