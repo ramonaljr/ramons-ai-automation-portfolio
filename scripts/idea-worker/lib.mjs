@@ -64,12 +64,21 @@ export function realExec(cmd, args, { cwd, signal, timeoutMs = STAGE_TIMEOUT, ki
 //    (no Composio or other connectors to exfiltrate through).
 //  - The caller spawns it with cleanEnv() so no Supabase or other secrets are in its environment.
 // WebSearch and WebFetch are needed for research; they are the remaining exfiltration surface.
+// They must stay in --tools and --allowedTools even though only subagents should use them: tested
+// with the CLI, dropping WebFetch from --tools hides it from subagents, and dropping it from
+// --allowedTools makes the subagent's call a denied permission prompt. The orchestrator prompt
+// (stages/orchestrator.md) tells it not to fetch itself.
 // Subagents (opts.agents): "Agent" is added to --tools and --allowedTools and the definitions go in
 // --agents. The spike (spike/README.md) proved the lockdown above binds subagents too: they cannot
 // read .env* or run Bash even when their own definition asks for it. agentDefs() still strips Bash
 // and Agent from every definition so subagents can never get Bash or nest agents.
 // opts.sessionId presets the session (--session-id), opts.resume continues one (--resume); both
 // must be UUIDs and are mutually exclusive. Output is always JSON (see parseClaudeJson).
+// Hosts a web fetch must never reach (loopback, private ranges, link-local/metadata). The permission
+// rule syntax allows "*" in a domain pattern; this was checked against the CLI (a "*.com" and an
+// "exam*.com" deny both blocked example.com).
+export const WEBFETCH_DENY_HOSTS = ["localhost", "127.*", "10.*", "192.168.*", ...Array.from({ length: 16 }, (_, i) => `172.${16 + i}.*`),
+  "169.254.*", "169.254.169.254", "[::1]", "0.0.0.0"];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function claudeArgs(prompt, model, runDir, { agents, sessionId, resume } = {}) {
   if (sessionId !== undefined && resume !== undefined) throw new Error("claudeArgs: pass sessionId or resume, not both");
@@ -81,7 +90,9 @@ export function claudeArgs(prompt, model, runDir, { agents, sessionId, resume } 
   const args = ["-p", prompt, "--model", model, "--permission-mode", "acceptEdits",
     "--tools", "Read", "Write", "Edit", "WebSearch", "WebFetch", ...(withAgents ? ["Agent"] : []),
     "--allowedTools", `Read(${run}/**)`, `Read(${skill}/stages/**)`, `Edit(${run}/**)`, "WebSearch", "WebFetch", ...(withAgents ? ["Agent"] : []),
-    "--disallowedTools", `Read(${repo}/**/.env*)`, `Read(${repo}/.env*)`, "Read(~/.ssh/**)", "WebFetch(domain:localhost)", "WebFetch(domain:127.0.0.1)", "WebFetch(domain:0.0.0.0)", "WebFetch(domain:169.254.169.254)", `Edit(${skill}/**)`, `Edit(${repo}/**/.env*)`,
+    "--disallowedTools", `Read(${repo}/**/.env*)`, `Read(${repo}/.env*)`, "Read(~/.ssh/**)", ...WEBFETCH_DENY_HOSTS.map(h => `WebFetch(domain:${h})`), `Edit(${skill}/**)`, `Edit(${repo}/**/.env*)`,
+    // the agent must not plant project settings/memory or touch files the worker owns
+    `Edit(${run}/.claude/**)`, `Edit(${run}/CLAUDE.md)`, `Edit(${run}/models.yaml)`, `Edit(${run}/exports/.done)`,
     "--setting-sources", "", "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
     "--output-format", "json"];
   if (withAgents) args.push("--agents", JSON.stringify(agents));
@@ -103,7 +114,7 @@ export function models(env = process.env) {
 
 const AGENT_TOOLS = ["Read", "Write", "Edit", "WebSearch", "WebFetch"];
 // Substitutes "${IDEA_WORKER_MODEL}" / "${IDEA_LIGHT_MODEL}" and restricts each agent's tools to
-// AGENT_TOOLS (so never Bash, never Agent).
+// AGENT_TOOLS (so never Bash, never Agent) and keeps only description, prompt, tools and model.
 export function agentDefs(defs, m = models()) {
   const out = {};
   for (const [name, d] of Object.entries(defs || {})) {
@@ -112,7 +123,8 @@ export function agentDefs(defs, m = models()) {
     const tools = (Array.isArray(d.tools) ? d.tools : []).filter(t => AGENT_TOOLS.includes(t));
     // an empty or missing list may mean "inherit all tools" to the CLI, so never allow it
     if (!tools.length) throw new Error(`agentDefs: agent ${name} has no allowed tools`);
-    out[name] = { ...d, model, tools };
+    // only these four keys reach the CLI: permissionMode, mcpServers, hooks etc. are dropped
+    out[name] = { description: d.description, prompt: d.prompt, tools, model };
   }
   return out;
 }

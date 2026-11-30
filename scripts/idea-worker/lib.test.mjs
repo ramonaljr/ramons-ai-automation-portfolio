@@ -4,7 +4,7 @@ import { mkdtempSync, cpSync, existsSync, writeFileSync, readFileSync, readdirSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { advance, tick, gateItems, realExec, gateFor, claudeArgs, cleanEnv, models, agentDefs, parseClaudeJson, sessionStore, writeModels, SKILL_DIR, REPO } from "./lib.mjs";
+import { WEBFETCH_DENY_HOSTS, advance, tick, gateItems, realExec, gateFor, claudeArgs, cleanEnv, models, agentDefs, parseClaudeJson, sessionStore, writeModels, SKILL_DIR, REPO } from "./lib.mjs";
 
 const FIX = fileURLToPath(new URL("./fixtures/", import.meta.url));
 const AUTO_FIX = join(REPO, "idea-gen", "tests", "fixtures", "auto") + "/";
@@ -139,7 +139,9 @@ test("claudeArgs: locked down, path-scoped, no Bash, no MCP, no user settings", 
   assert.ok(allowed.includes(`Read(//${run.slice(1)}/**)`) && allowed.includes(`Edit(//${run.slice(1)}/**)`));
   assert.ok(allowed.includes(`Read(//${SKILL_DIR.slice(1)}/stages/**)`));
   assert.ok(denied.some(d => d.startsWith("Read(") && d.includes(".env")) && denied.includes("Read(~/.ssh/**)"));
-  for (const h of ["localhost", "127.0.0.1", "0.0.0.0", "169.254.169.254"]) assert.ok(denied.includes(`WebFetch(domain:${h})`), h);
+  for (const h of ["localhost", "127.*", "10.*", "192.168.*", "172.16.*", "172.20.*", "172.31.*", "169.254.*", "169.254.169.254", "[::1]", "0.0.0.0"]) assert.ok(denied.includes(`WebFetch(domain:${h})`), h);
+  assert.ok(!denied.includes("WebFetch(domain:172.32.*)"));
+  for (const f of [".claude/**", "CLAUDE.md", "exports/.done"]) assert.ok(denied.includes(`Edit(//${run.slice(1)}/${f})`), f);
   assert.ok(denied.some(d => d.startsWith("Edit(") && d.includes(SKILL_DIR.slice(1))));
   assert.equal(a[a.indexOf("--setting-sources") + 1], "");
   assert.ok(a.includes("--strict-mcp-config"));
@@ -463,7 +465,8 @@ test("claudeArgs: default case is the full lockdown array plus json output", () 
   assert.deepEqual(claudeArgs("hi", "sonnet", run), ["-p", "hi", "--model", "sonnet", "--permission-mode", "acceptEdits",
     "--tools", "Read", "Write", "Edit", "WebSearch", "WebFetch",
     "--allowedTools", `Read(${abs(run)}/**)`, `Read(${abs(SKILL_DIR)}/stages/**)`, `Edit(${abs(run)}/**)`, "WebSearch", "WebFetch",
-    "--disallowedTools", `Read(${abs(REPO)}/**/.env*)`, `Read(${abs(REPO)}/.env*)`, "Read(~/.ssh/**)", "WebFetch(domain:localhost)", "WebFetch(domain:127.0.0.1)", "WebFetch(domain:0.0.0.0)", "WebFetch(domain:169.254.169.254)", `Edit(${abs(SKILL_DIR)}/**)`, `Edit(${abs(REPO)}/**/.env*)`,
+    "--disallowedTools", `Read(${abs(REPO)}/**/.env*)`, `Read(${abs(REPO)}/.env*)`, "Read(~/.ssh/**)", ...WEBFETCH_DENY_HOSTS.map(h => `WebFetch(domain:${h})`), `Edit(${abs(SKILL_DIR)}/**)`, `Edit(${abs(REPO)}/**/.env*)`,
+    `Edit(${abs(run)}/.claude/**)`, `Edit(${abs(run)}/CLAUDE.md)`, `Edit(${abs(run)}/models.yaml)`, `Edit(${abs(run)}/exports/.done)`,
     "--setting-sources", "", "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
     "--output-format", "json"]);
 });
@@ -504,6 +507,13 @@ test("agentDefs: strips Bash and Agent, substitutes models", () => {
   assert.deepEqual(out.a.tools, ["Read", "WebFetch"]); assert.equal(out.a.model, "W");
   assert.deepEqual(out.b.tools, ["Read"]); assert.equal(out.b.model, "L");
   assert.equal(out.c.model, "opus");
+});
+
+test("agentDefs: keeps only description, prompt, tools and model", () => {
+  const out = agentDefs({ a: { description: "d", prompt: "p", tools: ["Read"], model: "opus",
+    permissionMode: "bypassPermissions", mcpServers: { x: {} }, hooks: { PreToolUse: [] }, disallowedTools: [], skills: ["s"] } });
+  assert.deepEqual(Object.keys(out.a).sort(), ["description", "model", "prompt", "tools"]);
+  assert.deepEqual(out.a, { description: "d", prompt: "p", tools: ["Read"], model: "opus" });
 });
 
 test("parseClaudeJson: normal, is_error, limits, garbage", () => {
