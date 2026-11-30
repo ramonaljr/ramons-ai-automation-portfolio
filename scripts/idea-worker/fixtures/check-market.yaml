@@ -1,0 +1,29 @@
+- id: S5
+  angle: market
+  finding: ADA HPI (April 2026) says only 60% of dentists have enough hygienists, and 74% of dentists
+    who tried to recruit hygienists in Q3 2025 called it extremely challenging; inflation-adjusted office
+    staff wages are down, so labor-saving automation is the pressure point.
+  source: https://www.ada.org/resources/research/health-policy-institute/dentist-workforce/dental-hygienist-shortage
+- id: S6
+  angle: market
+  finding: A February 2025 ADA News piece says staffing gaps since 2020 are most persistent for front
+    desk and assistant roles, and ADA slides put front desk staff at 33% of the dental office workforce.
+  source: https://adanews.ada.org/ada-news/2025/february/five-years-later-staffing-shortages-infection-control-since-the-covid-19-pandemic/
+- id: S7
+  angle: market
+  finding: Vendors selling AI receptionists claim dental offices miss 20-38% of inbound calls (up to 68%
+    at lunch) and lose $100K-$140K a year, using about $850 per new-patient call; self-interested figures,
+    not independent.
+  source: https://justcall.io/blog/?p=40778
+- id: S8
+  angle: market
+  finding: Overjet says offices can spend up to 20 hours a week verifying insurance by phone and payer
+    portals and launched AI insurance verification in June 2025; Pearl puts it at 10-15 minutes per patient,
+    so incumbents are moving into this task.
+  source: https://www.healthcaredive.com/press-release/20250603-overjet-launches-ai-powered-dental-insurance-verification
+- id: S9
+  angle: market
+  finding: VideaHealth launched AutoVerify for dental RCM claiming a 50% cut in claim denials, and Curve
+    Dental claims 90% less verification time; vendor-reported, but they show money flowing into billing/RCM
+    automation.
+  source: https://www.dentistrytoday.com/videahealth-launches-autoverify-for-dental-rcm
