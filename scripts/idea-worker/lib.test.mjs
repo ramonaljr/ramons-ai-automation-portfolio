@@ -8,6 +8,14 @@ import { WEBFETCH_DENY_HOSTS, advance, tick, gateItems, realExec, gateFor, claud
 
 const FIX = fileURLToPath(new URL("./fixtures/", import.meta.url));
 const AUTO_FIX = join(REPO, "idea-gen", "tests", "fixtures", "auto") + "/";
+const OUT_FIX = join(REPO, "idea-gen", "tests", "fixtures", "outcome") + "/";
+const OUT_MAP = { map: "02-map.md", design: "04-design.md", impact: "05-impact.md", briefs: "06-briefs.md" };
+// The gate answers are made by the worker, so the fixture's `targets` block and `selected` list are dropped,
+// and the numbers score_auto.py computes (rank, outcome_per_hour) are stripped so the scoring run is visible.
+const OUT_STRIP = {
+  map: (t) => t.replace(/^targets:\n(?:(?:- |  ).*\n)+/m, ""),
+  impact: (t) => t.replace(/^selected:\n(?:- .*\n)+/m, "").replace(/^  (?:rank|outcome_per_hour): .*\n/gm, ""),
+};
 const MAP = { diagnose: "02-diagnose.md", ideate: "03-ideas.md", judge: "04-judge.md", refine: "05-briefs.md" };
 const AUTO_MAP = { map: "02-map.md", problems: "03-problems.md", design: "04-design.md", impact: "05-impact.md", briefs: "06-briefs.md" };
 const stageOf = (p) => (/Stage: (\w+)\./.exec(p) || [])[1];
@@ -17,6 +25,12 @@ const INTAKE = {
   automation: { pipeline: "automation", industry: "Plumbing contractors", idea_type: "automation", region: "Phoenix, AZ, USA",
     constraints: "Crews of 2-8; budget under $200 a month", mode: "industry", process: "Lead intake and quoting", tools: "Jobber, QuickBooks" },
 };
+INTAKE.outcome = { pipeline: "automation", flow: "outcome", business: "Hollis Plumbing & Drain", size: "1-5 people",
+  process: { start: "Customer calls or submits the web form", end: "Job booked on the calendar" },
+  outcome: { statement: "Never lose a plumbing job to a missed call or a slow reply", kpis: ["answered leads %", "booked jobs per week"] },
+  volumes: "about 60 inbound calls and 10 web forms a week", avg_job_value: "$450",
+  handled_by: "the owner, plus one part-time office person three afternoons a week", tools: "Jobber, Google Calendar, QuickBooks, a mobile phone",
+  budget: "under $200 a month in software, solo builder, no custom code", region: "US" };
 const ASK = { question: "Which process should the map cover?", options: ["Lead intake and quoting", "Scheduling"], default: "Lead intake and quoting", why: "It scopes the whole run." };
 const askYaml = (a) => `question: ${JSON.stringify(a.question)}\noptions: ${JSON.stringify(a.options)}\ndefault: ${JSON.stringify(a.default)}\nwhy: ${JSON.stringify(a.why || "")}\n`;
 
@@ -35,7 +49,7 @@ function fakeExec(calls, { failValidateOnce = false, cwds = [], argvs = [], askO
     const prompt = args[args.indexOf("-p") + 1], model = args[args.indexOf("--model") + 1];
     calls.push(prompt); argvs.push(args); cwds.push(opts.cwd);
     const resumed = args.includes("--resume");
-    const stage = stageOf(prompt), auto = /Pipeline: automation/.test(prompt);
+    const stage = stageOf(prompt), auto = /Pipeline: automation/.test(prompt), outcome = /Pipeline: outcome/.test(prompt);
     if (limit && limit(model)) return { code: 1, stderr: "", stdout: JSON.stringify({ is_error: true, result: limit(model), session_id: "x" }) };
     if (lost && resumed) return { code: 1, stderr: "", stdout: JSON.stringify({ is_error: true, result: "No conversation found with session ID: x" }) };
     const dir = opts.cwd;
@@ -52,6 +66,10 @@ function fakeExec(calls, { failValidateOnce = false, cwds = [], argvs = [], askO
       for (const angle of ["market", "players", "complaints"]) cpSync(join(FIX, `check-${angle}.yaml`), join(dir, `check-${angle}.yaml`));
     } else if (failValidateOnce && stage === "ideate" && !failed) {
       failed = true; writeFileSync(join(dir, "03-ideas.md"), "---\nstage: ideas\nitems: []\n---\n");
+    } else if (outcome && stage === "research") {
+      for (const angle of ["process", "tools", "failures", "benchmarks"]) cpSync(join(OUT_FIX, `research-${angle}.yaml`), join(dir, `research-${angle}.yaml`));
+    } else if (outcome && OUT_MAP[stage]) {
+      writeFileSync(join(dir, OUT_MAP[stage]), (OUT_STRIP[stage] || ((t) => t))(readFileSync(join(OUT_FIX, OUT_MAP[stage]), "utf8")));
     } else if (auto && AUTO_MAP[stage]) {
       // an injected agent claiming the exports stage is finished
       if (plantDone) { mkdirSync(join(dir, "exports"), { recursive: true }); writeFileSync(join(dir, "exports", ".done"), ""); }
@@ -978,4 +996,171 @@ test("automation resume re-validates the pipeline's own latest stage file", asyn
   assert.equal(countStage(calls, "impact"), before + 1);
   assert.ok(readdirSync(join(runsDir, "2026-11-30-test")).some(f => f.startsWith("05-impact.md.invalid-")));
   assert.equal(db.rows.get("r1").status, "waiting_gate2", db.rows.get("r1").error);
+});
+
+// ---- outcome flow: targets gate, build gate ----
+const outRow = () => ({ input: { text: "Hollis Plumbing, never miss a job", pipeline: "automation", flow: "outcome", engagement_id: "eng-1",
+  engagement: { client: "Hollis Plumbing", notes: "n".repeat(5000) } }, status: "queued" });
+const TARGETS = [{ kpi: "answered leads %", target: { low: 85, high: 92 } }, { kpi: "booked jobs per week", target: { low: 14, high: 18 } }];
+const answerTargets = (db, targets) => db.update("r1", { status: "answered", answer: { targets } });
+const mapMeta = (ctx) => readFileSync(join(ctx.runsDir, ctx.row.run, "02-map.md"), "utf8");
+
+test("outcome run: intake, research, map, targets gate, impact, build gate, done", async () => {
+  const ctx = setup(outRow()); const { db, runsDir } = ctx; const calls = [];
+  const d = deps(ctx, { calls });
+  await drain(ctx, d);
+  // intake prompt: pipeline outcome, automation section, flow and the capped engagement block
+  assert.match(calls[0], /Pipeline: outcome\. Stage: intake\./);
+  assert.match(calls[0], /stages\/intake-chat\.md/);
+  assert.match(calls[0], /SECTION: automation\nFLOW: outcome\nENGAGEMENT ID: eng-1\nENGAGEMENT: \{"client":"Hollis Plumbing"/);
+  const eng = /ENGAGEMENT: (.*)/.exec(calls[0])[1];
+  assert.ok(eng.length <= 2000, `engagement is capped: ${eng.length}`);
+  // research, then map; each uses its outcome prompt file
+  assert.deepEqual(calls.map(stageOf), ["intake", "research", "map"]);
+  assert.match(calls[1], /stages\/auto-research\.md/); assert.match(calls[2], /stages\/auto-map\.md/);
+  assert.ok(existsSync(join(runsDir, ctx.row.run, "01-research.md")));
+  let r = db.rows.get("r1");
+  assert.equal(r.status, "waiting_gate1", r.error); assert.deepEqual(r.gate, { kind: "targets" }); assert.equal(r.stage, "targets");
+  const g1 = db.chat.filter(m => m.kind === "gate").at(-1);
+  assert.equal(g1.options.kind, "targets"); assert.deepEqual(g1.meta, { stage: "targets" });
+  assert.deepEqual(g1.options.items.map(i => i.kpi), ["answered leads %", "booked jobs per week"]);
+  assert.deepEqual(g1.options.items[0].baseline, { low: 67, high: 70 });
+  assert.deepEqual(g1.options.items[0].target, { low: 85, high: 92 });
+  assert.doesNotMatch(mapMeta(ctx), /^targets:/m);
+  assert.equal(await drain(ctx, d), 0, "nothing to do until the targets are answered");
+
+  await answerTargets(db, TARGETS);
+  await drain(ctx, d);
+  r = db.rows.get("r1");
+  assert.equal(r.status, "waiting_gate2", r.error); assert.deepEqual(r.gate, { kind: "automations" }); assert.equal(r.stage, "build");
+  assert.match(mapMeta(ctx), /^targets:/m);
+  assert.deepEqual(calls.map(stageOf).slice(3), ["design", "impact"]);
+  assert.match(calls[3], /auto-design\.md/); assert.match(calls[4], /auto-impact\.md/);
+  assert.ok(db.chat.filter(m => m.kind === "gate")[0].meta.consumed);
+  const g2 = db.chat.filter(m => m.kind === "gate").at(-1);
+  assert.equal(g2.options.kind, "automations"); assert.deepEqual(g2.meta, { stage: "build" });
+  assert.deepEqual(g2.options.items.map(i => i.id), ["A1", "A3", "A2"], "ranked by rank, computed by score_auto.py");
+  assert.deepEqual(g2.options.items.map(i => i.rank), [1, 2, 3]);
+  assert.ok(g2.options.items.every(i => i.label && i.usd_month && i.effort_hours && "payback_weeks" in i && "moves" in i));
+
+  await db.update("r1", { status: "answered", answer: { ids: ["A1", "A3"] } });
+  await drain(ctx, d);
+  r = db.rows.get("r1");
+  assert.equal(r.status, "done", r.error);
+  assert.equal(r.data.format, "idea-gen/auto@2"); assert.strictEqual(r.data.partial, false);
+  assert.deepEqual(r.data.selected_automations, ["A1", "A3"]);
+  assert.deepEqual(r.data.map.targets.map(t => t.kpi), ["answered leads %", "booked jobs per week"]);
+  assert.match(calls.find(p => /Stage: briefs/.test(p)), /stages\/auto-briefs\.md/);
+  assert.equal(countStage(calls, "exports"), 0);
+  assert.ok(existsSync(join(runsDir, ctx.row.run, "exports", "A1.n8n.json")));
+  assert.deepEqual(calls.map(stageOf), ["intake", "research", "map", "design", "impact", "briefs"]);
+  assert.ok(db.chat.filter(m => m.kind === "gate").every(m => m.meta.consumed));
+});
+
+test("outcome targets: a rejected answer reposts the gate with the error, then a good one is accepted", async () => {
+  const ctx = setup(outRow()); const { db } = ctx; const calls = [];
+  const d = deps(ctx, { calls });
+  await drain(ctx, d);
+  const first = db.answerGate();
+  const bad = [{ kpi: "answered leads %", target: { low: 95, high: 90 } }, TARGETS[1]];
+  await answerTargets(db, bad);
+  await drain(ctx, d);
+  let r = db.rows.get("r1");
+  assert.equal(r.status, "waiting_gate1", r.error); assert.equal(r.answer, null); assert.deepEqual(r.gate, { kind: "targets" });
+  assert.match(r.log.at(-1).msg, /answer rejected \(.*low must be <= high/);
+  const gates = db.chat.filter(m => m.kind === "gate");
+  assert.equal(gates.length, 2); assert.ok(gates[0].meta.consumed); assert.ok(!gates[1].meta.consumed);
+  assert.deepEqual(gates[1].meta, { stage: "targets" }); assert.equal(gates[1].options.kind, "targets");
+  assert.match(gates[1].body, /rejected: .*low must be <= high/); assert.match(gates[1].options.error, /low must be <= high/);
+  assert.deepEqual(gates[1].options.items, first.options.items);
+  assert.doesNotMatch(mapMeta(ctx), /^targets:/m, "nothing was written");
+  assert.deepEqual(calls.map(stageOf), ["intake", "research", "map"], "no claude call for a rejected answer");
+  // an unknown KPI and an empty answer are rejected the same way
+  await answerTargets(db, [{ kpi: "nope", target: { low: 1, high: 2 } }]);
+  await drain(ctx, d);
+  assert.match(db.chat.filter(m => m.kind === "gate").at(-1).body, /not a KPI in the map baseline/);
+  await db.update("r1", { status: "answered", answer: { ids: ["A1"] } });
+  await drain(ctx, d);
+  assert.equal(db.rows.get("r1").status, "waiting_gate1"); assert.match(db.rows.get("r1").log.at(-1).msg, /no targets were given/);
+  // a good answer now goes through
+  await answerTargets(db, TARGETS);
+  await drain(ctx, d);
+  r = db.rows.get("r1");
+  assert.equal(r.status, "waiting_gate2", r.error);
+  assert.match(mapMeta(ctx), /^targets:/m);
+  assert.ok(db.chat.filter(m => m.kind === "gate" && m.meta.stage === "targets").every(m => m.meta.consumed));
+});
+
+test("outcome targets: a map that fails validation after apply is put back and the gate reposted", async () => {
+  const ctx = setup(outRow()); const { db, runsDir } = ctx;
+  const d = deps(ctx);
+  await drain(ctx, d);
+  const before = mapMeta(ctx);
+  const exec = d.exec;
+  // validate_stage rejects the map once targets are in it
+  const wrapped = async (c, a, o) => {
+    if (a.some?.(x => String(x).endsWith("validate_stage.py")) && /^targets:/m.test(readFileSync(join(o.cwd, "02-map.md"), "utf8")))
+      return { code: 1, stdout: "ERROR: map: targets 0: pretend failure\n", stderr: "" };
+    return exec(c, a, o);
+  };
+  await answerTargets(db, TARGETS);
+  await drain(ctx, { ...d, exec: wrapped });
+  assert.equal(db.rows.get("r1").status, "waiting_gate1", db.rows.get("r1").error);
+  assert.match(db.chat.filter(m => m.kind === "gate").at(-1).body, /pretend failure/);
+  assert.equal(mapMeta(ctx), before);
+});
+
+test("cancel while waiting_gate1 on the targets gate: a late answer starts nothing", async () => {
+  const ctx = setup(outRow()); const { db } = ctx; const calls = [];
+  const d = deps(ctx, { calls });
+  await drain(ctx, d);
+  assert.equal(db.rows.get("r1").status, "waiting_gate1");
+  const n = calls.length;
+  await db.update("r1", { status: "cancelled" });
+  await db.update("r1", { answer: { targets: TARGETS } });
+  assert.equal(await drain(ctx, d), 0);
+  // even a worker that already holds the row as answered must not touch it
+  await advance({ ...db.rows.get("r1"), status: "answered" }, d);
+  assert.equal(db.rows.get("r1").status, "cancelled"); assert.equal(calls.length, n);
+  assert.doesNotMatch(mapMeta(ctx), /^targets:/m);
+});
+
+test("outcome impact: a scoring or validation failure gets one retry with the errors, then fails", async () => {
+  const ctx = setup(outRow()); const { db } = ctx; const calls = [];
+  const d = deps(ctx, { calls });
+  await drain(ctx, d); await answerTargets(db, TARGETS);
+  const exec = d.exec; let scored = 0;
+  const wrapped = async (c, a, o) => {
+    if (a.some?.(x => String(x).endsWith("score_auto.py")) && scored++ === 0) return { code: 1, stdout: "ERROR: A1: usd_month must have numbers\n", stderr: "" };
+    return exec(c, a, o);
+  };
+  await drain(ctx, { ...d, exec: wrapped });
+  assert.equal(db.rows.get("r1").status, "waiting_gate2", db.rows.get("r1").error);
+  assert.ok(calls.some(p => /Stage: impact/.test(p) && /VALIDATION ERRORS: ERROR: A1: usd_month must have numbers/.test(p)));
+  assert.equal(scored, 2);
+});
+
+test("outcome row: an intake.json without the outcome flow fails the run, and so does one that adds it to a v2 row", async () => {
+  const a = setup({ ...outRow(), status: "running" });
+  await advance(a.row, { db: a.db, exec: fakeExec([], { intake: INTAKE.automation }), runsDir: a.runsDir, log() {} });
+  assert.equal(a.db.rows.get("r1").status, "failed"); assert.match(a.db.rows.get("r1").error, /flow "none" differs from the requested pipeline "outcome"/);
+  const b = setup({ ...autoRow(), status: "running" });
+  await advance(b.row, { db: b.db, exec: fakeExec([], { intake: INTAKE.outcome }), runsDir: b.runsDir, log() {} });
+  assert.equal(b.db.rows.get("r1").status, "failed"); assert.match(b.db.rows.get("r1").error, /flow "outcome" differs from the requested pipeline "automation"/);
+});
+
+test("gateFor and gateItems for the outcome pipeline", () => {
+  assert.deepEqual(gateFor("targets", "outcome"), { kind: "targets" });
+  assert.deepEqual(gateFor("build", "outcome"), { kind: "automations" });
+  assert.deepEqual(gateItems("build", "outcome", undefined), []);
+  assert.deepEqual(gateItems("build", "outcome", { impact: [{ id: "A2" }, { id: "A1", rank: 1, effort_hours: { low: 1, high: 2 } }, null],
+    automations: [{ id: "A1", name: "Pickup", moves: [{ kpi: "k" }] }] }).map(i => [i.id, i.label, i.rank]), [["A1", "Pickup", 1], ["A2", "A2", undefined]]);
+  assert.deepEqual(gateItems("targets", "outcome", { map: { proposed_targets: [{ kpi: "k" }] } }), [{ kpi: "k" }]);
+  assert.deepEqual(gateItems("targets", "outcome", {}), []);
+});
+
+test("a row re-queued after a restart that still holds a targets answer is advanced as answered", async () => {
+  const db = { nextJob: async () => ({ id: "a", status: "queued" }), claim: async () => ({ id: "a", status: "running", answer: { targets: TARGETS } }) };
+  let seen; await tick({ db, deps: {}, advanceFn: async (row) => { seen = row; }, log() {} });
+  assert.equal(seen.status, "answered");
 });

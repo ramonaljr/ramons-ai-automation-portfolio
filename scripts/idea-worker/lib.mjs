@@ -205,7 +205,21 @@ const PIPELINES = {
     latest: ["briefs", "impact", "design", "problems", "map"],
     afterGate1: ["design", "impact", "gate2", "briefs", "exports", "report"],
   },
+  // automation with `flow: outcome` in the intake (auto@2). Its two stops are the `targets` gate
+  // (after map) and the `build` gate (after impact).
+  outcome: {
+    files: { research: "01-research.md", map: "02-map.md", design: "04-design.md", impact: "05-impact.md", briefs: "06-briefs.md" },
+    gates: { targets: "02-map.md", build: "05-impact.md" },
+    what: { targets: "targets", build: "automations" },
+    latest: ["briefs", "impact", "design", "map", "research"],
+    afterGate1: ["design", "impact", "build", "briefs", "exports", "report"],
+  },
 };
+// Every gate name -> its stop. Stop 1 uses status waiting_gate1, stop 2 waiting_gate2 (no SQL change).
+const GATE_STOP = { gate1: 1, gate2: 2, targets: 1, build: 2 };
+// Outcome stage -> its prompt file in idea-gen/stages (intake and the v2 stages keep their own names).
+const OUTCOME_PROMPT = { intake: "intake-chat", research: "auto-research", map: "auto-map", design: "auto-design", impact: "auto-impact", briefs: "auto-briefs" };
+const RESEARCH_ANGLES = "process,tools,failures,benchmarks";
 
 // Stop: the run was cancelled (or its row deleted). Shutdown: the worker is exiting.
 // Pause: a Claude usage limit was hit; the run goes back to the queue until resetAt.
@@ -220,6 +234,17 @@ const arr = (v) => (Array.isArray(v) ? v.filter(x => x && typeof x === "object")
 // Gate chooser items, built defensively: partial data may lack any of these fields.
 export function gateItems(ns, pipeline, data = {}) {
   const d = data || {};
+  if (pipeline === "outcome") {
+    // targets: the chooser items come from `targets.py propose`; this is only the fallback
+    if (ns === "targets") return arr(d.map?.proposed_targets);
+    const autos = new Map(arr(d.automations).map(a => [a.id, a]));
+    const rankOf = (i) => (Number.isFinite(i.rank) ? i.rank : Infinity);
+    return arr(d.impact).sort((x, y) => rankOf(x) - rankOf(y)).map(i => {
+      const a = autos.get(i.id) || {};
+      return { id: i.id, label: a.name ?? a.title ?? a.label ?? a.spec?.name ?? i.id, rank: i.rank, usd_month: i.usd_month,
+        effort_hours: i.effort_hours, payback_weeks: i.payback_weeks, outcome_per_hour: i.outcome_per_hour, moves: a.moves };
+    });
+  }
   if (pipeline === "automation") {
     if (ns === "gate1") return arr(d.problems).map(p => ({ id: p.id, label: p.problem, cost: p.cost }));
     const autos = new Map(arr(d.automations).map(a => [a.id, a]));
@@ -233,7 +258,7 @@ export function gateItems(ns, pipeline, data = {}) {
   return arr(d.ranking).map(r => ({ id: r.id, label: ideas.get(r.id)?.title ?? r.id, total: r.total }));
 }
 const GATE_BODY = { pains: "Pick the pain points to solve", ideas: "Pick the ideas to turn into briefs",
-  problems: "Pick the problems to solve", automations: "Pick the automations to build" };
+  problems: "Pick the problems to solve", automations: "Pick the automations to build", targets: "Confirm or edit your targets" };
 
 export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "runs"), models: modelSet = models(), log = console.log, cancelPollMs = 5000, signal: shutdown } = {}) {
   const M = modelSet;
@@ -296,23 +321,30 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
   // The row's input says which pipeline was requested; an agent-written intake.json (or the
   // 00-intake.md built from it) must not switch it, or the gate/answer logic would run on the wrong files.
   const checkPipeline = async () => {
-    const want = row.input?.pipeline === "automation" ? "automation" : "business";
+    const want = requested();
     const jf = join(dir, "intake.json");
     if (existsSync(jf)) {
-      const got = readJson(jf).pipeline;
-      if (got !== undefined && got !== want) throw new Error(`intake.json pipeline "${clean(got, 30)}" differs from the requested pipeline "${want}"`);
+      const j = readJson(jf), got = j.pipeline;
+      if (got !== undefined && got !== (want === "outcome" ? "automation" : want)) throw new Error(`intake.json pipeline "${clean(got, 30)}" differs from the requested pipeline "${want}"`);
+      if (want !== "business" && (j.flow ?? null) !== (want === "outcome" ? "outcome" : null))
+        throw new Error(`intake.json flow "${clean(j.flow ?? "none", 30)}" differs from the requested pipeline "${want}"`);
     }
     if (existsSync(join(dir, "00-intake.md")) && (await pipe()) !== want)
       throw new Error(`00-intake.md pipeline "${await pipe()}" differs from the requested pipeline "${want}"`);
   };
   const partial = async () => { await py("build_run_json.py", dir, "--partial"); return JSON.parse(readFileSync(join(dir, "run.json"), "utf8")); };
 
-  // business | automation. Before 00-intake.md exists it comes from the row input.
+  // business | automation | outcome. Before 00-intake.md exists it comes from the row input; afterwards
+  // from the intake itself (next_stage.py: `flow: outcome` on an automation intake is "outcome").
+  const requested = () => (row.input?.pipeline === "automation" ? (row.input?.flow === "outcome" ? "outcome" : "automation") : "business");
   let pcache = null;
   const pipe = async () => {
     if (pcache) return pcache;
-    if (existsSync(join(dir, "00-intake.md"))) return (pcache = (await py("next_stage.py", dir, "--pipeline")) === "automation" ? "automation" : "business");
-    return row.input?.pipeline === "automation" ? "automation" : "business";
+    if (existsSync(join(dir, "00-intake.md"))) {
+      const got = await py("next_stage.py", dir, "--pipeline");
+      return (pcache = got === "automation" || got === "outcome" ? got : "business");
+    }
+    return requested();
   };
 
   // ---- chat plumbing: sessions, notes, asks ----
@@ -350,7 +382,9 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
 
   let pending = null;   // answered question to resume: { stage, text, reply }
   const header = async (stage) => {
-    const file = stage === "intake" ? "intake-chat" : stage === "briefs" && (await pipe()) === "automation" ? "briefs-auto" : stage;
+    const kind = await pipe();
+    const file = kind === "outcome" && OUTCOME_PROMPT[stage] ? OUTCOME_PROMPT[stage]
+      : stage === "intake" ? "intake-chat" : stage === "briefs" && kind === "automation" ? "briefs-auto" : stage;
     return `Run folder: ${dir}\nPipeline: ${await pipe()}. Stage: ${stage}.\nRead "${SKILL_DIR}/stages/orchestrator.md", then "${SKILL_DIR}/stages/${file}.md", and run the stage.`;
   };
 
@@ -447,6 +481,46 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
     return false;
   };
 
+  // outcome impact: score_auto.py computes payback and rank, then the file is validated. A failure of
+  // either gets one resume of the same session with the errors; scoring re-runs after the fix.
+  const scoreAndValidate = async (stage, file) => {
+    for (let attempt = 0; ; attempt++) {
+      const [sc, sa] = PY("score_auto.py", dir), [vc, va] = PY("validate_stage.py", file);
+      let r = await run(sc, sa), errs = null;
+      if (r.code !== 0) errs = errText(r);
+      else { r = await run(vc, va); if (r.code !== 0 || !existsSync(file)) errs = errText(r) || "output file missing"; }
+      if (!errs) return false;
+      if (attempt >= 1) throw new Error(`${stage}: ${errs}`);
+      await note(stage, "validation failed, retrying once");
+      await turn(stage, [`VALIDATION ERRORS: ${errs}`], store.get(stage));
+      if (await afterTurn(stage)) return true;
+    }
+  };
+
+  // Outcome targets gate: the answer's `targets` go through targets.py apply, then 02-map.md is validated.
+  // Returns null when applied, else the reason (the map file is put back as it was).
+  const applyTargets = async (answer) => {
+    const list = answer?.targets;
+    if (!Array.isArray(list) || list.length === 0) return "no targets were given";
+    const json = JSON.stringify(list);
+    if (json.length > 20000) return "the targets answer is too large";
+    const mapFile = join(dir, "02-map.md"), before = readFileSync(mapFile);
+    const verdict = (r, what) => {
+      if (r.code === 1 && errLines(r).length > 0) return errLines(r).join("; ");
+      throw new Error(`${what}: ${errText(r)}`);
+    };
+    // targets.py takes the JSON text itself as its last argument (children get no shell)
+    let r = await run(...PY("targets.py", "apply", dir, json));
+    if (r.code !== 0) return verdict(r, "targets.py");
+    const [c, a] = PY("validate_stage.py", mapFile);
+    r = await run(c, a);
+    if (r.code !== 0) {
+      writeFileSync(mapFile, before);
+      return verdict(r, "validate_stage");
+    }
+    return null;
+  };
+
   const postSummary = async (stage) => {
     if (!lastModel) return;
     const f = join(dir, "stage-summary.txt"); let s = "";
@@ -459,7 +533,13 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
   const intakeStep = async () => {
     const i = row.input || {}, jf = join(dir, "intake.json");
     if (!existsSync(jf)) {
-      if (await orchestrate("intake", [`FIRST MESSAGE: ${clean(i.text || "", 2000)}`, `SECTION: ${await pipe()}`])) return true;
+      const kind = await pipe(), eng = i.engagement;
+      const lines = [`FIRST MESSAGE: ${clean(i.text || "", 2000)}`, `SECTION: ${kind === "outcome" ? "automation" : kind}`];
+      if (kind === "outcome") lines.push("FLOW: outcome");
+      if (typeof i.engagement_id === "string" && i.engagement_id.trim()) lines.push(`ENGAGEMENT ID: ${clean(i.engagement_id, 100)}`);
+      if (eng && typeof eng === "object" || typeof eng === "string" && eng.trim())
+        lines.push(`ENGAGEMENT: ${clean(typeof eng === "string" ? eng : JSON.stringify(eng), 2000)}`);
+      if (await orchestrate("intake", lines)) return true;
       if (!existsSync(jf)) throw new Error("intake: the chat turn wrote no intake.json");
     }
     try { await pyIn(readFileSync(jf, "utf8"), "intake.py", dir, "--json"); }
@@ -508,18 +588,20 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
     }
 
     if (row.status === "answered") {
-      const P = PIPELINES[await pipe()];
+      const kind = await pipe(), P = PIPELINES[kind];
       const ns = await nextStage();
-      if (ns !== "gate1" && ns !== "gate2") {
+      if (!(ns in P.gates)) {
         // Either the answer was already applied before a crash (the stage file has `selected` and
         // we are past the gate) or the stage behind the gate is re-running and the answer is stale.
         const applied = P.afterGate1.includes(ns);
-        for (const g of ["gate1", "gate2"]) await consumeAll(await openGates(g));
+        for (const g of Object.keys(P.gates)) await consumeAll(await openGates(g));
         await note(ns, applied ? "answer already applied" : "answer discarded, earlier stage is re-running", { status: "running", gate: null, answer: null });
       } else {
-        const ids = (row.answer?.ids || []).filter(x => typeof x === "string" && x.trim());
-        let bad = ids.length === 0 ? `no ${P.what[ns]} were selected` : null;
-        if (!bad) {
+        const targetsGate = ns === "targets";
+        const ids = targetsGate ? [] : (row.answer?.ids || []).filter(x => typeof x === "string" && x.trim());
+        let bad = targetsGate ? null : ids.length === 0 ? `no ${P.what[ns]} were selected` : null;
+        if (targetsGate) bad = await applyTargets(row.answer);
+        else if (!bad) {
           // only a clean verdict (exit 1 with an ERROR line) is a bad answer; anything else fails the run
           const [c, a] = PY("select_ids.py", join(dir, P.gates[ns]), "--", ids.join(","));
           const r = await run(c, a);
@@ -531,16 +613,20 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
         if (bad) {
           // a bad answer is not a failed run: put the gate back and let Ramon answer again. The old
           // gate message is already answered in the chat, so post a fresh one with the same choices.
-          const old = await openGates(ns), kind = gateFor(ns, await pipe()).kind, last = old.at(-1);
-          await post({ role: "ai", kind: "gate", body: last?.body ?? GATE_BODY[kind],
-            options: last?.options ?? { kind, items: gateItems(ns, await pipe(), row.data) }, meta: { stage: ns } });
+          // A rejected targets answer carries the reason in the message and its options.
+          const old = await openGates(ns), gkind = gateFor(ns, kind).kind, last = old.at(-1);
+          const items = last?.options?.items ?? (targetsGate ? JSON.parse(await py("targets.py", "propose", dir)) : gateItems(ns, kind, row.data));
+          await post({ role: "ai", kind: "gate",
+            body: targetsGate ? `${GATE_BODY.targets}. Your last answer was rejected: ${clean(bad, 300)}` : last?.body ?? GATE_BODY[gkind],
+            options: targetsGate ? { ...(last?.options ?? {}), kind: gkind, items, error: clean(bad, 300) } : last?.options ?? { kind: gkind, items },
+            meta: { stage: ns } });
           await consumeAll(old);
-          await note(ns, `answer rejected (${bad}); pick again`,
-            { status: ns === "gate1" ? "waiting_gate1" : "waiting_gate2", gate: gateFor(ns, await pipe()), answer: null }, "final");
+          await note(ns, `answer rejected (${bad}); ${targetsGate ? "edit the targets" : "pick"} again`,
+            { status: `waiting_gate${GATE_STOP[ns]}`, gate: gateFor(ns, kind), answer: null }, "final");
           return;
         }
         await consumeAll(await openGates(ns));
-        await note(ns, `selected ${ids.join(", ")}`, { status: "running", gate: null, answer: null });
+        await note(ns, targetsGate ? "targets confirmed" : `selected ${ids.join(", ")}`, { status: "running", gate: null, answer: null });
       }
     }
     for (;;) {
@@ -556,11 +642,18 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
         await note("check", "researching market, players and complaints");
         if (await orchestrate("check")) return;
         await py("merge_check.py", dir);
-      } else if (ns === "gate1" || ns === "gate2") {
-        const data = await partial(), kind = gateFor(ns, await pipe()).kind;
-        await write({ status: ns === "gate1" ? "waiting_gate1" : "waiting_gate2", gate: { kind }, stage: ns, data }, "final");
-        await post({ role: "ai", kind: "gate", body: GATE_BODY[kind], options: { kind, items: gateItems(ns, await pipe(), data) }, meta: { stage: ns } });
-        await note(ns, "waiting for your picks", {}, "final");
+      } else if (ns === "research") {
+        await note("research", "researching the process, tools, failures and benchmarks");
+        if (await orchestrate("research")) return;
+        await py("merge_check.py", dir, "--stage", "research", "--angles", RESEARCH_ANGLES, "--out", "01-research.md", "--name-key", "business");
+        if (await validateFile("research", join(dir, "01-research.md"))) return;
+      } else if (ns in GATE_STOP) {
+        const pk = await pipe(), data = await partial(), kind = gateFor(ns, pk).kind;
+        // targets: the chooser items are what targets.py proposes from the map
+        const items = ns === "targets" ? JSON.parse(await py("targets.py", "propose", dir)) : gateItems(ns, pk, data);
+        await write({ status: `waiting_gate${GATE_STOP[ns]}`, gate: { kind }, stage: ns, data }, "final");
+        await post({ role: "ai", kind: "gate", body: GATE_BODY[kind], options: { kind, items }, meta: { stage: ns } });
+        await note(ns, ns === "targets" ? "waiting for your targets" : "waiting for your picks", {}, "final");
         return;
       } else if (ns === "report") {
         await py("build_run_json.py", dir);
@@ -575,7 +668,9 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
       } else {
         await note(ns, "running");
         if (await orchestrate(ns)) return;
-        if (await validateFile(ns, join(dir, PIPELINES[await pipe()].files[ns]))) return;
+        const file = join(dir, PIPELINES[await pipe()].files[ns]);
+        if ((await pipe()) === "outcome" && ns === "impact") { if (await scoreAndValidate(ns, file)) return; }
+        else if (await validateFile(ns, file)) return;
         if (ns === "judge") await py("score.py", dir);
       }
       await postSummary(ns);
@@ -617,7 +712,8 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
 }
 
 export const gateFor = (ns, pipeline = "business") =>
-  ({ kind: pipeline === "automation" ? (ns === "gate1" ? "problems" : "automations") : (ns === "gate1" ? "pains" : "ideas") });
+  ({ kind: pipeline === "outcome" ? (ns === "targets" ? "targets" : "automations")
+    : pipeline === "automation" ? (ns === "gate1" ? "problems" : "automations") : (ns === "gate1" ? "pains" : "ideas") });
 
 const sleep = (ms, signal) => new Promise((res) => {
   if (signal?.aborted) return res();
@@ -639,7 +735,7 @@ export async function tick({ db, deps, advanceFn = advance, log = console.log })
     // advance needs the pre-claim status ("answered" rows carry a gate answer); a row that was
     // re-queued after a restart but still holds an answer is treated as answered too. A
     // waiting_reply row comes with the answered question message as _reply.
-    const status = row.status === "queued" && claimed.answer?.ids ? "answered" : row.status;
+    const status = row.status === "queued" && (claimed.answer?.ids || claimed.answer?.targets) ? "answered" : row.status;
     await advanceFn({ ...claimed, status, ...(row._reply ? { _reply: row._reply } : {}) }, deps);
     failures.delete(claimed.id);
     return true;
