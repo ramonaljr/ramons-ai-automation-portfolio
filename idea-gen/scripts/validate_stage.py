@@ -616,7 +616,47 @@ def _outcome_design_errs(w, a):
                 if r not in sids: errs.append(f"{sw}: spec_steps {r} is not a step in this automation's spec")
     return errs
 
-def _validate_impact(meta):
+def _validate_outcome_impact(meta):
+    errs = []
+    items = meta.get("items")
+    if not isinstance(items, list) or not items:
+        return ["impact: 'items' must be a non-empty list"]
+    ids = _unique_ids("impact", "item", items, "A", errs)
+    for i, it in enumerate(items):
+        if not isinstance(it, dict): continue
+        w = f"impact item {i} ({it.get('id', '?')})"
+        u = it.get("usd_month")
+        _oc_range_errs(f"{w}: usd_month", u, errs, basis=True)
+        calc = u.get("calc") if isinstance(u, dict) else None
+        if not (_nonempty_str(calc) and re.search(r"\d", calc)):
+            errs.append(f"{w}: usd_month 'calc' must show the arithmetic (a non-empty string with numbers)")
+        _range_errs(f"{w}: effort_hours", it.get("effort_hours"), errs)
+        if isinstance(it.get("effort_hours"), dict) and _num(it["effort_hours"].get("high")) and it["effort_hours"]["high"] <= 0:
+            errs.append(f"{w}: effort_hours 'high' must be above 0")
+        _range_errs(f"{w}: run_cost_usd_month", it.get("run_cost_usd_month"), errs)
+        ch = it.get("challenge")
+        if not isinstance(ch, dict) or ("changes" in ch) == ("no_change_reason" in ch):
+            errs.append(f"{w}: 'challenge' must have exactly one of 'changes' (list) or 'no_change_reason' (text)")
+        elif "changes" in ch and not _str_list(ch["changes"], 1):
+            errs.append(f"{w}: challenge 'changes' must be a non-empty list of strings")
+        elif "no_change_reason" in ch and not _nonempty_str(ch["no_change_reason"]):
+            errs.append(f"{w}: challenge 'no_change_reason' must be a non-empty string")
+        # fields written by score_auto.py (optional here: the model does not write them)
+        pw = it.get("payback_weeks")
+        if "payback_weeks" in it and pw is not None:
+            _range_errs(f"{w}: payback_weeks", pw, errs)
+        elif "payback_weeks" in it and not _nonempty_str(it.get("payback_note")):
+            errs.append(f"{w}: payback_weeks is null, so 'payback_note' must say why")
+        if "outcome_per_hour" in it and not _num(it["outcome_per_hour"]):
+            errs.append(f"{w}: 'outcome_per_hour' must be a number >= 0")
+        if "rank" in it and not (isinstance(it["rank"], int) and not isinstance(it["rank"], bool) and it["rank"] >= 1):
+            errs.append(f"{w}: 'rank' must be an integer >= 1")
+    _selected_errs("impact", meta, ids, errs)
+    return errs
+
+def _validate_impact(meta, path=None):
+    if path is not None and pipeline_of(Path(path).parent) == "outcome":
+        return _validate_outcome_impact(meta)
     errs = []
     items = meta.get("items")
     if not isinstance(items, list) or not items:
@@ -657,7 +697,7 @@ def _validate_auto_briefs(meta):
         if not _str_list(it.get("build_outline"), 3): errs.append(f"{w}: 'build_outline' must be a list of at least 3 strings")
     return errs
 
-_AUTO_VALIDATORS = {"problems": _validate_problems, "impact": _validate_impact}
+_AUTO_VALIDATORS = {"problems": _validate_problems}
 
 def validate(meta, path=None):
     stage = meta.get("stage")
@@ -665,6 +705,8 @@ def validate(meta, path=None):
         return _validate_intake(meta)
     if stage == "design":
         return _validate_design(meta, path)
+    if stage == "impact":
+        return _validate_impact(meta, path)
     if isinstance(stage, str) and stage in _AUTO_VALIDATORS:
         return _AUTO_VALIDATORS[stage](meta)
     if stage == "research":
@@ -771,6 +813,32 @@ def _outcome_design_cross_check(meta, run):
             errs.append(f"design: leak {lid} drags down the targeted KPI {lk['kpi']!r} but no automation fixes it")
     return errs
 
+def _outcome_impact_cross_check(meta, run):
+    errs = []
+    items = [i for i in meta.get("items") if isinstance(i, dict)] if isinstance(meta.get("items"), list) else []
+    design = _load_sibling(run, "04-design.md", errs)
+    if design is not None:
+        want, have = _ids(design, "automations"), [i.get("id") for i in items]
+        for aid in sorted(want):
+            if aid not in have: errs.append(f"impact: automation {aid} has no impact entry")
+        for aid in have:
+            if aid not in want: errs.append(f"impact: {aid} is not an automation in 04-design.md")
+    research = _load_sibling(run, "01-research.md", errs)
+    if research is not None:
+        findings = {i["id"]: i for i in _dict_items(research) if isinstance(i.get("id"), str)}
+        for it in items:
+            u = it.get("usd_month")
+            for ref in dict.fromkeys(_cited(u.get("basis") if isinstance(u, dict) else None)):
+                f = findings.get(ref)
+                w = f"impact item {it.get('id', '?')}: usd_month basis {ref}"
+                if f is None: errs.append(f"{w} is not a finding in 01-research.md")
+                elif not re.search(r"\d", str(f.get("finding", ""))):
+                    errs.append(f"{w} cites a finding with no digit, so it cannot back a number")
+    mp = _load_sibling(run, "02-map.md", errs)
+    if mp is not None and not (isinstance(mp.get("economics"), dict) and isinstance(mp["economics"].get("owner_hour_usd"), dict)):
+        errs.append("02-map.md has no economics.owner_hour_usd (not your file)")
+    return errs
+
 def _auto_cross_check(meta, run):
     errs, stage, cache = [], meta.get("stage"), {}
     items = [i for i in (meta.get("automations") if stage == "design" else meta.get("items")) or []
@@ -836,6 +904,8 @@ def cross_check(meta, path):
         return _outcome_map_cross_check(meta, run)
     if stage == "design" and pipeline_of(run) == "outcome":
         return _outcome_design_cross_check(meta, run)
+    if stage == "impact" and pipeline_of(run) == "outcome":
+        return _outcome_impact_cross_check(meta, run)
     if stage in AUTO_STAGES or (stage == "briefs" and _is_auto_briefs(meta, path)):
         return _auto_cross_check(meta, run)
     if meta.get("stage") == "ideas" and (run / "02-diagnose.md").exists():

@@ -156,3 +156,30 @@ def test_auto_design_example_validates_in_an_outcome_run(tmp_path):
     # the example designs A1 only, so the other targeted leak (L3) is rightly reported as unfixed
     errs = cross_check(meta, p)
     assert [e for e in errs if "L3" not in e] == [] and len(errs) == 1
+
+
+def test_auto_impact_prompt_contract():
+    text = read("auto-impact.md")
+    for needle in ("`usd_month`", "`effort_hours`", "`run_cost_usd_month`", "`challenge`", "exactly one of `changes`",
+                   "`no_change_reason`", "score_auto.py <run folder>", "Never write those keys yourself",
+                   "Do NOT write `selected`", "`economics`", "must contain a number", "must exist and contain a digit",
+                   "`high` above 0", "fresh `thinker`", "01-research.md", "02-map.md", "04-design.md"):
+        assert needle in text, needle
+    assert "impact.md" not in text.replace("auto-impact.md", "").replace("05-impact.md", "")
+    assert not any(w in text.lower() for w in (" pains", " ideas"))
+
+
+def test_auto_impact_example_validates_in_an_outcome_run(tmp_path):
+    from validate_stage import cross_check
+    fx = pathlib.Path(__file__).parent / "fixtures" / "outcome"
+    run = tmp_path / "run"
+    run.mkdir()
+    for name in ("00-intake.md", "01-research.md", "02-map.md", "04-design.md"):
+        (run / name).write_text((fx / name).read_text())
+    p = run / "05-impact.md"
+    p.write_text(example_block("auto-impact.md"))
+    meta, _ = load_stage(p)
+    assert validate(meta, p) == []
+    # the example covers A1 only; the other automations are rightly reported as missing
+    errs = cross_check(meta, p)
+    assert sorted(e.split(":")[1].split()[1] for e in errs) == ["A2", "A3"] and len(errs) == 2
