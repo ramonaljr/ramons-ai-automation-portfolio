@@ -563,16 +563,22 @@ def test_research_source_must_be_https_and_real(orun):
                 "https://localhost:3000/a", "https://shop.localhost/a", "ftp://x.com/a", "not a url", ""):
         has(_research(orun, lambda m: _item(m, 0).update(source=bad)), "source")
 
-def test_research_at_most_three_per_domain(orun):
+def test_research_at_most_three_per_domain_per_angle(orun):
     def four(m):
-        for k in range(4):
+        for k in range(4):   # S1..S4 are all the process angle
             _item(m, k)["source"] = f"https://www.reddit.com/r/Plumbing/comments/{k}/x/"
-    has(_research(orun, four), "reddit.com", "at most 3")
-    def three(m):
-        for k in range(3):
-            _item(m, k)["source"] = f"https://old.reddit.com/r/Plumbing/comments/{k}/x/"
-    errs = _research(orun, three)  # + the 3 reddit items already in the file would make 5 or more
-    has(errs, "reddit.com", "at most 3")
+    has(_research(orun, four), "reddit.com", "process", "at most 3")
+    def four_tools(m):
+        for k in range(4, 8):   # S5..S8: tools
+            _item(m, k)["source"] = f"https://old.reddit.com/r/smallbusiness/comments/{k}/x/"
+    has(_research(orun, four_tools), "reddit.com", "tools", "at most 3")
+
+def test_research_domain_cap_does_not_add_up_across_angles(orun):
+    # each researcher sees only its own angle: 3 reddit items in process + 3 in tools + 1 in failures is fine
+    def spread(m):
+        for k in (0, 1, 2, 5, 6):
+            _item(m, k)["source"] = f"https://www.reddit.com/r/Plumbing/comments/{k}/x/"
+    assert _research(orun, spread) == []
 
 def test_research_quote_max_25_words(orun):
     long_quote = " ".join(["word"] * 26)

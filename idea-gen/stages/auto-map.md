@@ -2,7 +2,7 @@
 
 Input: `00-intake.md` (business, size, `process` start and end, `outcome.kpis`, volumes, avg_job_value, handled_by, tools) and `01-research.md` (findings S1..Sn, each with a verified `quote`). Output: `02-map.md` with `stage: map`.
 
-**Subagents:** one `thinker` writes `02-map.md` from the intake and the research. The orchestrator checks it with `validate_stage.py` and fixes it. The subagent writes only the file named in its task.
+**Subagents:** one `thinker` writes `02-map.md` from the intake and the research. The orchestrator checks it against the rules below and fixes it; the worker validates it after your turn. The subagent writes only the file named in its task.
 
 Map how the process in intake `process` runs TODAY, from `process.start` to `process.end`, as swimlanes (who does what). Then measure it: where each KPI stands now, where the process leaks, what the leaks cost, and what a realistic improvement would be. This file is the baseline that later stages and the report are measured against. **Do not propose solutions here.**
 
@@ -21,6 +21,7 @@ Map how the process in intake `process` runs TODAY, from `process.start` to `pro
 ## Baseline: where each KPI stands today
 `baseline` has **exactly one entry per intake `outcome.kpis` string**, with `kpi` copied character for character. Each entry is `value: {low, high, unit}` (a range, `low` <= `high`) and `basis`.
 - `unit: pct` (or `%`, `percent`) values are capped at 100.
+- Copy the KPIs exactly as the intake gives them; every one is higher-is-better (intake rule), so a better process means a higher baseline value. If a KPI reads as something to reduce (no-shows, missed calls, days), do not flip or rename it: say so in your summary line for the chat so the intake can be fixed.
 - Base the range on the research (benchmarks and process findings). Widen it when sources disagree; keep both, do not average.
 - With no research for a KPI, estimate from the intake volumes and `avg_job_value`, and say so: `basis: "assumption: <arithmetic and inputs>"`.
 

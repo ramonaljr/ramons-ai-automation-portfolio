@@ -2,7 +2,7 @@
 
 Input: `00-intake.md` (business, size, tools, budget, `outcome.kpis`), `01-research.md` (findings S1..Sn), `02-map.md` (lanes, steps, baseline, `leaks` L#, economics and the agreed `targets`). Output: `04-design.md` with `stage: design`.
 
-**Subagents:** one `thinker` per group of related leaks (run in parallel when the leaks are independent), each writing a draft of its automation to `<run folder>/design-<n>.md`; the orchestrator merges them into `04-design.md` (ids `A1`, `A2`, ... without gaps). Or a single `thinker` when there are 1 to 2 leaks. The orchestrator checks each spec against the rules below with `validate_stage.py`; use a `checker` for format fixes. The subagent writes only the file named in its task.
+**Subagents:** one `thinker` per group of related leaks (run in parallel when the leaks are independent), each writing a draft of its automation to `<run folder>/design-<n>.md`; the orchestrator merges them into `04-design.md` (ids `A1`, `A2`, ... without gaps). Or a single `thinker` when there are 1 to 2 leaks. The worker validates `04-design.md` after your turn, so check each spec against the rules below yourself (use a `checker` for format fixes). The subagent writes only the file named in its task.
 
 Design **one automation per leak or tightly related group of leaks**. The aim is to move the KPIs to the `targets` in `02-map.md`, not to automate for its own sake.
 

@@ -23,7 +23,7 @@ An automation run whose intake has `flow: outcome`. Stage files, the file each s
 
 | Stage | Stage file | Output | Notes |
 |---|---|---|---|
-| intake | `intake-chat.md` | `intake.json` | prompt also has `FLOW: outcome`, and `ENGAGEMENT ID:` / `ENGAGEMENT:` when the run is for a client |
+| intake | `auto-intake.md` | `intake.json` | prompt also has `FLOW: outcome`, and `ENGAGEMENT ID:` / `ENGAGEMENT:` when the run is for a client |
 | research | `auto-research.md` | `research-<angle>.yaml` (angles `process`, `tools`, `failures`, `benchmarks`) | the worker merges them into `01-research.md` after your turn, so write the four angle files and `research-dropped.yaml` |
 | map | `auto-map.md` | `02-map.md` | no `targets` key: the worker proposes targets at the targets stop and writes `targets` itself |
 | design | `auto-design.md` | `04-design.md` | |

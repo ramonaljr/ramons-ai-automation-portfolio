@@ -116,6 +116,18 @@ def test_moves_unit_must_match_the_baseline_unit(tmp_path):
     assert any("answered leads %" in e and "unit" in e and "pct" in e for e in errs)
 
 
+def test_pct_unit_aliases_count_as_the_same_unit(tmp_path):
+    run = _run(tmp_path)
+    meta, body = load_stage(run / "02-map.md")
+    meta["baseline"][0]["value"]["unit"] = "%"   # the design's delta says "pct"
+    (run / "02-map.md").write_text("---\n" + yaml.safe_dump(meta, sort_keys=False) + "---\n" + body)
+    assert _errs(run) == []
+    def percent(m): m["automations"][0]["moves"][0]["delta"]["unit"] = "Percent"
+    assert _errs(run, percent) == []
+    def other(m): m["automations"][0]["moves"][0]["delta"]["unit"] = "jobs_week"
+    assert any("answered leads %" in e and "unit" in e for e in _errs(run, other))
+
+
 def test_future_step_lane_must_exist_in_the_map(tmp_path):
     def bad(m): m["automations"][0]["future_steps"][0]["lane"] = "Plumber"
     assert any("Plumber" in e for e in _errs(_run(tmp_path), bad))

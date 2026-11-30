@@ -209,11 +209,11 @@ def _validate_research(meta, path=None):
         if it.get("angle") in counts:
             counts[it["angle"]] += 1
         host = _host(it.get("source"))
-        if host:
-            domains.setdefault(_domain(host), []).append(it.get("id", f"#{i}"))
-    for d, ids in sorted(domains.items()):
+        if host:   # counted per angle: each researcher sees only its own angle file
+            domains.setdefault((str(it.get("angle")), _domain(host)), []).append(it.get("id", f"#{i}"))
+    for (angle, d), ids in sorted(domains.items()):
         if len(ids) > PER_DOMAIN:
-            errs.append(f"research: {d} has {len(ids)} items ({', '.join(map(str, ids))}); at most {PER_DOMAIN} per domain")
+            errs.append(f"research: {d} has {len(ids)} {angle} items ({', '.join(map(str, ids))}); at most {PER_DOMAIN} per domain in one angle")
     warned = {}
     if path is not None:
         try:
@@ -471,6 +471,11 @@ def _outcome_map_errs(meta, step_ids):
                         and _num(t["target"].get("high")) and t["target"]["high"] > 100:
                     errs.append(f"{w}: target is a pct and cannot be above 100")
     return errs
+
+def _unit_key(u):
+    """A unit as compared between the map baseline and a design delta: pct, % and percent are one unit."""
+    u = u.strip().lower()
+    return "pct" if u in PCT_UNITS else u
 
 def _baseline_unit(base, kpi):
     for b in base if isinstance(base, list) else []:
@@ -859,7 +864,7 @@ def _outcome_design_cross_check(meta, run):
                 continue
             bu = _baseline_unit(mp.get("baseline"), m["kpi"])
             du = m["delta"].get("unit") if isinstance(m.get("delta"), dict) else None
-            if bu and isinstance(du, str) and du.strip().lower() != bu:
+            if bu and isinstance(du, str) and _unit_key(du) != _unit_key(bu):
                 errs.append(f"{w}: moves {j} ({m['kpi']}): delta unit {du!r} must match the baseline unit {bu!r} in 02-map.md")
         lanes = mp.get("lanes")
         if isinstance(lanes, list):

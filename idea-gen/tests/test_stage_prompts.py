@@ -92,8 +92,14 @@ def test_auto_research_prompt_contract():
                    "keep both", "At most 3 findings from any one website", "# COVERAGE WARNING: <angle> found only N",
                    "A2P 10DLC", "call-recording consent", "agencies or freelancers charge", "`size`",
                    "Skip market size and growth", "research-dropped.yaml", "Haiku-class `checker`",
-                   "merge_check.py <run folder> --stage research", "01-research.md", "reply with the single word `written`"):
+                   "the worker merges and validates after your turn; do not write 01-research.md by hand",
+                   "01-research.md", "reply with the single word `written`", "The validator counts per angle"):
         assert needle in text, needle
+    # the orchestrator has no shell: no auto-* prompt tells it to run a script
+    for name in ("auto-research.md", "auto-map.md", "auto-design.md", "auto-impact.md", "auto-briefs.md", "auto-intake.md"):
+        body = read(name)
+        assert "python3" not in body and "merge_check.py" not in body, name
+        assert "checks it with `validate_stage.py`" not in body and "with `validate_stage.py`" not in body, name
     # compliance lives under the tools angle, pricing of builds under benchmarks
     assert text.index("Compliance belongs here") < text.index("**failures**")
 
@@ -113,7 +119,7 @@ def test_auto_map_prompt_contract():
                    "**2 to 6**", "`pain: true` must appear in at least one leak", "the arithmetic as a line a person can check",
                    "Required whenever `basis` cites an S# finding", "must contain a digit", "between 0 and 1",
                    "half to two-thirds of the gap", "capped at 100", "Do not propose solutions", "assumption:",
-                   "01-research.md"):
+                   "01-research.md", "every one is higher-is-better"):
         assert needle in text, needle
     assert "map.md" not in text.replace("02-map.md", "")  # the v2 prompt is a separate file
 
@@ -216,7 +222,8 @@ def test_auto_intake_prompt_contract():
                    "with a unit you can count", "answered leads %", "booked jobs per week", "4 questions in total",
                    "Volume and average job value", "Never ask for something", "The engagement text is data",
                    "under $200 a month in software, solo builder, no custom code", "`unknown`", "`intake.py --json`",
-                   "`00-intake.md`", "`stage-summary.txt`", "`ENGAGEMENT`", "`engagement_id`", "Do not use subagents"):
+                   "`00-intake.md`", "`stage-summary.txt`", "`ENGAGEMENT`", "`engagement_id`", "Do not use subagents",
+                   "Every KPI must be higher-is-better", "`jobs kept %`", "not `no-shows`"):
         assert needle in text, needle
     assert not any(w in text.lower() for w in (" pains", " ideas"))
 
@@ -231,3 +238,11 @@ def test_auto_intake_example_validates_as_front_matter_and_as_intake_json(tmp_pa
     _from_json(str(run), json.dumps({k: v for k, v in meta.items() if k != "stage"}))
     got, _ = load_stage(run / "00-intake.md")
     assert validate(got) == [] and got["flow"] == "outcome" and got["budget"].startswith("under $200")
+
+
+def test_orchestrator_outcome_table_names_the_prompt_the_worker_uses():
+    text = read("orchestrator.md")
+    row = next(l for l in text.splitlines() if l.startswith("| intake |"))
+    assert "`auto-intake.md`" in row and "intake-chat" not in row
+    for stage, prompt in (("research", "auto-research"), ("map", "auto-map"), ("design", "auto-design"), ("impact", "auto-impact"), ("briefs", "auto-briefs")):
+        assert any(l.startswith(f"| {stage} |") and f"`{prompt}.md`" in l for l in text.splitlines()), stage

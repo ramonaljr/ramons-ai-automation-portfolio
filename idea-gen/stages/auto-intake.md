@@ -26,7 +26,9 @@ Questions are plain: "How many calls or web requests come in a week?", not "What
 - a count over time: `booked jobs per week`, `quotes sent per week`
 - money over time: `collected $ per month`
 
-Turn a vague outcome into these yourself. "Never lose a job to a missed call" becomes `answered leads %` and `booked jobs per week`. Do not use "happier customers", "more revenue" or "faster" alone. If you have a spare question, confirm the KPIs in one question with 2 options ("Track these two" / "Change them") and use Ramon's own words for any change.
+Turn a vague outcome into these yourself. "Never lose a job to a missed call" becomes `answered leads %` and `booked jobs per week`. Do not use "happier customers", "more revenue" or "faster" alone.
+
+**Every KPI must be higher-is-better.** The map proposes targets above the baseline and the designs add deltas to it, so a KPI that should go down cannot be tracked. Write a decreasing one as its complement or as a rate of success: `jobs kept %` (or `appointments kept %`), not `no-shows`; `answered leads %`, not `missed calls`; `quotes sent within 1 day %`, not `quote turnaround days`. If you have a spare question, confirm the KPIs in one question with 2 options ("Track these two" / "Change them") and use Ramon's own words for any change.
 
 ## Field rules
 - `pipeline`: `automation`. `flow`: `outcome`. Both always.
