@@ -5,6 +5,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from common import load_stage, CRITERIA
 from spec import validate_spec
+from next_stage import pipeline_of
 
 IDEA_TYPES = {"startup", "automation", "content"}
 ANGLES = {"market", "players", "complaints"}
@@ -75,7 +76,6 @@ def _validate_judge_item(i, item):
 
 # ---- automation pipeline stages (map, problems, design, impact, auto briefs) ----
 AUTO_STAGES = {"map", "problems", "design", "impact"}
-AUTO_BRIEF_KEYS = {"summary", "kpis", "build_outline"}
 COST_UNITS = ("hours_week", "usd_month", "leads_month", "pct")
 
 def _id_ok(v, prefix): return isinstance(v, str) and re.fullmatch(prefix + r"\d+", v) is not None
@@ -86,9 +86,8 @@ def _id_list(v, prefix):
     return isinstance(v, list) and len(v) > 0 and all(_id_ok(x, prefix) for x in v)
 
 def _is_auto_briefs(meta, path=None):
-    if path is not None:
-        return Path(path).name == "06-briefs.md"
-    return any(isinstance(i, dict) and AUTO_BRIEF_KEYS & set(i) for i in _dict_items(meta))
+    """Briefs follow the run's pipeline; with no path, the business rules apply."""
+    return path is not None and pipeline_of(Path(path).parent) == "automation"
 
 def _range_errs(where, d, errs, unit=False, basis=False):
     """low/high numbers >= 0 with low <= high; optionally a unit and a basis."""

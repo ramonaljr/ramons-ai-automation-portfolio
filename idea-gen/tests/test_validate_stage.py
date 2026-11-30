@@ -377,3 +377,21 @@ def test_briefs_before_gate2_is_not_your_file(run):
     errs = all_errors(run / "06-briefs.md")
     assert errs and all(e.endswith("not your file)") for e in errs), errs
     has(errs, "05-impact.md", "Gate 2")
+
+# briefs routing by pipeline
+BUSINESS_BRIEF = ("---\nstage: briefs\nitems:\n  - {id: I1, problem: p, solution: s, mvp: m, "
+                  "first_customers: f, risks: r, next_steps: [a, b, c]}\n---\n")
+
+def test_auto_briefs_use_automation_rules_by_pipeline(run):
+    errs = mutate(run, "06-briefs.md", lambda m: m["items"][0].update(kpis=["one"]))
+    has(errs, "briefs item 0", "'kpis'")
+
+def test_business_briefs_validate_without_path_or_in_business_run(tmp_path):
+    f = tmp_path / "05-briefs.md"; f.write_text(BUSINESS_BRIEF)
+    assert all_errors(f) == []
+    meta, _ = load_stage(f)
+    assert validate(meta) == []
+
+def test_business_shaped_brief_in_automation_folder_fails(run):
+    f = run / "06-briefs.md"; f.write_text(BUSINESS_BRIEF)
+    has(all_errors(f), "briefs item 0", "summary")
