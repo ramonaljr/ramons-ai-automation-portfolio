@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseEnv } from "../seal-dashboard.mjs";
 import { makeDb } from "./supabase.mjs";
-import { runWorker, REPO } from "./lib.mjs";
+import { runWorker, models, REPO } from "./lib.mjs";
 
 const REQUIRED = ["NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "IDEA_OWNER_ID"];
 
@@ -20,7 +20,6 @@ if (missing.length) {
 }
 
 const db = makeDb({ url: get("NEXT_PUBLIC_SUPABASE_URL"), key: get("SUPABASE_SERVICE_ROLE_KEY"), owner: get("IDEA_OWNER_ID") });
-const model = get("IDEA_MODEL") || "sonnet";
 const log = (m) => console.log(`${new Date().toISOString()} ${m}`);
 
 const ac = new AbortController();
@@ -30,7 +29,8 @@ for (const ev of ["uncaughtException", "unhandledRejection"]) {
   process.on(ev, (err) => { log(`${ev}: ${err?.message ?? err}; shutting down`); ac.abort(); });
 }
 
-log(`idea worker started (model ${model})`);
-await runWorker({ db, deps: { db, model, log }, log, signal: ac.signal });
+const M = models();
+log(`idea worker started (orchestrator ${M.orch}, worker ${M.work}, light ${M.light})`);
+await runWorker({ db, deps: { db, log }, log, signal: ac.signal });
 log("idea worker stopped");
 process.exit(0);
