@@ -194,6 +194,7 @@ create table if not exists public.idea_worker (
   version  text
 );
 alter table public.idea_worker enable row level security;
+revoke insert, update, delete on public.idea_worker from anon, authenticated;
 drop policy if exists "Owner reads own worker" on public.idea_worker;
 create policy "Owner reads own worker" on public.idea_worker
   for select to authenticated using (owner = (select auth.uid()));

@@ -21,7 +21,12 @@ def build(run, partial=False):
     def meta(name):
         if partial and not (run / name).exists():
             return {}
-        return load_stage(run / name)[0]
+        try:
+            return load_stage(run / name)[0]
+        except ValueError:
+            if partial:  # present but half-written or unparseable: treat as not there yet
+                return {}
+            raise
 
     def items(m):
         return m.get("items", []) if partial else m["items"]

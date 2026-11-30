@@ -132,3 +132,15 @@ def test_unhashable_idea_type_and_angle_are_reported_not_raised():
     assert any("idea_type" in e for e in validate(intake))
     check = {"stage": "check", "items": [{"id": "S1", "angle": {"a": 1}, "finding": "f", "source": "https://x"}]}
     assert any("angle" in e for e in validate(check))
+
+_INTAKE = {"stage": "intake", "industry": "x", "idea_type": "startup", "region": "none", "constraints": "none"}
+
+def test_intake_without_mode_is_valid():
+    assert validate(dict(_INTAKE)) == []
+
+def test_intake_idea_mode_needs_seed():
+    errs = validate({**_INTAKE, "mode": "idea"})
+    assert any("seed" in e for e in errs)
+
+def test_intake_null_mode_rejected():
+    assert any("mode" in e for e in validate({**_INTAKE, "mode": None}))

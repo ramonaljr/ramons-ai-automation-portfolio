@@ -103,3 +103,10 @@ def test_full_build_is_not_partial(run):
 def test_partial_still_rejects_non_list_items(run):
     _write(run, "01-check.md", {"stage": "check", "industry": "x", "items": None})
     assert main(["build_run_json.py", str(run), "--partial"]) == 1
+
+def test_partial_tolerates_half_written_stage_file(run, capsys):
+    (run / "01-check.md").write_text("---\nstage: check\nitems: [")
+    assert main(["build_run_json.py", str(run), "--partial"]) == 0
+    data = json.loads((run / "run.json").read_text(encoding="utf-8"))
+    assert data["findings"] == []
+    assert main(["build_run_json.py", str(run)]) == 1
