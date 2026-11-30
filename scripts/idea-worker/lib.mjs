@@ -292,6 +292,18 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
     if (!existsSync(exportsMark)) rm(join(dir, "exports", ".done"));
     return py("next_stage.py", dir);
   };
+  // The row's input says which pipeline was requested; an agent-written intake.json (or the
+  // 00-intake.md built from it) must not switch it, or the gate/answer logic would run on the wrong files.
+  const checkPipeline = async () => {
+    const want = row.input?.pipeline === "automation" ? "automation" : "business";
+    const jf = join(dir, "intake.json");
+    if (existsSync(jf)) {
+      const got = readJson(jf).pipeline;
+      if (got !== undefined && got !== want) throw new Error(`intake.json pipeline "${clean(got, 30)}" differs from the requested pipeline "${want}"`);
+    }
+    if (existsSync(join(dir, "00-intake.md")) && (await pipe()) !== want)
+      throw new Error(`00-intake.md pipeline "${await pipe()}" differs from the requested pipeline "${want}"`);
+  };
   const partial = async () => { await py("build_run_json.py", dir, "--partial"); return JSON.parse(readFileSync(join(dir, "run.json"), "utf8")); };
 
   // business | automation. Before 00-intake.md exists it comes from the row input.
@@ -475,6 +487,7 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
     // clean "this file is invalid" verdict moves it aside (kept as .invalid-<ts>) so the stage
     // re-runs; any other validator failure (crash, missing uv, a bad sibling file) fails the run
     // and leaves every file alone.
+    await checkPipeline();
     const p0 = PIPELINES[await pipe()];
     for (const stage of p0.latest) {
       const file = join(dir, p0.files[stage]);
@@ -535,6 +548,7 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
       if (ns === "intake") {
         await note("intake", "reading your request");
         if (await intakeStep()) return;
+        pcache = null; await checkPipeline();
       } else if (ns === "check") {
         await note("check", "researching market, players and complaints");
         if (await orchestrate("check")) return;

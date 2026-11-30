@@ -654,6 +654,26 @@ test("automation run: ask at intake, reply resumes the same session, then gate 1
   assert.ok(existsSync(join(runsDir, r.run, "exports", "A1.n8n.json")));
 });
 
+test("an intake.json pipeline that differs from the row input fails the run", async () => {
+  const { runsDir, row, db } = setup();   // business row
+  await advance(row, { db, exec: fakeExec([], { intake: INTAKE.automation }), runsDir, log() {} });
+  const r = db.rows.get("r1");
+  assert.equal(r.status, "failed"); assert.match(r.error, /differs from the requested pipeline "business"/);
+  const ctx = setup({ ...autoRow(), status: "running" });
+  await advance(ctx.row, { db: ctx.db, exec: fakeExec([], { intake: INTAKE.business }), runsDir: ctx.runsDir, log() {} });
+  assert.equal(ctx.db.rows.get("r1").status, "failed"); assert.match(ctx.db.rows.get("r1").error, /"automation"/);
+});
+
+test("answered gate: a tampered intake.json pipeline fails the run instead of applying the answer", async () => {
+  const { runsDir, row, db } = setup(); const deps = { db, exec: fakeExec([]), runsDir, log() {} };
+  await advance(row, deps);
+  assert.equal(db.rows.get("r1").status, "waiting_gate1");
+  writeFileSync(join(runsDir, row.run, "intake.json"), JSON.stringify(INTAKE.automation));
+  await db.update("r1", { status: "running", answer: { ids: ["P1"] } });
+  await advance({ ...db.rows.get("r1"), status: "answered" }, deps);
+  assert.equal(db.rows.get("r1").status, "failed"); assert.match(db.rows.get("r1").error, /differs from the requested pipeline/);
+});
+
 test("exports/.done written by the agent is not trusted: the worker still runs exports", async () => {
   const ctx = setup(autoRow()); const { db, runsDir } = ctx;
   const d = deps(ctx, { plantDone: true, askOnce: {} });
