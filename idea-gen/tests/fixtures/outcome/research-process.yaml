@@ -1,0 +1,36 @@
+- id: S1
+  angle: process
+  finding: "Owner of a three-truck shop says about 30% of calls are missed while the crew is on jobs"
+  quote: "I run a 3 truck shop and we miss about 30% of calls while we're under a sink"
+  source: "https://www.reddit.com/r/Plumbing/comments/1c8k2xq/missed_calls_are_killing_me/"
+  kind: forum
+  size: "3-truck shop, 3-5 people"
+  retrieved: "2026-11-02"
+- id: S2
+  angle: process
+  finding: "A home service software vendor says pros lose roughly 10 hours a week to admin and scheduling"
+  quote: "Home service pros spend roughly 10 hours a week on admin and scheduling instead of earning"
+  source: "https://www.housecallpro.com/resources/home-service-admin-time/"
+  kind: vendor
+  size: "home service pros, all sizes"
+- id: S3
+  angle: process
+  finding: "The BLS reports a median annual wage of $61,550 for plumbers in May 2023"
+  quote: "The median annual wage for plumbers, pipefitters, and steamfitters was $61,550 in May 2023."
+  source: "https://www.bls.gov/ooh/construction-and-extraction/plumbers-pipefitters-and-steamfitters.htm"
+  kind: gov
+  size: "all plumbers, any firm size"
+- id: S4
+  angle: process
+  finding: "A shop owner says roughly 2 out of 3 daytime calls get answered and the rest go to voicemail"
+  quote: "We answer maybe 2 out of 3 calls during the day, the rest go to voicemail"
+  source: "https://www.plumbingzone.com/f2/answering-calls-while-on-jobs-214455/"
+  kind: forum
+  size: "2-truck shop"
+- id: S5
+  angle: process
+  finding: "A small plumbing company hires a part-time office person at $18 to $22 per hour to answer calls and book jobs"
+  quote: "Answer incoming calls, schedule appointments, dispatch technicians. Pay: $18 to $22 per hour, part time."
+  source: "https://www.indeed.com/viewjob?jk=4f2a9c71d0b3e865"
+  kind: job_post
+  size: "small plumbing company, under 10 staff"

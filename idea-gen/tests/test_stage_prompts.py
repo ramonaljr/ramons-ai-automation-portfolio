@@ -83,3 +83,24 @@ def test_design_prompt_rules_documented():
                    "Respect the budget in `constraints`", "Both branches must be non-empty"):
         assert needle in d, needle
     assert "Twilio" not in example_block("design.md") and "plumb" not in example_block("design.md").lower()
+
+
+def test_auto_research_prompt_contract():
+    text = read("auto-research.md")
+    for needle in ("`process`, `tools`, `failures`, `benchmarks`", "research-<angle>.yaml", "verbatim", "25 words",
+                   "Every number in `finding` must also appear in `quote`", "`kind: vendor` is never the only basis",
+                   "keep both", "At most 3 findings from any one website", "# COVERAGE WARNING: <angle> found only N",
+                   "A2P 10DLC", "call-recording consent", "agencies or freelancers charge", "`size`",
+                   "Skip market size and growth", "research-dropped.yaml", "Haiku-class `checker`",
+                   "merge_check.py <run folder> --stage research", "01-research.md", "reply with the single word `written`"):
+        assert needle in text, needle
+    # compliance lives under the tools angle, pricing of builds under benchmarks
+    assert text.index("Compliance belongs here") < text.index("**failures**")
+
+
+def test_auto_research_example_items_pass_the_item_rules():
+    from validate_stage import _research_item_errs
+    items = yaml.safe_load(example_block("auto-research.md"))
+    assert len(items) >= 2
+    for i, it in enumerate(items):
+        assert _research_item_errs(i, it) == []

@@ -1,0 +1,42 @@
+- id: S1
+  angle: tools
+  finding: "Jobber lists its entry plan at $39 per month billed annually for 1 user"
+  quote: "Core plan: $39 per month when billed annually, 1 user"
+  source: "https://www.getjobber.com/pricing/"
+  kind: vendor
+  size: "solo and small crews"
+- id: S2
+  angle: tools
+  finding: "A live answering service lists plans from $292.50 per month for 30 calls"
+  quote: "Plans start at $292.50 per month for 30 calls"
+  source: "https://smith.ai/pricing"
+  kind: vendor
+  size: "small businesses, any trade"
+- id: S3
+  angle: tools
+  finding: "Jobber connects to Zapier so a new client request can trigger a text message or a task"
+  quote: "Use Zapier to trigger actions when a new request is created in Jobber"
+  source: "https://zapier.com/apps/jobber/integrations"
+  kind: vendor
+  size: "any Jobber account"
+- id: S4
+  angle: tools
+  finding: "Twilio says A2P 10DLC campaign review takes about 3 to 5 business days after submission"
+  quote: "A2P 10DLC campaign registration review typically takes 3 to 5 business days after submission"
+  source: "https://www.twilio.com/docs/messaging/compliance/a2p-10dlc"
+  kind: vendor
+  size: "any US business texting customers"
+- id: S5
+  angle: tools
+  finding: "A small business owner reports paying about $400 a month for an answering service billed at $1.50 a minute"
+  quote: "Tried an answering service at $1.50 a minute, ended up paying $400 a month"
+  source: "https://www.reddit.com/r/smallbusiness/comments/1d3m7pw/answering_service_worth_it/"
+  kind: forum
+  size: "owner-run service business"
+- id: S6
+  angle: tools
+  finding: "California requires all parties to consent before a phone call is recorded"
+  quote: "California requires consent from all parties before a call may be recorded"
+  source: "https://oag.ca.gov/privacy/privacy-laws"
+  kind: gov
+  size: "any business recording calls in California"

@@ -1,0 +1,42 @@
+- id: S1
+  angle: benchmarks
+  finding: "A lead-response study found contact odds are 100 times higher at 5 minutes than at 30 minutes"
+  quote: "The odds of contacting a lead are 100 times greater when attempted in 5 minutes rather than 30 minutes"
+  source: "https://hbr.org/2011/03/the-short-life-of-online-sales-leads"
+  kind: secondary
+  size: "B2B and B2C firms, not trade-specific"
+- id: S2
+  angle: benchmarks
+  finding: "A call-tracking vendor reports that 27% of calls to small businesses go unanswered"
+  quote: "On average, 27% of calls to small businesses go unanswered"
+  source: "https://www.callrail.com/blog/missed-call-statistics/"
+  kind: vendor
+  size: "small businesses, all industries"
+- id: S3
+  angle: benchmarks
+  finding: "A lead-response analysis reports 78% of customers buy from the company that responds first"
+  quote: "78% of customers buy from the company that responds first"
+  source: "https://www.leadresponsestudy.org/findings/first-responder"
+  kind: secondary
+  size: "mixed service businesses"
+- id: S4
+  angle: benchmarks
+  finding: "An Upwork client posts a fixed budget of $1,500 for a missed-call text-back and booking automation"
+  quote: "Budget: $1,500 fixed price to build a missed-call text-back and booking automation"
+  source: "https://www.upwork.com/jobs/Missed-call-text-back-and-booking-automation_~01a2b3c4d5e6f7a8b9"
+  kind: job_post
+  size: "small home service business"
+- id: S5
+  angle: benchmarks
+  finding: "A freelancer lists a missed-call text-back setup from $250"
+  quote: "Starting at $250 for a missed call text back setup"
+  source: "https://www.fiverr.com/gigs/missed-call-text-back-setup"
+  kind: vendor
+  size: "small business, single location"
+- id: S6
+  angle: benchmarks
+  finding: "A home services survey puts appointment no-show rates at 5% to 10%"
+  quote: "Appointment no-show rates in home services run 5% to 10% without reminders"
+  source: "https://www.thumbtack.com/pro-resources/reducing-no-shows/"
+  kind: survey
+  size: "home service pros, all sizes"

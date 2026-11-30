@@ -1,0 +1,35 @@
+- id: S1
+  angle: failures
+  finding: "Plumbers on a forum say customers call the next company on Google if nobody picks up"
+  quote: "Customers call the next guy on Google if you don't pick up in a few minutes"
+  source: "https://www.reddit.com/r/Plumbing/comments/1b9t4ke/lost_jobs_to_voicemail/"
+  kind: forum
+  size: "owner-operator"
+- id: S2
+  angle: failures
+  finding: "A homeowner says only one of three plumbers called back, and it took two days"
+  quote: "I called three plumbers and only one called me back, and it was two days later"
+  source: "https://www.homeadvisor.com/r/plumber-callbacks-slow/"
+  kind: review
+  size: "homeowner, residential job"
+- id: S3
+  angle: failures
+  finding: "A plumbing job post lists entering customer details into scheduling software and chasing unsigned estimates as core duties"
+  quote: "Enter customer details into scheduling software; follow up on unsigned estimates"
+  source: "https://www.ziprecruiter.com/c/Hollis-Plumbing/Job/Office-Coordinator"
+  kind: job_post
+  size: "small plumbing company"
+- id: S4
+  angle: failures
+  finding: "A shop owner says about 1 in 8 booked appointments is a no-show"
+  quote: "No-shows are about 1 in 8 appointments for us"
+  source: "https://www.plumbingzone.com/f2/no-show-rate-216020/"
+  kind: forum
+  size: "2-truck shop"
+- id: S5
+  angle: failures
+  finding: "A customer left 2 voicemails with a plumber and never got a call back"
+  quote: "Left 2 voicemails and never got a call back, so I hired someone else"
+  source: "https://www.yelp.com/biz/hollis-plumbing-and-drain-phoenix"
+  kind: review
+  size: "homeowner, residential job"

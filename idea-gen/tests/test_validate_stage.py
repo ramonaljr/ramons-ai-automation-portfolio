@@ -522,3 +522,112 @@ def test_outcome_intake_non_string_vs_missing_messages():
     assert any("region" in e and "must be a non-empty string" in e for e in errs)
     errs = validate({k: v for k, v in _OUTCOME.items() if k != "region"})
     assert any("region" in e and "is required" in e for e in errs)
+
+
+# ---- outcome research stage ----
+OUTCOME_FIXTURE = pathlib.Path(__file__).parent / "fixtures" / "outcome"
+
+@pytest.fixture
+def orun(tmp_path):
+    dest = tmp_path / "orun"
+    shutil.copytree(OUTCOME_FIXTURE, dest)
+    return dest
+
+def test_outcome_research_fixture_validates():
+    assert all_errors(OUTCOME_FIXTURE / "01-research.md") == []
+    r = run_cli(OUTCOME_FIXTURE / "01-research.md")
+    assert r.returncode == 0 and r.stdout.strip() == "OK"
+
+def _research(orun, fn, body=None):
+    path = orun / "01-research.md"
+    meta, old = load_stage(path)
+    fn(meta)
+    path.write_text("---\n" + yaml.safe_dump(meta, sort_keys=False) + "---\n" + (old if body is None else body))
+    return all_errors(path)
+
+def _item(meta, n): return meta["items"][n]
+
+def test_research_number_must_be_in_quote(orun):
+    has(_research(orun, lambda m: _item(m, 0).update(finding="About 45% of calls are missed")), "S1", "45", "quote")
+
+def test_research_numbers_with_commas_and_decimals_match(orun):
+    ok = lambda m: _item(m, 2).update(finding="BLS median wage 61550 dollars", quote="The wage was $61,550 in May 2023.")
+    assert _research(orun, ok) == []
+
+def test_research_number_inside_longer_number_does_not_count(orun):
+    has(_research(orun, lambda m: _item(m, 0).update(finding="Misses 3 calls", quote="We miss 30 calls a week")), "3")
+
+def test_research_source_must_be_https_and_real(orun):
+    for bad in ("http://www.reddit.com/r/x", "https://example.com/a", "https://www.example.org/a",
+                "https://localhost:3000/a", "https://shop.localhost/a", "ftp://x.com/a", "not a url", ""):
+        has(_research(orun, lambda m: _item(m, 0).update(source=bad)), "source")  # each call starts from the previous edit
+
+def test_research_at_most_three_per_domain(orun):
+    def four(m):
+        for k in range(4):
+            _item(m, k)["source"] = f"https://www.reddit.com/r/Plumbing/comments/{k}/x/"
+    has(_research(orun, four), "reddit.com", "at most 3")
+    def three(m):
+        for k in range(3):
+            _item(m, k)["source"] = f"https://old.reddit.com/r/Plumbing/comments/{k}/x/"
+    errs = _research(orun, three)  # + the 3 reddit items already in the file would make 5 or more
+    has(errs, "reddit.com", "at most 3")
+
+def test_research_quote_max_25_words(orun):
+    long_quote = " ".join(["word"] * 26)
+    has(_research(orun, lambda m: _item(m, 3).update(quote=long_quote, finding="Shop owner says plenty")), "S4", "25 words")
+    assert _research(orun, lambda m: _item(m, 3).update(quote=" ".join(["word"] * 25), finding="Shop owner says plenty")) == []
+
+def test_research_bad_kind_and_angle(orun):
+    has(_research(orun, lambda m: _item(m, 0).update(kind="blog")), "kind")
+    has(_research(orun, lambda m: _item(m, 0).update(angle="market")), "angle")
+
+@pytest.mark.parametrize("f", ["finding", "quote", "size", "source", "kind"])
+def test_research_required_fields(orun, f):
+    has(_research(orun, lambda m: _item(m, 0).pop(f)), f)
+
+def test_research_retrieved_must_be_a_date(orun):
+    has(_research(orun, lambda m: _item(m, 0).update(retrieved="last week")), "retrieved")
+    assert _research(orun, lambda m: _item(m, 0).update(retrieved="2026-11-02")) == []
+
+def test_research_retrieved_accepts_yaml_date(orun):
+    import datetime
+    assert _research(orun, lambda m: _item(m, 0).update(retrieved=datetime.date(2026, 11, 2))) == []
+
+def test_research_ids_contiguous_from_s1(orun):
+    has(_research(orun, lambda m: _item(m, 5).update(id="S9")), "S6")
+    has(_research(orun, lambda m: _item(m, 1).update(id="S1")), "S1", "duplicate")
+    def swap(m): m["items"][0], m["items"][1] = m["items"][1], m["items"][0]
+    has(_research(orun, swap), "contiguous")
+
+def test_research_needs_four_to_twelve_items_per_angle(orun):
+    def drop_two(m): m["items"] = [i for i in m["items"] if i["angle"] != "process" or i["id"] not in ("S4", "S5")]
+    def renumber(m):
+        drop_two(m)
+        for n, i in enumerate(m["items"], 1): i["id"] = f"S{n}"
+    has(_research(orun, renumber), "process", "4 to 12")
+    def thirteen(m):
+        base = [i for i in m["items"] if i["angle"] == "benchmarks"][0]
+        m["items"] += [dict(base, source=f"https://site{k}.org/p") for k in range(8)]
+        for n, i in enumerate(m["items"], 1): i["id"] = f"S{n}"
+    has(_research(orun, thirteen), "benchmarks", "4 to 12")
+
+def test_research_coverage_warning_allows_fewer_and_n_must_match(orun):
+    def renumber(m):
+        m["items"] = [i for i in m["items"] if i["angle"] != "process" or i["id"] not in ("S4", "S5")]
+        for n, i in enumerate(m["items"], 1): i["id"] = f"S{n}"
+    body = "# Research\n\n## Coverage warning\n\n- process: process found only 3 sourced findings\n"
+    assert _research(orun, renumber, body) == []
+    body = "# COVERAGE WARNING: process found only 3 sourced findings\n"
+    assert _research(orun, renumber, body) == []
+    bad = "# COVERAGE WARNING: process found only 4 sourced findings\n"
+    has(_research(orun, renumber, bad), "process", "coverage warning", "3")
+    has(_research(orun, lambda m: None, "# COVERAGE WARNING: tools found only 2 sourced findings\n"), "tools", "coverage warning")
+
+def test_research_front_matter(orun):
+    has(_research(orun, lambda m: m.pop("business")), "business")
+    has(_research(orun, lambda m: m.update(items=[])), "items")
+
+def test_research_validate_without_path_skips_body_check():
+    meta, _ = load_stage(OUTCOME_FIXTURE / "01-research.md")
+    assert validate(meta) == []

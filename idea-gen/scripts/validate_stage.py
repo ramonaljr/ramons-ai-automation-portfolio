@@ -1,7 +1,8 @@
 # idea-gen/scripts/validate_stage.py
 """Validate an idea-gen stage file. Usage: validate_stage.py <file.md>  (exit 1 on errors)"""
-import re, sys
+import datetime, re, sys
 from pathlib import Path
+from urllib.parse import urlsplit
 sys.path.insert(0, str(Path(__file__).parent))
 from common import load_stage, CRITERIA
 from spec import validate_spec, design_errs
@@ -115,6 +116,123 @@ def _validate_judge_item(i, item):
             ok = _score(d.get(c)) if field == "scores" else _nonempty_str(d.get(c))
             if not ok:
                 errs.append(f"judge item {i}: {field}.{c} missing or invalid")
+    return errs
+
+# ---- outcome flow: research stage (quoted evidence) ----
+RESEARCH_ANGLES = ("process", "tools", "failures", "benchmarks")
+RESEARCH_KINDS = ("vendor", "forum", "review", "gov", "survey", "job_post", "secondary")
+RESEARCH_MIN, RESEARCH_MAX, QUOTE_WORDS, PER_DOMAIN = 4, 12, 25, 3
+NUMBER_RE = re.compile(r"(?<![A-Za-z\d])\d+(?:,\d{3})*(?:\.\d+)?")
+COVERAGE_RE = re.compile(r"(?:COVERAGE WARNING:\s*|^[-*]\s*\w+:\s*)(\w+) found only (\d+)", re.M)
+SECOND_LEVEL = {"co", "com", "org", "net", "gov", "ac", "edu"}
+
+def _host(url):
+    """Lower-case hostname of an https URL, or None when the URL is not usable evidence."""
+    if not isinstance(url, str):
+        return None
+    try:
+        parts = urlsplit(url.strip())
+        host = (parts.hostname or "").lower()
+    except ValueError:
+        return None
+    if parts.scheme != "https" or "." not in host:
+        return None
+    labels = host.split(".")
+    if "example" in labels or host == "localhost" or labels[-1] == "localhost" or re.fullmatch(r"[\d.]+", host):
+        return None
+    return host
+
+def _domain(host):
+    labels = host.split(".")
+    if len(labels) >= 3 and len(labels[-1]) == 2 and labels[-2] in SECOND_LEVEL:
+        return ".".join(labels[-3:])
+    return ".".join(labels[-2:])
+
+def _number_in(token, quote):
+    """True when the number token appears in the quote as a whole number (commas ignored)."""
+    plain = lambda t: t.replace(",", "")
+    return any(plain(q) == plain(token) for q in NUMBER_RE.findall(quote))
+
+def _research_item_errs(i, it):
+    w = f"research item {i} ({it.get('id', '?')})"
+    errs = []
+    if not (isinstance(it.get("angle"), str) and it["angle"] in RESEARCH_ANGLES):
+        errs.append(f"{w}: 'angle' must be one of {list(RESEARCH_ANGLES)}")
+    for k in ("finding", "quote", "size"):
+        if not _nonempty_str(it.get(k)):
+            errs.append(f"{w}: '{k}' missing or invalid")
+    if _host(it.get("source")) is None:
+        errs.append(f"{w}: 'source' must be an https URL (not http, example.*, localhost)")
+    if not (isinstance(it.get("kind"), str) and it["kind"] in RESEARCH_KINDS):
+        errs.append(f"{w}: 'kind' must be one of {list(RESEARCH_KINDS)}")
+    if "retrieved" in it:
+        r = it["retrieved"]
+        if isinstance(r, str):
+            try:
+                datetime.date.fromisoformat(r)
+            except ValueError:
+                errs.append(f"{w}: 'retrieved' must be a YYYY-MM-DD date")
+        elif not isinstance(r, datetime.date) or isinstance(r, datetime.datetime):
+            errs.append(f"{w}: 'retrieved' must be a YYYY-MM-DD date")
+    finding, quote = it.get("finding"), it.get("quote")
+    if _nonempty_str(quote) and len(quote.split()) > QUOTE_WORDS:
+        errs.append(f"{w}: 'quote' is longer than {QUOTE_WORDS} words")
+    if _nonempty_str(finding) and _nonempty_str(quote):
+        for tok in dict.fromkeys(NUMBER_RE.findall(finding)):
+            if not _number_in(tok, quote):
+                errs.append(f"{w}: number {tok} in 'finding' does not appear in 'quote'")
+    return errs
+
+def _validate_research(meta, path=None):
+    errs = []
+    if not _nonempty_str(meta.get("business")):
+        errs.append("research: 'business' is required")
+    items = meta.get("items")
+    if not isinstance(items, list) or not items:
+        return errs + ["research: 'items' must be a non-empty list"]
+    counts = {a: 0 for a in RESEARCH_ANGLES}
+    domains, seen = {}, set()
+    for i, it in enumerate(items):
+        if not isinstance(it, dict):
+            errs.append(f"research item {i}: must be a mapping"); continue
+        want = f"S{i + 1}"
+        iid = it.get("id")
+        if not _id_ok(iid, "S"):
+            errs.append(f"research item {i} ({iid if iid is not None else '?'}): 'id' must look like S1")
+        elif iid in seen:
+            errs.append(f"research item {i} ({iid}): duplicate id")
+        elif iid != want:
+            errs.append(f"research item {i} ({iid}): ids must be contiguous from S1, expected {want}")
+        if isinstance(iid, str):
+            seen.add(iid)
+        errs += _research_item_errs(i, it)
+        if it.get("angle") in counts:
+            counts[it["angle"]] += 1
+        host = _host(it.get("source"))
+        if host:
+            domains.setdefault(_domain(host), []).append(it.get("id", f"#{i}"))
+    for d, ids in sorted(domains.items()):
+        if len(ids) > PER_DOMAIN:
+            errs.append(f"research: {d} has {len(ids)} items ({', '.join(map(str, ids))}); at most {PER_DOMAIN} per domain")
+    warned = {}
+    if path is not None:
+        try:
+            body = load_stage(path)[1]
+        except (OSError, ValueError):
+            body = ""
+        warned = {a: int(n) for a, n in COVERAGE_RE.findall(body)}
+    for a, n in counts.items():
+        if a in warned:
+            if warned[a] != n:
+                errs.append(f"research: coverage warning says {a} found only {warned[a]}, but the file has {n} {a} items")
+            elif n >= RESEARCH_MIN:
+                errs.append(f"research: coverage warning for {a} but it has {n} items (4 to 12 needs no warning)")
+        if n > RESEARCH_MAX or (n < RESEARCH_MIN and a not in warned):
+            errs.append(f"research: {a} has {n} items; 4 to 12 are required "
+                        f"(fewer only with a '# COVERAGE WARNING: {a} found only {n}' line)")
+    for a in warned:
+        if a not in counts:
+            errs.append(f"research: coverage warning names an unknown angle {a!r}")
     return errs
 
 # ---- automation pipeline stages (map, problems, design, impact, auto briefs) ----
@@ -317,6 +435,8 @@ def validate(meta, path=None):
         return _validate_intake(meta)
     if isinstance(stage, str) and stage in _AUTO_VALIDATORS:
         return _AUTO_VALIDATORS[stage](meta)
+    if stage == "research":
+        return _validate_research(meta, path)
     if stage == "briefs" and _is_auto_briefs(meta, path):
         return _validate_auto_briefs(meta)
     if not isinstance(stage, str) or stage not in ITEM_RULES:
