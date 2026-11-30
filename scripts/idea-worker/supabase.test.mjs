@@ -10,12 +10,14 @@ function fakeFetch(responses) {
   const calls = [];
   const f = async (url, init = {}) => {
     calls.push({ url, method: init.method || "GET", headers: init.headers || {}, body: init.body });
+    calls[calls.length - 1].signal = init.signal;
     const r = responses.shift() ?? { status: 200, body: [] };
+    if (r.throw) throw new Error(r.throw);
     return { ok: r.status >= 200 && r.status < 300, status: r.status, text: async () => JSON.stringify(r.body), json: async () => r.body };
   };
   return { f, calls };
 }
-const mk = (responses) => { const ff = fakeFetch(responses); return { ...ff, db: makeDb({ url: URL_ + "/", key: KEY, owner: OWNER, fetch: ff.f }) }; };
+const mk = (responses) => { const ff = fakeFetch(responses); return { ...ff, db: makeDb({ url: URL_ + "/", key: KEY, owner: OWNER, fetch: ff.f, backoffMs: 1 }) }; };
 
 test("claim sends a conditional PATCH and returns the row, or null when lost", async () => {
   const { db, calls } = mk([{ status: 200, body: [{ id: "a", status: "running" }] }, { status: 200, body: [] }]);
@@ -85,4 +87,28 @@ test("ids are url-encoded", async () => {
   const { db, calls } = mk([]);
   await db.get("a&b=c");
   assert.match(calls[0].url, /id=eq\.a%26b%3Dc/);
+});
+
+test("updateIf filters on the status and returns null when nothing matched", async () => {
+  const { db, calls } = mk([{ status: 200, body: [{ id: "a" }] }, { status: 200, body: [] }]);
+  assert.deepEqual(await db.updateIf("a", "eq.running", { stage: "x" }), { id: "a" });
+  assert.equal(calls[0].method, "PATCH");
+  assert.equal(calls[0].url, `${URL_}/rest/v1/idea_runs?id=eq.a&status=eq.running&owner=eq.${OWNER}`);
+  assert.equal(await db.updateIf("a", "neq.cancelled", {}), null);
+  assert.match(calls[1].url, /status=neq\.cancelled/);
+});
+
+test("network errors and 5xx are retried with backoff; the request has a timeout", async () => {
+  const { db, calls } = mk([{ throw: "fetch failed" }, { status: 503, body: {} }, { status: 200, body: [{ id: "a" }] }]);
+  assert.deepEqual(await db.nextJob(), { id: "a" });
+  assert.equal(calls.length, 3);
+  assert.ok(calls.every(c => c.signal instanceof AbortSignal));
+});
+
+test("4xx is not retried; persistent failure throws without the key", async () => {
+  const a = mk([{ status: 400, body: {} }]);
+  await assert.rejects(a.db.get("a"), /400/); assert.equal(a.calls.length, 1);
+  const b = mk([{ throw: "down " + KEY }, { throw: "down" }, { throw: "down" }, { throw: "down" }]);
+  await assert.rejects(b.db.get("a"), (e) => { assert.ok(!e.message.includes(KEY)); return /network error/.test(e.message); });
+  assert.equal(b.calls.length, 4);
 });

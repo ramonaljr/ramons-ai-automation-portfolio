@@ -52,3 +52,23 @@ test("runWorker keeps polling after a poll error", async () => {
   await runWorker({ db, deps: {}, log: quiet, pollMs: 5, heartbeatMs: 1000, signal: ac.signal });
   assert.ok(n >= 3);
 });
+
+test("a poll that throws after claiming puts the row back in the queue", async () => {
+  const updates = [];
+  const db = { nextJob: async () => ({ id: "a", status: "queued" }), claim: async () => ({ id: "a", status: "running" }),
+    updateIf: async (...a) => { updates.push(a); return {}; } };
+  assert.equal(await tick({ db, deps: {}, advanceFn: async () => { throw new Error("db down"); }, log: quiet }), false);
+  assert.deepEqual(updates, [["a", "eq.running", { status: "queued" }]]);
+});
+
+test("the requeue is best effort: a dead database does not throw", async () => {
+  const db = { nextJob: async () => ({ id: "a", status: "queued" }), claim: async () => ({ id: "a" }),
+    updateIf: async () => { throw new Error("still down"); } };
+  assert.equal(await tick({ db, deps: {}, advanceFn: async () => { throw new Error("x"); }, log: quiet }), false);
+});
+
+test("runWorker hands the shutdown signal to advance", async () => {
+  const db = fakeDb([{ id: "a", status: "queued" }]); const ac = new AbortController(); let got;
+  await runWorker({ db, deps: {}, log: quiet, pollMs: 5, heartbeatMs: 1000, signal: ac.signal, advanceFn: async (_r, d) => { got = d.signal; ac.abort(); } });
+  assert.equal(got, ac.signal);
+});

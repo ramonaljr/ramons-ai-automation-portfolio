@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildPlist, xmlEscape, LABEL } from "./launchd.mjs";
+import { statSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { buildPlist, xmlEscape, writePlist, LABEL } from "./launchd.mjs";
 
 const opts = { node: "/usr/local/bin/node", repo: "/Users/x/Developer/Ramon's AI <Automation> & Portfolio", home: "/Users/x", path: "/opt/homebrew/bin:/usr/bin" };
 
@@ -26,4 +29,17 @@ test("plist has the label, program arguments, working dir, keepalive, logs and P
 test("the plist never contains env secrets", () => {
   const p = buildPlist(opts);
   assert.ok(!/SERVICE_ROLE|SUPABASE/.test(p));
+});
+
+test("plist asks launchd for a 30s graceful exit, a 10s throttle and background priority", () => {
+  const p = buildPlist(opts);
+  assert.match(p, /<key>ExitTimeOut<\/key>\s*<integer>30<\/integer>/);
+  assert.match(p, /<key>ThrottleInterval<\/key>\s*<integer>10<\/integer>/);
+  assert.match(p, /<key>ProcessType<\/key>\s*<string>Background<\/string>/);
+});
+
+test("writePlist creates the file with mode 0600, even over an existing looser file", () => {
+  const f = join(mkdtempSync(join(tmpdir(), "pl-")), "x.plist");
+  writePlist(f, "a"); assert.equal(statSync(f).mode & 0o777, 0o600);
+  writePlist(f, "b"); assert.equal(statSync(f).mode & 0o777, 0o600);
 });
