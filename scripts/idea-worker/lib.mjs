@@ -108,7 +108,10 @@ export function agentDefs(defs, m = models()) {
   const out = {};
   for (const [name, d] of Object.entries(defs || {})) {
     const model = d.model === "${IDEA_WORKER_MODEL}" ? m.work : d.model === "${IDEA_LIGHT_MODEL}" ? m.light : d.model;
+    if (!/^[a-z][a-z0-9-]{0,30}$/.test(name)) throw new Error(`agentDefs: bad agent name ${name}`);
     const tools = (Array.isArray(d.tools) ? d.tools : []).filter(t => AGENT_TOOLS.includes(t));
+    // an empty or missing list may mean "inherit all tools" to the CLI, so never allow it
+    if (!tools.length) throw new Error(`agentDefs: agent ${name} has no allowed tools`);
     out[name] = { ...d, model, tools };
   }
   return out;
@@ -137,7 +140,9 @@ export function parseClaudeJson(stdout, now = new Date()) {
   if (!j || typeof j !== "object" || Array.isArray(j))
     return { isError: true, result: raw.slice(-300), limited: LIMIT_RE.test(raw) };
   const result = typeof j.result === "string" ? j.result : "";
-  const limited = LIMIT_RE.test(result) || LIMIT_RE.test(raw);
+  // Only a failed call can be a usage limit; a successful result may merely mention "rate limit".
+  const failed = j.is_error === true || (typeof j.subtype === "string" && j.subtype.startsWith("error"));
+  const limited = failed && (LIMIT_RE.test(result) || LIMIT_RE.test(raw));
   return { sessionId: j.session_id ?? null, isError: !!j.is_error, result, limited, resetAt: limited ? parseReset(result || raw, now) : null };
 }
 

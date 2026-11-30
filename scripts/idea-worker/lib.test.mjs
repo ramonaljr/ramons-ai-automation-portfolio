@@ -385,7 +385,7 @@ test("claudeArgs: default case is the full lockdown array plus json output", () 
   const abs = (p) => "//" + p.slice(1);
   assert.deepEqual(claudeArgs("hi", "sonnet", run), ["-p", "hi", "--model", "sonnet", "--permission-mode", "acceptEdits",
     "--tools", "Read", "Write", "Edit", "WebSearch", "WebFetch",
-    "--allowedTools", `Read(${abs(run)}/**)`.replace("(//", "(//"), `Read(${abs(SKILL_DIR)}/stages/**)`, `Edit(${abs(run)}/**)`, "WebSearch", "WebFetch",
+    "--allowedTools", `Read(${abs(run)}/**)`, `Read(${abs(SKILL_DIR)}/stages/**)`, `Edit(${abs(run)}/**)`, "WebSearch", "WebFetch",
     "--disallowedTools", `Read(${abs(REPO)}/**/.env*)`, `Read(${abs(REPO)}/.env*)`, "Read(~/.ssh/**)", "WebFetch(domain:localhost)", "WebFetch(domain:127.0.0.1)", "WebFetch(domain:0.0.0.0)", "WebFetch(domain:169.254.169.254)", `Edit(${abs(SKILL_DIR)}/**)`, `Edit(${abs(REPO)}/**/.env*)`,
     "--setting-sources", "", "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
     "--output-format", "json"]);
@@ -421,11 +421,11 @@ test("agentDefs: strips Bash and Agent, substitutes models", () => {
   const m = { orch: "o", work: "W", light: "L", orchFallback: "f" };
   const out = agentDefs({
     a: { description: "d", tools: ["Read", "Bash", "Agent", "WebFetch", "Grep"], model: "${IDEA_WORKER_MODEL}" },
-    b: { description: "d", model: "${IDEA_LIGHT_MODEL}" },
+    b: { description: "d", tools: ["Read"], model: "${IDEA_LIGHT_MODEL}" },
     c: { description: "d", tools: ["Write"], model: "opus" },
   }, m);
   assert.deepEqual(out.a.tools, ["Read", "WebFetch"]); assert.equal(out.a.model, "W");
-  assert.deepEqual(out.b.tools, []); assert.equal(out.b.model, "L");
+  assert.deepEqual(out.b.tools, ["Read"]); assert.equal(out.b.model, "L");
   assert.equal(out.c.model, "opus");
 });
 
@@ -463,4 +463,18 @@ test("writeModels writes models.yaml", () => {
   const d = mkdtempSync(join(tmpdir(), "mod-"));
   writeModels(d, { orch: "opus", work: "sonnet", light: "haiku" });
   assert.equal(readFileSync(join(d, "models.yaml"), "utf8"), "orchestrator: opus\nworker: sonnet\nlight: haiku\n");
+});
+
+test("agentDefs: throws on empty/missing tools and bad names", () => {
+  assert.throws(() => agentDefs({ a: { tools: ["Bash"] } }), /agentDefs: agent a has no allowed tools/);
+  assert.throws(() => agentDefs({ a: { description: "d" } }), /has no allowed tools/);
+  assert.throws(() => agentDefs({ "Bad Name": { tools: ["Read"] } }), /bad agent name/);
+});
+
+test("parseClaudeJson: limit wording only counts on failed calls", () => {
+  const ok = parseClaudeJson(JSON.stringify({ is_error: false, result: "Stripe enforces a rate limit", session_id: UUID }));
+  assert.equal(ok.limited, false); assert.equal(ok.resetAt, null);
+  const now = new Date(2026, 10, 30, 10, 0, 0);
+  const l = parseClaudeJson(JSON.stringify({ is_error: true, result: "You've hit your session limit · resets 3pm" }), now);
+  assert.equal(l.limited, true); assert.equal(l.resetAt, new Date(2026, 10, 30, 15, 0, 0).toISOString());
 });
