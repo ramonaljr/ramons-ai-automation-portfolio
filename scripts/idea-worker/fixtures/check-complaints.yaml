@@ -1,0 +1,30 @@
+- id: S22
+  angle: complaints
+  finding: Dental staff spend about 20 minutes per call with insurance payers on hold and in phone menus,
+    multiple times a day and hundreds of calls a month, and the author calls verification 'the number
+    one headache' for offices.
+  source: https://www.henryscheinone.com/insights/blogs/the-nightmare-of-eligibility-and-verification-in-dentistry/
+- id: S24
+  angle: complaints
+  finding: Verification pain points are long holds with insurers, logging into multiple payer portals
+    and hand-keying benefits, which leads to denials, surprise patient bills and front-desk burnout and
+    turnover (AADOM piece, sponsored by Overjet).
+  source: https://www.dentalmanagers.com/blog/aadom-quickcast-why-insurance-verification-is-the-hidden-bottleneck/
+- id: S26
+  angle: complaints
+  finding: Practices reportedly miss 30-38% of incoming calls in business hours; a vendor-affiliated (DentDesk)
+    estimate says 60-65% of calls are new-patient calls worth about $1,000 first-year each, so a 300-500
+    call/month office loses 105-175 calls a month (treat the figures as unverified).
+  source: https://dentaleconomics.com/practice/article/55385634/the-economics-of-missed-calls-quantifying-revenue-loss-in-dental-practices
+- id: S27
+  angle: complaints
+  finding: A vendor-sponsored piece claims 86% of would-be patients who reach a dental office and cannot
+    connect with anyone will not leave a voicemail and will call another practice, and that front-desk
+    multitasking, not indifference, is why calls go unanswered.
+  source: https://www.dentaleconomics.com/sponsored/article/55402516/ai-helps-extend-front-office-teams
+- id: S30
+  angle: complaints
+  finding: A vendor blog puts the average dental no-show rate near 15% (up to 30% in some practices),
+    with average practices confirming only 44% of appointments against 87% for the top 10%, and a no-show
+    costing roughly $200-400 in lost production.
+  source: https://clerri.com/blog/dental-patient-no-show-statistics/

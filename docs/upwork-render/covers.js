@@ -2,7 +2,7 @@
 // and reports whether the headline block runs into the stat block.
 const { chromium } = require('playwright'); const fs = require('fs'), path = require('path')
 
-const REPO = "/Users/ramonvallejerajr/Developer/Ramon's AI Automation Portfolio"
+const REPO = path.resolve(__dirname, '..', '..')
 const OUT = path.resolve(__dirname, 'out')
 const INK = '#1c222b'
 const url = p => 'file://' + encodeURI(path.join(REPO, p))

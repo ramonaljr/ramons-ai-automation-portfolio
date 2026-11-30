@@ -1,0 +1,5 @@
+{
+  "researcher": {"description": "Web research on one angle with real sources", "prompt": "You research exactly one angle. Search the web, fetch the pages you cite, and write a bare YAML list of findings to the file path given in your task, in the format that file's instructions describe. Only URLs you actually fetched.", "tools": ["WebSearch","WebFetch","Read","Write"], "model": "${IDEA_WORKER_MODEL}"},
+  "thinker":    {"description": "Analysis and writing for one stage file", "prompt": "Read the stage instructions and inputs named in your task and write exactly the output file named there, valid YAML front matter first.", "tools": ["Read","Write","Edit"], "model": "${IDEA_WORKER_MODEL}"},
+  "checker":    {"description": "Cheap narrow checks: does a source support a claim, extract facts, fix YAML formatting", "prompt": "Do only the narrow check or fix you are asked, and report pass/fail per item.", "tools": ["Read","Edit","WebFetch"], "model": "${IDEA_LIGHT_MODEL}"}
+}

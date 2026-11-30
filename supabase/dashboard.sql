@@ -171,3 +171,85 @@ create policy "Owner deletes own idea runs" on public.idea_runs
 drop trigger if exists idea_runs_touch on public.idea_runs;
 create trigger idea_runs_touch before update on public.idea_runs
   for each row execute function public.touch_updated_at();
+
+-- ---------- live idea runs (worker on Ramon's Mac) ----------
+alter table public.idea_runs alter column data set default '{}'::jsonb;
+alter table public.idea_runs add column if not exists input  jsonb;
+alter table public.idea_runs add column if not exists status text;
+alter table public.idea_runs add column if not exists stage  text;
+alter table public.idea_runs add column if not exists gate   jsonb;
+alter table public.idea_runs add column if not exists answer jsonb;
+alter table public.idea_runs add column if not exists log    jsonb not null default '[]'::jsonb;
+alter table public.idea_runs add column if not exists error  text;
+
+alter table public.idea_runs drop constraint if exists idea_runs_status_check;
+alter table public.idea_runs add constraint idea_runs_status_check check (
+  status is null or status in ('queued','running','waiting_gate1','waiting_gate2','answered','done','failed','cancelled'));
+
+create index if not exists idea_runs_status_idx on public.idea_runs (status) where status in ('queued','answered','running');
+
+create table if not exists public.idea_worker (
+  owner    uuid primary key references auth.users (id) on delete cascade,
+  seen_at  timestamptz not null default now(),
+  version  text
+);
+alter table public.idea_worker enable row level security;
+revoke insert, update, delete on public.idea_worker from anon, authenticated;
+drop policy if exists "Owner reads own worker" on public.idea_worker;
+create policy "Owner reads own worker" on public.idea_worker
+  for select to authenticated using (owner = (select auth.uid()));
+
+-- ---------- v2: chat messages, waiting_reply, usage-limit pause ----------
+alter table public.idea_runs add column if not exists retry_after timestamptz;
+alter table public.idea_runs drop constraint if exists idea_runs_status_check;
+alter table public.idea_runs add constraint idea_runs_status_check check (
+  status is null or status in ('queued','running','waiting_gate1','waiting_gate2','waiting_reply','answered','done','failed','cancelled'));
+
+create table if not exists public.idea_messages (
+  id uuid primary key default gen_random_uuid(),
+  owner uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  run_id uuid not null references public.idea_runs(id) on delete cascade,
+  at timestamptz not null default now(),
+  role text not null check (role in ('ai','user','system')),
+  kind text not null check (kind in ('text','question','gate','status','note')),
+  body text not null default '',
+  options jsonb,
+  answer jsonb,
+  answered_at timestamptz,
+  meta jsonb
+);
+create index if not exists idea_messages_run_at on public.idea_messages (run_id, at);
+alter table public.idea_messages enable row level security;
+drop policy if exists idea_messages_select on public.idea_messages;
+create policy idea_messages_select on public.idea_messages for select using (owner = auth.uid());
+drop policy if exists idea_messages_insert on public.idea_messages;
+create policy idea_messages_insert on public.idea_messages for insert
+  with check (owner = auth.uid() and role = 'user' and kind in ('text','note'));
+drop policy if exists idea_messages_answer on public.idea_messages;
+create policy idea_messages_answer on public.idea_messages for update
+  using (owner = auth.uid() and kind in ('question','gate') and answered_at is null)
+  with check (owner = auth.uid());
+revoke update on public.idea_messages from authenticated;
+grant update (answer, answered_at) on public.idea_messages to authenticated;
+revoke delete on public.idea_messages from authenticated;
+
+-- ---------- v2.1 hardening: idea_messages ----------
+-- Safe to re-run. The adapter inserts only run_id, role, kind, body (owner, id, at come from defaults),
+-- so the column grant below is enough for it.
+drop policy if exists idea_messages_select on public.idea_messages;
+create policy idea_messages_select on public.idea_messages for select
+  using (owner = (select auth.uid()));
+drop policy if exists idea_messages_insert on public.idea_messages;
+create policy idea_messages_insert on public.idea_messages for insert
+  with check (
+    owner = (select auth.uid())
+    and role = 'user' and kind in ('text','note')
+    and exists (select 1 from public.idea_runs r where r.id = run_id and r.owner = (select auth.uid()))
+  );
+drop policy if exists idea_messages_answer on public.idea_messages;
+create policy idea_messages_answer on public.idea_messages for update
+  using (owner = (select auth.uid()) and kind in ('question','gate') and answered_at is null)
+  with check (owner = (select auth.uid()));
+revoke all on public.idea_messages from anon;
+revoke insert on public.idea_messages from authenticated;
+grant insert (run_id, role, kind, body) on public.idea_messages to authenticated;

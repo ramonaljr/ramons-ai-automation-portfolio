@@ -132,3 +132,327 @@ def test_unhashable_idea_type_and_angle_are_reported_not_raised():
     assert any("idea_type" in e for e in validate(intake))
     check = {"stage": "check", "items": [{"id": "S1", "angle": {"a": 1}, "finding": "f", "source": "https://x"}]}
     assert any("angle" in e for e in validate(check))
+
+_INTAKE = {"stage": "intake", "industry": "x", "idea_type": "startup", "region": "none", "constraints": "none"}
+
+def test_intake_without_mode_is_valid():
+    assert validate(dict(_INTAKE)) == []
+
+def test_intake_idea_mode_needs_seed():
+    errs = validate({**_INTAKE, "mode": "idea"})
+    assert any("seed" in e for e in errs)
+
+def test_intake_null_mode_rejected():
+    assert any("mode" in e for e in validate({**_INTAKE, "mode": None}))
+
+def test_intake_pipeline_must_be_known():
+    assert validate({**_INTAKE, "pipeline": "business"}) == []
+    assert any("pipeline" in e for e in validate({**_INTAKE, "pipeline": "foo"}))
+
+def test_intake_automation_needs_process_and_tools():
+    ok = {**_INTAKE, "pipeline": "automation", "process": "quoting", "tools": "none"}
+    assert validate(ok) == []
+    assert any("process" in e for e in validate({k: v for k, v in ok.items() if k != "process"}))
+    assert any("tools" in e for e in validate({**ok, "tools": ""}))
+
+
+# ---- automation pipeline stages ----
+import shutil, copy
+import pytest
+import yaml
+from validate_stage import cross_check
+from common import load_stage
+
+FIXTURE = pathlib.Path(__file__).parent / "fixtures" / "auto"
+AUTO_FILES = ["00-intake.md", "01-check.md", "02-map.md", "03-problems.md",
+              "04-design.md", "05-impact.md", "06-briefs.md"]
+
+def all_errors(path):
+    meta, _ = load_stage(path)
+    errs = validate(meta, path)
+    return errs or cross_check(meta, path)
+
+def has(errs, *parts):
+    assert any(all(p in e for p in parts) for e in errs), errs
+
+@pytest.fixture
+def run(tmp_path):
+    dest = tmp_path / "run"
+    shutil.copytree(FIXTURE, dest)
+    return dest
+
+def mutate(run, name, fn):
+    path = run / name
+    meta, body = load_stage(path)
+    fn(meta)
+    path.write_text("---\n" + yaml.safe_dump(meta, sort_keys=False) + "---\n" + body, encoding="utf-8")
+    return all_errors(path)
+
+@pytest.mark.parametrize("name", AUTO_FILES)
+def test_fixture_file_validates(name):
+    assert all_errors(FIXTURE / name) == []
+
+def test_fixture_cli_ok():
+    for name in AUTO_FILES:
+        r = run_cli(FIXTURE / name)
+        assert r.returncode == 0 and r.stdout.strip() == "OK", (name, r.stdout)
+
+def test_business_briefs_still_validate_as_business(tmp_path):
+    f = tmp_path / "05-briefs.md"
+    f.write_text("---\nstage: briefs\nitems:\n  - {id: I1, problem: p, solution: s, mvp: m, "
+                 "first_customers: f, risks: r, next_steps: [a, b, c]}\n---\n")
+    assert all_errors(f) == []
+
+# map
+def test_map_lanes_must_be_nonempty_strings(run):
+    has(mutate(run, "02-map.md", lambda m: m.update(lanes=[])), "map", "lanes")
+    has(mutate(run, "02-map.md", lambda m: m.update(lanes=["A", ""])), "lanes")
+
+def test_map_step_count(run):
+    has(mutate(run, "02-map.md", lambda m: m.update(steps=m["steps"][:1], edges=[])), "steps", "2 to 12")
+    many = lambda m: m.update(steps=[dict(m["steps"][0], id=f"M{n}") for n in range(13)], edges=[])
+    has(mutate(run, "02-map.md", many), "steps", "2 to 12")
+
+@pytest.mark.parametrize("field,value,text", [
+    ("id", "X1", "'id'"), ("lane", "Ghost", "'lane'"), ("label", "", "'label'"),
+    ("label", "x" * 41, "'label'"), ("tool", 5, "'tool'"), ("minutes", -1, "'minutes'"),
+    ("minutes", True, "'minutes'"), ("pain", "yes", "'pain'")])
+def test_map_step_field_errors(run, field, value, text):
+    def f(m): m["steps"][1][field] = value; m["edges"] = []
+    has(mutate(run, "02-map.md", f), "map step 1", text)
+
+def test_map_duplicate_step_id(run):
+    def f(m): m["steps"][1]["id"] = "M1"; m["edges"] = []
+    has(mutate(run, "02-map.md", f), "map step 1", "duplicate")
+
+def test_map_edges_must_be_pairs_of_existing_ids(run):
+    has(mutate(run, "02-map.md", lambda m: m.update(edges=[["M1", "M9"]])), "map edge 0")
+    has(mutate(run, "02-map.md", lambda m: m.update(edges=[["M1", "M2", "M3"]])), "map edge 0")
+    has(mutate(run, "02-map.md", lambda m: m.update(edges="M1-M2")), "edges")
+
+# problems
+def test_problems_items_required(run):
+    has(mutate(run, "03-problems.md", lambda m: m.update(items=[])), "items")
+
+@pytest.mark.parametrize("field,value", [
+    ("id", "Q1"), ("problem", " "), ("steps", []), ("steps", ["X1"]), ("root_cause", ""), ("cost", "lots")])
+def test_problems_field_errors(run, field, value):
+    has(mutate(run, "03-problems.md", lambda m: m["items"][0].update({field: value})),
+        "problems item 0", f"'{field}'")
+
+@pytest.mark.parametrize("cost,text", [
+    ({"low": 5, "high": 2, "unit": "hours_week", "basis": "S1"}, "low must be <= high"),
+    ({"low": -1, "high": 2, "unit": "hours_week", "basis": "S1"}, "'low'"),
+    ({"low": 1, "high": "x", "unit": "hours_week", "basis": "S1"}, "'high'"),
+    ({"low": 1, "high": 2, "unit": "furlongs", "basis": "S1"}, "'unit'"),
+    ({"low": 1, "high": 2, "unit": "pct", "basis": "guess"}, "'basis'")])
+def test_problems_cost_errors(run, cost, text):
+    has(mutate(run, "03-problems.md", lambda m: m["items"][0].update(cost=cost)),
+        "problems item 0", text)
+
+def test_problems_duplicate_id(run):
+    has(mutate(run, "03-problems.md", lambda m: m["items"][1].update(id="P1")), "problems item 1", "duplicate")
+
+def test_problems_selected_must_be_subset(run):
+    has(mutate(run, "03-problems.md", lambda m: m.update(selected=["P9"])), "selected P9")
+    has(mutate(run, "03-problems.md", lambda m: m.update(selected=[])), "selected")
+
+def test_problems_selected_is_optional(run):
+    assert mutate(run, "03-problems.md", lambda m: m.pop("selected")) == []
+
+def test_problems_step_missing_from_map_is_this_files_error(run):
+    errs = mutate(run, "03-problems.md", lambda m: m["items"][0].update(steps=["M9"]))
+    has(errs, "problems item 0", "M9", "02-map.md")
+    assert not any("not your file" in e for e in errs)
+
+def test_problems_without_map_is_not_your_file(run):
+    (run / "02-map.md").unlink()
+    errs = all_errors(run / "03-problems.md")
+    assert errs and all("not your file" in e for e in errs), errs
+
+def test_problems_basis_must_exist_in_check(run):
+    has(mutate(run, "03-problems.md", lambda m: m["items"][0]["cost"].update(basis="S9")),
+        "problems item 0", "S9", "01-check.md")
+
+# design
+def test_design_automations_required(run):
+    has(mutate(run, "04-design.md", lambda m: m.update(automations=[])), "automations")
+
+@pytest.mark.parametrize("field,value", [
+    ("id", "B1"), ("solves", []), ("solves", ["X"]), ("human_steps", "none"), ("tools", [])])
+def test_design_field_errors(run, field, value):
+    has(mutate(run, "04-design.md", lambda m: m["automations"][0].update({field: value})),
+        "automation 0", f"'{field}'")
+
+def test_design_duplicate_id(run):
+    has(mutate(run, "04-design.md", lambda m: m["automations"][1].update(id="A1")), "automation 1", "duplicate")
+
+@pytest.mark.parametrize("field,value,text", [
+    ("automated", "yes", "'automated'"), ("label", "x" * 41, "'label'"),
+    ("minutes", -3, "'minutes'"), ("pain", None, "'pain'"), ("id", "F1", "'id'")])
+def test_design_future_step_errors(run, field, value, text):
+    def f(m): m["automations"][0]["future_steps"][1][field] = value
+    has(mutate(run, "04-design.md", f), "automation 0", "step 1", text)
+
+def test_design_future_step_count(run):
+    def f(m): m["automations"][0]["future_steps"] = m["automations"][0]["future_steps"][:1]
+    has(mutate(run, "04-design.md", f), "automation 0", "future_steps", "2 to 12")
+
+def test_design_future_step_lane_must_be_in_map(run):
+    def f(m): m["automations"][0]["future_steps"][1]["lane"] = "Ghost"
+    has(mutate(run, "04-design.md", f), "automation 0", "step 1", "Ghost", "02-map.md")
+
+def test_design_spec_errors_are_prefixed(run):
+    def f(m): m["automations"][1]["spec"]["steps"][0]["kind"] = "teleport"
+    has(mutate(run, "04-design.md", f), "automation 1 spec:", "teleport")
+
+def test_design_spec_missing(run):
+    has(mutate(run, "04-design.md", lambda m: m["automations"][0].pop("spec")), "automation 0", "'spec'")
+
+def test_design_solves_must_be_selected_at_gate1(run):
+    has(mutate(run, "04-design.md", lambda m: m["automations"][0].update(solves=["P3"])),
+        "automation 0", "P3", "Gate 1")
+
+def test_design_before_gate1_is_not_your_file(run):
+    mutate(run, "03-problems.md", lambda m: m.pop("selected"))
+    errs = all_errors(run / "04-design.md")
+    assert errs and all(e.endswith("not your file)") for e in errs), errs
+    has(errs, "03-problems.md", "Gate 1")
+
+# impact
+def test_impact_needs_one_entry_per_automation(run):
+    has(mutate(run, "05-impact.md", lambda m: m["items"].pop()), "A2", "no impact entry")
+    def extra(m): m["items"].append(dict(m["items"][0], id="A3"))
+    has(mutate(run, "05-impact.md", extra), "A3", "not an automation")
+
+@pytest.mark.parametrize("field,value", [
+    ("id", "Z1"), ("metrics", []), ("effort_hours", {"low": 9, "high": 2}),
+    ("effort_hours", {"low": 1}), ("payback_weeks", {"low": -1, "high": 2}),
+    ("payback_weeks", "soon"), ("impact", 6), ("impact", 3.5), ("effort", 0), ("effort", True)])
+def test_impact_field_errors(run, field, value):
+    has(mutate(run, "05-impact.md", lambda m: m["items"][0].update({field: value})),
+        "impact item 0", field)
+
+@pytest.mark.parametrize("field,value", [
+    ("name", ""), ("low", "x"), ("unit", ""), ("basis", "maybe")])
+def test_impact_metric_errors(run, field, value):
+    has(mutate(run, "05-impact.md", lambda m: m["items"][0]["metrics"][0].update({field: value})),
+        "impact item 0", "metrics 0", field)
+
+def test_impact_metric_low_above_high(run):
+    has(mutate(run, "05-impact.md", lambda m: m["items"][0]["metrics"][0].update(low=9, high=1)),
+        "metrics 0", "low must be <= high")
+
+def test_impact_metric_basis_must_exist_in_check(run):
+    has(mutate(run, "05-impact.md", lambda m: m["items"][0]["metrics"][0].update(basis="S8")),
+        "metrics 0", "S8", "01-check.md")
+
+def test_impact_selected_must_be_subset(run):
+    has(mutate(run, "05-impact.md", lambda m: m.update(selected=["A7"])), "selected A7")
+    has(mutate(run, "05-impact.md", lambda m: m.update(selected=[])), "selected")
+
+def test_impact_without_design_is_not_your_file(run):
+    (run / "04-design.md").unlink()
+    errs = all_errors(run / "05-impact.md")
+    assert errs and all("not your file" in e for e in errs), errs
+
+# briefs
+def test_briefs_one_per_selected_automation(run):
+    def f(m): m["items"].append(dict(m["items"][0], id="A2"))
+    has(mutate(run, "06-briefs.md", f), "A2", "not selected at Gate 2")
+
+def test_briefs_missing_selected_automation(run):
+    mutate(run, "05-impact.md", lambda m: m.update(selected=["A1", "A2"]))
+    has(all_errors(run / "06-briefs.md"), "A2", "has no brief")
+
+@pytest.mark.parametrize("field,value", [
+    ("id", "X"), ("summary", ""), ("kpis", ["only one"]), ("risks", []),
+    ("build_outline", ["a", "b"]), ("build_outline", "text")])
+def test_briefs_field_errors(run, field, value):
+    has(mutate(run, "06-briefs.md", lambda m: m["items"][0].update({field: value})),
+        "briefs item 0", f"'{field}'" if field != "id" else "id")
+
+def test_briefs_before_gate2_is_not_your_file(run):
+    mutate(run, "05-impact.md", lambda m: m.pop("selected"))
+    errs = all_errors(run / "06-briefs.md")
+    assert errs and all(e.endswith("not your file)") for e in errs), errs
+    has(errs, "05-impact.md", "Gate 2")
+
+# briefs routing by pipeline
+BUSINESS_BRIEF = ("---\nstage: briefs\nitems:\n  - {id: I1, problem: p, solution: s, mvp: m, "
+                  "first_customers: f, risks: r, next_steps: [a, b, c]}\n---\n")
+
+def test_auto_briefs_use_automation_rules_by_pipeline(run):
+    errs = mutate(run, "06-briefs.md", lambda m: m["items"][0].update(kpis=["one"]))
+    has(errs, "briefs item 0", "'kpis'")
+
+def test_business_briefs_validate_without_path_or_in_business_run(tmp_path):
+    f = tmp_path / "05-briefs.md"; f.write_text(BUSINESS_BRIEF)
+    assert all_errors(f) == []
+    meta, _ = load_stage(f)
+    assert validate(meta) == []
+
+def test_business_shaped_brief_in_automation_folder_fails(run):
+    f = run / "06-briefs.md"; f.write_text(BUSINESS_BRIEF)
+    has(all_errors(f), "briefs item 0", "summary")
+
+
+# ---- design rules (wave 2) ----
+def _a1_spec(m): return m["automations"][0]["spec"]
+
+def test_design_ai_json_ref_must_be_in_json_keys(run):
+    def f(m): _a1_spec(m)["steps"][0]["config"]["json_keys"] = ["reply"]
+    has(mutate(run, "04-design.md", f), "automation 0 spec:", "$json.urgent", "json_keys")
+
+def test_design_ai_json_ref_without_json_keys(run):
+    def f(m): _a1_spec(m)["steps"][0]["config"].pop("json_keys")
+    has(mutate(run, "04-design.md", f), "$json.urgent", "s1")
+
+def test_design_customer_facing_sms_after_ai_needs_approval(run):
+    def f(m):
+        st = _a1_spec(m)["steps"]
+        st[2]["config"]["to"] = "{{ $json.phone }}"
+        st[0]["config"]["json_keys"] = ["urgent", "phone"]
+    has(mutate(run, "04-design.md", f), "customer-facing", "wait_approval")
+
+def test_design_customer_facing_flag_needs_approval_and_wait_fixes_it(run):
+    def flag(m): _a1_spec(m)["steps"][2]["config"]["customer_facing"] = True
+    has(mutate(run, "04-design.md", flag), "customer-facing", "s3")
+    def fix(m):
+        st = _a1_spec(m)["steps"]
+        st[1]["next"]["true"] = ["s5"]
+        st.append({"id": "s5", "kind": "wait_approval", "name": "Approve", "config": {"via": "slack"}, "next": ["s3"]})
+    assert mutate(run, "04-design.md", fix) == []
+
+def test_design_customer_facing_false_opts_out(run):
+    def f(m):
+        st = _a1_spec(m)["steps"]
+        st[2]["config"]["to"] = "{{ $json.phone }}"
+        st[2]["config"]["customer_facing"] = False
+        st[0]["config"]["json_keys"] = ["urgent", "phone"]
+    assert mutate(run, "04-design.md", f) == []
+
+@pytest.mark.parametrize("url", ["https://api.example.com/x", "http://localhost:3000/hook", "https://example.org/a"])
+def test_design_rejects_placeholder_hosts(run, url):
+    def f(m): _a1_spec(m)["steps"][3]["config"]["text"] = url
+    has(mutate(run, "04-design.md", f), "placeholder host")
+
+def test_design_if_needs_both_branches(run):
+    def f(m): _a1_spec(m)["steps"][1]["next"] = {"true": ["s3"], "false": []}
+    has(mutate(run, "04-design.md", f), "if step", "'false' branch")
+    def g(m): _a1_spec(m)["steps"][1]["next"] = {"true": ["s3", "s4"]}
+    has(mutate(run, "04-design.md", g), "'false' branch")
+
+def test_design_every_selected_problem_must_be_solved(run):
+    has(mutate(run, "04-design.md", lambda m: m["automations"][1].update(solves=["P1"])),
+        "P2", "no automation solves it")
+
+def test_design_json_keys_must_be_valid(run):
+    def f(m): _a1_spec(m)["steps"][0]["config"]["json_keys"] = []
+    has(mutate(run, "04-design.md", f), "json_keys must be")
+    def g(m): _a1_spec(m)["steps"][3]["config"]["json_keys"] = ["x"]
+    has(mutate(run, "04-design.md", g), "only allowed on ai steps")
+
+def test_map_wait_minutes_is_optional_but_must_be_a_number(run):
+    assert mutate(run, "02-map.md", lambda m: m["steps"][1].update(wait_minutes=240)) == []
+    has(mutate(run, "02-map.md", lambda m: m["steps"][1].update(wait_minutes="soon")), "wait_minutes")

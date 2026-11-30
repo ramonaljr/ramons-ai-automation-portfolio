@@ -1,5 +1,7 @@
 # Stage 2 — Diagnose
 
+**In v2:** The orchestrator delegates this to a subagent (a `thinker`); the subagent writes only the file named in its task.
+
 Input: `00-intake.md`, `01-check.md`. Output: write `02-diagnose.md`.
 
 Turn the research into **8–15 distinct pain points**. A pain point is a specific, recurring problem someone would pay or change behaviour to fix.

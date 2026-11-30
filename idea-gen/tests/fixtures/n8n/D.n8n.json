@@ -1,0 +1,58 @@
+{
+  "name": "CRM sync",
+  "nodes": [
+    {
+      "id": "<id>",
+      "name": "Inbound text",
+      "type": "n8n-nodes-base.twilioTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "updates": [
+          "com.twilio.messaging.inbound-message.received"
+        ]
+      },
+      "notes": "Fill in before activating: number\nTwilio number from the spec: FILL_IN. Point that number's incoming-message webhook at this trigger.\nCredential: attach Twilio API (twilioApi).",
+      "notesInFlow": true
+    },
+    {
+      "id": "<id>",
+      "name": "Upsert contact",
+      "type": "n8n-nodes-base.hubspot",
+      "typeVersion": 2.2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "resource": "contact",
+        "operation": "upsert",
+        "email": "={{ $json.email }}",
+        "authentication": "appToken",
+        "additionalFields": {}
+      },
+      "notes": "Credential: attach HubSpot App Token (hubspotAppToken).",
+      "notesInFlow": true
+    }
+  ],
+  "connections": {
+    "Inbound text": {
+      "main": [
+        [
+          {
+            "node": "Upsert contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

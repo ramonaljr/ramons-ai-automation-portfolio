@@ -62,6 +62,32 @@
 
 ---
 
+## Idea runs
+
+The dashboard's **Ideas** tab turns a rough industry or process into researched, ranked ideas. It has two sections: **Automation** ideas (map a process, find where it loses time or money, design the automated version) and **Business** ideas (what could be sold). Each run starts as a chat: the AI asks a few questions (with options and defaults), you pick at two gates, and you can send notes while it works.
+
+**How it runs.** A worker on the Mac polls Supabase and advances each run with headless Claude Code (`claude -p`). Opus orchestrates every stage; Sonnet and Haiku subagents do the research, thinking and checking. The sessions are locked down: no Bash, no MCP, no user settings, a clean environment, and file access scoped to the run folder.
+
+**Outputs.** Process maps, problems, impact estimates (always ranges) and briefs, plus workflow exports for n8n, Make and Zapier (credentials are placeholders). The report downloads as a Word file; for Automation runs it is a zip with the workflow files.
+
+**Setup**
+
+1. Run `supabase/dashboard.sql` in your Supabase project.
+2. Set these in `.env.local` (names only here):
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `SUPABASE_SERVICE_ROLE_KEY`
+   - `IDEA_OWNER_ID`
+   - `IDEA_ORCHESTRATOR_MODEL` (default `opus`)
+   - `IDEA_WORKER_MODEL` (default `sonnet`; the older `IDEA_MODEL` is still read as a fallback)
+   - `IDEA_LIGHT_MODEL` (default `haiku`)
+   - `IDEA_ORCHESTRATOR_FALLBACK` (default `sonnet`, used if the orchestrator model hits a usage limit)
+3. Start the worker: `pnpm ideas:worker` (foreground) or `pnpm ideas:worker:install` (launchd, runs in the background; `pnpm ideas:worker:uninstall` removes it).
+4. Tests: `node --test scripts/` and `cd idea-gen && uv run -q --with pyyaml --with pytest pytest -q`.
+
+The worker handles one run at a time. If Claude's usage limit is hit, the run is queued and resumes by itself when the limit resets.
+
+---
+
 ## 📬 Contact & Connect
 
 - **GitHub**: [@ramonaljr](https://github.com/ramonaljr)

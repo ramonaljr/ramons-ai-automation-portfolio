@@ -1,0 +1,32 @@
+- id: S12
+  angle: players
+  finding: Open Dental lists from about $179/month, Eaglesoft about $200-229/month, and Dentrix about
+    $500/month (third-party estimates; most PMS pricing is quote-only), and G2 ratings for the three sit
+    close together at 4.1-4.3 out of 5.
+  source: https://www.selecthub.com/dental-software/
+- id: S13
+  angle: players
+  finding: Weave (the incumbent dental comms and phone platform) starts around $199-249/month, with the
+    AI Receptionist priced on quote in blocks of 100 call credits per location; the AI books directly
+    on only four practice systems and otherwise just captures requests for staff, is English-only, and
+    stops answering when credits run out.
+  source: https://www.eesel.ai/blog/ai-receptionist-for-dentists
+- id: S14
+  angle: players
+  finding: 'Dental-specific AI phone agents publish prices: Dentina $299-399/location/month, Viva AI $349-1,199/month
+    (credits burn at 10 per call-minute, ~$1.00/min overage, live transfer only from the $899 tier), while
+    Arini and Weave AI are quote-only; Smith.ai is generic at $3/call with no dental PMS or operatory-rule
+    booking.'
+  source: https://www.eesel.ai/blog/ai-receptionist-for-dentists
+- id: S15
+  angle: players
+  finding: An investment firm agreed to acquire Weave for $650M, expected to close Q4 2026 and take it
+    private, signalling consolidation of the patient-comms layer and likely pricing/packaging changes
+    for its customers.
+  source: https://www.beckersdental.com/dental-technology/weave-acquired-by-investment-firm-for-650m/
+- id: S16
+  angle: players
+  finding: 'Insurance verification tools are cheap and commoditized: Adit $150/month flat plus ~$1.00
+    per manual verification, eAssist $225-675 per location/month by volume, iCoreVerify PRO about $250,
+    Dentistry Automation $249/month (verification plus reminders and recall), pVerify from $50/month.'
+  source: https://www.raftlabs.com/blog/insurance-verification-automation-dental

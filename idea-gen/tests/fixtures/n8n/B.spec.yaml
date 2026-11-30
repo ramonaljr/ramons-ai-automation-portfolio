@@ -1,0 +1,5 @@
+name: "Daily sheet log"
+trigger: {kind: schedule, name: "Every morning", config: {cron: "0 8 * * *"}}
+steps:
+  - {id: s1, kind: http, name: "Fetch data", config: {method: GET, url: "{{fill_in:data API url}}"}, next: [s2]}
+  - {id: s2, kind: sheets_append, name: "Log row", config: {sheet: Log}}

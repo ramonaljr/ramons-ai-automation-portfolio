@@ -46,6 +46,18 @@ export function parseEnvKey(text) {
   if (lines.length) throw new Error("DASHBOARD_CONTENT_KEY in .env.local could not be read");
   return null;
 }
+// Parse any KEY=value lines (dotenv style). Used by the idea worker; it never logs values.
+export function parseEnv(text) {
+  const out = {};
+  for (const line of String(text ?? "").split(/\r?\n/)) {
+    const m = line.match(/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/);
+    if (!m) continue;
+    const rest = m[2];
+    const q = rest.match(/^(?:"([^"]*)"|'([^']*)')/);
+    out[m[1]] = q ? (q[1] ?? q[2]) : rest.replace(/\s+#.*$/, "").trim();
+  }
+  return out;
+}
 function loadKey() {
   if (process.env.DASHBOARD_CONTENT_KEY) return process.env.DASHBOARD_CONTENT_KEY;
   const f = join(ROOT, ".env.local");

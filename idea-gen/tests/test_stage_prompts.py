@@ -1,0 +1,85 @@
+"""Wave-2 prompt contracts: the wording the pipeline relies on stays in the stage files."""
+import json, sys, pathlib, textwrap
+sys.path.insert(0, str(pathlib.Path(__file__).parents[1] / "scripts"))
+import yaml
+from intake import _from_json
+from validate_stage import validate
+from common import load_stage
+from test_prompt_examples import example_block
+
+STAGES = pathlib.Path(__file__).parents[1] / "stages"
+read = lambda n: (STAGES / n).read_text(encoding="utf-8")
+
+
+def test_effort_polarity_legend_in_judge_and_impact_including_examples():
+    judge, impact = read("judge.md"), read("impact.md")
+    assert "5 = very low effort" in judge and "5 = very low effort" in example_block("judge.md")
+    assert "`effort` 5 = HEAVY build" in impact and "effort: 5 = HEAVY build" in example_block("impact.md")
+    for name in ("judge.md", "impact.md"):  # legends are comments, so the examples still parse
+        assert example_block(name).startswith("---\n")
+
+
+def test_judge_rules_and_blinding():
+    judge, orch = read("judge.md"), read("orchestrator.md")
+    assert "Do not pad or spread scores artificially; equal scores are fine when the ideas are equal." in judge
+    assert "more than half" not in judge
+    assert "judge-input.yaml" in judge and "blind_ideas.py" in judge and "03-ideas.md" in judge
+    assert "judge-input.yaml" in orch and "blind_ideas.py" in orch and "seed" in orch and "stretch" in orch
+
+
+def test_check_idea_mode_wording_matches_intake_prompt_and_script(tmp_path):
+    check, chat = read("check.md"), read("intake-chat.md")
+    assert "In idea mode, `industry` is the market the idea sells into; the idea itself is in `seed`." in check
+    assert "contradict" not in check and "`industry` field is Ramon's own idea" not in check
+    assert "set `industry` to the market it sells into" in chat
+    run = tmp_path / "r"
+    _from_json(str(run), json.dumps({"pipeline": "business", "industry": "Yoga studios", "mode": "idea",
+                                      "seed": "Class-booking chatbot", "region": "US", "constraints": "none"}))
+    meta, _ = load_stage(run / "00-intake.md")
+    assert meta["industry"] == "Yoga studios" and meta["seed"] == "Class-booking chatbot"
+
+
+def test_check_research_guidance():
+    check = read("check.md")
+    for needle in ("vendor claim:", "larger firms", "keep both", "At most 3 findings from any one website",
+                   "A2P 10DLC", "call recording consent", "agencies or freelancers charge"):
+        assert needle in check, needle
+    # the automation-only compliance/pricing findings live in the automation section
+    assert check.index("A2P 10DLC") > check.index("pipeline: automation")
+
+
+def test_map_guidance_and_example():
+    m = read("map.md")
+    for needle in ("real people", "not departments", "failure path", "hands-on", "`wait_minutes` (optional)",
+                   "no solution words", "at most 9"):
+        assert needle in m, needle
+    meta = yaml.safe_load(example_block("map.md").split("---\n")[1])
+    assert validate(meta) == [] and len(meta["steps"]) <= 9
+    assert any("wait_minutes" in s for s in meta["steps"])
+
+
+def test_intake_chat_automation_defaults_priority_and_example():
+    chat = read("intake-chat.md")
+    assert "under $200 a month in software, solo builder, no custom code" in chat
+    assert "Plumb" not in chat and "plumb" not in chat
+    assert chat.index("Volume") < chat.index("Who handles it today") < chat.index("The tools they use now") < chat.index("The region")
+    assert "at most 4" in chat or "4 questions" in chat
+    assert "Never write values like `none: ...`" in chat
+    block = textwrap.dedent("\n".join(l for l in chat.split("## Output", 1)[1].splitlines() if l.startswith("    ")))
+    data = json.loads(block)
+    assert data["constraints"] == "under $200 a month in software, solo builder, no custom code"
+    assert not any(str(v).lower().startswith("none:") for v in data.values())
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        _from_json(d, json.dumps(data))
+        meta, _ = load_stage(pathlib.Path(d) / "00-intake.md")
+        assert validate(meta) == []
+
+
+def test_design_prompt_rules_documented():
+    d = read("design.md")
+    for needle in ("json_keys", "wait_approval", "customer_facing", "example.com", "localhost",
+                   "If intake has no tools, add at most 2 new paid tools, and name their monthly cost in `tools`",
+                   "Respect the budget in `constraints`", "Both branches must be non-empty"):
+        assert needle in d, needle
+    assert "Twilio" not in example_block("design.md") and "plumb" not in example_block("design.md").lower()

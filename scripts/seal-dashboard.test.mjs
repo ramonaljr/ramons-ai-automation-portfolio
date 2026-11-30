@@ -7,7 +7,7 @@ import { mkdtempSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { seal, unseal, readPayload, writePayload, parseEnvKey } from "./seal-dashboard.mjs";
+import { seal, unseal, readPayload, writePayload, parseEnvKey, parseEnv } from "./seal-dashboard.mjs";
 
 const key = randomBytes(32).toString("hex");
 const page = (p) => `<html><body><script type="application/octet-stream" id="rv-payload">${p}</script></body></html>`;
@@ -60,4 +60,18 @@ test("parseEnvKey: absent -> null, unreadable line -> throws", () => {
   assert.equal(parseEnvKey(""), null);
   assert.throws(() => parseEnvKey("DASHBOARD_CONTENT_KEY=notahexkey"), /could not be read/);
   assert.throws(() => parseEnvKey('DASHBOARD_CONTENT_KEY="abc'), /could not be read/);
+});
+
+test("parseEnv reads any key: plain, export, quotes, comments, blank lines, CRLF", () => {
+  const env = parseEnv([
+    "# a comment", "", "PLAIN=abc", "export EXPORTED=def", 'DOUBLE="x y"', "SINGLE='p q'",
+    "TRAIL=val # note", 'QUOTED_HASH="a # b"', "EMPTY=", "  SPACED  =  spaced  ", "BAD LINE", "1BAD=x", "WITH_EQ=a=b",
+  ].join("\r\n"));
+  assert.deepEqual(env, { PLAIN: "abc", EXPORTED: "def", DOUBLE: "x y", SINGLE: "p q", TRAIL: "val",
+    QUOTED_HASH: "a # b", EMPTY: "", SPACED: "spaced", WITH_EQ: "a=b" });
+});
+test("parseEnv: later duplicates win and empty input gives an empty object", () => {
+  assert.deepEqual(parseEnv("A=1\nA=2"), { A: "2" });
+  assert.deepEqual(parseEnv(""), {});
+  assert.deepEqual(parseEnv(undefined), {});
 });

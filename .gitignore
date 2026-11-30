@@ -30,9 +30,9 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
-.env*.local
-.env
+# env files: ignore all, keep only the example
+.env*
+!.env.example
 
 # vercel
 .vercel
@@ -52,3 +52,6 @@ runs/
 __pycache__/
 .pytest_cache/
 dashboard-src/
+
+# Claude Code local state
+.claude/

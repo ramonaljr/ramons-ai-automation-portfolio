@@ -1,0 +1,6 @@
+name: "Gmail follow-up"
+trigger: {kind: form, name: "Contact form", config: {title: "Contact us"}}
+steps:
+  - {id: s1, kind: email_send, name: "Thank you", config: {to: "{{ $json.email }}", subject: "Thanks", body: "We got your message"}, next: [s2]}
+  - {id: s2, kind: set, name: "Tag", config: {fields: {status: contacted}}, next: [s3]}
+  - {id: s3, kind: wait_approval, name: "Approve", config: {via: webhook}}
