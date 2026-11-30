@@ -232,3 +232,24 @@ create policy idea_messages_answer on public.idea_messages for update
 revoke update on public.idea_messages from authenticated;
 grant update (answer, answered_at) on public.idea_messages to authenticated;
 revoke delete on public.idea_messages from authenticated;
+
+-- ---------- v2.1 hardening: idea_messages ----------
+-- Safe to re-run. The adapter inserts only run_id, role, kind, body (owner, id, at come from defaults),
+-- so the column grant below is enough for it.
+drop policy if exists idea_messages_select on public.idea_messages;
+create policy idea_messages_select on public.idea_messages for select
+  using (owner = (select auth.uid()));
+drop policy if exists idea_messages_insert on public.idea_messages;
+create policy idea_messages_insert on public.idea_messages for insert
+  with check (
+    owner = (select auth.uid())
+    and role = 'user' and kind in ('text','note')
+    and exists (select 1 from public.idea_runs r where r.id = run_id and r.owner = (select auth.uid()))
+  );
+drop policy if exists idea_messages_answer on public.idea_messages;
+create policy idea_messages_answer on public.idea_messages for update
+  using (owner = (select auth.uid()) and kind in ('question','gate') and answered_at is null)
+  with check (owner = (select auth.uid()));
+revoke all on public.idea_messages from anon;
+revoke insert on public.idea_messages from authenticated;
+grant insert (run_id, role, kind, body) on public.idea_messages to authenticated;

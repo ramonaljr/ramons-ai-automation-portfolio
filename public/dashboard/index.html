@@ -1565,11 +1565,13 @@ html.walled #v-ideas .iprob li{background:var(--glass-2)}
         body: JSON.stringify({ answer: answer, answered_at: new Date().toISOString() }) })
         .then(json).then(function (rows) { return !!(rows && rows.length); }));
     },
-    /* a gate: record the answer on its message, then set the run to answered with answer.ids */
+    /* a gate: set the run to answered with answer.ids FIRST (conditional on a waiting_gate status), then
+       record the answer on its message. If the run PATCH fails or matches no row, the message stays
+       untouched and this throws, so the gate can be answered again. */
     answerGate: function (msgId, runId, ids) {
-      return ideas.reply(msgId, { ids: ids }).then(function (ok) {
-        if (!ok) return false;
-        return ideas.answer(runId, ids);
+      return ideas.answer(runId, ids).then(function (ok) {
+        if (!ok) throw new Error("This gate is no longer waiting for an answer");
+        return ideas.reply(msgId, { ids: ids }).then(function () { return true; }, function (e) { console.error(e); return true; });
       });
     },
     worker: function () {
