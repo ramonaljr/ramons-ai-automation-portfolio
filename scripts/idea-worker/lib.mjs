@@ -138,3 +138,46 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
 }
 
 export const gateFor = (ns) => ({ kind: ns === "gate1" ? "pains" : "ideas" });
+
+const sleep = (ms, signal) => new Promise((res) => {
+  if (signal?.aborted) return res();
+  const t = setTimeout(done, ms);
+  function done() { clearTimeout(t); signal?.removeEventListener("abort", done); res(); }
+  signal?.addEventListener("abort", done);
+});
+
+// One poll: claim the oldest job and advance it. Returns true if a job was handled.
+export async function tick({ db, deps, advanceFn = advance, log = console.log }) {
+  try {
+    const row = await db.nextJob();
+    if (!row) return false;
+    const claimed = await db.claim(row.id, row.status);
+    if (!claimed) return false;
+    // advance needs the pre-claim status ("answered" rows carry a gate answer); a row that was
+    // re-queued after a restart but still holds an answer is treated as answered too.
+    const status = row.status === "queued" && claimed.answer?.ids ? "answered" : row.status;
+    await advanceFn({ ...claimed, status }, deps);
+    return true;
+  } catch (e) {
+    log(`poll error: ${e.message}`);
+    return false;
+  }
+}
+
+// The worker loop. The heartbeat runs on its own timer so a long stage never looks like "offline".
+// Aborting `signal` lets the current step finish, then returns.
+export async function runWorker({ db, deps, log = console.log, pollMs = 5000, heartbeatMs = 5000, signal, advanceFn = advance }) {
+  try {
+    const n = await db.requeueRunning();
+    if (n) log(`re-queued ${n} interrupted run(s)`);
+  } catch (e) { log(`requeue failed: ${e.message}`); }
+  const beat = async () => { try { await db.heartbeat(); } catch (e) { log(`heartbeat failed: ${e.message}`); } };
+  await beat();
+  const timer = setInterval(beat, heartbeatMs);
+  try {
+    while (!signal?.aborted) {
+      const did = await tick({ db, deps: { ...deps, log }, advanceFn, log });
+      if (!did) await sleep(pollMs, signal);
+    }
+  } finally { clearInterval(timer); }
+}

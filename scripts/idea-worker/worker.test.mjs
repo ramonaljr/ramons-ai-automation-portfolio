@@ -1,0 +1,54 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { runWorker, tick } from "./lib.mjs";
+
+function fakeDb(jobs) {
+  const q = [...jobs]; const s = { beats: 0, claims: [], requeued: 0 };
+  return { s,
+    requeueRunning: async () => { s.requeued++; return 0; },
+    heartbeat: async () => { s.beats++; },
+    nextJob: async () => q[0] ?? null,
+    claim: async (id, from) => { s.claims.push([id, from]); const r = q.shift(); return r ? { ...r, status: "running" } : null; },
+  };
+}
+const quiet = () => {};
+
+test("tick passes the pre-claim status to advance", async () => {
+  const db = fakeDb([{ id: "a", status: "answered", answer: { ids: ["P1"] } }]);
+  let seen;
+  assert.equal(await tick({ db, deps: {}, advanceFn: async (row) => { seen = row; }, log: quiet }), true);
+  assert.equal(seen.status, "answered"); assert.deepEqual(db.s.claims, [["a", "answered"]]);
+});
+
+test("a re-queued row that still holds an answer is advanced as answered", async () => {
+  const db = fakeDb([{ id: "a", status: "queued", answer: { ids: ["P1"] } }]);
+  let seen; await tick({ db, deps: {}, advanceFn: async (row) => { seen = row; }, log: quiet });
+  assert.equal(seen.status, "answered");
+});
+
+test("tick returns false when the claim is lost or no job, and survives errors", async () => {
+  assert.equal(await tick({ db: fakeDb([]), deps: {}, log: quiet }), false);
+  const lost = { nextJob: async () => ({ id: "a", status: "queued" }), claim: async () => null };
+  assert.equal(await tick({ db: lost, deps: {}, log: quiet }), false);
+  const logs = [];
+  const boom = { nextJob: async () => { throw new Error("network down"); } };
+  assert.equal(await tick({ db: boom, deps: {}, log: (m) => logs.push(m) }), false);
+  assert.match(logs[0], /network down/);
+});
+
+test("runWorker re-queues on start, heartbeats during a long job, and stops on abort", async () => {
+  const db = fakeDb([{ id: "a", status: "queued" }]);
+  const ac = new AbortController(); let beatsDuringJob = 0;
+  const advanceFn = async () => { const b = db.s.beats; await new Promise(r => setTimeout(r, 80)); beatsDuringJob = db.s.beats - b; ac.abort(); };
+  await runWorker({ db, deps: {}, log: quiet, pollMs: 10, heartbeatMs: 10, signal: ac.signal, advanceFn });
+  assert.equal(db.s.requeued, 1);
+  assert.ok(beatsDuringJob >= 3, `heartbeats during job: ${beatsDuringJob}`);
+});
+
+test("runWorker keeps polling after a poll error", async () => {
+  let n = 0; const ac = new AbortController();
+  const db = { requeueRunning: async () => 0, heartbeat: async () => { throw new Error("hb"); },
+    nextJob: async () => { if (++n >= 3) ac.abort(); throw new Error("poll"); } };
+  await runWorker({ db, deps: {}, log: quiet, pollMs: 5, heartbeatMs: 1000, signal: ac.signal });
+  assert.ok(n >= 3);
+});
