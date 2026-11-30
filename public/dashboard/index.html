@@ -1219,7 +1219,13 @@ html.walled .ccell{background:var(--glass-2)}
 
   /* ---------- ideas: public.idea_runs (one row per imported run.json) ---------- */
   var ideaRows = [], ideaListeners = [], ideasLoaded = false;
-  function ideaDoc(r) { return { id: r.id, run: r.run, data: r.data, createdAt: r.created_at }; }
+  var IDEA_COLS = "id,run,data,input,status,stage,gate,answer,log,error,created_at,updated_at";
+  var IDEA_LIVE = { queued: 1, running: 1, answered: 1, waiting_gate1: 1, waiting_gate2: 1 };
+  function ideaDoc(r) {
+    return { id: r.id, run: r.run, data: r.data, input: r.input || {}, status: r.status || null, stage: r.stage || null,
+      gate: r.gate || null, answer: r.answer || null, log: r.log || [], error: r.error || null,
+      createdAt: r.created_at, updatedAt: r.updated_at };
+  }
   function emitIdeas() {
     var snap = {
       docs: ideaRows.map(function (d) { return { id: d.id, data: function () { var c = Object.assign({}, d); delete c.id; return c; } }; }),
@@ -1228,9 +1234,34 @@ html.walled .ccell{background:var(--glass-2)}
     ideaListeners.forEach(function (l) { try { l.next(snap); } catch (e) { console.error(e); } });
   }
   function loadIdeas() {
-    return api("/rest/v1/idea_runs?select=id,run,data,created_at&order=created_at.desc").then(json).then(function (data) {
-      ideaRows = (data || []).map(ideaDoc); ideasLoaded = true; emitIdeas();
+    return api("/rest/v1/idea_runs?select=" + IDEA_COLS + "&order=created_at.desc").then(json).then(function (data) {
+      ideaRows = (data || []).map(ideaDoc); ideasLoaded = true; emitIdeas(); scheduleIdeaPoll();
     });
+  }
+  /* one timer: poll every 3 s while a run is active and the tab is visible */
+  var ideaTimer = null;
+  function scheduleIdeaPoll() {
+    clearTimeout(ideaTimer); ideaTimer = null;
+    if (document.visibilityState !== "visible" || !ideaListeners.length) return;
+    if (!ideaRows.some(function (r) { return IDEA_LIVE[r.status]; })) return;
+    ideaTimer = setTimeout(function () {
+      ideaTimer = null;
+      loadIdeas().catch(function (e) { console.error(e); scheduleIdeaPoll(); });
+    }, 3000);
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible" && ideasLoaded) loadIdeas().catch(function () {}); else scheduleIdeaPoll();
+  });
+  /* write, then reload; on failure reload and rethrow */
+  function ideaWrite(p) {
+    return p.then(function (res) { return loadIdeas().then(function () { return res; }); },
+      function (e) { return loadIdeas().catch(function () {}).then(function () { throw e; }); });
+  }
+  /* conditional PATCH; resolves true when a row matched the status filter */
+  function ideaPatch(id, statuses, body) {
+    return ideaWrite(api("/rest/v1/idea_runs?id=eq." + encodeURIComponent(id) + "&status=in.(" + statuses + ")&select=id", { method: "PATCH",
+      headers: { "Content-Type": "application/json", Prefer: "return=representation" }, body: JSON.stringify(body) })
+      .then(json).then(function (rows) { return !!(rows && rows.length); }));
   }
   var ideas = {
     doc: function (id) {
@@ -1254,6 +1285,18 @@ html.walled .ccell{background:var(--glass-2)}
             .then(function () { return loadIdeas(); }, function (e) { return loadIdeas().catch(function () {}).then(function () { throw e; }); });
         }
       };
+    },
+    start: function (o) {
+      return ideaWrite(api("/rest/v1/idea_runs", { method: "POST", headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+        body: JSON.stringify({ run: o.run, input: o.input, status: "queued", data: {}, log: [] }) }));
+    },
+    answer: function (id, ids) { return ideaPatch(id, "waiting_gate1,waiting_gate2", { status: "answered", answer: { ids: ids } }); },
+    cancel: function (id) { return ideaPatch(id, "queued,running,waiting_gate1,waiting_gate2,answered", { status: "cancelled" }); },
+    retry: function (id) { return ideaPatch(id, "failed,cancelled", { status: "queued", error: null }); },
+    worker: function () {
+      return api("/rest/v1/idea_worker?select=seen_at,version&limit=1").then(json).then(function (rows) {
+        return rows && rows[0] && rows[0].seen_at ? { seenAt: rows[0].seen_at } : null;
+      }).catch(function (e) { console.error(e); return null; });
     },
     onSnapshot: function (next, err) {
       var l = { next: next }; ideaListeners.push(l);
