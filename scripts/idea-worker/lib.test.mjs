@@ -92,6 +92,7 @@ function fakeDb(row) {
       return null;
     },
     // the user's side of the chat
+    answerGate: () => { const g = messages.filter(m => m.kind === "gate").at(-1); g.answered_at = new Date().toISOString(); g.answer = { ids: ["x"] }; return g; },
     answerLast: (answer) => { const q = messages.filter(m => m.kind === "question").at(-1); q.answer = answer; q.answered_at = new Date().toISOString(); return q; },
     say: (body) => db.postMessage(row.id, { role: "user", kind: "text", body }),
   };
@@ -339,6 +340,28 @@ test("an unknown id also puts the gate back, and a later good answer continues",
   await db.update("r1", { status: "running", answer: { ids: ["P1", "P2"] } });
   await advance({ ...db.rows.get("r1"), status: "answered" }, deps);
   assert.equal(db.rows.get("r1").status, "waiting_gate2");
+});
+
+test("a rejected gate answer posts a fresh gate message; an applied one consumes the gate message", async () => {
+  const { runsDir, row, db } = setup();
+  const deps = { db, exec: fakeExec([]), runsDir, log() {} };
+  await advance(row, deps);
+  const first = db.answerGate();
+  assert.equal(db.chat.filter(m => m.kind === "gate").length, 1);
+  await db.update("r1", { status: "running", answer: { ids: ["P99"] } });
+  await advance({ ...db.rows.get("r1"), status: "answered" }, deps);
+  const gates = db.chat.filter(m => m.kind === "gate");
+  assert.equal(gates.length, 2, "a new gate message was posted");
+  const [old, fresh] = gates;
+  assert.ok(old.meta.consumed, "the answered gate message is consumed");
+  assert.equal(fresh.answered_at, null); assert.ok(!fresh.meta.consumed);
+  assert.equal(fresh.body, first.body); assert.deepEqual(fresh.options, first.options); assert.deepEqual(fresh.meta, { stage: "gate1" });
+  // second, good answer: the fresh gate message is consumed
+  db.answerGate();
+  await db.update("r1", { status: "running", answer: { ids: ["P1"] } });
+  await advance({ ...db.rows.get("r1"), status: "answered" }, deps);
+  assert.ok(db.chat.filter(m => m.kind === "gate").slice(0, 2).every(m => m.meta.consumed));
+  assert.equal(db.chat.filter(m => m.kind === "gate" && m.meta.stage === "gate1").length, 2, "no extra gate message on success");
 });
 
 test("answer already applied before a crash is logged as applied, not discarded", async () => {

@@ -308,6 +308,10 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
       .map(m => clean(m.body, 1000));
   };
 
+  // gate messages of one stage that the worker hasn't consumed yet, oldest first
+  const openGates = async (ns) => (await db.messages(row.id)).filter(m => m.kind === "gate" && m.meta?.stage === ns && !m.meta?.consumed);
+  const consumeAll = async (msgs) => { for (const m of msgs) await db.consume(m); };
+
   let pending = null;   // answered question to resume: { stage, text, reply }
   const header = async (stage) => {
     const file = stage === "intake" ? "intake-chat" : stage === "briefs" && (await pipe()) === "automation" ? "briefs-auto" : stage;
@@ -472,6 +476,7 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
         // Either the answer was already applied before a crash (the stage file has `selected` and
         // we are past the gate) or the stage behind the gate is re-running and the answer is stale.
         const applied = P.afterGate1.includes(ns);
+        for (const g of ["gate1", "gate2"]) await consumeAll(await openGates(g));
         await note(ns, applied ? "answer already applied" : "answer discarded, earlier stage is re-running", { status: "running", gate: null, answer: null });
       } else {
         const ids = (row.answer?.ids || []).filter(x => typeof x === "string" && x.trim());
@@ -486,11 +491,17 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
           }
         }
         if (bad) {
-          // a bad answer is not a failed run: put the gate back and let Ramon answer again
+          // a bad answer is not a failed run: put the gate back and let Ramon answer again. The old
+          // gate message is already answered in the chat, so post a fresh one with the same choices.
+          const old = await openGates(ns), kind = gateFor(ns, await pipe()).kind, last = old.at(-1);
+          await post({ role: "ai", kind: "gate", body: last?.body ?? GATE_BODY[kind],
+            options: last?.options ?? { kind, items: gateItems(ns, await pipe(), row.data) }, meta: { stage: ns } });
+          await consumeAll(old);
           await note(ns, `answer rejected (${bad}); pick again`,
             { status: ns === "gate1" ? "waiting_gate1" : "waiting_gate2", gate: gateFor(ns, await pipe()), answer: null }, "final");
           return;
         }
+        await consumeAll(await openGates(ns));
         await note(ns, `selected ${ids.join(", ")}`, { status: "running", gate: null, answer: null });
       }
     }
