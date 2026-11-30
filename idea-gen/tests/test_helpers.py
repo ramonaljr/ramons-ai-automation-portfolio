@@ -114,3 +114,24 @@ def test_intake_positional_cli_writes_business(tmp_path):
                        capture_output=True, text=True)
     assert r.returncode == 0
     assert load_stage(tmp_path / "run" / "00-intake.md")[0]["pipeline"] == "business"
+
+
+def test_select_rejects_malformed_ids(tmp_path):
+    f = tmp_path / "02-diagnose.md"
+    f.write_text("---\nitems:\n- id: P1\n- id: P2\n---\nbody\n")
+    for raw in ["p1", "P", "1", "-P1", "--flag", "P1;rm", "P 1", "PP1", "P1,-x"]:
+        with pytest.raises(ValueError, match="invalid ids"):
+            select(f, raw)
+    assert "selected" not in load_stage(f)[0]
+
+
+def test_select_main_accepts_separator_and_errors_on_bad_ids(tmp_path, capsys):
+    from select_ids import main
+    f = tmp_path / "02-diagnose.md"
+    f.write_text("---\nitems:\n- id: P1\n- id: P2\n---\nbody\n")
+    assert main(["select_ids.py", str(f), "--", "P2"]) == 0
+    assert capsys.readouterr().out.strip() == "selected: P2"
+    assert main(["select_ids.py", str(f), "--", "--evil"]) == 1
+    assert capsys.readouterr().out.startswith("ERROR:")
+    assert main(["select_ids.py", str(f), "--evil"]) == 1
+    assert capsys.readouterr().out.startswith("ERROR:")

@@ -26,7 +26,6 @@ def test_why_is_optional(tmp_path, capsys):
 @pytest.mark.parametrize("text,frag", [
     ('question: ""\noptions: [a, b]\ndefault: a\n', "question"),
     ("question: q\noptions: [a]\ndefault: a\n", "options"),
-    ("question: q\noptions: [a, b, c, d, e]\ndefault: a\n", "options"),
     ("question: q\noptions: [a, 2]\ndefault: a\n", "options"),
     ("question: q\noptions: [a, b]\ndefault: 3\n", "default"),
     ("- not a mapping\n", "mapping"),
@@ -41,3 +40,24 @@ def test_invalid(tmp_path, capsys, text, frag):
 def test_missing_file(tmp_path, capsys):
     assert main(["read_ask.py", str(tmp_path / "nope.yaml")]) == 1
     assert "ERROR:" in capsys.readouterr().out
+
+
+def test_caps_lengths_and_option_count(tmp_path, capsys):
+    opts = ", ".join(f'"{c * 200}"' for c in "abcdefgh")   # 8 options of 200 chars
+    text = f'question: "{"q" * 900}"\noptions: [{opts}]\ndefault: "{"a" * 200}"\n'
+    assert run(tmp_path, text) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert len(out["question"]) == 500
+    assert len(out["options"]) == 6 and all(len(o) == 120 for o in out["options"])
+    assert out["default"] == "a" * 120 and out["default"] in out["options"]
+
+
+def test_default_not_in_options_falls_back_to_first(tmp_path, capsys):
+    assert run(tmp_path, "question: q\noptions: [alpha, beta]\ndefault: gamma\n") == 0
+    assert json.loads(capsys.readouterr().out)["default"] == "alpha"
+
+
+def test_rejects_files_over_20kb_before_parsing(tmp_path, capsys):
+    assert run(tmp_path, GOOD + "# " + "x" * 21000 + "\n") == 1
+    out = capsys.readouterr().out
+    assert out.startswith("ERROR:") and "20 KB" in out

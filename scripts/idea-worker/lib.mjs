@@ -521,7 +521,7 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
         let bad = ids.length === 0 ? `no ${P.what[ns]} were selected` : null;
         if (!bad) {
           // only a clean verdict (exit 1 with an ERROR line) is a bad answer; anything else fails the run
-          const [c, a] = PY("select_ids.py", join(dir, P.gates[ns]), ids.join(","));
+          const [c, a] = PY("select_ids.py", join(dir, P.gates[ns]), "--", ids.join(","));
           const r = await run(c, a);
           if (r.code !== 0) {
             if (r.code === 1 && errLines(r).length > 0) bad = errLines(r).join("; ");
