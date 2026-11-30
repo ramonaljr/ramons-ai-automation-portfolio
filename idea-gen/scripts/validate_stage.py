@@ -326,7 +326,7 @@ def _selected_errs(stage, meta, ids, errs):
         if x not in ids:
             errs.append(f"{stage}: selected {x} is not an id in this file")
 
-def _validate_map(meta):
+def _validate_map(meta, path=None):
     errs = []
     lanes = meta.get("lanes")
     if not _str_list(lanes, 1):
@@ -340,6 +340,166 @@ def _validate_map(meta):
         for i, e in enumerate(edges):
             if not (isinstance(e, list) and len(e) == 2 and all(isinstance(x, str) and x in ids for x in e)):
                 errs.append(f"map edge {i}: must be a pair of existing step ids")
+    if path is not None and pipeline_of(Path(path).parent) == "outcome":
+        errs += _outcome_map_errs(meta, ids)
+    return errs
+
+# ---- outcome flow: map with baseline, leaks and economics ----
+OUTCOME_MAP_MAX_STEPS = 10
+LEAKS_MIN, LEAKS_MAX = 2, 6
+PCT_UNITS = ("pct", "%", "percent")
+SOLUTION_WORDS = re.compile(
+    r"\b(?:ai|gpt|chatgpt|bots?|chatbots?|autoresponders?|automat\w*|zapier|make\.com|n8n|workflows?)\b|\bauto-\w*", re.I)
+S_REF = re.compile(r"\bS\d+\b")
+
+def _cited(basis):
+    return S_REF.findall(basis) if isinstance(basis, str) else []
+
+def _oc_basis_ok(v):
+    """A basis is free text that cites at least one S# finding, or starts with 'assumption' or 'intake'."""
+    return _nonempty_str(v) and (bool(_cited(v)) or v.strip().lower().startswith(("assumption", "intake")))
+
+def _oc_range_errs(where, d, errs, unit=False, basis=False):
+    _range_errs(where, d, errs, unit=unit)
+    if not isinstance(d, dict):
+        return
+    if unit and _nonempty_str(d.get("unit")) and d["unit"].strip().lower() in PCT_UNITS \
+            and _num(d.get("high")) and d["high"] > 100:
+        errs.append(f"{where}: a pct value cannot be above 100")
+    if basis and not _oc_basis_ok(d.get("basis")):
+        errs.append(f"{where}: 'basis' must cite an S# finding or start with 'assumption' or 'intake'")
+
+def _outcome_map_errs(meta, step_ids):
+    errs = []
+    steps = [s for s in meta.get("steps") if isinstance(s, dict)] if isinstance(meta.get("steps"), list) else []
+    if isinstance(meta.get("steps"), list) and len(meta["steps"]) > OUTCOME_MAP_MAX_STEPS:
+        errs.append(f"map: at most {OUTCOME_MAP_MAX_STEPS} steps in the outcome flow (aim for 9 or fewer)")
+    for s in steps:
+        m = SOLUTION_WORDS.search(s.get("label")) if isinstance(s.get("label"), str) else None
+        if m:
+            errs.append(f"map step ({s.get('id', '?')}): label has a solution word {m.group(0)!r}; describe today's work only")
+    # baseline
+    base = meta.get("baseline")
+    if not isinstance(base, list) or not base:
+        errs.append("map: 'baseline' must be a non-empty list (one entry per intake KPI)")
+    else:
+        for i, b in enumerate(base):
+            w = f"baseline {i} ({b.get('kpi', '?') if isinstance(b, dict) else '?'})"
+            if not isinstance(b, dict):
+                errs.append(f"{w}: must be a mapping"); continue
+            if not _nonempty_str(b.get("kpi")): errs.append(f"{w}: 'kpi' missing or invalid")
+            _oc_range_errs(f"{w}: value", b.get("value"), errs, unit=True)
+            if not _oc_basis_ok(b.get("basis")):
+                errs.append(f"{w}: 'basis' must cite an S# finding or start with 'assumption' or 'intake'")
+    # leaks
+    leaks = meta.get("leaks")
+    covered = set()
+    if not isinstance(leaks, list) or not LEAKS_MIN <= len(leaks) <= LEAKS_MAX:
+        errs.append(f"map: 'leaks' must be a list of {LEAKS_MIN} to {LEAKS_MAX} items")
+    if isinstance(leaks, list):
+        _unique_ids("map", "leak", leaks, "L", errs)
+        for i, lk in enumerate(leaks):
+            if not isinstance(lk, dict): continue
+            w = f"leak {i} ({lk.get('id', '?')})"
+            steps_ref = lk.get("steps")
+            if not _id_list(steps_ref, "M"):
+                errs.append(f"{w}: 'steps' must be a non-empty list of M# ids")
+            else:
+                for m in steps_ref:
+                    if m in step_ids: covered.add(m)
+                    else: errs.append(f"{w}: step {m} is not a step in this map")
+            if not _nonempty_str(lk.get("what")): errs.append(f"{w}: 'what' missing or invalid")
+            _oc_range_errs(f"{w}: outcome_loss", lk.get("outcome_loss"), errs, unit=True)
+            _oc_range_errs(f"{w}: usd_month", lk.get("usd_month"), errs)
+            basis, calc = lk.get("basis"), lk.get("calc")
+            if not _oc_basis_ok(basis):
+                errs.append(f"{w}: 'basis' must cite an S# finding or start with 'assumption' or 'intake'")
+            if _cited(basis) and not _nonempty_str(calc):
+                errs.append(f"{w}: 'calc' is required when the basis cites an S# finding")
+            if calc is not None and _nonempty_str(calc) and not re.search(r"\d", calc):
+                errs.append(f"{w}: 'calc' must show the arithmetic (it needs a number)")
+            elif calc is not None and not _nonempty_str(calc) and not _cited(basis):
+                errs.append(f"{w}: 'calc' must be a non-empty string when present")
+    for s in steps:
+        if s.get("pain") is True and isinstance(s.get("id"), str) and s["id"] not in covered:
+            errs.append(f"map step {s['id']}: marked pain but is not in any leak")
+    # economics
+    eco = meta.get("economics")
+    if not isinstance(eco, dict):
+        errs.append("map: 'economics' must be a mapping with avg_ticket_usd, close_rate and owner_hour_usd")
+    else:
+        for k in ("avg_ticket_usd", "close_rate", "owner_hour_usd"):
+            if k not in eco:
+                errs.append(f"economics: '{k}' is required"); continue
+            _oc_range_errs(f"economics {k}", eco[k], errs, basis=True)
+        cr = eco.get("close_rate")
+        if isinstance(cr, dict) and any(_num(cr.get(x)) and cr[x] > 1 for x in ("low", "high")):
+            errs.append("economics close_rate: low and high must be between 0 and 1")
+    # proposed targets (optional)
+    if "proposed_targets" in meta:
+        pt = meta["proposed_targets"]
+        if not isinstance(pt, list) or not pt:
+            errs.append("map: 'proposed_targets' must be a non-empty list when present")
+        else:
+            for i, t in enumerate(pt):
+                if not isinstance(t, dict) or not _nonempty_str(t.get("kpi")):
+                    errs.append(f"proposed_targets {i}: must be a mapping with a 'kpi'"); continue
+                _oc_range_errs(f"proposed_targets {i} ({t['kpi']}): target", t.get("target"), errs,
+                               unit=False)
+                u = _baseline_unit(base, t["kpi"])
+                if u in PCT_UNITS and isinstance(t.get("target"), dict) and _num(t["target"].get("high")) \
+                        and t["target"]["high"] > 100:
+                    errs.append(f"proposed_targets {i} ({t['kpi']}): target is a pct and cannot be above 100")
+    return errs
+
+def _baseline_unit(base, kpi):
+    for b in base if isinstance(base, list) else []:
+        if isinstance(b, dict) and b.get("kpi") == kpi and isinstance(b.get("value"), dict):
+            u = b["value"].get("unit")
+            return u.strip().lower() if isinstance(u, str) else None
+    return None
+
+def _kpi_errs(where, entries, kpis, errs):
+    """One entry per intake KPI: nothing missing, nothing unknown, nothing twice."""
+    seen = {}
+    for e in entries if isinstance(entries, list) else []:
+        k = e.get("kpi") if isinstance(e, dict) else None
+        if not isinstance(k, str): continue
+        seen[k] = seen.get(k, 0) + 1
+    for k in kpis:
+        if k not in seen: errs.append(f"{where}: no entry for the KPI {k!r} (one per intake KPI)")
+    for k, n in seen.items():
+        if k not in kpis: errs.append(f"{where}: {k!r} is not a KPI in 00-intake.md")
+        elif n > 1: errs.append(f"{where}: the KPI {k!r} appears more than once")
+
+def _outcome_bases(meta):
+    for i, b in enumerate(meta.get("baseline") if isinstance(meta.get("baseline"), list) else []):
+        if isinstance(b, dict): yield f"baseline {i} ({b.get('kpi', '?')})", b.get("basis")
+    for i, lk in enumerate(meta.get("leaks") if isinstance(meta.get("leaks"), list) else []):
+        if isinstance(lk, dict): yield f"leak {i} ({lk.get('id', '?')})", lk.get("basis")
+    eco = meta.get("economics")
+    for k, v in (eco.items() if isinstance(eco, dict) else []):
+        if isinstance(v, dict): yield f"economics {k}", v.get("basis")
+
+def _outcome_map_cross_check(meta, run):
+    errs = []
+    intake = _load_sibling(run, "00-intake.md", errs)
+    out = intake.get("outcome") if intake is not None else None
+    kpis = [k for k in (out.get("kpis") if isinstance(out, dict) else None) or [] if isinstance(k, str)]
+    if kpis:
+        _kpi_errs("baseline", meta.get("baseline"), kpis, errs)
+        if "proposed_targets" in meta:
+            _kpi_errs("proposed_targets", meta.get("proposed_targets"), kpis, errs)
+    research = _load_sibling(run, "01-research.md", errs)
+    if research is not None:
+        findings = {i["id"]: i for i in _dict_items(research) if isinstance(i.get("id"), str)}
+        for w, basis in _outcome_bases(meta):
+            for ref in dict.fromkeys(_cited(basis)):
+                f = findings.get(ref)
+                if f is None:
+                    errs.append(f"{w}: basis {ref} is not a finding in 01-research.md")
+                elif not re.search(r"\d", str(f.get("finding", ""))):
+                    errs.append(f"{w}: basis {ref} cites a finding with no digit, so it cannot back a number")
     return errs
 
 def _validate_problems(meta):
@@ -426,7 +586,7 @@ def _validate_auto_briefs(meta):
         if not _str_list(it.get("build_outline"), 3): errs.append(f"{w}: 'build_outline' must be a list of at least 3 strings")
     return errs
 
-_AUTO_VALIDATORS = {"map": _validate_map, "problems": _validate_problems,
+_AUTO_VALIDATORS = {"problems": _validate_problems,
                     "design": _validate_design, "impact": _validate_impact}
 
 def validate(meta, path=None):
@@ -437,6 +597,8 @@ def validate(meta, path=None):
         return _AUTO_VALIDATORS[stage](meta)
     if stage == "research":
         return _validate_research(meta, path)
+    if stage == "map":
+        return _validate_map(meta, path)
     if stage == "briefs" and _is_auto_briefs(meta, path):
         return _validate_auto_briefs(meta)
     if not isinstance(stage, str) or stage not in ITEM_RULES:
@@ -556,6 +718,8 @@ def cross_check(meta, path):
     run = Path(path).parent
     errs = []
     stage = meta.get("stage")
+    if stage == "map" and pipeline_of(run) == "outcome":
+        return _outcome_map_cross_check(meta, run)
     if stage in AUTO_STAGES or (stage == "briefs" and _is_auto_briefs(meta, path)):
         return _auto_cross_check(meta, run)
     if meta.get("stage") == "ideas" and (run / "02-diagnose.md").exists():

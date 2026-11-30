@@ -104,3 +104,28 @@ def test_auto_research_example_items_pass_the_item_rules():
     assert len(items) >= 2
     for i, it in enumerate(items):
         assert _research_item_errs(i, it) == []
+
+
+def test_auto_map_prompt_contract():
+    text = read("auto-map.md")
+    for needle in ("**at most 10 steps (the validator rejects more); aim for 9 or fewer.**", "**No solution words**",
+                   "`wait_minutes` (optional", "real people", "exactly one entry per intake `outcome.kpis` string",
+                   "**2 to 6**", "`pain: true` must appear in at least one leak", "the arithmetic as a line a person can check",
+                   "Required whenever `basis` cites an S# finding", "must contain a digit", "between 0 and 1",
+                   "half to two-thirds of the gap", "capped at 100", "Do not propose solutions", "assumption:",
+                   "01-research.md"):
+        assert needle in text, needle
+    assert "map.md" not in text.replace("02-map.md", "")  # the v2 prompt is a separate file
+
+
+def test_auto_map_example_validates_in_an_outcome_run(tmp_path):
+    from validate_stage import cross_check
+    fx = pathlib.Path(__file__).parent / "fixtures" / "outcome"
+    run = tmp_path / "run"
+    run.mkdir()
+    for name in ("00-intake.md", "01-research.md"):
+        (run / name).write_text((fx / name).read_text())
+    (run / "02-map.md").write_text(example_block("auto-map.md"))
+    meta, _ = load_stage(run / "02-map.md")
+    assert validate(meta, run / "02-map.md") == [] and cross_check(meta, run / "02-map.md") == []
+    assert len(meta["steps"]) <= 9

@@ -540,6 +540,7 @@ def test_outcome_research_fixture_validates():
 
 def _research(orun, fn, body=None):
     path = orun / "01-research.md"
+    shutil.copy(OUTCOME_FIXTURE / "01-research.md", path)  # every call mutates a pristine copy
     meta, old = load_stage(path)
     fn(meta)
     path.write_text("---\n" + yaml.safe_dump(meta, sort_keys=False) + "---\n" + (old if body is None else body))
@@ -560,7 +561,7 @@ def test_research_number_inside_longer_number_does_not_count(orun):
 def test_research_source_must_be_https_and_real(orun):
     for bad in ("http://www.reddit.com/r/x", "https://example.com/a", "https://www.example.org/a",
                 "https://localhost:3000/a", "https://shop.localhost/a", "ftp://x.com/a", "not a url", ""):
-        has(_research(orun, lambda m: _item(m, 0).update(source=bad)), "source")  # each call starts from the previous edit
+        has(_research(orun, lambda m: _item(m, 0).update(source=bad)), "source")
 
 def test_research_at_most_three_per_domain(orun):
     def four(m):
@@ -631,3 +632,115 @@ def test_research_front_matter(orun):
 def test_research_validate_without_path_skips_body_check():
     meta, _ = load_stage(OUTCOME_FIXTURE / "01-research.md")
     assert validate(meta) == []
+
+
+# ---- outcome map (baseline, leaks, economics) ----
+def _all(orun, name):
+    return all_errors(orun / name)
+
+def _omap(orun, fn):
+    shutil.copy(OUTCOME_FIXTURE / "02-map.md", orun / "02-map.md")  # every call mutates a pristine copy
+    return mutate(orun, "02-map.md", fn)
+
+def test_outcome_map_fixture_validates():
+    assert all_errors(OUTCOME_FIXTURE / "02-map.md") == []
+    r = run_cli(OUTCOME_FIXTURE / "02-map.md")
+    assert r.returncode == 0 and r.stdout.strip() == "OK"
+
+def test_outcome_map_baseline_needs_one_entry_per_kpi(orun):
+    has(_omap(orun, lambda m: m["baseline"].pop()), "baseline", "booked jobs per week")
+    has(_omap(orun, lambda m: m.pop("baseline")), "baseline")
+
+def test_outcome_map_baseline_kpi_must_match_intake_and_not_repeat(orun):
+    has(_omap(orun, lambda m: m["baseline"][1].update(kpi="jobs a week")), "baseline", "jobs a week")
+    has(_omap(orun, lambda m: m["baseline"].append(dict(m["baseline"][0]))), "baseline", "answered leads %", "more than once")
+
+def test_outcome_map_baseline_value_errors(orun):
+    has(_omap(orun, lambda m: m["baseline"][0].update(value={"low": 80, "high": 60, "unit": "pct"})), "low must be <= high")
+    has(_omap(orun, lambda m: m["baseline"][0].update(value={"low": 60, "high": 70})), "unit")
+    has(_omap(orun, lambda m: m["baseline"][0].update(value={"low": 60, "high": 120, "unit": "pct"})), "100")
+    has(_omap(orun, lambda m: m["baseline"][0].update(basis="my gut")), "basis")
+
+def test_outcome_map_leak_with_s_basis_needs_calc(orun):
+    def f(m): del m["leaks"][0]["calc"]
+    has(_omap(orun, f), "L1", "calc")
+    def g(m): m["leaks"][0]["calc"] = "   "
+    has(_omap(orun, g), "L1", "calc")
+    def h(m): del m["leaks"][1]["calc"]  # basis is an assumption: calc optional
+    assert _omap(orun, h) == []
+
+def test_outcome_map_leak_count_and_ids(orun):
+    has(_omap(orun, lambda m: m.update(leaks=m["leaks"][:1])), "leaks", "2 to 6")
+    def many(m): m["leaks"] = [dict(m["leaks"][0], id=f"L{n}") for n in range(1, 8)]
+    has(_omap(orun, many), "leaks", "2 to 6")
+    has(_omap(orun, lambda m: m["leaks"][1].update(id="L1")), "duplicate")
+    has(_omap(orun, lambda m: m["leaks"][1].update(id="X2")), "must look like L1")
+
+def test_outcome_map_leak_field_errors(orun):
+    has(_omap(orun, lambda m: m["leaks"][0].update(steps=["M99"])), "L1", "M99")
+    has(_omap(orun, lambda m: m["leaks"][0].update(steps=[])), "L1", "steps")
+    has(_omap(orun, lambda m: m["leaks"][0].update(what="")), "L1", "what")
+    has(_omap(orun, lambda m: m["leaks"][0].update(usd_month={"low": 9, "high": 1})), "usd_month", "low must be <= high")
+    has(_omap(orun, lambda m: m["leaks"][0].update(outcome_loss={"low": 1, "high": 2})), "outcome_loss", "unit")
+    has(_omap(orun, lambda m: m["leaks"][0].pop("basis")), "L1", "basis")
+    has(_omap(orun, lambda m: m["leaks"][0].update(calc="lots of money")), "calc", "number")
+
+def test_outcome_map_every_pain_step_is_in_a_leak(orun):
+    def f(m): m["leaks"][1]["steps"] = ["M2"]  # M6 (pain) is now in no leak
+    has(_omap(orun, f), "M6", "pain", "leak")
+
+def test_outcome_map_unknown_s_basis_fails(orun):
+    has(_omap(orun, lambda m: m["leaks"][0].update(basis="S1, S99")), "S99", "01-research.md")
+    has(_omap(orun, lambda m: m["baseline"][0].update(basis="S98")), "S98", "01-research.md")
+    has(_omap(orun, lambda m: m["economics"]["owner_hour_usd"].update(basis="S97: hourly")), "S97")
+
+def test_outcome_map_cited_finding_needs_a_digit(orun):
+    has(_omap(orun, lambda m: m["baseline"][0].update(basis="S13")), "S13", "digit")  # S13 has no number
+
+def test_outcome_map_research_missing_is_not_your_file(orun):
+    (orun / "01-research.md").unlink()
+    has(all_errors(orun / "02-map.md"), "01-research.md", "not your file")
+
+def test_outcome_map_economics_errors(orun):
+    has(_omap(orun, lambda m: m["economics"]["close_rate"].update(low=0.5, high=1.5)), "close_rate", "between 0 and 1")
+    has(_omap(orun, lambda m: m["economics"].pop("owner_hour_usd")), "owner_hour_usd")
+    has(_omap(orun, lambda m: m["economics"]["avg_ticket_usd"].update(low=600)), "avg_ticket_usd", "low must be <= high")
+    has(_omap(orun, lambda m: m["economics"]["avg_ticket_usd"].pop("basis")), "avg_ticket_usd", "basis")
+    has(_omap(orun, lambda m: m.pop("economics")), "economics")
+
+def test_outcome_map_proposed_targets(orun):
+    assert _omap(orun, lambda m: m.pop("proposed_targets")) == []  # optional
+    has(_omap(orun, lambda m: m["proposed_targets"].pop()), "proposed_targets", "booked jobs per week")
+    has(_omap(orun, lambda m: m["proposed_targets"][0].update(target={"low": 95, "high": 90})), "target", "low must be <= high")
+    has(_omap(orun, lambda m: m["proposed_targets"][0].update(target={"low": 90, "high": 101})), "target", "100")
+    has(_omap(orun, lambda m: m["proposed_targets"][0].update(kpi="nope")), "proposed_targets", "nope")
+    has(_omap(orun, lambda m: m["proposed_targets"].append(dict(m["proposed_targets"][0]))), "more than once")
+
+def test_outcome_map_step_limits_and_labels(orun):
+    def eleven(m):
+        m["steps"] = [dict(m["steps"][0], id=f"M{n}") for n in range(1, 12)]
+        m["edges"] = []
+        m["leaks"][0]["steps"] = ["M1"]
+        for lk in m["leaks"][1:]: lk["steps"] = ["M2"]
+    has(_omap(orun, eleven), "at most 10")
+    for word in ("Auto-reply to the lead", "Zapier sends a text", "AI answers the call", "Bot books the slot",
+                 "Automation logs the job", "n8n workflow runs"):
+        has(_omap(orun, lambda m: m["steps"][3].update(label=word)), "M4", "solution word")
+    assert _omap(orun, lambda m: m["steps"][3].update(label="Calls back and makes a quote")) == []
+    has(_omap(orun, lambda m: m["steps"][1].update(wait_minutes=-5)), "wait_minutes")
+
+def test_v2_map_unchanged_in_outcome_free_folder(run):
+    assert all_errors(run / "02-map.md") == []  # v2 fixture map has no baseline/leaks/economics
+
+def test_v2_shaped_map_in_outcome_folder_needs_the_new_blocks(orun):
+    def strip(m):
+        for k in ("baseline", "leaks", "economics", "proposed_targets"): m.pop(k)
+    errs = _omap(orun, strip)
+    for k in ("baseline", "leaks", "economics"):
+        has(errs, k)
+
+def test_outcome_map_blocks_are_ignored_without_a_path():
+    meta, _ = load_stage(OUTCOME_FIXTURE / "02-map.md")
+    assert validate(meta) == []
+    meta["baseline"] = "junk"
+    assert validate(meta) == []  # no run folder: the v2 map rules apply
