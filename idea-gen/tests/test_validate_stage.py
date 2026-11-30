@@ -144,3 +144,13 @@ def test_intake_idea_mode_needs_seed():
 
 def test_intake_null_mode_rejected():
     assert any("mode" in e for e in validate({**_INTAKE, "mode": None}))
+
+def test_intake_pipeline_must_be_known():
+    assert validate({**_INTAKE, "pipeline": "business"}) == []
+    assert any("pipeline" in e for e in validate({**_INTAKE, "pipeline": "foo"}))
+
+def test_intake_automation_needs_process_and_tools():
+    ok = {**_INTAKE, "pipeline": "automation", "process": "quoting", "tools": "none"}
+    assert validate(ok) == []
+    assert any("process" in e for e in validate({k: v for k, v in ok.items() if k != "process"}))
+    assert any("tools" in e for e in validate({**ok, "tools": ""}))

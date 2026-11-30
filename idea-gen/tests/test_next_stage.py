@@ -1,6 +1,6 @@
 import sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).parents[1] / "scripts"))
-from next_stage import next_stage
+from next_stage import next_stage, pipeline_of, main
 
 def _w(run, name, front):
     (run / name).write_text("---\n" + front + "---\n# x\n")
@@ -29,3 +29,35 @@ def test_empty_selected_keeps_waiting_at_gates(tmp_path):
     _w(r, "02-diagnose.md", "stage: diagnose\nselected: [P1]\n")
     _w(r, "03-ideas.md", "stage: ideas\n")
     _w(r, "04-judge.md", "stage: judge\nselected: []\n"); assert next_stage(r) == "gate2"
+
+
+def test_automation_order(tmp_path):
+    r = tmp_path
+    _w(r, "00-intake.md", "stage: intake\npipeline: automation\n"); assert next_stage(r) == "check"
+    _w(r, "01-check.md", "stage: check\n"); assert next_stage(r) == "map"
+    _w(r, "02-map.md", "stage: map\n"); assert next_stage(r) == "problems"
+    _w(r, "03-problems.md", "stage: problems\nitems: []\n"); assert next_stage(r) == "gate1"
+    _w(r, "03-problems.md", "stage: problems\nselected: []\n"); assert next_stage(r) == "gate1"
+    _w(r, "03-problems.md", "stage: problems\nselected: [P1]\n"); assert next_stage(r) == "design"
+    _w(r, "04-design.md", "stage: design\n"); assert next_stage(r) == "impact"
+    _w(r, "05-impact.md", "stage: impact\n"); assert next_stage(r) == "gate2"
+    _w(r, "05-impact.md", "stage: impact\nselected: [A1]\n"); assert next_stage(r) == "briefs"
+    _w(r, "06-briefs.md", "stage: briefs\n"); assert next_stage(r) == "exports"
+    (r / "exports").mkdir(); (r / "exports" / ".done").write_text("")
+    assert next_stage(r) == "report"
+
+def test_legacy_intake_without_pipeline_uses_business_order(tmp_path):
+    _w(tmp_path, "00-intake.md", "stage: intake\n")
+    _w(tmp_path, "01-check.md", "stage: check\n")
+    assert next_stage(tmp_path) == "diagnose"
+    assert pipeline_of(tmp_path) == "legacy"
+
+def test_pipeline_cli(tmp_path, capsys):
+    assert pipeline_of(tmp_path) == "legacy"
+    for val in ("automation", "business"):
+        _w(tmp_path, "00-intake.md", f"stage: intake\npipeline: {val}\n")
+        assert main(["next_stage.py", str(tmp_path), "--pipeline"]) == 0
+        assert capsys.readouterr().out.strip() == val
+    _w(tmp_path, "00-intake.md", "stage: intake\n")
+    main(["next_stage.py", str(tmp_path), "--pipeline"])
+    assert capsys.readouterr().out.strip() == "legacy"

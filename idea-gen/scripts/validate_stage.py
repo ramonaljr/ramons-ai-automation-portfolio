@@ -50,6 +50,13 @@ def _validate_intake(meta):
         errs.append("intake: mode must be industry or idea")
     if meta.get("mode") == "idea" and not (isinstance(meta.get("seed"), str) and meta["seed"].strip()):
         errs.append("intake: mode idea needs a non-empty seed")
+    if "pipeline" in meta:
+        if meta["pipeline"] not in ("business", "automation"):
+            errs.append("intake: pipeline must be business or automation")
+        elif meta["pipeline"] == "automation":
+            for k in ("process", "tools"):
+                if not _nonempty_str(meta.get(k)):
+                    errs.append(f"intake: '{k}' is required for the automation pipeline")
     return errs
 
 def _validate_judge_item(i, item):

@@ -44,3 +44,43 @@ def test_intake_rejects_bad_mode(tmp_path):
     meta, _ = load_stage(write_intake(tmp_path, "x", "startup", "", ""))
     meta["mode"] = "other"
     assert any("mode" in e for e in validate(meta))
+
+def _run_json(tmp_path, payload):
+    import subprocess, json
+    script = pathlib.Path(__file__).parents[1] / "scripts" / "intake.py"
+    return subprocess.run([sys.executable, str(script), str(tmp_path / "run"), "--json"],
+                          input=payload if isinstance(payload, str) else json.dumps(payload),
+                          capture_output=True, text=True)
+
+def test_intake_positional_writes_business_pipeline(tmp_path):
+    meta, _ = load_stage(write_intake(tmp_path, "Dental clinics", "startup", "", ""))
+    assert meta["pipeline"] == "business" and validate(meta) == []
+
+def test_intake_json_automation_round_trip(tmp_path):
+    r = _run_json(tmp_path, {"pipeline": "automation", "industry": "Plumbing", "process": "Quote to invoice: manual",
+                             "region": "", "constraints": "", "tools": ""})
+    assert r.returncode == 0, r.stdout
+    meta, _ = load_stage(tmp_path / "run" / "00-intake.md")
+    assert meta["pipeline"] == "automation" and meta["idea_type"] == "automation"
+    assert meta["process"] == "Quote to invoice: manual"
+    assert meta["tools"] == "none" and meta["region"] == "none" and meta["constraints"] == "none"
+    assert validate(meta) == []
+
+def test_intake_json_business_defaults(tmp_path):
+    r = _run_json(tmp_path, {"industry": "Dental clinics"})
+    assert r.returncode == 0
+    meta, _ = load_stage(tmp_path / "run" / "00-intake.md")
+    assert meta["pipeline"] == "business" and meta["idea_type"] == "startup" and meta["mode"] == "industry"
+    assert "process" not in meta and validate(meta) == []
+
+def test_intake_json_idea_mode_seed(tmp_path):
+    r = _run_json(tmp_path, {"industry": "Vets", "mode": "idea", "seed": "AI receptionist"})
+    assert r.returncode == 0
+    meta, _ = load_stage(tmp_path / "run" / "00-intake.md")
+    assert meta["seed"] == "AI receptionist" and validate(meta) == []
+
+@pytest.mark.parametrize("payload", ["{not json", '{"pipeline": "foo", "industry": "x"}', "[1]"])
+def test_intake_json_errors(tmp_path, payload):
+    r = _run_json(tmp_path, payload)
+    assert r.returncode == 1 and r.stdout.startswith("ERROR:")
+    assert not (tmp_path / "run" / "00-intake.md").exists()
