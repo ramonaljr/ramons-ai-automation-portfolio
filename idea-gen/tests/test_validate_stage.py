@@ -791,6 +791,10 @@ def test_outcome_briefs_kpi_rules(orun):
     has(_obr(orun, lambda m: m["items"][0]["kpis"][0].pop("measure")), "measure")
     has(_obr(orun, lambda m: m["items"][0].update(kpis=[])), "kpis")
 
+def test_outcome_briefs_cover_every_kpi_the_automation_moves(orun):
+    has(_obr(orun, lambda m: m["items"][0].update(kpis=m["items"][0]["kpis"][:0] + [dict(m["items"][0]["kpis"][0], kpi="booked jobs per week")])),
+        "answered leads %", "moves")
+
 def test_outcome_briefs_field_rules(orun):
     has(_obr(orun, lambda m: m["items"][0].pop("promise")), "promise")
     has(_obr(orun, lambda m: m["items"][0].pop("pilot")), "pilot")

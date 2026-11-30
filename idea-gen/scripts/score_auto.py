@@ -52,6 +52,10 @@ def score(meta, economics):
     owner = (oh["low"], oh["high"]) if isinstance(oh, dict) and _num(oh.get("low")) and _num(oh.get("high")) else None
     scored = {}
     for it in items:
+        if not isinstance(it.get("id"), str):
+            raise ValueError(f"05-impact.md: every item needs a string id, got {it.get('id')!r}")
+        if it["id"] in scored:
+            raise ValueError(f"05-impact.md: duplicate id {it['id']}")
         scored[it["id"]] = _score_one(it, owner)
     def aid(i): return (int(re.sub(r"\D", "", i)) if re.search(r"\d", i) else 0, i)
     order = sorted(scored, key=lambda i: (scored[i]["_never"], -scored[i]["outcome_per_hour"], aid(i)))
@@ -77,13 +81,13 @@ def table(ranked):
 
 def main(argv):
     if len(argv) != 2:
-        print("usage: score_auto.py <run-folder>"); return 1
+        print("ERROR: usage: score_auto.py <run-folder>"); return 1
     run = Path(argv[1])
     try:
         meta, body = load_stage(run / "05-impact.md")
         economics = load_stage(run / "02-map.md")[0].get("economics")
         ranked = score(meta, economics)
-    except (OSError, ValueError, KeyError) as e:
+    except (OSError, ValueError, KeyError, TypeError) as e:
         print(f"ERROR: {e}"); return 1
     rows = table(ranked)
     body = body.split("<!-- ranking -->")[0].rstrip() + "\n\n<!-- ranking -->\n" + "\n".join(rows) + "\n"

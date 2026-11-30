@@ -935,6 +935,9 @@ def _outcome_briefs_cross_check(meta, run):
             elif a is not None and name not in moved:
                 errs.append(f"{w}: kpis {j}: {name!r} is not one of the KPIs this automation moves in 04-design.md")
         if a is not None:
+            named = {k.get("kpi") for k in it.get("kpis") or [] if isinstance(k, dict)} if isinstance(it.get("kpis"), list) else set()
+            for m in sorted(x for x in moved if isinstance(x, str) and x not in named):
+                errs.append(f"{w}: kpis must include {m!r}, a KPI this automation moves in 04-design.md")
             have = [x.lower() for x in it.get("client_inputs") if isinstance(x, str)] if isinstance(it.get("client_inputs"), list) else []
             for label in sorted(_fill_labels(a.get("spec"), set())):
                 if not any(label.lower() in x for x in have):

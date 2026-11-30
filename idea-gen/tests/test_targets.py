@@ -108,7 +108,8 @@ def test_apply_rejects_bad_json(tmp_path):
 
 
 def test_usage(tmp_path):
-    assert _cli()[0] == 1
+    code, out = _cli()
+    assert code == 1 and out.startswith("ERROR: usage:")
 
 
 # ---- the map validator knows `targets` and the optional leak `kpi` ----

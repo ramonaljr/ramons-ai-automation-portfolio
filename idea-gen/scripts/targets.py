@@ -95,7 +95,7 @@ def main(argv):
             apply(a[1], a[2]); print("OK"); return 0
     except (OSError, ValueError) as e:
         print(f"ERROR: {e}"); return 1
-    print("usage: targets.py propose <run> | apply <run> <json>"); return 1
+    print("ERROR: usage: targets.py propose <run> | apply <run> <json>"); return 1
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv))

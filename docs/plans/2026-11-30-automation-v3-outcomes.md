@@ -205,7 +205,7 @@ It is idempotent, and it preserves other keys (same approach as `score.py`).
 
 **Per pick:**
 - `promise`
-- `kpis: [{kpi, baseline, target, measure, check_at: [week1, week4, week12]}]`
+- `kpis: [{kpi, baseline, target, measure, check_at: {week1, week4, week12}}]`
 - `risks`
 - `build_outline`
 - `client_inputs`: list; must include every FILL_IN label in that automation's spec (cross-check)

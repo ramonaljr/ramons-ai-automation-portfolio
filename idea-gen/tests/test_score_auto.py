@@ -169,7 +169,8 @@ def test_bad_input_exits_1_without_writing(tmp_path, edit, frag):
 
 
 def test_usage_and_missing_file(tmp_path):
-    assert _cli()[0] == 1
+    code, out = _cli()
+    assert code == 1 and out.startswith("ERROR: usage:")
     code, out = _cli(tmp_path)
     assert code == 1 and out.startswith("ERROR:")
 
@@ -231,3 +232,26 @@ def test_v2_impact_unchanged(tmp_path):
     assert validate(copy.deepcopy(v2), run / "05-impact.md") == []
     del v2["items"][0]["metrics"]
     assert any("metrics" in e for e in validate(v2, run / "05-impact.md"))
+
+
+def _impact_with(tmp_path, mutate):
+    run = _run(tmp_path)
+    meta, body = load_stage(run / "05-impact.md")
+    mutate(meta)
+    (run / "05-impact.md").write_text("---\n" + yaml.safe_dump(meta, sort_keys=False) + "---\n" + body)
+    return run
+
+
+def test_duplicate_ids_error_not_collapse(tmp_path):
+    run = _impact_with(tmp_path, lambda m: m["items"][1].update(id="A1"))
+    code, out = _cli(run)
+    assert code == 1 and out.startswith("ERROR:") and "duplicate" in out and "A1" in out
+
+
+def test_non_string_id_errors_not_traceback(tmp_path):
+    for bad in (7, None, ["A1"]):
+        sub = tmp_path / type(bad).__name__
+        sub.mkdir()
+        run = _impact_with(sub, lambda m, b=bad: m["items"][0].update(id=b))
+        code, out = _cli(run)
+        assert code == 1 and out.startswith("ERROR:") and "Traceback" not in out
