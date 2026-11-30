@@ -158,9 +158,9 @@ export function parseClaudeJson(stdout, now = new Date()) {
   return { sessionId: j.session_id ?? null, isError: !!j.is_error, result, limited, resetAt: limited ? parseReset(result || raw, now) : null };
 }
 
-// Session ids per stage, kept in <runDir>/.sessions.json. Missing or corrupt file = empty.
-export function sessionStore(runDir) {
-  const file = join(runDir, ".sessions.json");
+// Session ids per stage, kept in <stateDir>/.sessions.json (the state dir is outside the run folder). Missing or corrupt file = empty.
+export function sessionStore(stateDir) {
+  const file = join(stateDir, ".sessions.json");
   const load = () => {
     try { const o = JSON.parse(readFileSync(file, "utf8")); return o && typeof o === "object" && !Array.isArray(o) ? o : {}; } catch { return {}; }
   };
@@ -254,6 +254,9 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
     return;
   }
   const dir = join(runsDir, row.run); mkdirSync(dir, { recursive: true });
+  // Worker-owned state (session ids, question counts, stage times, exports marker) lives beside the
+  // run folders, outside anything the agent can read or edit.
+  const stateDir = join(runsDir, ".state", row.run); mkdirSync(stateDir, { recursive: true });
   writeModels(dir, M);
 
   const cancelled = async () => { try { const r = await db.get(row.id); return r == null || r.status === "cancelled"; } catch { return false; } };
@@ -282,6 +285,13 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
   };
   const pyIn = async (input, script, ...a) => { const [c, args] = PY(script, ...a); const r = await run(c, args, input); if (r.code !== 0) throw new Error(`${script}: ${errText(r)}`); return r.stdout.trim(); };
   const py = (script, ...a) => pyIn(undefined, script, ...a);
+  // exports/.done decides when the exports stage is over, but the agent can write that file. Only
+  // the worker's own marker (written after exports.py ran) is trusted: without it, drop the file.
+  const exportsMark = join(stateDir, "exports.done");
+  const nextStage = async () => {
+    if (!existsSync(exportsMark)) rm(join(dir, "exports", ".done"));
+    return py("next_stage.py", dir);
+  };
   const partial = async () => { await py("build_run_json.py", dir, "--partial"); return JSON.parse(readFileSync(join(dir, "run.json"), "utf8")); };
 
   // business | automation. Before 00-intake.md exists it comes from the row input.
@@ -293,7 +303,7 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
   };
 
   // ---- chat plumbing: sessions, notes, asks ----
-  const store = sessionStore(dir);
+  const store = sessionStore(stateDir);
   const askFile = join(dir, "ask.yaml");
   const readJson = (f) => { try { const o = JSON.parse(readFileSync(f, "utf8")); return o && typeof o === "object" && !Array.isArray(o) ? o : {}; } catch { return {}; } };
   const rm = (f) => rmSync(f, { force: true });
@@ -311,7 +321,7 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
   };
   // Notes typed since the previous stage began. .stage-start.json keeps when each stage last started.
   const userNotes = async (stage) => {
-    const f = join(dir, ".stage-start.json"), starts = readJson(f);
+    const f = join(stateDir, ".stage-start.json"), starts = readJson(f);
     const others = Object.entries(starts).filter(([k]) => k !== stage).map(([, v]) => Date.parse(v)).filter(Number.isFinite);
     const since = others.length ? Math.max(...others) : -Infinity;
     writeFileSync(f, JSON.stringify({ ...starts, [stage]: now() }));
@@ -364,7 +374,7 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
     let corrected = false, forced = false;
     for (;;) {
       if (!existsSync(askFile)) return false;
-      const counts = readJson(join(dir, ".asks.json"));
+      const counts = readJson(join(stateDir, ".asks.json"));
       const cap = stage === "intake" ? 4 : 1;
       if ((counts[stage] || 0) >= cap) {
         if (forced) throw new Error(`${stage}: kept asking after the question limit`);
@@ -382,7 +392,7 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
         continue;
       }
       await post({ role: "ai", kind: "question", body: q.question, options: { choices: q.options, default: q.default, why: q.why }, meta: { stage } });
-      writeFileSync(join(dir, ".asks.json"), JSON.stringify({ ...counts, [stage]: (counts[stage] || 0) + 1 }));
+      writeFileSync(join(stateDir, ".asks.json"), JSON.stringify({ ...counts, [stage]: (counts[stage] || 0) + 1 }));
       rm(askFile);
       await note(stage, "waiting for your answer", { status: "waiting_reply" }, "final");
       return true;
@@ -483,7 +493,7 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
 
     if (row.status === "answered") {
       const P = PIPELINES[await pipe()];
-      const ns = await py("next_stage.py", dir);
+      const ns = await nextStage();
       if (ns !== "gate1" && ns !== "gate2") {
         // Either the answer was already applied before a crash (the stage file has `selected` and
         // we are past the gate) or the stage behind the gate is re-running and the answer is stale.
@@ -520,7 +530,7 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
     for (;;) {
       if (shutdown?.aborted) throw new Shutdown();
       if (await cancelled()) throw new Stop();
-      const ns = await py("next_stage.py", dir);
+      const ns = await nextStage();
       lastModel = null;
       if (ns === "intake") {
         await note("intake", "reading your request");
@@ -544,6 +554,7 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
       } else if (ns === "exports") {
         await note(ns, "running");
         await py("exports.py", dir);
+        writeFileSync(exportsMark, now());
       } else {
         await note(ns, "running");
         if (await orchestrate(ns)) return;

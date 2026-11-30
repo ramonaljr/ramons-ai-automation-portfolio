@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, cpSync, existsSync, writeFileSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, cpSync, existsSync, writeFileSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -26,7 +26,7 @@ const askYaml = (a) => `question: ${JSON.stringify(a.question)}\noptions: ${JSON
 //   limit   (model) => reset text | null              answers that model with a usage-limit error
 //   lost    resume calls fail with "No conversation found"
 //   intake  overrides the intake.json the chat would write
-function fakeExec(calls, { failValidateOnce = false, cwds = [], argvs = [], askOnce = {}, limit = null, lost = false, intake = null } = {}) {
+function fakeExec(calls, { failValidateOnce = false, cwds = [], argvs = [], askOnce = {}, limit = null, lost = false, intake = null, plantDone = false } = {}) {
   let failed = false;
   const reply = (args, extra = {}) => ({ code: 0, stderr: "", stdout: JSON.stringify({ type: "result", is_error: false, result: "ok",
     session_id: args[args.indexOf(args.includes("--resume") ? "--resume" : "--session-id") + 1], ...extra }) });
@@ -53,6 +53,8 @@ function fakeExec(calls, { failValidateOnce = false, cwds = [], argvs = [], askO
     } else if (failValidateOnce && stage === "ideate" && !failed) {
       failed = true; writeFileSync(join(dir, "03-ideas.md"), "---\nstage: ideas\nitems: []\n---\n");
     } else if (auto && AUTO_MAP[stage]) {
+      // an injected agent claiming the exports stage is finished
+      if (plantDone) { mkdirSync(join(dir, "exports"), { recursive: true }); writeFileSync(join(dir, "exports", ".done"), ""); }
       // gate selections are made by the worker, so the fixture's `selected` line is dropped
       writeFileSync(join(dir, AUTO_MAP[stage]), readFileSync(join(AUTO_FIX, AUTO_MAP[stage]), "utf8").replace(/^selected:.*\n/m, ""));
     } else if (MAP[stage]) cpSync(join(FIX, MAP[stage]), join(dir, MAP[stage]));
@@ -624,7 +626,8 @@ test("automation run: ask at intake, reply resumes the same session, then gate 1
   assert.ok(!existsSync(join(runsDir, r.run, "stage-summary.txt")));
   assert.match(readFileSync(join(runsDir, r.run, "models.yaml"), "utf8"), /orchestrator: opus/);
   // each stage got its own session
-  const sess = JSON.parse(readFileSync(join(runsDir, r.run, ".sessions.json"), "utf8"));
+  const sess = JSON.parse(readFileSync(join(runsDir, ".state", r.run, ".sessions.json"), "utf8"));
+  assert.ok(!existsSync(join(runsDir, r.run, ".sessions.json")), "session store is not in the run folder");
   assert.equal(sess.intake, sid); assert.notEqual(sess.check, sid); assert.ok(sess.problems);
   assert.match(calls.find(p => /Stage: map/.test(p)), /Pipeline: automation/);
 
@@ -649,6 +652,21 @@ test("automation run: ask at intake, reply resumes the same session, then gate 1
   assert.equal(countStage(calls, "exports"), 0);
   assert.ok(existsSync(join(runsDir, r.run, "exports", ".done")));
   assert.ok(existsSync(join(runsDir, r.run, "exports", "A1.n8n.json")));
+});
+
+test("exports/.done written by the agent is not trusted: the worker still runs exports", async () => {
+  const ctx = setup(autoRow()); const { db, runsDir } = ctx;
+  const d = deps(ctx, { plantDone: true, askOnce: {} });
+  await drain(ctx, d);
+  await db.update("r1", { status: "answered", answer: { ids: ["P1", "P2"] } });
+  await drain(ctx, d);
+  await db.update("r1", { status: "answered", answer: { ids: ["A1"] } });
+  await drain(ctx, d);
+  const r = db.rows.get("r1");
+  assert.equal(r.status, "done", r.error);
+  assert.ok(existsSync(join(runsDir, r.run, "exports", "A1.n8n.json")), "exports.py ran despite the planted marker");
+  assert.ok(existsSync(join(runsDir, ".state", r.run, "exports.done")), "worker-owned marker written");
+  assert.ok(!existsSync(join(runsDir, r.run, ".asks.json")) && !existsSync(join(runsDir, r.run, ".stage-start.json")));
 });
 
 test("business run: pipeline comes from the row, gates post pains then ideas, ends done", async () => {
@@ -753,7 +771,7 @@ test("question cap: intake allows 4, another stage 1; over the cap the stage is 
   assert.equal(db.chat.filter(m => m.kind === "question").length, 1, "second question not posted");
   assert.ok(calls.some(p => /ANSWER: \(no more questions allowed; use your default\)/.test(p)));
   assert.equal(db.rows.get("r1").status, "waiting_gate1", db.rows.get("r1").error);
-  assert.deepEqual(JSON.parse(readFileSync(join(runsDir, "2026-11-30-test", ".asks.json"), "utf8")), { check: 1 });
+  assert.deepEqual(JSON.parse(readFileSync(join(runsDir, ".state", "2026-11-30-test", ".asks.json"), "utf8")), { check: 1 });
 });
 
 test("intake may ask four questions, the fifth is refused", async () => {
@@ -776,7 +794,7 @@ test("intake may ask four questions, the fifth is refused", async () => {
   assert.equal(db.chat.filter(m => m.kind === "question").length, 4);
   assert.ok(calls.some(p => /no more questions allowed/.test(p)));
   assert.equal(db.rows.get("r1").status, "waiting_gate1", db.rows.get("r1").error);
-  assert.equal(JSON.parse(readFileSync(join(runsDir, "2026-11-30-test", ".asks.json"), "utf8")).intake, 4);
+  assert.equal(JSON.parse(readFileSync(join(runsDir, ".state", "2026-11-30-test", ".asks.json"), "utf8")).intake, 4);
 });
 
 test("usage limit on opus retries the turn once on the fallback model", async () => {
