@@ -30,12 +30,88 @@ test("claim sends a conditional PATCH and returns the row, or null when lost", a
   assert.equal(await db.claim("a", "queued"), null);
 });
 
-test("nextJob reads the oldest queued or answered row for the owner", async () => {
-  const { db, calls } = mk([{ status: 200, body: [{ id: "x" }] }, { status: 200, body: [] }]);
+test("nextJob reads the oldest due queued or answered row for the owner", async () => {
+  const { db, calls } = mk([{ status: 200, body: [{ id: "x" }] }]);
   assert.deepEqual(await db.nextJob(), { id: "x" });
+  assert.equal(calls.length, 1);
   assert.equal(calls[0].method, "GET");
-  assert.equal(calls[0].url, `${URL_}/rest/v1/idea_runs?status=in.(queued,answered)&owner=eq.${OWNER}&order=created_at.asc&limit=1&select=*`);
+  const m = calls[0].url.match(/^(.*)or=\(retry_after\.is\.null,retry_after\.lte\.([^)]+)\)(.*)$/);
+  assert.ok(m, "retry_after filter present");
+  assert.ok(Math.abs(Date.parse(decodeURIComponent(m[2])) - Date.now()) < 5000);
+  assert.equal(m[1] + m[3], `${URL_}/rest/v1/idea_runs?status=in.(queued,answered)&owner=eq.${OWNER}&&order=created_at.asc&limit=1&select=*`);
+});
+
+test("nextJob falls back to a waiting_reply row with a pending answer and attaches _reply", async () => {
+  const reply = { id: "m2", kind: "gate", answered_at: "2026-01-01T00:00:00Z" };
+  const { db, calls } = mk([
+    { status: 200, body: [] },
+    { status: 200, body: [{ id: "w1" }, { id: "w2" }] },
+    { status: 200, body: [] },
+    { status: 200, body: [reply] },
+  ]);
+  const job = await db.nextJob();
+  assert.equal(job.id, "w2");
+  assert.deepEqual(job._reply, reply);
+  assert.equal(calls.length, 4);
+  assert.equal(calls[1].url, `${URL_}/rest/v1/idea_runs?status=eq.waiting_reply&owner=eq.${OWNER}&order=created_at.asc&limit=20&select=*`);
+  assert.match(calls[2].url, /idea_messages\?run_id=eq\.w1&/);
+  assert.match(calls[3].url, /idea_messages\?run_id=eq\.w2&/);
+});
+
+test("nextJob returns null when nothing is queued and no waiting row has an answer", async () => {
+  const { db, calls } = mk([{ status: 200, body: [] }, { status: 200, body: [{ id: "w1" }] }, { status: 200, body: [] }]);
   assert.equal(await db.nextJob(), null);
+  assert.equal(calls.length, 3);
+});
+
+test("postMessage inserts a row with owner and returns it; body is truncated to 4000", async () => {
+  const { db, calls } = mk([{ status: 201, body: [{ id: "m1" }] }]);
+  const row = await db.postMessage("r&1", { role: "ai", kind: "question", body: "x".repeat(5000), options: ["a", "b"] });
+  assert.deepEqual(row, { id: "m1" });
+  const c = calls[0];
+  assert.equal(c.method, "POST");
+  assert.equal(c.url, `${URL_}/rest/v1/idea_messages`);
+  assert.equal(c.headers.Prefer, "return=representation");
+  const b = JSON.parse(c.body);
+  assert.equal(b.owner, OWNER); assert.equal(b.run_id, "r&1");
+  assert.equal(b.role, "ai"); assert.equal(b.kind, "question");
+  assert.equal(b.body.length, 4000);
+  assert.deepEqual(b.options, ["a", "b"]);
+  assert.equal(b.meta, null);
+});
+
+test("postMessage rejects a bad role or kind before any request", async () => {
+  const { db, calls } = mk([]);
+  await assert.rejects(db.postMessage("r", { role: "bot", kind: "text", body: "x" }), /role/);
+  await assert.rejects(db.postMessage("r", { role: "ai", kind: "shout", body: "x" }), /kind/);
+  assert.equal(calls.length, 0);
+});
+
+test("messages lists a run's messages oldest first, optionally since a time", async () => {
+  const { db, calls } = mk([{ status: 200, body: [{ id: "m1" }] }, { status: 200, body: [] }]);
+  assert.deepEqual(await db.messages("r&1"), [{ id: "m1" }]);
+  assert.equal(calls[0].url, `${URL_}/rest/v1/idea_messages?run_id=eq.r%261&owner=eq.${OWNER}&order=at.asc&select=*`);
+  await db.messages("r1", "2026-01-01T00:00:00.000Z");
+  assert.equal(calls[1].url, `${URL_}/rest/v1/idea_messages?run_id=eq.r1&owner=eq.${OWNER}&at=gt.2026-01-01T00%3A00%3A00.000Z&order=at.asc&select=*`);
+});
+
+test("pendingAnswer returns the newest answered, unconsumed question or gate, or null", async () => {
+  const { db, calls } = mk([{ status: 200, body: [{ id: "m" }] }, { status: 200, body: [] }]);
+  assert.deepEqual(await db.pendingAnswer("r&1"), { id: "m" });
+  assert.equal(calls[0].method, "GET");
+  assert.equal(calls[0].url, `${URL_}/rest/v1/idea_messages?run_id=eq.r%261&owner=eq.${OWNER}&kind=in.(question,gate)&answered_at=not.is.null&meta->>consumed=is.null&order=at.desc&limit=1&select=*`);
+  assert.equal(await db.pendingAnswer("r1"), null);
+});
+
+test("consume marks the message's meta consumed, scoped by id and owner", async () => {
+  const { db, calls } = mk([{ status: 200, body: [{ id: "m&1" }] }]);
+  await db.consume({ id: "m&1", meta: { a: 1 } });
+  const c = calls[0];
+  assert.equal(c.method, "PATCH");
+  assert.equal(c.url, `${URL_}/rest/v1/idea_messages?id=eq.m%261&owner=eq.${OWNER}`);
+  assert.deepEqual(JSON.parse(c.body), { meta: { a: 1, consumed: true } });
+  await db.consume({ id: "z", meta: null });
+  assert.deepEqual(JSON.parse(calls[1].body), { meta: { consumed: true } });
 });
 
 test("heartbeat upserts the owner row", async () => {
@@ -70,7 +146,7 @@ test("get and update address one row by id", async () => {
 test("every request carries apikey and Authorization", async () => {
   const { db, calls } = mk([]);
   await db.get("a"); await db.nextJob(); await db.heartbeat(); await db.requeueRunning(); await db.claim("a", "queued"); await db.update("a", {});
-  assert.equal(calls.length, 6);
+  assert.equal(calls.length, 7); // nextJob makes a second (waiting_reply) call when the queue is empty
   for (const c of calls) {
     assert.equal(c.headers.apikey, KEY);
     assert.equal(c.headers.Authorization, `Bearer ${KEY}`);

@@ -2,6 +2,9 @@
 // scoped to the owner explicitly (the service key bypasses RLS). No dependencies.
 
 export const WORKER_VERSION = "1";
+const MESSAGE_ROLES = ["ai", "user", "system"];
+const MESSAGE_KINDS = ["text", "question", "gate", "status", "note"];
+const MAX_BODY = 4000;
 
 export function makeDb({ url, key, owner, fetch = globalThis.fetch, backoffMs = 500, attempts = 4, timeoutMs = 15000 }) {
   const base = String(url).replace(/\/+$/, "") + "/rest/v1/";
@@ -36,6 +39,12 @@ export function makeDb({ url, key, owner, fetch = globalThis.fetch, backoffMs = 
     throw lastErr;
   }
 
+  // newest answered question/gate that the worker hasn't consumed yet
+  async function pendingAnswer(runId) {
+    const rows = await req(`idea_messages?run_id=eq.${enc(runId)}&${own}&kind=in.(question,gate)&answered_at=not.is.null&meta->>consumed=is.null&order=at.desc&limit=1&select=*`);
+    return rows[0] ?? null;
+  }
+
   return {
     async get(id) {
       const rows = await req(`idea_runs?id=eq.${enc(id)}&${own}&select=*&limit=1`);
@@ -57,8 +66,33 @@ export function makeDb({ url, key, owner, fetch = globalThis.fetch, backoffMs = 
         { method: "PATCH", body: { status: "running" }, prefer: "return=representation" });
       return rows[0] ?? null;
     },
+    // Oldest due queued/answered run; failing that, a waiting_reply run whose question/gate has been answered.
     async nextJob() {
-      const rows = await req(`idea_runs?status=in.(queued,answered)&${own}&order=created_at.asc&limit=1&select=*`);
+      const due = `or=(retry_after.is.null,retry_after.lte.${enc(new Date().toISOString())})`;
+      const rows = await req(`idea_runs?status=in.(queued,answered)&${own}&${due}&order=created_at.asc&limit=1&select=*`);
+      if (rows[0]) return rows[0];
+      const waiting = await req(`idea_runs?status=eq.waiting_reply&${own}&order=created_at.asc&limit=20&select=*`);
+      for (const row of waiting) {
+        const reply = await pendingAnswer(row.id);
+        if (reply) return { ...row, _reply: reply };
+      }
+      return null;
+    },
+    async postMessage(runId, { role, kind, body, options = null, meta = null }) {
+      if (!MESSAGE_ROLES.includes(role)) throw new Error(`postMessage: invalid role ${JSON.stringify(role)}`);
+      if (!MESSAGE_KINDS.includes(kind)) throw new Error(`postMessage: invalid kind ${JSON.stringify(kind)}`);
+      const rows = await req("idea_messages", { method: "POST", prefer: "return=representation",
+        body: { owner, run_id: runId, role, kind, body: String(body ?? "").slice(0, MAX_BODY), options, meta } });
+      return rows[0] ?? null;
+    },
+    async messages(runId, sinceIso = null) {
+      const since = sinceIso ? `&at=gt.${enc(sinceIso)}` : "";
+      return req(`idea_messages?run_id=eq.${enc(runId)}&${own}${since}&order=at.asc&select=*`);
+    },
+    pendingAnswer,
+    async consume(msg) {
+      const rows = await req(`idea_messages?id=eq.${enc(msg.id)}&${own}`,
+        { method: "PATCH", body: { meta: { ...(msg.meta || {}), consumed: true } }, prefer: "return=representation" });
       return rows[0] ?? null;
     },
     async heartbeat() {
