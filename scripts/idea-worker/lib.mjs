@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -219,7 +219,7 @@ const PIPELINES = {
 const GATE_STOP = { gate1: 1, gate2: 2, targets: 1, build: 2 };
 // Outcome stage -> its prompt file in idea-gen/stages (intake and the v2 stages keep their own names).
 const OUTCOME_PROMPT = { intake: "auto-intake", research: "auto-research", map: "auto-map", design: "auto-design", impact: "auto-impact", briefs: "auto-briefs" };
-const RESEARCH_ANGLES = "process,tools,failures,benchmarks";
+const RESEARCH_ANGLES = ["process", "tools", "failures", "benchmarks"];
 
 // Stop: the run was cancelled (or its row deleted). Shutdown: the worker is exiting.
 // Pause: a Claude usage limit was hit; the run goes back to the queue until resetAt.
@@ -480,13 +480,13 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
   };
 
   // stage file validation; one resume of the same session with the validator's errors
-  const validateFile = async (stage, file) => {
-    const [c, a] = PY("validate_stage.py", file); let v = await run(c, a);
+  const validateFile = async (stage, file, check = () => run(...PY("validate_stage.py", file))) => {
+    let v = await check();
     if (v.code !== 0 || !existsSync(file)) {
       await note(stage, "validation failed, retrying once");
       await turn(stage, [`VALIDATION ERRORS: ${errText(v) || "output file missing"}`], store.get(stage));
       if (await afterTurn(stage)) return true;
-      v = await run(c, a);
+      v = await check();
       if (v.code !== 0 || !existsSync(file)) throw new Error(`${stage}: ${errText(v) || "output file missing"}`);
     }
     return false;
@@ -659,8 +659,28 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
       } else if (ns === "research") {
         await note("research", "researching the process, tools, failures and benchmarks");
         if (await orchestrate("research")) return;
-        await py("merge_check.py", dir, "--stage", "research", "--angles", RESEARCH_ANGLES, "--out", "01-research.md", "--name-key", "business");
-        if (await validateFile("research", join(dir, "01-research.md"))) return;
+        const file = join(dir, PIPELINES.outcome.files.research);
+        const mergeAndValidate = async () => {
+          const merged = await run(...PY("merge_check.py", dir, "--stage", "research"));
+          if (merged.code !== 0) return merged;
+          const validated = await run(...PY("validate_stage.py", file));
+          if (validated.code !== 0) {
+            // The merge archives the inputs. Put them back so the retry can edit the angle files.
+            for (const angle of RESEARCH_ANGLES) {
+              const input = `research-${angle}.yaml`;
+              copyFileSync(join(dir, "raw", input), join(dir, input));
+            }
+          } else {
+            for (const line of merged.stdout.split("\n")) {
+              const warning = /^WARNING: \w+: (.*)$/.exec(line);
+              if (warning) {
+                await post({ role: "system", kind: "status", body: clean(`Research coverage: ${warning[1]}`, 300), meta: { stage: "research" } });
+              }
+            }
+          }
+          return validated;
+        };
+        if (await validateFile("research", file, mergeAndValidate)) return;
       } else if (ns in PIPELINES[await pipe()].gates) {
         const pk = await pipe();
         // The impact file may have been written (and accepted on resume) without scoring, e.g. after a

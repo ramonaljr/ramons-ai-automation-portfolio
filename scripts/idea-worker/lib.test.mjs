@@ -1066,6 +1066,32 @@ test("outcome run: intake, research, map, targets gate, impact, build gate, done
   assert.ok(db.chat.filter(m => m.kind === "gate").every(m => m.meta.consumed));
 });
 
+test("outcome research: validation retry re-merges a corrected angle and posts the coverage warning", async () => {
+  const ctx = setup(outRow());
+  const calls = [];
+  const d = deps(ctx, { calls, askOnce: { map: {
+    question: "Confirm the mapped process?", options: ["Confirm", "Edit"], default: "Confirm",
+  } } });
+  const exec = async (c, a, o) => {
+    if (c !== "claude" || stageOf(a[1]) !== "research") return d.exec(c, a, o);
+    const file = join(o.cwd, "research-benchmarks.yaml");
+    if (/VALIDATION ERRORS/.test(a[1])) {
+      assert.ok(existsSync(join(o.cwd, "research-process.yaml")), "the other angles are available for re-merge");
+      writeFileSync(file, "# COVERAGE WARNING: benchmarks found only 3 sourced findings\n" +
+        readFileSync(join(OUT_FIX, "research-benchmarks.yaml"), "utf8").split(/(?=^- id:)/m).slice(0, 3).join(""));
+      return { code: 0, stderr: "", stdout: "{}" };
+    }
+    const result = await d.exec(c, a, o);
+    writeFileSync(file, readFileSync(file, "utf8").replace(/finding: "/, 'finding: "999 '));
+    return result;
+  };
+  await drain(ctx, { ...d, exec });
+
+  const row = ctx.db.rows.get("r1");
+  assert.equal(row.status, "waiting_reply", row.error);
+  assert.ok(ctx.db.chat.some(m => m.kind === "status" && m.body === "Research coverage: benchmarks found only 3 sourced findings"));
+});
+
 test("outcome targets: a rejected answer reposts the gate with the error, then a good one is accepted", async () => {
   const ctx = setup(outRow()); const { db } = ctx; const calls = [];
   const d = deps(ctx, { calls });
