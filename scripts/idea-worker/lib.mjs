@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -64,14 +64,101 @@ export function realExec(cmd, args, { cwd, signal, timeoutMs = STAGE_TIMEOUT, ki
 //    (no Composio or other connectors to exfiltrate through).
 //  - The caller spawns it with cleanEnv() so no Supabase or other secrets are in its environment.
 // WebSearch and WebFetch are needed for research; they are the remaining exfiltration surface.
-export function claudeArgs(prompt, model, runDir) {
+// Subagents (opts.agents): "Agent" is added to --tools and --allowedTools and the definitions go in
+// --agents. The spike (spike/README.md) proved the lockdown above binds subagents too: they cannot
+// read .env* or run Bash even when their own definition asks for it. agentDefs() still strips Bash
+// and Agent from every definition so subagents can never get Bash or nest agents.
+// opts.sessionId presets the session (--session-id), opts.resume continues one (--resume); both
+// must be UUIDs and are mutually exclusive. Output is always JSON (see parseClaudeJson).
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function claudeArgs(prompt, model, runDir, { agents, sessionId, resume } = {}) {
+  if (sessionId !== undefined && resume !== undefined) throw new Error("claudeArgs: pass sessionId or resume, not both");
+  for (const [k, v] of [["sessionId", sessionId], ["resume", resume]])
+    if (v !== undefined && !UUID_RE.test(String(v))) throw new Error(`claudeArgs: ${k} must be a UUID`);
   const abs = (p) => "/" + resolve(p);   // "//Users/..." = absolute path in permission rules
   const run = abs(runDir), skill = abs(SKILL_DIR), repo = abs(REPO);
-  return ["-p", prompt, "--model", model, "--permission-mode", "acceptEdits",
-    "--tools", "Read", "Write", "Edit", "WebSearch", "WebFetch",
-    "--allowedTools", `Read(${run}/**)`, `Read(${skill}/stages/**)`, `Edit(${run}/**)`, "WebSearch", "WebFetch",
+  const withAgents = agents && typeof agents === "object";
+  const args = ["-p", prompt, "--model", model, "--permission-mode", "acceptEdits",
+    "--tools", "Read", "Write", "Edit", "WebSearch", "WebFetch", ...(withAgents ? ["Agent"] : []),
+    "--allowedTools", `Read(${run}/**)`, `Read(${skill}/stages/**)`, `Edit(${run}/**)`, "WebSearch", "WebFetch", ...(withAgents ? ["Agent"] : []),
     "--disallowedTools", `Read(${repo}/**/.env*)`, `Read(${repo}/.env*)`, "Read(~/.ssh/**)", "WebFetch(domain:localhost)", "WebFetch(domain:127.0.0.1)", "WebFetch(domain:0.0.0.0)", "WebFetch(domain:169.254.169.254)", `Edit(${skill}/**)`, `Edit(${repo}/**/.env*)`,
-    "--setting-sources", "", "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}'];
+    "--setting-sources", "", "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
+    "--output-format", "json"];
+  if (withAgents) args.push("--agents", JSON.stringify(agents));
+  if (sessionId !== undefined) args.push("--session-id", sessionId);
+  if (resume !== undefined) args.push("--resume", resume);
+  return args;
+}
+
+const MODEL_RE = /^[a-z0-9.\-]+$/;
+export function models(env = process.env) {
+  const pick = (v, d) => (typeof v === "string" && MODEL_RE.test(v) ? v : d);
+  return {
+    orch: pick(env.IDEA_ORCHESTRATOR_MODEL, "opus"),
+    work: pick(env.IDEA_WORKER_MODEL, pick(env.IDEA_MODEL, "sonnet")),
+    light: pick(env.IDEA_LIGHT_MODEL, "haiku"),
+    orchFallback: pick(env.IDEA_ORCHESTRATOR_FALLBACK, "sonnet"),
+  };
+}
+
+const AGENT_TOOLS = ["Read", "Write", "Edit", "WebSearch", "WebFetch"];
+// Substitutes "${IDEA_WORKER_MODEL}" / "${IDEA_LIGHT_MODEL}" and restricts each agent's tools to
+// AGENT_TOOLS (so never Bash, never Agent).
+export function agentDefs(defs, m = models()) {
+  const out = {};
+  for (const [name, d] of Object.entries(defs || {})) {
+    const model = d.model === "${IDEA_WORKER_MODEL}" ? m.work : d.model === "${IDEA_LIGHT_MODEL}" ? m.light : d.model;
+    const tools = (Array.isArray(d.tools) ? d.tools : []).filter(t => AGENT_TOOLS.includes(t));
+    out[name] = { ...d, model, tools };
+  }
+  return out;
+}
+
+const LIMIT_RE = /hit your (session|usage|weekly) limit|usage limit reached|rate limit/i;
+// Reset time parsing is deliberately modest: "resets 3pm", "resets at 3:30 pm", "resets at 15:00".
+// Returns the next occurrence of that clock time (local time) after `now`, as an ISO string.
+function parseReset(text, now = new Date()) {
+  const m = /resets?\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i.exec(text);
+  if (!m) return null;
+  let h = +m[1]; const min = m[2] ? +m[2] : 0; const ap = m[3]?.toLowerCase();
+  if (min > 59) return null;
+  if (ap) { if (h < 1 || h > 12) return null; h = (h % 12) + (ap === "pm" ? 12 : 0); }
+  else if (h > 23) return null;
+  const d = new Date(now); d.setHours(h, min, 0, 0);
+  if (d <= now) d.setDate(d.getDate() + 1);
+  return d.toISOString();
+}
+
+// Parses `claude --output-format json` stdout.
+export function parseClaudeJson(stdout, now = new Date()) {
+  const raw = String(stdout ?? "");
+  let j;
+  try { j = JSON.parse(raw); } catch { j = null; }
+  if (!j || typeof j !== "object" || Array.isArray(j))
+    return { isError: true, result: raw.slice(-300), limited: LIMIT_RE.test(raw) };
+  const result = typeof j.result === "string" ? j.result : "";
+  const limited = LIMIT_RE.test(result) || LIMIT_RE.test(raw);
+  return { sessionId: j.session_id ?? null, isError: !!j.is_error, result, limited, resetAt: limited ? parseReset(result || raw, now) : null };
+}
+
+// Session ids per stage, kept in <runDir>/.sessions.json. Missing or corrupt file = empty.
+export function sessionStore(runDir) {
+  const file = join(runDir, ".sessions.json");
+  const load = () => {
+    try { const o = JSON.parse(readFileSync(file, "utf8")); return o && typeof o === "object" && !Array.isArray(o) ? o : {}; } catch { return {}; }
+  };
+  return {
+    get: (stage) => load()[stage],
+    set(stage, id) {
+      const tmp = `${file}.${process.pid}.tmp`;
+      writeFileSync(tmp, JSON.stringify({ ...load(), [stage]: id }));
+      renameSync(tmp, file);
+    },
+  };
+}
+
+export function writeModels(runDir, m) {
+  writeFileSync(join(runDir, "models.yaml"), `orchestrator: ${m.orch}\nworker: ${m.work}\nlight: ${m.light}\n`);
 }
 
 function stagePrompt(dir, stage, { angle, errors } = {}) {

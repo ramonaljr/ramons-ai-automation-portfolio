@@ -4,7 +4,7 @@ import { mkdtempSync, cpSync, existsSync, writeFileSync, readFileSync, readdirSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { advance, realExec, gateFor, claudeArgs, cleanEnv, SKILL_DIR, REPO } from "./lib.mjs";
+import { advance, realExec, gateFor, claudeArgs, cleanEnv, models, agentDefs, parseClaudeJson, sessionStore, writeModels, SKILL_DIR, REPO } from "./lib.mjs";
 
 const FIX = fileURLToPath(new URL("./fixtures/", import.meta.url));
 const MAP = { diagnose: "02-diagnose.md", ideate: "03-ideas.md", judge: "04-judge.md", refine: "05-briefs.md" };
@@ -376,4 +376,91 @@ test("resume: an Errno line is an I/O error, not a verdict; the file stays", asy
   await advance(db.rows.get("r1"), { ...deps, exec });
   assert.equal(db.rows.get("r1").status, "failed");
   assert.deepEqual(readdirSync(join(runsDir, row.run)).sort(), before);
+});
+
+const UUID = "123e4567-e89b-42d3-a456-426614174000";
+
+test("claudeArgs: default case is the full lockdown array plus json output", () => {
+  const run = "/tmp/x/runs/2026-11-30-t";
+  const abs = (p) => "//" + p.slice(1);
+  assert.deepEqual(claudeArgs("hi", "sonnet", run), ["-p", "hi", "--model", "sonnet", "--permission-mode", "acceptEdits",
+    "--tools", "Read", "Write", "Edit", "WebSearch", "WebFetch",
+    "--allowedTools", `Read(${abs(run)}/**)`.replace("(//", "(//"), `Read(${abs(SKILL_DIR)}/stages/**)`, `Edit(${abs(run)}/**)`, "WebSearch", "WebFetch",
+    "--disallowedTools", `Read(${abs(REPO)}/**/.env*)`, `Read(${abs(REPO)}/.env*)`, "Read(~/.ssh/**)", "WebFetch(domain:localhost)", "WebFetch(domain:127.0.0.1)", "WebFetch(domain:0.0.0.0)", "WebFetch(domain:169.254.169.254)", `Edit(${abs(SKILL_DIR)}/**)`, `Edit(${abs(REPO)}/**/.env*)`,
+    "--setting-sources", "", "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
+    "--output-format", "json"]);
+});
+
+test("claudeArgs: agents add Agent to both lists and --agents JSON, never Bash", () => {
+  const agents = { reader: { description: "d", prompt: "p", tools: ["Read"], model: "haiku" } };
+  const a = claudeArgs("hi", "opus", "/tmp/r/2026-11-30-t", { agents, sessionId: UUID });
+  const after = (flag) => { const out = []; for (let j = a.indexOf(flag) + 1; j < a.length && !a[j].startsWith("--"); j++) out.push(a[j]); return out; };
+  assert.ok(after("--tools").includes("Agent") && after("--allowedTools").includes("Agent"));
+  assert.deepEqual(JSON.parse(a[a.indexOf("--agents") + 1]), agents);
+  assert.equal(a[a.indexOf("--session-id") + 1], UUID);
+  assert.ok(!after("--tools").some(t => /bash/i.test(t)) && !after("--allowedTools").some(t => /bash/i.test(t)));
+  assert.ok(!claudeArgs("hi", "opus", "/tmp/r/x").includes("Agent"));
+  assert.equal(claudeArgs("hi", "opus", "/tmp/r/x", { resume: UUID }).at(-1), UUID);
+});
+
+test("claudeArgs: bad uuid or both sessionId and resume throw", () => {
+  assert.throws(() => claudeArgs("p", "m", "/tmp/r", { sessionId: "nope" }));
+  assert.throws(() => claudeArgs("p", "m", "/tmp/r", { resume: "--x" }));
+  assert.throws(() => claudeArgs("p", "m", "/tmp/r", { sessionId: UUID, resume: UUID }));
+});
+
+test("models: defaults, overrides, IDEA_MODEL fallback, rejects bad values", () => {
+  assert.deepEqual(models({}), { orch: "opus", work: "sonnet", light: "haiku", orchFallback: "sonnet" });
+  assert.equal(models({ IDEA_MODEL: "claude-x.1" }).work, "claude-x.1");
+  assert.equal(models({ IDEA_MODEL: "a", IDEA_WORKER_MODEL: "b" }).work, "b");
+  const m = models({ IDEA_ORCHESTRATOR_MODEL: "opus; rm", IDEA_LIGHT_MODEL: "Haiku", IDEA_ORCHESTRATOR_FALLBACK: "fable" });
+  assert.equal(m.orch, "opus"); assert.equal(m.light, "haiku"); assert.equal(m.orchFallback, "fable");
+});
+
+test("agentDefs: strips Bash and Agent, substitutes models", () => {
+  const m = { orch: "o", work: "W", light: "L", orchFallback: "f" };
+  const out = agentDefs({
+    a: { description: "d", tools: ["Read", "Bash", "Agent", "WebFetch", "Grep"], model: "${IDEA_WORKER_MODEL}" },
+    b: { description: "d", model: "${IDEA_LIGHT_MODEL}" },
+    c: { description: "d", tools: ["Write"], model: "opus" },
+  }, m);
+  assert.deepEqual(out.a.tools, ["Read", "WebFetch"]); assert.equal(out.a.model, "W");
+  assert.deepEqual(out.b.tools, []); assert.equal(out.b.model, "L");
+  assert.equal(out.c.model, "opus");
+});
+
+test("parseClaudeJson: normal, is_error, limits, garbage", () => {
+  const ok = parseClaudeJson(JSON.stringify({ type: "result", is_error: false, result: "done", session_id: UUID }));
+  assert.deepEqual(ok, { sessionId: UUID, isError: false, result: "done", limited: false, resetAt: null });
+  const bad = parseClaudeJson(JSON.stringify({ is_error: true, result: "boom", session_id: UUID }));
+  assert.equal(bad.isError, true); assert.equal(bad.limited, false);
+  const now = new Date(2026, 10, 30, 10, 0, 0);
+  const l1 = parseClaudeJson(JSON.stringify({ is_error: true, result: "You've hit your session limit · resets 3pm", session_id: UUID }), now);
+  assert.equal(l1.limited, true); assert.equal(l1.resetAt, new Date(2026, 10, 30, 15, 0, 0).toISOString());
+  const l2 = parseClaudeJson(JSON.stringify({ is_error: true, result: "Usage limit reached, resets at 09:30" }), now);
+  assert.equal(l2.resetAt, new Date(2026, 10, 31, 9, 30, 0).toISOString());
+  const l3 = parseClaudeJson(JSON.stringify({ is_error: true, result: "You've hit your weekly limit" }), now);
+  assert.equal(l3.limited, true); assert.equal(l3.resetAt, null);
+  const g = parseClaudeJson("Error: rate limit exceeded\nnot json");
+  assert.equal(g.isError, true); assert.equal(g.limited, true); assert.match(g.result, /not json/);
+  const g2 = parseClaudeJson("x".repeat(500));
+  assert.equal(g2.result.length, 300); assert.equal(g2.limited, false);
+});
+
+test("sessionStore: round-trip and corrupt file", () => {
+  const d = mkdtempSync(join(tmpdir(), "sess-"));
+  const s = sessionStore(d);
+  assert.equal(s.get("check"), undefined);
+  s.set("check", UUID); s.set("judge", "b");
+  assert.equal(sessionStore(d).get("check"), UUID); assert.equal(sessionStore(d).get("judge"), "b");
+  assert.deepEqual(readdirSync(d).filter(f => f.endsWith(".tmp")), []);
+  writeFileSync(join(d, ".sessions.json"), "{not json");
+  assert.equal(s.get("check"), undefined);
+  s.set("x", "y"); assert.equal(s.get("x"), "y");
+});
+
+test("writeModels writes models.yaml", () => {
+  const d = mkdtempSync(join(tmpdir(), "mod-"));
+  writeModels(d, { orch: "opus", work: "sonnet", light: "haiku" });
+  assert.equal(readFileSync(join(d, "models.yaml"), "utf8"), "orchestrator: opus\nworker: sonnet\nlight: haiku\n");
 });
