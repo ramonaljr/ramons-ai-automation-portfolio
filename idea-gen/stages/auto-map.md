@@ -30,6 +30,7 @@ Map how the process in intake `process` runs TODAY, from `process.start` to `pro
 - `what`: one plain sentence. `outcome_loss` `{low, high, unit}` in the unit the leak is counted in (leads_week, hours_week, no_shows_week). `usd_month` `{low, high}` in dollars a month.
 - `calc`: show the arithmetic as a line a person can check, with numbers for low and high (it must contain a number). Use weeks x 4.3 for a month, and the `economics` inputs. Required whenever `basis` cites an S# finding.
 - `basis`: the S# findings the numbers rest on (`"S1, S4"`), or `"assumption: ..."` / `"intake: ..."` saying where the numbers come from. Every cited S# must exist in `01-research.md` and that finding must contain a digit (qualitative findings go in `what`, not in `basis`).
+- `kpi` (optional): the intake KPI string this leak mainly drags down. Set it when a leak clearly hurts one KPI; the design stage must fix every leak whose KPI gets a target. Leave it out for a pure effort leak (re-typing, admin time).
 - Never count one lost job in two leaks.
 
 ## Economics
@@ -67,6 +68,7 @@ Write `02-map.md` starting at column 0 with `---`. After the front matter, add `
         basis: "assumption: about 70 leads a week, 67-70% answered, 25-30% of answered leads booked"
     leaks:
       - id: L1
+        kpi: answered leads %
         steps: [M2, M3]
         what: Calls that ring out on a job are returned hours later, and some callers have already called another firm
         outcome_loss: {low: 18, high: 20, unit: leads_week}

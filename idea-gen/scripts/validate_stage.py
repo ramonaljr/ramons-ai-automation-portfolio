@@ -409,6 +409,8 @@ def _outcome_map_errs(meta, step_ids):
                     if m in step_ids: covered.add(m)
                     else: errs.append(f"{w}: step {m} is not a step in this map")
             if not _nonempty_str(lk.get("what")): errs.append(f"{w}: 'what' missing or invalid")
+            if "kpi" in lk and not _nonempty_str(lk["kpi"]):
+                errs.append(f"{w}: 'kpi' must be an intake KPI string when present")
             _oc_range_errs(f"{w}: outcome_loss", lk.get("outcome_loss"), errs, unit=True)
             _oc_range_errs(f"{w}: usd_month", lk.get("usd_month"), errs)
             basis, calc = lk.get("basis"), lk.get("calc")
@@ -450,6 +452,22 @@ def _outcome_map_errs(meta, step_ids):
                 if u in PCT_UNITS and isinstance(t.get("target"), dict) and _num(t["target"].get("high")) \
                         and t["target"]["high"] > 100:
                     errs.append(f"proposed_targets {i} ({t['kpi']}): target is a pct and cannot be above 100")
+    # targets (optional; written by targets.py apply at the targets gate)
+    if "targets" in meta:
+        tg = meta["targets"]
+        if not isinstance(tg, list) or not tg:
+            errs.append("map: 'targets' must be a non-empty list when present")
+        else:
+            for i, t in enumerate(tg):
+                if not isinstance(t, dict) or not _nonempty_str(t.get("kpi")):
+                    errs.append(f"targets {i}: must be a mapping with a 'kpi'"); continue
+                w = f"targets {i} ({t['kpi']})"
+                _oc_range_errs(f"{w}: target", t.get("target"), errs)
+                _oc_range_errs(f"{w}: baseline", t.get("baseline"), errs)
+                if not _nonempty_str(t.get("unit")): errs.append(f"{w}: 'unit' missing or invalid")
+                elif t["unit"].strip().lower() in PCT_UNITS and isinstance(t.get("target"), dict) \
+                        and _num(t["target"].get("high")) and t["target"]["high"] > 100:
+                    errs.append(f"{w}: target is a pct and cannot be above 100")
     return errs
 
 def _baseline_unit(base, kpi):
@@ -490,6 +508,12 @@ def _outcome_map_cross_check(meta, run):
         _kpi_errs("baseline", meta.get("baseline"), kpis, errs)
         if "proposed_targets" in meta:
             _kpi_errs("proposed_targets", meta.get("proposed_targets"), kpis, errs)
+        if "targets" in meta:
+            _kpi_errs("targets", meta.get("targets"), kpis, errs)
+        for lk in meta.get("leaks") if isinstance(meta.get("leaks"), list) else []:
+            k = lk.get("kpi") if isinstance(lk, dict) else None
+            if isinstance(k, str) and k not in kpis:
+                errs.append(f"leak {lk.get('id', '?')}: kpi {k!r} is not a KPI in 00-intake.md")
     research = _load_sibling(run, "01-research.md", errs)
     if research is not None:
         findings = {i["id"]: i for i in _dict_items(research) if isinstance(i.get("id"), str)}
