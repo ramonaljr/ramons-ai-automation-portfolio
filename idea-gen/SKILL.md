@@ -64,6 +64,14 @@ Then write the dashboard file with `uv run --with pyyaml python "<SKILL_DIR>/scr
 
 Give the user the link, the run folder path, and the run.json path.
 
+## Dashboard runs (v2)
+
+The CLI flow above still works unchanged. Runs started from the dashboard differ in four ways:
+- Intake is a chat (`stages/intake-chat.md`) instead of the CLI questions.
+- Each stage is orchestrated by one Opus session that delegates to subagents (`stages/orchestrator.md`, `stages/agents.json`).
+- Automation runs follow their own stage list from `scripts/next_stage.py`: check, map, problems, gate1, design, impact, gate2, briefs, exports (Business runs keep the stages above).
+- They produce workflow exports for n8n, Make and Zapier (`scripts/exports.py`).
+
 ## Rules
 - Findings go in files, not chat; in chat give a one-line status per stage.
 - Never invent sources. Never do Judge's scoring yourself.
