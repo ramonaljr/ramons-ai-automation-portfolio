@@ -25,6 +25,7 @@ def trim_pitch(text):
 
 def blind(items, run_name):
     rows = [{"id": i["id"], "title": str(i.get("title", "")).strip(),
+             **({"buyer": i["buyer"].strip()[:120]} if isinstance(i.get("buyer"), str) and i["buyer"].strip() else {}),
              "solves": list(i.get("solves") or []), "pitch": trim_pitch(i.get("pitch"))}
             for i in items if isinstance(i, dict) and isinstance(i.get("id"), str)]
     seed = int.from_bytes(hashlib.sha256(run_name.encode("utf-8")).digest()[:8], "big")

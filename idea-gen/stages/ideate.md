@@ -14,6 +14,7 @@ Generate **15–25 ideas (10–15 in `mode: idea`, see below)**. Go wide first: 
 If intake has `mode: idea`: I1 is Ramon's seed idea, written up properly, with `seed: true`. Every idea, I1 included, must solve at least one selected P#: set I1's `solves:` to the selected P# it best addresses. Every other idea is a variant of it (a different buyer, a narrower wedge, a different channel or pricing), still solving selected P#. Generate 10–15 ideas in total instead of 15–25.
 
 ## Rules
+- Write a short `buyer` for each idea naming the person or team who decides to pay.
 - Every idea has `solves:` with 1+ selected `P#`. Ideas that solve nothing selected are not allowed (the validator rejects them).
 - At least one idea per selected pain point.
 - The pitch must name the concrete pain (use the P# wording) so Judge can trace demand to evidence. No generic 'AI platform for X' ideas.
@@ -27,6 +28,7 @@ If intake has `mode: idea`: I1 is Ramon's seed idea, written up properly, with `
     items:
       - id: I1
         title: "<short name>"
+        buyer: "<who pays>"
         solves: ["P2"]
         pitch: "<2 sentences: what it is + why it works for that pain>"
         stretch: false

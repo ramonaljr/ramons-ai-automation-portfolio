@@ -116,6 +116,18 @@ def test_moves_unit_must_match_the_baseline_unit(tmp_path):
     assert any("answered leads %" in e and "unit" in e and "pct" in e for e in errs)
 
 
+def test_independent_move_references_its_own_leak_and_existing_evidence(tmp_path):
+    run = _run(tmp_path)
+
+    def add_evidence(design, leaks, basis):
+        design["automations"][0]["moves"][0].update(leaks=leaks, independence_basis=basis)
+
+    assert _errs(run, lambda meta: add_evidence(meta, ["L1"], "S1 describes phone leads only")) == []
+    assert any("automation's fixes" in e for e in _errs(run, lambda meta: add_evidence(meta, ["L99"], "S1")))
+    assert any("not a finding" in e for e in _errs(run, lambda meta: add_evidence(meta, ["L1"], "S999")))
+    assert any("independence_basis" in e for e in _errs(run, lambda meta: add_evidence(meta, ["L1"], "assumption: split")))
+
+
 def test_moves_follow_explicit_decrease_and_legacy_increase(tmp_path):
     run = _run(tmp_path)
     path = run / "02-map.md"

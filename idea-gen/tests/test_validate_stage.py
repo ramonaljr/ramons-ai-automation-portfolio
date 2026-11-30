@@ -714,6 +714,17 @@ def test_outcome_map_economics_errors(orun):
     has(_omap(orun, lambda m: m["economics"]["avg_ticket_usd"].pop("basis")), "avg_ticket_usd", "basis")
     has(_omap(orun, lambda m: m.pop("economics")), "economics")
 
+def test_outcome_map_preserves_kpis_when_money_is_unknown(orun):
+    def missing_value(meta):
+        meta["economics"]["avg_ticket_usd"] = {"unavailable_reason": "No average job value supplied."}
+        leak = meta["leaks"][0]
+        leak.update(usd_month=None, value_unavailable_reason="Unknown job value")
+        leak.pop("calc", None)
+
+    assert _omap(orun, missing_value) == []
+    has(_omap(orun, lambda m: m["leaks"][0].update(usd_month=None)), "value_unavailable_reason")
+    has(_omap(orun, lambda m: m["economics"]["avg_ticket_usd"].update(unavailable_reason="Unknown")), "numeric range")
+
 def test_outcome_map_proposed_targets(orun):
     assert _omap(orun, lambda m: m.pop("proposed_targets")) == []  # optional
     has(_omap(orun, lambda m: m["proposed_targets"].pop()), "proposed_targets", "booked jobs per week")

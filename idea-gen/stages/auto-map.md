@@ -29,13 +29,13 @@ Map how the process in intake `process` runs TODAY, from `process.start` to `pro
 `leaks` is a list of **2 to 6** items, ids `L1`, `L2`, ...
 - `steps`: existing `M#` ids. **Every step with `pain: true` must appear in at least one leak.**
 - `what`: one plain sentence. `outcome_loss` `{low, high, unit}` in the unit the leak is counted in (leads_week, hours_week, no_shows_week). `usd_month` `{low, high}` in dollars a month.
-- `calc`: show the arithmetic as a line a person can check, with numbers for low and high (it must contain a number). Use weeks x 4.3 for a month, and the `economics` inputs. Required whenever `basis` cites an S# finding.
+- `calc`: show the arithmetic as a line a person can check, with numbers for low and high (it must contain a number). Use weeks x 4.3 for a month, and the `economics` inputs. Required for a numeric cost whenever `basis` cites an S# finding. If a needed input is unavailable, use `usd_month: null` with `value_unavailable_reason` and keep the non-financial loss estimate with its basis.
 - `basis`: the S# findings the numbers rest on (`"S1, S4"`), or `"assumption: ..."` / `"intake: ..."` saying where the numbers come from. Every cited S# must exist in `01-research.md` and that finding must contain a digit (qualitative findings go in `what`, not in `basis`).
 - `kpi` (optional): the intake KPI string this leak mainly drags down. Set it when a leak clearly hurts one KPI; the design stage must fix every leak whose KPI gets a target. Leave it out for a pure effort leak (re-typing, admin time).
 - Never count one lost job in two leaks.
 
 ## Economics
-`economics` has three entries, each `{low, high, basis}`:
+`economics` has three entries, each `{low, high, basis}` or `{unavailable_reason: "<missing input>"}` if intake and evidence do not support a range:
 - `avg_ticket_usd`: dollars per job, from intake `avg_job_value`, widened to a range.
 - `close_rate`: a fraction between 0 and 1 (0.3, not 30). The validator rejects anything above 1.
 - `owner_hour_usd`: what an hour of the owner's or worker's time is worth. Use a wage finding as the floor when one exists.
@@ -44,7 +44,7 @@ Map how the process in intake `process` runs TODAY, from `process.start` to `pro
 `proposed_targets` is optional; when you include it, it has **one entry per intake KPI**, `{kpi, target: {low, high}}`, in the baseline's unit. Aim for a realistic improvement: **close about half to two-thirds of the gap between the baseline and the best benchmark** in the research (a baseline of 67-70 pct against a best case of 95 gives a target of about 83-88). Move the target in the KPI's direction. A pct target is capped at 100, and `low` <= `high`. With no benchmark, size the target from what fixing the leaks would recover, and leave the whole block out if you cannot defend a number for every KPI (the targets script then proposes a default). Targets must be realistic for this size.
 
 ## Rules
-- Every number is a range with a basis. Never invent a number: with no finding behind it, write an `assumption:` basis that states the reasoning. No market-size or growth figures.
+- Every number is a range with a basis. Use an `assumption:` basis only when you can explain an estimate from known input or comparable evidence. Mark unsupported dollar estimates unavailable. No market-size or growth figures.
 - Write `label`, `tool`, `what` as short values; quote any value containing a colon, and write `calc` and `basis` as double-quoted one-liners.
 
 ## Output

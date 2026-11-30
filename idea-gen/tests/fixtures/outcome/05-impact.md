@@ -18,10 +18,14 @@ items:
     changes:
     - Cut the low case from 10 to 8 recovered leads a week, because the owner already
       picks up about two calls a day
+  net_usd_month:
+    low: 3410
+    high: 7505
   payback_weeks:
     low: 0.18
     high: 1.07
-  outcome_per_hour: 498.41
+  outcome_per_hour: 496.14
+  rank_basis: net
   rank: 1
 - id: A2
   usd_month:
@@ -40,10 +44,14 @@ items:
   challenge:
     no_change_reason: The numbers rest on the owner's own count of jobs and minutes,
       and the low case already assumes a quarter of the typing stays
+  net_usd_month:
+    low: 191
+    high: 687
   payback_weeks:
     low: 4.03
     high: 38.09
-  outcome_per_hour: 20.52
+  outcome_per_hour: 19.95
+  rank_basis: net
   rank: 3
 - id: A3
   usd_month:
@@ -62,10 +70,14 @@ items:
     changes:
     - Dropped the claim that every reminder prevents a no-show; the low case now avoids
       half a no-show a week
+  net_usd_month:
+    low: 420
+    high: 1285
   payback_weeks:
     low: 1.35
     high: 9.9
-  outcome_per_hour: 66.15
+  outcome_per_hour: 65.58
+  rank_basis: net
   rank: 2
 selected:
 - A1
@@ -76,8 +88,8 @@ selected:
 A1 recovers the calls that ring out while the owner is on a job, and is worth the most per build hour. A2 saves the double entry, a small but steady gain. A3 cuts late cancellations with a day-before reminder. The reviewer lowered the A1 and A3 low cases.
 
 <!-- ranking -->
-| Rank | Automation | Value $/month | Build hours | Payback weeks | $/month per build hour |
-|---|---|---|---|---|---|
-| 1 | A1 | 3440-7525 | 8-14 | 0.18-1.07 | 498.41 |
-| 2 | A3 | 430-1290 | 10-16 | 1.35-9.9 | 66.15 |
-| 3 | A2 | 206-697 | 16-28 | 4.03-38.09 | 20.52 |
+| Rank | Automation | Gross $/month | Run cost $/month | Net $/month | Build hours | Payback weeks | Net $/month per build hour |
+|---|---|---|---|---|---|---|---|
+| 1 | A1 | 3440 to 7525 | 20 to 30 | 3410 to 7505 | 8 to 14 | 0.18 to 1.07 | 496.14 |
+| 2 | A3 | 430 to 1290 | 5 to 10 | 420 to 1285 | 10 to 16 | 1.35 to 9.9 | 65.58 |
+| 3 | A2 | 206 to 697 | 10 to 15 | 191 to 687 | 16 to 28 | 4.03 to 38.09 | 19.95 |

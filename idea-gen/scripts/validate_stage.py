@@ -425,10 +425,15 @@ def _outcome_map_errs(meta, step_ids):
             if "kpi" in lk and not _nonempty_str(lk["kpi"]):
                 errs.append(f"{w}: 'kpi' must be an intake KPI string when present")
             _oc_range_errs(f"{w}: outcome_loss", lk.get("outcome_loss"), errs, unit=True)
-            _oc_range_errs(f"{w}: usd_month", lk.get("usd_month"), errs)
+            missing_value = "usd_month" in lk and lk["usd_month"] is None
+            if missing_value:
+                if not _nonempty_str(lk.get("value_unavailable_reason")):
+                    errs.append(f"{w}: 'value_unavailable_reason' is required when usd_month is null")
+            else:
+                _oc_range_errs(f"{w}: usd_month", lk.get("usd_month"), errs)
             basis, calc = lk.get("basis"), lk.get("calc")
             _basis_err(w, basis, errs)
-            if _cited(basis) and not _nonempty_str(calc):
+            if not missing_value and _cited(basis) and not _nonempty_str(calc):
                 errs.append(f"{w}: 'calc' is required when the basis cites an S# finding")
             if calc is not None and _nonempty_str(calc) and not re.search(r"\d", calc):
                 errs.append(f"{w}: 'calc' must show the arithmetic (it needs a number)")
@@ -445,7 +450,12 @@ def _outcome_map_errs(meta, step_ids):
         for k in ("avg_ticket_usd", "close_rate", "owner_hour_usd"):
             if k not in eco:
                 errs.append(f"economics: '{k}' is required"); continue
-            _oc_range_errs(f"economics {k}", eco[k], errs, basis=True)
+            claim = eco[k]
+            if isinstance(claim, dict) and "unavailable_reason" in claim:
+                if not _nonempty_str(claim["unavailable_reason"]) or "low" in claim or "high" in claim:
+                    errs.append(f"economics {k}: give an unavailable reason or a numeric range")
+            else:
+                _oc_range_errs(f"economics {k}", claim, errs, basis=True)
         cr = eco.get("close_rate")
         if isinstance(cr, dict) and any(_num(cr.get(x)) and cr[x] > 1 for x in ("low", "high")):
             errs.append("economics close_rate: low and high must be between 0 and 1")
@@ -603,6 +613,14 @@ def _outcome_design_errs(w, a):
                 errs.append(f"{w}: moves {j} must be a mapping with a 'kpi'"); continue
             _oc_range_errs(f"{w}: moves {j} ({m['kpi']}) delta", m.get("delta"), errs, unit=True, signed=True)
             _basis_err(f"{w}: moves {j} ({m['kpi']})", m.get("basis"), errs)
+            if "leaks" in m or "independence_basis" in m:
+                move_leaks = m.get("leaks")
+                fixes = a.get("fixes")
+                if not _id_list(move_leaks, "L") or not _id_list(fixes, "L") or not set(move_leaks) <= set(fixes):
+                    errs.append(f"{w}: moves {j}: 'leaks' must name one or more of the automation's fixes")
+                basis = m.get("independence_basis")
+                if not _nonempty_str(basis) or not (_cited(basis) or basis.strip().lower().startswith("intake:")):
+                    errs.append(f"{w}: moves {j}: 'independence_basis' must cite an S# or start with 'intake:'")
     nt = a.get("new_tools")
     if nt is not None:
         if not isinstance(nt, list) or len(nt) > NEW_TOOLS_MAX:
@@ -640,14 +658,22 @@ def _validate_outcome_impact(meta):
         if not isinstance(it, dict): continue
         w = f"impact item {i} ({it.get('id', '?')})"
         u = it.get("usd_month")
-        _oc_range_errs(f"{w}: usd_month", u, errs, basis=True)
-        calc = u.get("calc") if isinstance(u, dict) else None
-        if not (_nonempty_str(calc) and re.search(r"\d", calc)):
-            errs.append(f"{w}: usd_month 'calc' must show the arithmetic (a non-empty string with numbers)")
+        if "usd_month" in it and u is None:
+            if not _nonempty_str(it.get("value_unavailable_reason")):
+                errs.append(f"{w}: 'value_unavailable_reason' is required when usd_month is null")
+        else:
+            _oc_range_errs(f"{w}: usd_month", u, errs, basis=True)
+            calc = u.get("calc") if isinstance(u, dict) else None
+            if not (_nonempty_str(calc) and re.search(r"\d", calc)):
+                errs.append(f"{w}: usd_month 'calc' must show the arithmetic (a non-empty string with numbers)")
         _range_errs(f"{w}: effort_hours", it.get("effort_hours"), errs)
         if isinstance(it.get("effort_hours"), dict) and _num(it["effort_hours"].get("high")) and it["effort_hours"]["high"] <= 0:
             errs.append(f"{w}: effort_hours 'high' must be above 0")
-        _range_errs(f"{w}: run_cost_usd_month", it.get("run_cost_usd_month"), errs)
+        if "run_cost_usd_month" in it and it["run_cost_usd_month"] is None:
+            if not _nonempty_str(it.get("cost_unavailable_reason")):
+                errs.append(f"{w}: 'cost_unavailable_reason' is required when run_cost_usd_month is null")
+        else:
+            _range_errs(f"{w}: run_cost_usd_month", it.get("run_cost_usd_month"), errs)
         ch = it.get("challenge")
         if not isinstance(ch, dict) or ("changes" in ch) == ("no_change_reason" in ch):
             errs.append(f"{w}: 'challenge' must have exactly one of 'changes' (list) or 'no_change_reason' (text)")
@@ -661,8 +687,20 @@ def _validate_outcome_impact(meta):
             _range_errs(f"{w}: payback_weeks", pw, errs)
         elif "payback_weeks" in it and not _nonempty_str(it.get("payback_note")):
             errs.append(f"{w}: payback_weeks is null, so 'payback_note' must say why")
-        if "outcome_per_hour" in it and not _num(it["outcome_per_hour"]):
-            errs.append(f"{w}: 'outcome_per_hour' must be a number >= 0")
+        if "rank_basis" in it and it["rank_basis"] != "net":
+            errs.append(f"{w}: 'rank_basis' must be 'net'")
+        if "net_usd_month" in it and it["net_usd_month"] is not None:
+            _range_errs(f"{w}: net_usd_month", it["net_usd_month"], errs, signed=True)
+        if "outcome_per_hour" in it:
+            per_hour = it["outcome_per_hour"]
+            if it.get("rank_basis") == "net":
+                if per_hour is None and (u is not None and it.get("run_cost_usd_month") is not None):
+                    errs.append(f"{w}: 'outcome_per_hour' is required when both gross value and cost are known")
+                elif per_hour is not None and (isinstance(per_hour, bool) or not isinstance(per_hour, (int, float))
+                                               or not -float("inf") < per_hour < float("inf")):
+                    errs.append(f"{w}: 'outcome_per_hour' must be a finite number or null")
+            elif not _num(per_hour):
+                errs.append(f"{w}: 'outcome_per_hour' must be a number >= 0")
         if "rank" in it and not (isinstance(it["rank"], int) and not isinstance(it["rank"], bool) and it["rank"] >= 1):
             errs.append(f"{w}: 'rank' must be an integer >= 1")
     _selected_errs("impact", meta, ids, errs)
@@ -801,6 +839,8 @@ def validate(meta, path=None):
         for field, rule in ITEM_RULES[stage].items():
             if not rule(item.get(field)):
                 errs.append(f"{stage} item {i} ({item.get('id', '?')}): '{field}' missing or invalid")
+        if stage == "ideas" and "buyer" in item and not _nonempty_str(item["buyer"]):
+            errs.append(f"ideas item {i} ({item.get('id', '?')}): 'buyer' must be non-empty text")
         if stage == "judge":
             errs += _validate_judge_item(i, item)
         iid = item.get("id")
@@ -863,6 +903,7 @@ def _outcome_design_cross_check(meta, run):
     directions = {b["kpi"]: b.get("direction", "increase") for b in baseline
                   if isinstance(b, dict) and isinstance(b.get("kpi"), str)} if isinstance(baseline, list) else {}
     fixed = set()
+    research = None
     for i, a in enumerate(autos):
         w = f"automation {i} ({a.get('id', '?')})"
         for lid in a.get("fixes") if isinstance(a.get("fixes"), list) else []:
@@ -878,6 +919,14 @@ def _outcome_design_cross_check(meta, run):
             du = m["delta"].get("unit") if isinstance(m.get("delta"), dict) else None
             if bu and isinstance(du, str) and _unit_key(du) != _unit_key(bu):
                 errs.append(f"{w}: moves {j} ({m['kpi']}): delta unit {du!r} must match the baseline unit {bu!r} in 02-map.md")
+            refs = _cited(m.get("independence_basis"))
+            if refs:
+                if research is None:
+                    stage = _load_sibling(run, "01-research.md", errs)
+                    research = _ids(stage, "items") if stage is not None else set()
+                for ref in dict.fromkeys(refs):
+                    if ref not in research:
+                        errs.append(f"{w}: moves {j}: independence_basis {ref} is not a finding in 01-research.md")
             delta = m.get("delta")
             if isinstance(delta, dict):
                 direction = directions.get(m["kpi"], "increase")
@@ -967,9 +1016,12 @@ def _outcome_briefs_cross_check(meta, run):
             for label in sorted(_fill_labels(a.get("spec"), set())):
                 if not any(label.lower() in x for x in have):
                     errs.append(f"{w}: client_inputs must include the FILL_IN {label!r} from this automation's spec")
-        pr, v = it.get("pricing"), value.get(it.get("id"))
+        aid = it.get("id")
+        pr, v = it.get("pricing"), value.get(aid)
         mo = pr.get("monthly_usd") if isinstance(pr, dict) else None
-        if isinstance(mo, dict) and isinstance(v, dict) and _num(mo.get("high")) and _num(v.get("high")) and mo["high"] > v["high"]:
+        if pr is not None and aid in value and v is None:
+            errs.append(f"{w}: omit pricing while the automation's usd_month is unavailable in 05-impact.md")
+        elif isinstance(mo, dict) and isinstance(v, dict) and _num(mo.get("high")) and _num(v.get("high")) and mo["high"] > v["high"]:
             errs.append(f"{w}: pricing monthly_usd high ({mo['high']}) is above the automation's usd_month high ({v['high']}) in 05-impact.md")
     return errs
 

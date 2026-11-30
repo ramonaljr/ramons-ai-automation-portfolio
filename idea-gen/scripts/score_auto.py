@@ -1,12 +1,12 @@
 # idea-gen/scripts/score_auto.py
 """Score and rank outcome-run automations. Usage: score_auto.py <run-folder>  (rewrites 05-impact.md in place)
-Per automation it adds: payback_weeks {low, high} (or null plus payback_note), outcome_per_hour, rank.
+Adds net_usd_month, payback_weeks (or null plus payback_note), outcome_per_hour, rank_basis and rank.
   build price     = effort_hours x owner_hour_usd (02-map.md economics); worst = high x high, best = low x low
   net per month   = usd_month - run_cost_usd_month; worst = usd low - run high, best = usd high - run low
   payback weeks   = build price / (net / 4.33); worst = worst price / worst net, best = best price / best net
-  outcome_per_hour = usd_month mid / effort_hours mid (dollars a month gained per build hour)
-Rank: highest outcome_per_hour first; an automation that cannot pay back even in the best case goes last;
-ties break on id. Everything else in the file (selected, challenge, body) is kept. Prints ERROR and exits 1 on bad input."""
+  outcome_per_hour = net per month mid / effort_hours mid
+Rank by net per build hour, then list unknown returns and finally known non-paying automations.
+Ties break on id. Keeps selected, challenge and the body. Prints ERROR and exits 1 on bad input."""
 import re, sys
 from pathlib import Path
 import yaml
@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from common import load_stage
 
 WEEKS_PER_MONTH = 4.33
-COMPUTED = ("payback_weeks", "payback_note", "outcome_per_hour", "rank")
+COMPUTED = ("net_usd_month", "payback_weeks", "payback_note", "outcome_per_hour", "rank_basis", "rank")
 
 def _num(v): return isinstance(v, (int, float)) and not isinstance(v, bool) and v == v and abs(v) != float("inf")
 
@@ -25,23 +25,37 @@ def _range(it, key, positive=False):
         raise ValueError(f"{it.get('id', '?')}: {key} must have numbers 0 <= low <= high" + (" and a high above 0" if positive else ""))
     return r["low"], r["high"]
 
+def _money_range(it, key, reason_key):
+    reason = it.get(reason_key)
+    if key in it and it[key] is None and isinstance(reason, str) and reason.strip():
+        return None
+    return _range(it, key)
+
 def _score_one(it, owner):
-    ulo, uhi = _range(it, "usd_month")
+    value = _money_range(it, "usd_month", "value_unavailable_reason")
     elo, ehi = _range(it, "effort_hours", positive=True)
-    rlo, rhi = _range(it, "run_cost_usd_month")
+    cost = _money_range(it, "run_cost_usd_month", "cost_unavailable_reason")
+    if value is None or cost is None:
+        reasons = [it[k].strip() for k, r in (("value_unavailable_reason", value), ("cost_unavailable_reason", cost)) if r is None]
+        return {"net_usd_month": None, "outcome_per_hour": None, "rank_basis": "net", "payback_weeks": None,
+                "payback_note": "Payback needs gross value and running cost. " + " ".join(reasons), "_rank_group": 1}
+    ulo, uhi = value
+    rlo, rhi = cost
     worst_net, best_net = ulo - rhi, uhi - rlo
-    out = {"outcome_per_hour": round(((ulo + uhi) / 2) / ((elo + ehi) / 2), 2)}
-    if owner is None:
-        out["payback_weeks"], out["payback_note"] = None, "no owner_hour_usd in 02-map.md economics, so the build price is unknown"
-    elif best_net <= 0:
+    out = {"net_usd_month": {"low": round(worst_net, 2), "high": round(best_net, 2)},
+           "outcome_per_hour": round(((worst_net + best_net) / 2) / ((elo + ehi) / 2), 2),
+           "rank_basis": "net"}
+    if best_net <= 0:
         out["payback_weeks"], out["payback_note"] = None, "never pays back: the run cost is at or above the monthly value even in the best case"
+    elif owner is None:
+        out["payback_weeks"], out["payback_note"] = None, "no owner_hour_usd in 02-map.md economics, so the build price is unknown"
     elif worst_net <= 0:
         out["payback_weeks"], out["payback_note"] = None, "the worst case never pays back: the run cost can reach the monthly value"
     else:
         price_lo, price_hi = elo * owner[0], ehi * owner[1]
         out["payback_weeks"] = {"low": round(price_lo * WEEKS_PER_MONTH / best_net, 2),
                                 "high": round(price_hi * WEEKS_PER_MONTH / worst_net, 2)}
-    out["_never"] = best_net <= 0
+    out["_rank_group"] = 2 if best_net <= 0 else 0
     return out
 
 def score(meta, economics):
@@ -58,7 +72,7 @@ def score(meta, economics):
             raise ValueError(f"05-impact.md: duplicate id {it['id']}")
         scored[it["id"]] = _score_one(it, owner)
     def aid(i): return (int(re.sub(r"\D", "", i)) if re.search(r"\d", i) else 0, i)
-    order = sorted(scored, key=lambda i: (scored[i]["_never"], -scored[i]["outcome_per_hour"], aid(i)))
+    order = sorted(scored, key=lambda i: (scored[i]["_rank_group"], -(scored[i]["outcome_per_hour"] or 0), aid(i)))
     for n, i in enumerate(order, 1):
         scored[i]["rank"] = n
     for it in items:
@@ -68,15 +82,17 @@ def score(meta, economics):
         for k in COMPUTED:
             if k in s and not (k == "payback_note" and s["payback_weeks"] is not None):
                 it[k] = s[k]
-    return [items[[x["id"] for x in items].index(i)] for i in order]
+    by_id = {it["id"]: it for it in items}
+    return [by_id[i] for i in order]
 
 def table(ranked):
-    rows = ["| Rank | Automation | Value $/month | Build hours | Payback weeks | $/month per build hour |",
-            "|---|---|---|---|---|---|"]
+    rows = ["| Rank | Automation | Gross $/month | Run cost $/month | Net $/month | Build hours | Payback weeks | Net $/month per build hour |",
+            "|---|---|---|---|---|---|---|---|"]
     for it in ranked:
-        u, e, p = it["usd_month"], it["effort_hours"], it["payback_weeks"]
-        pay = "n/a" if p is None else f"{p['low']}-{p['high']}"
-        rows.append(f"| {it['rank']} | {it['id']} | {u['low']}-{u['high']} | {e['low']}-{e['high']} | {pay} | {it['outcome_per_hour']} |")
+        ranges = (it[k] for k in ("usd_month", "run_cost_usd_month", "net_usd_month", "effort_hours", "payback_weeks"))
+        cells = ["n/a" if r is None else f"{r['low']} to {r['high']}" for r in ranges]
+        per_hour = it["outcome_per_hour"]
+        rows.append("| " + " | ".join([str(it["rank"]), it["id"], *cells, "n/a" if per_hour is None else str(per_hour)]) + " |")
     return rows
 
 def main(argv):

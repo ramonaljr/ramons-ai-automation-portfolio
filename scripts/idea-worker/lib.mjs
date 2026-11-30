@@ -254,7 +254,10 @@ export function gateItems(ns, pipeline, data = {}) {
     return arr(d.impact).sort((x, y) => rankOf(x) - rankOf(y)).map(i => {
       const a = autos.get(i.id) || {};
       return { id: i.id, label: a.name ?? a.title ?? a.label ?? a.spec?.name ?? i.id, rank: i.rank, usd_month: i.usd_month,
-        effort_hours: i.effort_hours, payback_weeks: i.payback_weeks, outcome_per_hour: i.outcome_per_hour, moves: a.moves };
+        run_cost_usd_month: i.run_cost_usd_month, net_usd_month: i.net_usd_month, rank_basis: i.rank_basis,
+        value_unavailable_reason: i.value_unavailable_reason, cost_unavailable_reason: i.cost_unavailable_reason,
+        effort_hours: i.effort_hours, payback_weeks: i.payback_weeks, payback_note: i.payback_note,
+        outcome_per_hour: i.outcome_per_hour, moves: a.moves };
     });
   }
   if (pipeline === "automation") {
@@ -271,6 +274,8 @@ export function gateItems(ns, pipeline, data = {}) {
   return arr(d.ranking).map(r => {
     const idea = ideas.get(r.id);
     return { id: r.id, label: idea?.title ?? r.id, total: r.total,
+      ...(idea?.buyer ? { buyer: idea.buyer } : {}),
+      ...(Array.isArray(idea?.solves) ? { solves: idea.solves } : {}),
       ...(idea?.pitch ? { pitch: idea.pitch } : {}),
       ...(r.scores ? { scores: r.scores } : {}),
       ...(r.reasons ? { reasons: r.reasons } : {}) };
@@ -431,9 +436,13 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
     for (;;) {
       let sessionId;
       if (!resume) { sessionId = randomUUID(); store.set(stage, sessionId); }
+      const started = performance.now();
       const r = await run("claude", claudeArgs(prompt, model, dir, { agents: names.length ? stageAgents : undefined, sessionId, resume }));
       const parsed = parseClaudeJson(r.stdout.trim() ? r.stdout : r.stderr);
-      if (parsed.usage) log(`[${row.run}] ${stage}: ${model} usage ${JSON.stringify(parsed.usage)}`);
+      if (parsed.usage) log(`[${row.run}] ${stage}: ${model} usage ${JSON.stringify({
+        ...parsed.usage, elapsed_ms: Math.round(performance.now() - started), resumed: !!resume,
+        outcome: parsed.limited ? "limited" : r.code !== 0 || parsed.isError ? "failed" : "completed",
+      })}`);
       if (parsed.limited) {
         if (!fell && model === M.orch && M.orchFallback !== M.orch) {
           fell = true; model = M.orchFallback;
@@ -668,7 +677,8 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
           return;
         }
         await consumeAll(await openGates(ns));
-        await note(ns, targetsGate ? "targets confirmed" : `selected ${ids.join(", ")}`, { status: "running", gate: null, answer: null });
+        const data = await partial();
+        await note(ns, targetsGate ? "targets confirmed" : `selected ${ids.join(", ")}`, { status: "running", gate: null, answer: null, data });
       }
     }
     let scored = false;   // impact scored in this pass already
@@ -745,8 +755,8 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
         else if (await validateFile(ns, file)) return;
         if (ns === "judge") await py("score.py", dir);
       }
-      await postSummary(ns);
       await write({ data: await partial() });
+      await postSummary(ns);
       await note(ns, "finished");
     }
   } catch (e) {

@@ -117,7 +117,7 @@ def test_auto_map_prompt_contract():
     for needle in ("**at most 10 steps (the validator rejects more); aim for 9 or fewer.**", "**No solution words**",
                    "`wait_minutes` (optional", "real people", "exactly one entry per intake `outcome.kpis` string",
                    "**2 to 6**", "`pain: true` must appear in at least one leak", "the arithmetic as a line a person can check",
-                   "Required whenever `basis` cites an S# finding", "must contain a digit", "between 0 and 1",
+                   "Required for a numeric cost whenever `basis` cites an S# finding", "must contain a digit", "between 0 and 1",
                    "half to two-thirds of the gap", "capped at 100", "Do not propose solutions", "assumption:",
                    "01-research.md", "direction: decrease"):
         assert needle in text, needle
