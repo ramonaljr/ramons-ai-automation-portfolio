@@ -1,16 +1,14 @@
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const SKILL_DIR = join(REPO, "idea-gen");
 const PY = (script, ...args) => ["uv", ["run", "--with", "pyyaml", "python", join(SKILL_DIR, "scripts", script), ...args]];
-const STAGE_FILE = { diagnose: "02-diagnose.md", ideate: "03-ideas.md", judge: "04-judge.md", refine: "05-briefs.md" };
-// stages whose output file is validated, latest first (used to re-validate on resume)
-const LATEST_FIRST = ["refine", "judge", "ideate", "diagnose"];
-const ANGLES = ["market", "players", "complaints"];
-const STAGE_TIMEOUT = 15 * 60 * 1000;
+// an orchestrator turn runs research subagents, so one call may take a while
+const STAGE_TIMEOUT = 45 * 60 * 1000;
 
 // Environment for every child: PATH/HOME/USER/LANG/TMPDIR plus what claude itself needs to
 // authenticate (its own credentials, never Supabase or other project secrets).
@@ -27,10 +25,11 @@ const tail = (s) => (s.length > CAP ? s.slice(s.length - CAP) : s);
 
 // Runs a child in its own process group. On abort or timeout the whole group gets SIGTERM, then
 // SIGKILL after killGraceMs. Resolves only when the child has closed. Timeout gives code 124.
-export function realExec(cmd, args, { cwd, signal, timeoutMs = STAGE_TIMEOUT, killGraceMs = 5000, env = cleanEnv() } = {}) {
+// `input` (a string) is written to the child's stdin, which is then closed; without it stdin is ignored.
+export function realExec(cmd, args, { cwd, signal, timeoutMs = STAGE_TIMEOUT, killGraceMs = 5000, env = cleanEnv(), input } = {}) {
   return new Promise((res) => {
     let out = "", err = "", timedOut = false, killTimer = null, settled = false;
-    const p = spawn(cmd, args, { cwd, env, detached: true, stdio: ["ignore", "pipe", "pipe"] });
+    const p = spawn(cmd, args, { cwd, env, detached: true, stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"] });
     const finish = (code) => {
       if (settled) return; settled = true;
       clearTimeout(t); clearTimeout(killTimer); signal?.removeEventListener("abort", kill);
@@ -43,6 +42,7 @@ export function realExec(cmd, args, { cwd, signal, timeoutMs = STAGE_TIMEOUT, ki
       killTimer ??= setTimeout(() => group("SIGKILL"), killGraceMs);
     }
     const t = setTimeout(() => { timedOut = true; kill(); }, timeoutMs);
+    if (input !== undefined) { p.stdin.on("error", () => { /* child exited before reading */ }); p.stdin.end(String(input)); }
     p.stdout.setEncoding("utf8"); p.stderr.setEncoding("utf8");
     p.stdout.on("data", d => { out = tail(out + d); });
     p.stderr.on("data", d => { err = tail(err + d); });
@@ -166,27 +166,64 @@ export function writeModels(runDir, m) {
   writeFileSync(join(runDir, "models.yaml"), `orchestrator: ${m.orch}\nworker: ${m.work}\nlight: ${m.light}\n`);
 }
 
-function stagePrompt(dir, stage, { angle, errors } = {}) {
-  let p = `Run folder: ${dir}\nRead "${SKILL_DIR}/stages/${stage}.md" and follow it exactly. Write your output file in the run folder.`;
-  if (angle) p += `\nANGLE: ${angle}`;
-  if (errors) p += `\nYour previous ${stage} output failed validation. The validator reported:\n${errors}\nFix the file in place.`;
-  return p;
-}
-
 const now = () => new Date().toISOString();
 const clean = (s, n) => String(s).replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, n);
 const errLines = (r) => (r.stdout + "\n" + r.stderr).split("\n").filter(l => l.startsWith("ERROR"));
 const errText = (r) => errLines(r).join("\n") || (r.stderr || r.stdout).slice(-500);
-const GATE_FILE = { gate1: "02-diagnose.md", gate2: "04-judge.md" };
-const GATE_WHAT = { gate1: "pains", gate2: "ideas" };
 const RUN_RE = /^\d{4}-\d{2}-\d{2}-[a-z0-9-]+$/;
+const STAGE_RE = /^[a-z0-9]{1,20}$/;
+const SESSION_RE = /no conversation found|session .*not found/i;
+const PAUSE_MS = 30 * 60 * 1000;
+
+// Per pipeline: stage output files, the file each gate selects from, the stages whose files are
+// re-validated on resume (latest first) and the stages that only run once gate 1 has been answered.
+const PIPELINES = {
+  business: {
+    files: { diagnose: "02-diagnose.md", ideate: "03-ideas.md", judge: "04-judge.md", refine: "05-briefs.md" },
+    gates: { gate1: "02-diagnose.md", gate2: "04-judge.md" },
+    what: { gate1: "pains", gate2: "ideas" },
+    latest: ["refine", "judge", "ideate", "diagnose"],
+    afterGate1: ["ideate", "judge", "gate2", "refine", "report"],
+  },
+  automation: {
+    files: { map: "02-map.md", problems: "03-problems.md", design: "04-design.md", impact: "05-impact.md", briefs: "06-briefs.md" },
+    gates: { gate1: "03-problems.md", gate2: "05-impact.md" },
+    what: { gate1: "problems", gate2: "automations" },
+    latest: ["briefs", "impact", "design", "problems", "map"],
+    afterGate1: ["design", "impact", "gate2", "briefs", "exports", "report"],
+  },
+};
 
 // Stop: the run was cancelled (or its row deleted). Shutdown: the worker is exiting.
+// Pause: a Claude usage limit was hit; the run goes back to the queue until resetAt.
+// SessionLost: --resume found no such session.
 class Stop extends Error {}
 class Shutdown extends Error {}
-class SiblingAbort extends Error {}
+class Pause extends Error { constructor(resetAt) { super("Claude usage limit"); this.resetAt = resetAt; } }
+class SessionLost extends Error {}
+const isControl = (e) => e instanceof Stop || e instanceof Shutdown || e instanceof Pause;
 
-export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "runs"), model = process.env.IDEA_MODEL || "sonnet", log = console.log, cancelPollMs = 5000, signal: shutdown } = {}) {
+const arr = (v) => (Array.isArray(v) ? v.filter(x => x && typeof x === "object") : []);
+// Gate chooser items, built defensively: partial data may lack any of these fields.
+export function gateItems(ns, pipeline, data = {}) {
+  const d = data || {};
+  if (pipeline === "automation") {
+    if (ns === "gate1") return arr(d.problems).map(p => ({ id: p.id, label: p.problem, cost: p.cost }));
+    const autos = new Map(arr(d.automations).map(a => [a.id, a]));
+    return arr(d.impact).map(i => {
+      const a = autos.get(i.id) || {};
+      return { id: i.id, label: a.name ?? a.title ?? a.label ?? a.spec?.name ?? i.id, impact: i.impact, effort: i.effort };
+    });
+  }
+  if (ns === "gate1") return arr(d.pains).map(p => ({ id: p.id, label: p.pain, severity: p.severity }));
+  const ideas = new Map(arr(d.ideas).map(i => [i.id, i]));
+  return arr(d.ranking).map(r => ({ id: r.id, label: ideas.get(r.id)?.title ?? r.id, total: r.total }));
+}
+const GATE_BODY = { pains: "Pick the pain points to solve", ideas: "Pick the ideas to turn into briefs",
+  problems: "Pick the problems to solve", automations: "Pick the automations to build" };
+
+export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "runs"), models: modelSet = models(), log = console.log, cancelPollMs = 5000, signal: shutdown } = {}) {
+  const M = modelSet;
   let logLines = Array.isArray(row.log) ? row.log : [];
   let cur = row.stage || "run";
   // Writes are conditional so a cancel from the dashboard can never be overwritten:
@@ -205,18 +242,19 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
     return;
   }
   const dir = join(runsDir, row.run); mkdirSync(dir, { recursive: true });
+  writeModels(dir, M);
 
   const cancelled = async () => { try { const r = await db.get(row.id); return r == null || r.status === "cancelled"; } catch { return false; } };
 
-  // Every child gets the run folder as cwd. While it runs: poll for cancel (kill the child),
-  // and kill it on worker shutdown or when `extra` (sibling failure) aborts.
-  const run = async (cmd, args, extra) => {
+  // Every child gets the run folder as cwd. While it runs: poll for cancel (kill the child) and
+  // kill it on worker shutdown. `input` goes to the child's stdin.
+  const run = async (cmd, args, input) => {
     if (shutdown?.aborted) throw new Shutdown();
     if (await cancelled()) throw new Stop();
     const ac = new AbortController(); let why = null;
     const abort = (w) => () => { why ??= w; ac.abort(); };
-    const onShutdown = abort("shutdown"), onExtra = abort("sibling");
-    shutdown?.addEventListener("abort", onShutdown); extra?.addEventListener("abort", onExtra);
+    const onShutdown = abort("shutdown");
+    shutdown?.addEventListener("abort", onShutdown);
     let inFlight = false;
     const timer = setInterval(async () => {
       if (inFlight) return;
@@ -224,71 +262,223 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
       try { if (await cancelled()) abort("cancel")(); } finally { inFlight = false; }
     }, cancelPollMs);
     try {
-      const r = await exec(cmd, args, { cwd: dir, signal: ac.signal });
+      const r = await exec(cmd, args, { cwd: dir, signal: ac.signal, ...(input !== undefined ? { input } : {}) });
       if (why === "cancel") throw new Stop();
       if (why === "shutdown") throw new Shutdown();
-      if (why === "sibling") throw new SiblingAbort("aborted because another angle failed");
       return r;
-    } finally { clearInterval(timer); shutdown?.removeEventListener("abort", onShutdown); extra?.removeEventListener("abort", onExtra); }
+    } finally { clearInterval(timer); shutdown?.removeEventListener("abort", onShutdown); }
   };
-  const py = async (script, ...a) => { const [c, args] = PY(script, ...a); const r = await run(c, args); if (r.code !== 0) throw new Error(`${script}: ${errText(r)}`); return r.stdout.trim(); };
+  const pyIn = async (input, script, ...a) => { const [c, args] = PY(script, ...a); const r = await run(c, args, input); if (r.code !== 0) throw new Error(`${script}: ${errText(r)}`); return r.stdout.trim(); };
+  const py = (script, ...a) => pyIn(undefined, script, ...a);
   const partial = async () => { await py("build_run_json.py", dir, "--partial"); return JSON.parse(readFileSync(join(dir, "run.json"), "utf8")); };
-  const claude = async (stage, opts, extra) => { const r = await run("claude", claudeArgs(stagePrompt(dir, stage, opts), model, dir), extra); if (r.code !== 0) throw new Error(`${stage}: claude exited ${r.code}: ${(r.stderr || r.stdout).slice(-300)}`); };
-  const validated = async (stage) => {
-    const file = join(dir, STAGE_FILE[stage]);
-    await claude(stage);
-    let [c, a] = PY("validate_stage.py", file); let v = await run(c, a);
+
+  // business | automation. Before 00-intake.md exists it comes from the row input.
+  let pcache = null;
+  const pipe = async () => {
+    if (pcache) return pcache;
+    if (existsSync(join(dir, "00-intake.md"))) return (pcache = (await py("next_stage.py", dir, "--pipeline")) === "automation" ? "automation" : "business");
+    return row.input?.pipeline === "automation" ? "automation" : "business";
+  };
+
+  // ---- chat plumbing: sessions, notes, asks ----
+  const store = sessionStore(dir);
+  const askFile = join(dir, "ask.yaml");
+  const readJson = (f) => { try { const o = JSON.parse(readFileSync(f, "utf8")); return o && typeof o === "object" && !Array.isArray(o) ? o : {}; } catch { return {}; } };
+  const rm = (f) => rmSync(f, { force: true });
+  const post = (msg) => db.postMessage(row.id, msg);
+  let agents = null, lastModel = null;
+  const agentSet = () => (agents ??= agentDefs(JSON.parse(readFileSync(join(SKILL_DIR, "stages", "agents.json"), "utf8")), M));
+
+  const answerText = (m) => { const a = m?.answer || {}, d = m?.options?.default;
+    return clean(a.text || a.choice || (a.skip ? d : "") || d || "", 1000); };
+  // answered questions of this stage, as "question → answer" lines
+  const priorAnswers = async (stage, reply) => {
+    const all = (await db.messages(row.id)).filter(m => m.kind === "question" && m.meta?.stage === stage && m.answered_at && m.answer);
+    if (reply && !all.some(m => m.id === reply.id)) all.push(reply);
+    return all.map(m => `- ${clean(m.body, 300)} → ${answerText(m)}`);
+  };
+  // Notes typed since the previous stage began. .stage-start.json keeps when each stage last started.
+  const userNotes = async (stage) => {
+    const f = join(dir, ".stage-start.json"), starts = readJson(f);
+    const others = Object.entries(starts).filter(([k]) => k !== stage).map(([, v]) => Date.parse(v)).filter(Number.isFinite);
+    const since = others.length ? Math.max(...others) : -Infinity;
+    writeFileSync(f, JSON.stringify({ ...starts, [stage]: now() }));
+    const msgs = await db.messages(row.id);
+    return msgs.filter(m => m.role === "user" && m.kind === "text" && !(Date.parse(m.at) <= since) && String(m.body ?? "").trim())
+      .map(m => clean(m.body, 1000));
+  };
+
+  let pending = null;   // answered question to resume: { stage, text, reply }
+  const header = async (stage) => {
+    const file = stage === "intake" ? "intake-chat" : stage === "briefs" && (await pipe()) === "automation" ? "briefs-auto" : stage;
+    return `Run folder: ${dir}\nPipeline: ${await pipe()}. Stage: ${stage}.\nRead "${SKILL_DIR}/stages/orchestrator.md", then "${SKILL_DIR}/stages/${file}.md", and run the stage.`;
+  };
+
+  // One orchestrator call. resumeId continues that session; otherwise a fresh preset session.
+  // A usage limit retries once on the fallback model, else pauses the whole run.
+  const turn = async (stage, lines, resumeId) => {
+    let model = M.orch, resume = resumeId || undefined, fell = false;
+    const prompt = [await header(stage), ...lines].join("\n");
+    for (;;) {
+      let sessionId;
+      if (!resume) { sessionId = randomUUID(); store.set(stage, sessionId); }
+      const r = await run("claude", claudeArgs(prompt, model, dir, { agents: agentSet(), sessionId, resume }));
+      const parsed = parseClaudeJson(r.stdout.trim() ? r.stdout : r.stderr);
+      if (parsed.limited) {
+        if (!fell && model === M.orch && M.orchFallback !== M.orch) {
+          fell = true; model = M.orchFallback;
+          await note(stage, `${M.orch} usage limit reached, continuing with ${model}`);
+          await post({ role: "system", kind: "status", body: `${M.orch[0].toUpperCase()}${M.orch.slice(1)} limit reached, continuing with ${model}` });
+          continue;
+        }
+        throw new Pause(parsed.resetAt);
+      }
+      if (r.code !== 0 || parsed.isError) {
+        if (resume && SESSION_RE.test(`${r.stdout}\n${r.stderr}`)) throw new SessionLost(`${stage}: session not found`);
+        throw new Error(`${stage}: claude exited ${r.code}: ${(r.stderr || r.stdout).slice(-300)}`);
+      }
+      lastModel = model;
+      return;
+    }
+  };
+
+  // After a turn: a valid ask.yaml becomes a question message and the run waits for the reply.
+  // Returns true when the run is now waiting_reply.
+  const afterTurn = async (stage) => {
+    let corrected = false, forced = false;
+    for (;;) {
+      if (!existsSync(askFile)) return false;
+      const counts = readJson(join(dir, ".asks.json"));
+      const cap = stage === "intake" ? 4 : 1;
+      if ((counts[stage] || 0) >= cap) {
+        if (forced) throw new Error(`${stage}: kept asking after the question limit`);
+        forced = true; rm(askFile);
+        await turn(stage, ["ANSWER: (no more questions allowed; use your default)"], store.get(stage));
+        continue;
+      }
+      let q;
+      try { q = JSON.parse(await py("read_ask.py", askFile)); }
+      catch (e) {
+        if (isControl(e)) throw e;
+        if (corrected) throw new Error(`${stage}: invalid ask.yaml: ${clean(e.message, 300)}`);
+        corrected = true;
+        await turn(stage, [`VALIDATION ERRORS: ask.yaml is invalid: ${clean(e.message, 500)}`], store.get(stage));
+        continue;
+      }
+      await post({ role: "ai", kind: "question", body: q.question, options: { choices: q.options, default: q.default, why: q.why }, meta: { stage } });
+      writeFileSync(join(dir, ".asks.json"), JSON.stringify({ ...counts, [stage]: (counts[stage] || 0) + 1 }));
+      rm(askFile);
+      await note(stage, "waiting for your answer", { status: "waiting_reply" }, "final");
+      return true;
+    }
+  };
+
+  // One orchestrator pass for a stage: resume the answered session or start fresh, then handle asks.
+  const orchestrate = async (stage, extra = []) => {
+    const fresh = async () => {
+      rm(join(dir, "stage-summary.txt"));
+      const notes = await userNotes(stage), prior = await priorAnswers(stage, pending?.stage === stage ? pending.reply : null);
+      await turn(stage, [...extra, ...(notes.length ? [`USER NOTES: ${notes.join(" | ")}`] : []), ...(prior.length ? ["PRIOR ANSWERS:", ...prior] : [])]);
+    };
+    if (pending?.stage === stage) {
+      const id = store.get(stage);
+      let resumed = false;
+      if (id) {
+        try { await turn(stage, [`ANSWER: ${pending.text}`], id); resumed = true; }
+        catch (e) { if (!(e instanceof SessionLost)) throw e; }
+      }
+      if (!resumed) await fresh();
+      pending = null;
+    } else await fresh();
+    return afterTurn(stage);
+  };
+
+  // stage file validation; one resume of the same session with the validator's errors
+  const validateFile = async (stage, file) => {
+    const [c, a] = PY("validate_stage.py", file); let v = await run(c, a);
     if (v.code !== 0 || !existsSync(file)) {
       await note(stage, "validation failed, retrying once");
-      await claude(stage, { errors: errText(v) || "output file missing" });
+      await turn(stage, [`VALIDATION ERRORS: ${errText(v) || "output file missing"}`], store.get(stage));
+      if (await afterTurn(stage)) return true;
       v = await run(c, a);
       if (v.code !== 0 || !existsSync(file)) throw new Error(`${stage}: ${errText(v) || "output file missing"}`);
     }
+    return false;
   };
-  // Research angles run in parallel; the first failure aborts the siblings.
-  const checkAngles = async () => {
-    const grp = new AbortController();
-    const results = await Promise.allSettled(ANGLES.map(angle =>
-      claude("check", { angle }, grp.signal).catch((e) => { grp.abort(); throw e; })));
-    const bad = results.filter(r => r.status === "rejected").map(r => r.reason);
-    if (!bad.length) return;
-    throw bad.find(e => e instanceof Stop || e instanceof Shutdown) || bad.find(e => !(e instanceof SiblingAbort)) || bad[0];
+
+  const postSummary = async (stage) => {
+    if (!lastModel) return;
+    const f = join(dir, "stage-summary.txt"); let s = "";
+    try { s = clean(readFileSync(f, "utf8"), 200); } catch { /* none written */ }
+    rm(f);
+    await post({ role: "system", kind: "status", body: `${lastModel} · ${s || `finished ${stage}`}` });
+  };
+
+  // intake chat: the orchestrator writes intake.json (or asks); intake.py turns it into 00-intake.md
+  const intakeStep = async () => {
+    const i = row.input || {}, jf = join(dir, "intake.json");
+    if (!existsSync(jf)) {
+      if (await orchestrate("intake", [`FIRST MESSAGE: ${clean(i.text || "", 2000)}`, `SECTION: ${await pipe()}`])) return true;
+      if (!existsSync(jf)) throw new Error("intake: the chat turn wrote no intake.json");
+    }
+    try { await pyIn(readFileSync(jf, "utf8"), "intake.py", dir, "--json"); }
+    catch (e) {
+      if (isControl(e) || !store.get("intake")) throw e;
+      await note("intake", "intake.json rejected, retrying once");
+      await turn("intake", [`VALIDATION ERRORS: ${clean(e.message, 500)}`], store.get("intake"));
+      if (await afterTurn("intake")) return true;
+      await pyIn(readFileSync(jf, "utf8"), "intake.py", dir, "--json");
+    }
+    return false;
   };
 
   try {
+    // an answered question: remember what to resume
+    if (row._reply) {
+      const rep = row._reply, stage = String(rep.meta?.stage || row.stage || "");
+      const text = answerText(rep);
+      if (STAGE_RE.test(stage)) {
+        await db.consume(rep);
+        await note(stage, `answered: ${text}`);
+        pending = { stage, text, reply: rep };
+      }
+    }
+
     // Resume safety: next_stage only checks that files exist, so a crash between claude writing a
     // file and its validation would skip validation. Re-validate the latest stage file. Only a
     // clean "this file is invalid" verdict moves it aside (kept as .invalid-<ts>) so the stage
     // re-runs; any other validator failure (crash, missing uv, a bad sibling file) fails the run
     // and leaves every file alone.
-    for (const stage of LATEST_FIRST) {
-      const file = join(dir, STAGE_FILE[stage]);
+    const p0 = PIPELINES[await pipe()];
+    for (const stage of p0.latest) {
+      const file = join(dir, p0.files[stage]);
       if (!existsSync(file)) continue;
       const [c, a] = PY("validate_stage.py", file);
       const v = await run(c, a);
       if (v.code !== 0) {
         const errs = errLines(v);
         if (v.code !== 1 || errs.length === 0 || errs.some(l => l.includes("not your file") || l.includes("Errno")))
-          throw new Error(`validate_stage could not judge ${STAGE_FILE[stage]}: ${errText(v)}`);
+          throw new Error(`validate_stage could not judge ${p0.files[stage]}: ${errText(v)}`);
         renameSync(file, `${file}.invalid-${Date.now()}`);
-        await note(stage, `existing ${STAGE_FILE[stage]} failed validation on resume (kept as .invalid), re-running: ${errs[0]}`);
+        await note(stage, `existing ${p0.files[stage]} failed validation on resume (kept as .invalid), re-running: ${errs[0]}`);
       }
       break;
     }
 
     if (row.status === "answered") {
+      const P = PIPELINES[await pipe()];
       const ns = await py("next_stage.py", dir);
       if (ns !== "gate1" && ns !== "gate2") {
         // Either the answer was already applied before a crash (the stage file has `selected` and
         // we are past the gate) or the stage behind the gate is re-running and the answer is stale.
-        const applied = ["ideate", "judge", "gate2", "refine", "report"].includes(ns);
+        const applied = P.afterGate1.includes(ns);
         await note(ns, applied ? "answer already applied" : "answer discarded, earlier stage is re-running", { status: "running", gate: null, answer: null });
       } else {
         const ids = (row.answer?.ids || []).filter(x => typeof x === "string" && x.trim());
-        let bad = ids.length === 0 ? `no ${GATE_WHAT[ns]} were selected` : null;
+        let bad = ids.length === 0 ? `no ${P.what[ns]} were selected` : null;
         if (!bad) {
           // only a clean verdict (exit 1 with an ERROR line) is a bad answer; anything else fails the run
-          const [c, a] = PY("select_ids.py", join(dir, GATE_FILE[ns]), ids.join(","));
+          const [c, a] = PY("select_ids.py", join(dir, P.gates[ns]), ids.join(","));
           const r = await run(c, a);
           if (r.code !== 0) {
             if (r.code === 1 && errLines(r).length > 0) bad = errLines(r).join("; ");
@@ -298,7 +488,7 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
         if (bad) {
           // a bad answer is not a failed run: put the gate back and let Ramon answer again
           await note(ns, `answer rejected (${bad}); pick again`,
-            { status: ns === "gate1" ? "waiting_gate1" : "waiting_gate2", gate: gateFor(ns), answer: null }, "final");
+            { status: ns === "gate1" ? "waiting_gate1" : "waiting_gate2", gate: gateFor(ns, await pipe()), answer: null }, "final");
           return;
         }
         await note(ns, `selected ${ids.join(", ")}`, { status: "running", gate: null, answer: null });
@@ -308,16 +498,18 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
       if (shutdown?.aborted) throw new Shutdown();
       if (await cancelled()) throw new Stop();
       const ns = await py("next_stage.py", dir);
+      lastModel = null;
       if (ns === "intake") {
-        const i = row.input || {};
-        await py("intake.py", dir, String(i.text || ""), String(i.idea_type || "automation"), String(i.region || ""), String(i.constraints || ""), i.mode === "idea" ? "idea" : "industry");
+        await note("intake", "reading your request");
+        if (await intakeStep()) return;
       } else if (ns === "check") {
         await note("check", "researching market, players and complaints");
-        await checkAngles();
+        if (await orchestrate("check")) return;
         await py("merge_check.py", dir);
       } else if (ns === "gate1" || ns === "gate2") {
-        const data = await partial();
-        await write({ status: ns === "gate1" ? "waiting_gate1" : "waiting_gate2", gate: gateFor(ns), stage: ns, data }, "final");
+        const data = await partial(), kind = gateFor(ns, await pipe()).kind;
+        await write({ status: ns === "gate1" ? "waiting_gate1" : "waiting_gate2", gate: { kind }, stage: ns, data }, "final");
+        await post({ role: "ai", kind: "gate", body: GATE_BODY[kind], options: { kind, items: gateItems(ns, await pipe(), data) }, meta: { stage: ns } });
         await note(ns, "waiting for your picks", {}, "final");
         return;
       } else if (ns === "report") {
@@ -326,11 +518,16 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
         await write({ data: { ...data, partial: false } });
         await note("report", "done", { status: "done" }, "final");
         return;
+      } else if (ns === "exports") {
+        await note(ns, "running");
+        await py("exports.py", dir);
       } else {
         await note(ns, "running");
-        await validated(ns);
+        if (await orchestrate(ns)) return;
+        if (await validateFile(ns, join(dir, PIPELINES[await pipe()].files[ns]))) return;
         if (ns === "judge") await py("score.py", dir);
       }
+      await postSummary(ns);
       await write({ data: await partial() });
       await note(ns, "finished");
     }
@@ -341,6 +538,15 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
       await db.updateIf(row.id, "eq.running", { status: "queued", log: logLines }).catch(() => {});
       return;
     }
+    if (e instanceof Pause) {
+      // a usage limit is not a failure: queue the run until the limit resets
+      const at = e.resetAt || new Date(Date.now() + PAUSE_MS).toISOString();
+      logLines = [...logLines, { at: now(), stage: cur, msg: `paused: Claude usage limit, resumes after ${at}` }];
+      log(`[${row.run}] ${cur}: paused until ${at}`);
+      const ok = await db.updateIf(row.id, "eq.running", { status: "queued", retry_after: at, log: logLines });
+      if (ok) await post({ role: "system", kind: "status", body: `Paused: Claude usage limit. Resumes around ${new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` }).catch(() => {});
+      return;
+    }
     const msg = clean(e.message, 1000);
     logLines = [...logLines, { at: now(), stage: cur, msg: clean(`failed: ${msg}`, 500) }];
     log(`[${row.run}] ${cur}: failed: ${msg}`);
@@ -348,7 +554,8 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
   }
 }
 
-export const gateFor = (ns) => ({ kind: ns === "gate1" ? "pains" : "ideas" });
+export const gateFor = (ns, pipeline = "business") =>
+  ({ kind: pipeline === "automation" ? (ns === "gate1" ? "problems" : "automations") : (ns === "gate1" ? "pains" : "ideas") });
 
 const sleep = (ms, signal) => new Promise((res) => {
   if (signal?.aborted) return res();
@@ -368,9 +575,10 @@ export async function tick({ db, deps, advanceFn = advance, log = console.log })
     claimed = await db.claim(row.id, row.status);
     if (!claimed) return false;
     // advance needs the pre-claim status ("answered" rows carry a gate answer); a row that was
-    // re-queued after a restart but still holds an answer is treated as answered too.
+    // re-queued after a restart but still holds an answer is treated as answered too. A
+    // waiting_reply row comes with the answered question message as _reply.
     const status = row.status === "queued" && claimed.answer?.ids ? "answered" : row.status;
-    await advanceFn({ ...claimed, status }, deps);
+    await advanceFn({ ...claimed, status, ...(row._reply ? { _reply: row._reply } : {}) }, deps);
     failures.delete(claimed.id);
     return true;
   } catch (e) {
