@@ -10,16 +10,20 @@ Needs: `industry`, `idea_type` (startup, automation or content; default `startup
 
 ## SECTION: automation
 Needs: `industry`, `process`, `tools`, `region`, `constraints`. `idea_type` is `automation`.
-- If the industry or business type is missing, ask for it first.
-- If the process to map is missing, ask which one, offering 3 typical processes for that industry as options (for example for plumbing: lead intake and quoting, scheduling and dispatch, invoicing and payment chasing).
-- Ask which tools they use (default: `none` if Ramon does not know).
-- Ask for the region and constraints if missing (constraints default `none`).
-Combine nothing: one question per turn, the most decision-changing one first.
+- If the industry or business type is missing, ask for it first. If the process to map is missing, ask which one, offering 3 typical processes for that industry as options (for example for dog grooming salons: booking requests and reminders, no-show follow-up, review requests after a visit).
+- Once those two are known, the questions that change the design most come in this order. Skip any the first message already answers:
+  1. Volume (calls, leads or jobs per week) and average job value, asked together as one question with 3 to 4 ranges as options.
+  2. Who handles it today, including after hours (the owner, a helper, voicemail, an answering service).
+  3. The tools they use now (default: `none` if Ramon does not know).
+  4. The region. Skip it when the text already implies it (a named city, state or country).
+- Constraints default to `under $200 a month in software, solo builder, no custom code`. Ask about constraints only if the message hints at a different budget or skill set.
+- `intake.json` has fixed keys, so fold the volume, job value and who-handles-it answers into the `process` text (for example `Booking requests and reminders (about 40 enquiries a week, average visit $65; after 5pm calls go to voicemail)`).
+Combine nothing: one question per turn, the most decision-changing one first. The cap of 4 questions in total still applies; if it runs out, use sensible defaults and say so in `stage-summary.txt`.
 
 ## Output
 When nothing important is missing (or the 4 questions are used up), write `intake.json` as one JSON object with exactly these keys, all string values (empty string when unused):
 
-    {"pipeline": "automation", "industry": "Plumbing contractors", "idea_type": "automation", "region": "Phoenix, AZ, USA", "constraints": "crews of 2-8; under $200 a month for software", "mode": "industry", "seed": "", "process": "Lead intake and quoting", "tools": "Jobber, QuickBooks"}
+    {"pipeline": "automation", "industry": "Dog grooming salons", "idea_type": "automation", "region": "Austin, TX, USA", "constraints": "under $200 a month in software, solo builder, no custom code", "mode": "industry", "seed": "", "process": "Booking requests and reminders (about 40 enquiries a week, average visit $65; after 5pm calls go to voicemail)", "tools": "Square, Google Calendar"}
 
-Rules: `pipeline` equals SECTION. `mode` is `industry` or `idea`; `mode: idea` needs a non-empty `seed`. For `automation`, `process` must be non-empty. `idea_type` is one of startup, automation, content. `region`, `constraints` and `tools` may be `none`.
-Also write `stage-summary.txt`: one line, at most 120 characters, for the chat (for example `Plumbing contractors, Phoenix; mapping lead intake and quoting`).
+Rules: `pipeline` equals SECTION. `mode` is `industry` or `idea`; `mode: idea` needs a non-empty `seed`. For `automation`, `process` must be non-empty. `idea_type` is one of startup, automation, content. `region`, `constraints` and `tools` may be exactly `none`. **Never write values like `none: ...` or `unknown (assumed ...)`; write the plain answer** (for example `Google Calendar and a paper notebook`), or just `none`.
+Also write `stage-summary.txt`: one line, at most 120 characters, for the chat (for example `Dog grooming salons, Austin; mapping booking requests and reminders`).

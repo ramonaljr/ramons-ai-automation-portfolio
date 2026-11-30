@@ -14,6 +14,7 @@ Input: `00-intake.md`, `01-check.md`, `03-problems.md`, `04-design.md`. Output: 
 - `payback_weeks`: `{low, high}` weeks until the time or money saved covers the build effort (and a reasonable build price). Say in the body how you derived it.
 - `impact`: integer 1 to 5 (5 = large, frequent, measurable gain).
 - `effort`: integer 1 to 5 (5 = heavy build; 1 = quick). Consistent with `effort_hours`.
+- **Scale legend: `impact` 5 = large gain, `effort` 5 = HEAVY build, 1 = quick.** Do not confuse this with the business-pipeline Judge stage, where `effort` 5 means very low effort.
 - Use the full range of scores; do not give every automation a 4.
 
 ## Output file format
@@ -27,6 +28,7 @@ Input: `00-intake.md`, `01-check.md`, `03-problems.md`, `04-design.md`. Output: 
           - {name: Office time saved, low: 3, high: 5, unit: hours_week, basis: assumption}
         effort_hours: {low: 8, high: 14}
         payback_weeks: {low: 4, high: 10}
+        # impact: 5 = large gain. effort: 5 = HEAVY build, 1 = quick.
         impact: 4
         effort: 2
       - id: A2

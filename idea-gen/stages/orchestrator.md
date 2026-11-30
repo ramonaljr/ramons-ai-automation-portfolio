@@ -29,6 +29,9 @@ To ask: write `ask.yaml` in the run folder and end your turn immediately, with n
 
 `options` has 2 to 4 entries and `default` is one of them. At most one question per stage (intake allows up to 4, one per turn). You will be resumed with `ANSWER: ...`; continue the stage with it and do not ask again.
 
+## Judge stage (business pipeline): blinded input
+The judge never sees `03-ideas.md`. It reads `judge-input.yaml` in the run folder: the same ideas with ids kept, the `seed` and `stretch` flags removed, each pitch cut to 1-2 neutral lines, and the order shuffled (deterministically, by run name). `scripts/blind_ideas.py <run folder>` writes it; the worker runs that before the judge stage. If the file is missing and you have no shell, write it yourself with exactly those rules, then brief the judge with `judge-input.yaml` and not `03-ideas.md`. `score.py` ranks by id, so the shuffled order does not matter.
+
 ## Prompt sections
 - `USER NOTES:` are Ramon's instructions for this stage. They take priority over the defaults in the stage file (but never over the output format or honesty rules).
 - `PRIOR ANSWERS:` are answers given earlier in this run; do not ask them again.
