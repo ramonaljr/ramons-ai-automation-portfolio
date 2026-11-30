@@ -19,6 +19,8 @@ def export_run(run):
     out = run / "exports"
     out.mkdir(exist_ok=True)
     for aid in selected:
+        for old in list(out.glob(f"{aid}.*.json")) + list(out.glob(f"{aid}.*.error")):
+            old.unlink()
         spec = (autos.get(aid) or {}).get("spec")
         if spec is None:
             for name, _c, _v in CONVERTERS:

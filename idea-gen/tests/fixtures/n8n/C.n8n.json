@@ -1,0 +1,121 @@
+{
+  "name": "Gmail follow-up",
+  "nodes": [
+    {
+      "id": "<id>",
+      "name": "Contact form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "formTitle": "Contact us",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Name"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "<id>",
+      "name": "Thank you",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $json.email }}",
+        "subject": "Thanks",
+        "message": "We got your message",
+        "options": {}
+      }
+    },
+    {
+      "id": "<id>",
+      "name": "Tag",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "<id>",
+              "name": "status",
+              "value": "contacted",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "<id>",
+      "name": "Approve",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "resume": "webhook",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Contact form": {
+      "main": [
+        [
+          {
+            "node": "Thank you",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Thank you": {
+      "main": [
+        [
+          {
+            "node": "Tag",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tag": {
+      "main": [
+        [
+          {
+            "node": "Approve",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

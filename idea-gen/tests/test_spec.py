@@ -12,7 +12,7 @@ trigger: {kind: webhook, name: "Missed call", config: {path: missed-call}}
 steps:
   - {id: s1, kind: ai, name: "Triage", config: {prompt: "Classify the call"}, next: [s2]}
   - {id: s2, kind: if, name: "Emergency?", config: {condition: "{{ $json.urgent }}"}, next: {true: [s3], false: [s4]}}
-  - {id: s3, kind: sms_send, name: "Page plumber", config: {to: "{{fill_in}}", body: "Urgent call"}}
+  - {id: s3, kind: sms_send, name: "Page plumber", config: {from: "{{fill_in}}", to: "{{fill_in}}", body: "Urgent call"}}
   - {id: s4, kind: slack_post, name: "Queue", config: {channel: "#leads", text: "New lead"}}
 """
 
@@ -56,7 +56,7 @@ def test_duplicate_and_bad_id():
     _has(validate_spec(s), "bad step id")
 
 def test_secret_value():
-    for v in ["sk-abcdef123", "xoxb-123", "AKIA" + "A" * 12, "-----BEGIN KEY", "a" * 32, "Ab1/" * 10]:
+    for v in ["sk-ant-api03-" + "aB3dE" * 6, "sk-" + "x1" * 15, "xoxb-123", "AKIA" + "A" * 12, "-----BEGIN KEY", "a" * 32, "Ab1Cd2Ef3Gh4" * 5]:
         s = spec(); s["steps"][3]["config"]["text"] = v
         _has(validate_spec(s), "secret")
 
@@ -75,7 +75,9 @@ def test_conversions_pass_validators():
     assert len(n8n["connections"]["Emergency?"]["main"]) == 2
     assert n8n["connections"]["Emergency?"]["main"][0][0]["node"] == "Page plumber"
     assert n8n["connections"]["Missed call"]["main"][0][0]["node"] == "Triage"
-    assert "notes" in next(n for n in n8n["nodes"] if n["name"] == "Page plumber")["parameters"]
+    plumber = next(n for n in n8n["nodes"] if n["name"] == "Page plumber")
+    assert "notes" not in plumber["parameters"] and plumber["notesInFlow"] is True and "to" in plumber["notes"]
+    assert plumber["parameters"]["to"] == "FILL_IN" and plumber["parameters"]["message"] == "Urgent call"
     assert iff["position"][0] % 220 == 0
     mk = to_make(s)
     assert validate_make(mk) == [] and mk["metadata"]["instant"] is True
@@ -101,3 +103,33 @@ def test_cli(tmp_path, capsys):
     assert spec_main(["spec.py", "validate", str(f)]) == 0 and "OK" in capsys.readouterr().out
     f.write_text(SPEC_YAML.replace("kind: ai", "kind: nope"))
     assert spec_main(["spec.py", "validate", str(f)]) == 1 and "ERROR:" in capsys.readouterr().out
+
+
+def test_secret_check_has_no_false_positives():
+    for v in ["task-force", "risk-based", "disk-space", "Use the disk-space and risk-based task-force",
+              "https://example.com/a/very/long/path/segment/that/keeps/going/and/going/and/going/on/and/on/forever/x1",
+              "ThisIsAVeryLongPlainWordWithoutAnyDigitsAtAllInIt" * 2]:
+        s = spec(); s["steps"][3]["config"]["text"] = v
+        assert validate_spec(s) == [], v
+
+def test_unreachable_step():
+    s = spec(); s["steps"].append({"id": "s5", "kind": "set", "config": {"fields": "x"}})
+    assert "step s5 is unreachable" in validate_spec(s)
+
+def test_make_router_branch_keeps_sequential_steps_and_all_targets():
+    s = spec()
+    s["steps"][2]["next"] = ["s5"]
+    s["steps"].append({"id": "s5", "kind": "set", "config": {"fields": "x"}, "next": ["s6"]})
+    s["steps"].append({"id": "s6", "kind": "set", "config": {"fields": "y"}})
+    assert validate_spec(s) == []
+    mk = to_make(s)
+    assert validate_make(mk) == []
+    router = next(m for m in mk["flow"] if m["module"] == "builtin:BasicRouter")
+    assert [len(r["flow"]) for r in router["routes"]] == [3, 1]
+    # every step reached: trigger + 6 steps (s2 is the router itself)
+    assert len(list(__import__("to_make")._walk(mk["flow"]))) == 7
+    # a branch with 2 targets nests a router instead of dropping one
+    s2 = spec(); s2["steps"][1]["next"]["true"] = ["s3", "s4"]; s2["steps"][1]["next"]["false"] = []
+    mk2 = to_make(s2)
+    assert validate_make(mk2) == []
+    assert len(list(__import__("to_make")._walk(mk2["flow"]))) == 6

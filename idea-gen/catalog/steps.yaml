@@ -3,81 +3,81 @@
 # unverified (need an exported blueprint to check).
 webhook:
   trigger: true
-  n8n: {type: n8n-nodes-base.webhook, v: 2.1}
+  n8n: {type: n8n-nodes-base.webhook, v: 2.1, required: [path, httpMethod]}
   make: {module: "gateway:CustomWebHook", version: 1, verified: false}
   zapier: {app: Webhooks by Zapier, event: Catch Hook}
   config: [path]
 schedule:
   trigger: true
-  n8n: {type: n8n-nodes-base.scheduleTrigger, v: 1.3}
+  n8n: {type: n8n-nodes-base.scheduleTrigger, v: 1.3, required: [rule]}
   make: {module: "builtin:BasicScheduler", version: 1, verified: false}
   zapier: {app: Schedule by Zapier, event: Every Day}
   config: [cron]
 form:
   trigger: true
-  n8n: {type: n8n-nodes-base.formTrigger, v: 2.6}
+  n8n: {type: n8n-nodes-base.formTrigger, v: 2.6, required: [formTitle]}
   make: {module: "gateway:CustomWebHook", version: 1, verified: false}
   zapier: {app: Webhooks by Zapier, event: Catch Hook}
   config: [title]
 email_in:
   trigger: true
-  n8n: {type: n8n-nodes-base.emailReadImap, v: 2.2}
+  n8n: {type: n8n-nodes-base.emailReadImap, v: 2.2, required: [mailbox]}
   make: {module: "email:ActionGetEmails", version: 3, verified: false}
   zapier: {app: Email by Zapier, event: New Inbound Email}
   config: [mailbox]
 sms_in:
   trigger: true
-  n8n: {type: n8n-nodes-base.twilioTrigger, v: 1}
+  n8n: {type: n8n-nodes-base.twilioTrigger, v: 1, required: [updates]}
   make: {module: "twilio:watchIncomingSMS", version: 1, verified: false}
   zapier: {app: Twilio, event: New SMS}
   config: [number]
 http:
-  n8n: {type: n8n-nodes-base.httpRequest, v: 4.5}
+  n8n: {type: n8n-nodes-base.httpRequest, v: 4.5, required: [method, url]}
   make: {module: "http:ActionSendData", version: 3, verified: false}
   zapier: {app: Webhooks by Zapier, event: POST}
   config: [method, url]
 if:
-  n8n: {type: n8n-nodes-base.if, v: 2.3}
+  n8n: {type: n8n-nodes-base.if, v: 2.3, required: [conditions]}
   make: {router: true, verified: false}
   zapier: {app: Paths by Zapier, event: Path}
   config: [condition]
 set:
-  n8n: {type: n8n-nodes-base.set, v: 3.5}
+  n8n: {type: n8n-nodes-base.set, v: 3.5, required: [assignments]}
   make: {module: "util:SetVariables", version: 1, verified: false}
   zapier: {app: Formatter by Zapier, event: Utilities}
   config: [fields]
 ai:
-  n8n: {type: "@n8n/n8n-nodes-langchain.anthropic", v: 1}
+  n8n: {type: "@n8n/n8n-nodes-langchain.anthropic", v: 1, required: [resource, operation, modelId, messages]}
   make: {module: "anthropic-claude:createAMessage", version: 1, verified: false}
   zapier: {app: Anthropic (Claude), event: Send Message}
   config: [prompt]
 email_send:
-  n8n: {type: n8n-nodes-base.gmail, v: 2.2}
+  n8n: {type: n8n-nodes-base.gmail, v: 2.2, required: [sendTo, subject, message]}
   make: {module: "google-email:sendAnEmail", version: 4, verified: false}
   zapier: {app: Gmail, event: Send Email}
   config: [to, subject, body]
 sheets_append:
-  n8n: {type: n8n-nodes-base.googleSheets, v: 4.7}
+  n8n: {type: n8n-nodes-base.googleSheets, v: 4.7, required: [operation, documentId, sheetName]}
   make: {module: "google-sheets:addRow", version: 2, verified: false}
   zapier: {app: Google Sheets, event: Create Spreadsheet Row}
   config: [sheet]
 sms_send:
-  n8n: {type: n8n-nodes-base.twilio, v: 1}
+  n8n: {type: n8n-nodes-base.twilio, v: 1, required: [resource, operation, from, to, message]}
   make: {module: "twilio:createMessage", version: 1, verified: false}
   zapier: {app: Twilio, event: Send SMS}
-  config: [to, body]
+  config: [from, to, body]
 slack_post:
-  n8n: {type: n8n-nodes-base.slack, v: 2.7}
+  n8n: {type: n8n-nodes-base.slack, v: 2.7, required: [select, channelId, text]}
   make: {module: "slack:CreateMessage", version: 4, verified: false}
   zapier: {app: Slack, event: Send Channel Message}
   config: [channel, text]
 wait_approval:
-  n8n: {type: n8n-nodes-base.wait, v: 1.1}
+  n8n: {type: n8n-nodes-base.wait, v: 1.1, required: [resume]}
   make: {module: "builtin:BasicFeeder", note: approve manually, verified: false}
   zapier: {app: Delay by Zapier, event: Delay Until}
   config: [via]
 crm_upsert:
-  n8n: {type: n8n-nodes-base.hubspot, v: 2.2}
+  n8n: {type: n8n-nodes-base.hubspot, v: 2.2, required: [resource, operation, email]}
   make: {module: "hubspotcrm:createUpdateContact", version: 2, verified: false}
   zapier: {app: HubSpot, event: Create or Update Contact}
   config: [email]

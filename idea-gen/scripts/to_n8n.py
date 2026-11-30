@@ -16,12 +16,72 @@ def _succ(step):
     return [(None, t) for t in nxt or []]
 
 
+FILL_IN = "FILL_IN"
+
+
+def _val(v, fills, key):
+    """Placeholders become FILL_IN (recorded in fills); anything with {{ becomes an n8n expression."""
+    if not isinstance(v, str):
+        return v
+    if FILL in v:
+        fills.append(key)
+        v = v.replace(FILL, FILL_IN)
+    if "{{" in v:
+        return "=" + v
+    return v
+
+
+def _rl(value, mode="id"):
+    return {"__rl": True, "mode": mode, "value": value}
+
+
+def _assignments(fields):
+    items = fields.items() if isinstance(fields, dict) else [("fields", fields)]
+    return {"assignments": [{"id": str(uuid.uuid4()), "name": str(k), "value": v, "type": "string"} for k, v in items]}
+
+
+# Per-kind mappers: spec config (already placeholder/expression-processed) -> n8n parameters.
+MAPPERS = {
+    "webhook": lambda c: {"path": c["path"], "httpMethod": "POST", "responseMode": "onReceived", "options": {}},
+    "schedule": lambda c: {"rule": {"interval": [{"field": "cronExpression", "expression": c["cron"]}]}},
+    "form": lambda c: {"formTitle": c["title"], "formFields": {"values": [{"fieldLabel": "Name"}]}, "options": {}},
+    "email_in": lambda c: {"mailbox": c["mailbox"], "postProcessAction": "read", "options": {}},
+    "sms_in": lambda c: {"updates": ["com.twilio.messaging.inbound-message.received"]},
+    "http": lambda c: {"method": c["method"], "url": c["url"], "options": {}},
+    "if": lambda c: {
+        "conditions": {
+            "options": {"caseSensitive": True, "leftValue": "", "typeValidation": "loose", "version": 3},
+            "conditions": [{"id": str(uuid.uuid4()), "leftValue": c["condition"], "rightValue": "",
+                            "operator": {"type": "boolean", "operation": "true", "singleValue": True}}],
+            "combinator": "and",
+        },
+        "options": {},
+    },
+    "set": lambda c: {"mode": "manual", "assignments": _assignments(c["fields"]), "options": {}},
+    "ai": lambda c: {"resource": "text", "operation": "message",
+                     "modelId": _rl("claude-sonnet-4-5"),
+                     "messages": {"values": [{"content": c["prompt"]}]}, "options": {}},
+    "email_send": lambda c: {"resource": "message", "operation": "send", "sendTo": c["to"],
+                             "subject": c["subject"], "message": c["body"], "options": {}},
+    "sheets_append": lambda c: {"resource": "sheet", "operation": "append",
+                                "documentId": _rl(FILL_IN), "sheetName": _rl(c["sheet"], "name"),
+                                "columns": {"mappingMode": "autoMapInputData", "value": None},
+                                "options": {"valueInputMode": "USER_ENTERED"}},
+    "sms_send": lambda c: {"resource": "sms", "operation": "send", "from": c["from"], "to": c["to"],
+                           "message": c["body"]},
+    "slack_post": lambda c: {"select": "channel", "channelId": _rl(c["channel"], "name"), "text": c["text"],
+                             "otherOptions": {}},
+    "wait_approval": lambda c: {"resume": "webhook", "options": {}},
+    "crm_upsert": lambda c: {"resource": "contact", "operation": "upsert", "email": c["email"],
+                             "authentication": "appToken", "additionalFields": {}},
+}
+
+
 def _params(obj):
-    cfg = dict(obj.get("config") or {})
-    p = dict(cfg)
-    if any(FILL in s for s in _strings(cfg)):
-        p["notes"] = "Fill in the {{fill_in}} placeholders and attach your own credentials after import."
-    return p
+    """Returns (parameters, placeholder_keys). Notes never go inside parameters."""
+    fills = []
+    cfg = {k: _val(v, fills, k) for k, v in (obj.get("config") or {}).items()}
+    return MAPPERS[obj["kind"]](cfg), fills
 
 
 def to_n8n(spec):
@@ -56,14 +116,19 @@ def to_n8n(spec):
     nodes = []
     for key, obj in items:
         meta = cat[obj["kind"]]["n8n"]
-        nodes.append({
+        params, fills = _params(obj)
+        node = {
             "id": str(uuid.uuid4()),
             "name": names[key],
             "type": meta["type"],
             "typeVersion": meta["v"],
             "position": [GRID * depth[key], ypos[key]],
-            "parameters": _params(obj),
-        })
+            "parameters": params,
+        }
+        if fills:
+            node["notes"] = "Fill in before activating: " + ", ".join(dict.fromkeys(fills))
+            node["notesInFlow"] = True
+        nodes.append(node)
     connections = {}
     for key, obj in items:
         out = edges.get(key, [])
@@ -84,6 +149,7 @@ def validate_n8n(obj):
     errs = []
     cat = load_catalog()
     types = {m["n8n"]["type"] for m in cat.values()}
+    required = {m["n8n"]["type"]: m["n8n"].get("required", []) for m in cat.values()}
     nodes = obj.get("nodes") or []
     names = [n.get("name") for n in nodes]
     if len(set(names)) != len(names):
@@ -94,6 +160,10 @@ def validate_n8n(obj):
         pos = n.get("position")
         if not (isinstance(pos, list) and len(pos) == 2 and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in pos)):
             errs.append(f"node '{n.get('name')}': position must be two numbers")
+        for key in required.get(n.get("type"), []):
+            v = (n.get("parameters") or {}).get(key)
+            if v is None or v == "" or v == {} or v == []:
+                errs.append(f"node '{n.get('name')}': required parameter '{key}' missing or empty")
         if "credentials" in n:
             errs.append(f"node '{n.get('name')}': credentials must not be present")
     for src, conn in (obj.get("connections") or {}).items():

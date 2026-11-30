@@ -22,7 +22,20 @@ def to_make(spec):
         return {"id": nid(), "module": m["module"], "version": m["version"], "parameters": {},
                 "mapper": dict(obj.get("config") or {}), "metadata": {"designer": {"x": x, "y": y}}}
 
-    def chain(sid, x, y, label=None):
+    def router(routes, x, y):
+        return {"id": nid(), "module": "builtin:BasicRouter", "version": 1, "routes": routes,
+                "metadata": {"designer": {"x": x, "y": y}}}
+
+    def fan(targets, x, y):
+        """Flow for a list of branch targets: one target is a chain, several become a router."""
+        targets = [t for t in targets if t in steps and t not in seen]
+        if len(targets) == 1:
+            return chain(targets[0], x, y)
+        if targets:
+            return [router([{"flow": chain(t, x + STEP_X, y + 160 * i)} for i, t in enumerate(targets)], x, y)]
+        return []
+
+    def chain(sid, x, y):
         out = []
         while sid is not None and sid in steps and sid not in seen:
             seen.add(sid)
@@ -31,19 +44,16 @@ def to_make(spec):
                 nxt = branches(s.get("next") or {})
                 routes = []
                 for i, lab in enumerate(("true", "false")):
-                    r = chain((nxt.get(lab) or [None])[0], x + STEP_X * 2, y + 160 * i, lab)
+                    r = fan(nxt.get(lab) or [], x + STEP_X * 2, y + 160 * i)
                     if r:
                         r[0]["filter"] = {"name": lab, "conditions": [[{"a": s["config"].get("condition", ""), "o": "exist"}]]}
                     routes.append({"flow": r})
-                out.append({"id": nid(), "module": "builtin:BasicRouter", "version": 1, "routes": routes,
-                            "metadata": {"designer": {"x": x, "y": y}}})
+                out.append(router(routes, x, y))
                 return out
             out.append(module(s, x, y))
-            nxt = s.get("next") or []
+            nxt = [t for t in (s.get("next") or []) if t in steps and t not in seen]
             if len(nxt) > 1:
-                routes = [{"flow": chain(t, x + STEP_X * 2, y + 160 * i)} for i, t in enumerate(nxt)]
-                out.append({"id": nid(), "module": "builtin:BasicRouter", "version": 1, "routes": routes,
-                            "metadata": {"designer": {"x": x + STEP_X, "y": y}}})
+                out += fan(nxt, x + STEP_X, y)
                 return out
             sid = nxt[0] if nxt else None
             x += STEP_X

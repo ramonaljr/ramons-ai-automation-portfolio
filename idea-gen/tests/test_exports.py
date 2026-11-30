@@ -26,3 +26,19 @@ def test_broken_spec_writes_errors(tmp_path):
 def test_missing_inputs(tmp_path, capsys):
     assert main(["exports.py", str(tmp_path)]) == 1
     assert "ERROR:" in capsys.readouterr().out
+
+
+def test_converter_failure_writes_error_and_cleans_stale_files(tmp_path, monkeypatch):
+    import exports
+    _run(tmp_path)
+    (tmp_path / "exports").mkdir()
+    (tmp_path / "exports" / "A1.make.error").write_text("stale")
+    (tmp_path / "exports" / "A1.zapier.json").write_text("stale")
+    def boom(spec):
+        raise RuntimeError("boom")
+    monkeypatch.setattr(exports, "CONVERTERS", [("n8n", exports.to_n8n, exports.validate_n8n), ("make", boom, exports.validate_make), ("zapier", exports.to_zapier, exports.validate_zapier)])
+    assert main(["exports.py", str(tmp_path)]) == 0
+    names = sorted(p.name for p in (tmp_path / "exports").iterdir())
+    assert names == [".done", "A1.make.error", "A1.n8n.json", "A1.zapier.json"]
+    assert "boom" in (tmp_path / "exports" / "A1.make.error").read_text()
+    assert "stale" not in (tmp_path / "exports" / "A1.zapier.json").read_text()

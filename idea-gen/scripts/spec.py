@@ -6,9 +6,15 @@ from catalog import load_catalog
 
 FILL = "{{fill_in}}"
 MAX_STEPS = 15
-SECRET_RE = re.compile(
-    r"sk-[A-Za-z0-9]|xox[abpr]-|AKIA[0-9A-Z]{12}|-----BEGIN|[A-Fa-f0-9]{32,}|[A-Za-z0-9+/=]{40,}"
-)
+SECRET_RE = re.compile(r"\bsk-[A-Za-z0-9_-]{20,}|xox[abpr]-|AKIA[0-9A-Z]{12}|-----BEGIN|[A-Fa-f0-9]{32,}")
+B64_RUN = re.compile(r"[A-Za-z0-9+=]{40,}")
+
+
+def looks_like_secret(text):
+    if SECRET_RE.search(text):
+        return True
+    # long base64-ish run (no "/", so URL paths do not match) mixing letters and digits
+    return any(re.search(r"[A-Za-z]", m) and re.search(r"\d", m) for m in B64_RUN.findall(text))
 
 
 def _strings(v):
@@ -97,8 +103,9 @@ def validate_spec(spec):
                 errs.append(f"step {sid}: next target '{t}' does not exist")
     if _has_cycle(graph, ids):
         errs.append("cycle detected in step graph")
+    errs += _unreachable(steps, graph, ids)
     for text in _strings(spec):
-        if SECRET_RE.search(text):
+        if looks_like_secret(text):
             errs.append("a value looks like a secret (use placeholders, never real credentials)")
             break
     return errs
@@ -108,6 +115,24 @@ def _config_errs(where, kind, obj, cat):
     cfg = obj.get("config")
     cfg = cfg if isinstance(cfg, dict) else {}
     return [f"{where}: missing config key '{key}' for {kind}" for key in cat[kind].get("config", []) if key not in cfg]
+
+
+def _unreachable(steps, graph, ids):
+    """The trigger implicitly links to steps[0]; every other step must be reachable from it."""
+    first = next((s.get("id") for s in steps if isinstance(s, dict)), None)
+    if first not in graph:
+        return []
+    seen, todo = set(), [first]
+    while todo:
+        n = todo.pop()
+        if n in seen or n not in graph:
+            continue
+        seen.add(n)
+        try:
+            todo += _targets(graph[n])
+        except TypeError:
+            pass
+    return [f"step {sid} is unreachable" for sid in graph if sid not in seen and isinstance(sid, str)]
 
 
 def _has_cycle(graph, ids):

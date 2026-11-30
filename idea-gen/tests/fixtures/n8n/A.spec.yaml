@@ -1,0 +1,7 @@
+name: "After-hours AI intake"
+trigger: {kind: webhook, name: "Missed call", config: {path: missed-call}}
+steps:
+  - {id: s1, kind: ai, name: "Triage", config: {prompt: "Classify {{ $json.body }}"}, next: [s2]}
+  - {id: s2, kind: if, name: "Emergency?", config: {condition: "{{ $json.urgent }}"}, next: {true: [s3], false: [s4]}}
+  - {id: s3, kind: sms_send, name: "Page plumber", config: {from: "{{fill_in}}", to: "{{fill_in}}", body: "Urgent call"}}
+  - {id: s4, kind: slack_post, name: "Queue", config: {channel: "leads", text: "New lead"}}

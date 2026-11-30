@@ -1,0 +1,4 @@
+name: "CRM sync"
+trigger: {kind: sms_in, name: "Inbound text", config: {number: "{{fill_in}}"}}
+steps:
+  - {id: s1, kind: crm_upsert, name: "Upsert contact", config: {email: "{{ $json.email }}"}}
