@@ -69,7 +69,7 @@ export function realExec(cmd, args, { cwd, signal, timeoutMs = STAGE_TIMEOUT, ki
 // --allowedTools makes the subagent's call a denied permission prompt. The orchestrator prompt
 // (stages/orchestrator.md) tells it not to fetch itself.
 // Subagents (opts.agents): "Agent" is added to --tools and --allowedTools and the definitions go in
-// --agents. The spike (spike/README.md) proved the lockdown above binds subagents too: they cannot
+// --agents. The spike (docs/plans/2026-11-30-idea-runs-v2-lockdown-spike.md) proved the lockdown above binds subagents too: they cannot
 // read .env* or run Bash even when their own definition asks for it. agentDefs() still strips Bash
 // and Agent from every definition so subagents can never get Bash or nest agents.
 // opts.sessionId presets the session (--session-id), opts.resume continues one (--resume); both

@@ -11,8 +11,8 @@
 **Design:** `docs/plans/2026-11-30-idea-generator-dashboard-design.md`
 
 **Constants used below**
-- `SCRATCH` = `/Users/ramonvallejerajr/Library/Application Support/Claude/scratch-workspaces/551183cc-aace-4a20-ab33-7c5833729166/5029c7ab-0db7-4622-83a4-9bcc87ce70c7/scratch-2026-11-29-2cbb3d` (current idea-gen repo, branch `main`)
-- `REPO` = `/Users/ramonvallejerajr/Developer/Ramon's AI Automation Portfolio` (branch `feat/idea-gen-dashboard`)
+- `SCRATCH` = the session scratch folder (current idea-gen repo, branch `main`)
+- `REPO` = the repo root (`git rev-parse --show-toplevel`) (branch `feat/idea-gen-dashboard`)
 - Paths contain spaces and an apostrophe: always double-quote them.
 
 ---
