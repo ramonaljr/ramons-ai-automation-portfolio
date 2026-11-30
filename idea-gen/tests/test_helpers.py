@@ -84,3 +84,33 @@ def test_intake_json_errors(tmp_path, payload):
     r = _run_json(tmp_path, payload)
     assert r.returncode == 1 and r.stdout.startswith("ERROR:")
     assert not (tmp_path / "run" / "00-intake.md").exists()
+
+@pytest.mark.parametrize("extra", [{}, {"seed": ""}, {"seed": "  "}])
+def test_intake_json_idea_mode_needs_seed(tmp_path, extra):
+    r = _run_json(tmp_path, {"industry": "Vets", "mode": "idea", **extra})
+    assert r.returncode == 1 and r.stdout.strip() == "ERROR: mode idea needs a seed"
+    assert not (tmp_path / "run" / "00-intake.md").exists()
+
+@pytest.mark.parametrize("payload", [
+    {"industry": ["a"]}, {"industry": "x", "constraints": {"a": 1}}, {"industry": "x", "region": 5},
+    {"industry": "x", "mode": "other"},
+    {"pipeline": "automation", "industry": "x", "process": "  "},
+    {"pipeline": "automation", "industry": "x"}])
+def test_intake_json_rejects_bad_values(tmp_path, payload):
+    r = _run_json(tmp_path, payload)
+    assert r.returncode == 1 and r.stdout.startswith("ERROR:")
+    assert not (tmp_path / "run" / "00-intake.md").exists()
+
+def test_intake_json_newline_round_trips(tmp_path):
+    r = _run_json(tmp_path, {"industry": "x", "constraints": "line1\nline2: yes"})
+    assert r.returncode == 0
+    meta, _ = load_stage(tmp_path / "run" / "00-intake.md")
+    assert meta["constraints"] == "line1\nline2: yes"
+
+def test_intake_positional_cli_writes_business(tmp_path):
+    import subprocess
+    script = pathlib.Path(__file__).parents[1] / "scripts" / "intake.py"
+    r = subprocess.run([sys.executable, str(script), str(tmp_path / "run"), "Dental", "startup", "", ""],
+                       capture_output=True, text=True)
+    assert r.returncode == 0
+    assert load_stage(tmp_path / "run" / "00-intake.md")[0]["pipeline"] == "business"

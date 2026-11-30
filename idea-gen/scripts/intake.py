@@ -36,10 +36,20 @@ def _from_json(run, text):
     pipeline = d.get("pipeline") or "business"
     if pipeline not in PIPELINES:
         raise ValueError(f"pipeline must be one of {list(PIPELINES)}")
-    s = lambda k: str(d.get(k) or "")
+    for k, v in d.items():
+        if v is not None and not isinstance(v, str):
+            raise ValueError(f"'{k}' must be a string")
+    s = lambda k: d.get(k) or ""
+    mode = s("mode") or "industry"
+    if mode not in ("industry", "idea"):
+        raise ValueError("mode must be industry or idea")
+    if mode == "idea" and not s("seed").strip():
+        raise ValueError("mode idea needs a seed")
+    if pipeline == "automation" and not s("process").strip():
+        raise ValueError("automation needs a process")
     idea_type = s("idea_type") or ("automation" if pipeline == "automation" else "startup")
     return write_intake(run, s("industry"), idea_type, s("region"), s("constraints"),
-                        s("mode") or "industry", pipeline, s("seed"), s("process"), s("tools"))
+                        mode, pipeline, s("seed"), s("process"), s("tools"))
 
 if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[2] == "--json":

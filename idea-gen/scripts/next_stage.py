@@ -14,13 +14,13 @@ def _selected(path):
     except (OSError, ValueError):
         return False
 
-BUSINESS = [("check", "01-check.md"), ("diagnose", "02-diagnose.md"), ("gate1", "02-diagnose.md"),
-            ("ideate", "03-ideas.md"), ("judge", "04-judge.md"), ("gate2", "04-judge.md"),
+BUSINESS = [("check", "01-check.md"), ("diagnose", "02-diagnose.md"), ("gate1", None),
+            ("ideate", "03-ideas.md"), ("judge", "04-judge.md"), ("gate2", None),
             ("refine", "05-briefs.md")]
 AUTO = [("check", "01-check.md"), ("map", "02-map.md"), ("problems", "03-problems.md"), ("gate1", None),
         ("design", "04-design.md"), ("impact", "05-impact.md"), ("gate2", None), ("briefs", "06-briefs.md"),
         ("exports", "exports/.done")]
-# A gate is pending while the stage file before it lacks a truthy `selected`.
+# A gate (file None above) is pending while its stage file lacks a truthy `selected`.
 _GATE_FILE = {"business": {"gate1": "02-diagnose.md", "gate2": "04-judge.md"},
               "automation": {"gate1": "03-problems.md", "gate2": "05-impact.md"}}
 

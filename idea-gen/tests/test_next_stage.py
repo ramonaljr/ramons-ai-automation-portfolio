@@ -1,3 +1,4 @@
+import pytest
 import sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).parents[1] / "scripts"))
 from next_stage import next_stage, pipeline_of, main
@@ -61,3 +62,8 @@ def test_pipeline_cli(tmp_path, capsys):
     _w(tmp_path, "00-intake.md", "stage: intake\n")
     main(["next_stage.py", str(tmp_path), "--pipeline"])
     assert capsys.readouterr().out.strip() == "legacy"
+
+@pytest.mark.parametrize("text", ["not front matter", "---\n: : [bad\n---\n"])
+def test_unreadable_intake_is_legacy(tmp_path, text):
+    (tmp_path / "00-intake.md").write_text(text)
+    assert pipeline_of(tmp_path) == "legacy"
