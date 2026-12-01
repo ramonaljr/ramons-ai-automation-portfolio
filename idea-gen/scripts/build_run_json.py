@@ -152,7 +152,9 @@ def build(run, partial=False):
         "pains": items(diag),
         "selected_pains": diag.get("selected") or [],
         "ideas": items(ideas),
-        "ranking": [{k: i.get(k) for k in ("id", "total", "scores", "reasons")} for i in items(judge)],
+        "ranking": [{**{k: i.get(k) for k in ("id", "total", "scores", "reasons")},
+                     **({"validation_question": i["validation_question"]} if "validation_question" in i else {})}
+                    for i in items(judge)],
         "selected_ideas": judge.get("selected") or [],
         "briefs": items(briefs),
     }

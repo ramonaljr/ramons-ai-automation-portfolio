@@ -3,10 +3,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, symlinkSync } from "node:fs";
+import { mkdtempSync, readFileSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { runInNewContext } from "node:vm";
 import { seal, unseal, readPayload, writePayload, parseEnvKey, parseEnv } from "./seal-dashboard.mjs";
 
 const key = randomBytes(32).toString("hex");
@@ -74,4 +75,40 @@ test("parseEnv: later duplicates win and empty input gives an empty object", () 
   assert.deepEqual(parseEnv("A=1\nA=2"), { A: "2" });
   assert.deepEqual(parseEnv(""), {});
   assert.deepEqual(parseEnv(undefined), {});
+});
+
+test("pilot check-ins preserve other weeks and reject a stale run version", async () => {
+  const html = readFileSync(new URL("../public/dashboard/index.html", import.meta.url), "utf8");
+  const start = html.indexOf("  var ideaRows =");
+  const end = html.indexOf("  /* ---------- desk settings", start);
+  assert.ok(start >= 0 && end > start);
+  const weekOne = { week: 1, observed_at: "2026-12-01", measures: [{ kpi: "Response time", value: 0 }] };
+  const weekFour = { week: 4, observed_at: "2026-12-22", measures: [{ kpi: "Response time", value: 5 }] };
+  let stored = {
+    id: "run-1", run: "fixture", status: "done", updated_at: "old",
+    input: { flow: "outcome", pilot_checkins: [weekOne] },
+  };
+  const requests = [];
+  const adapter = runInNewContext(html.slice(start, end) + "\n({ideas,loadIdeas,seed:row=>ideaRows.push(ideaDoc(row))})", {
+    api: async (path, options) => {
+      if (options?.method !== "PATCH") return [stored];
+      const query = new URL(path, "https://test.invalid").searchParams;
+      requests.push(query);
+      if (query.get("updated_at") !== "eq." + stored.updated_at) return [];
+      stored = { ...stored, ...JSON.parse(options.body), updated_at: "new" };
+      return [stored];
+    },
+    document: { addEventListener() {}, visibilityState: "visible" },
+    clearTimeout() {}, json: x => x, console,
+  });
+  adapter.seed(stored);
+  assert.equal(await adapter.ideas.savePilot("run-1", "old", weekFour), true);
+  assert.equal(requests[0].get("status"), "eq.done");
+  assert.deepEqual(stored.input, { flow: "outcome", pilot_checkins: [weekOne, weekFour] });
+  assert.equal(await adapter.ideas.savePilot("run-1", "old", weekFour), false);
+  assert.equal(requests.length, 1);
+  stored = { ...stored, updated_at: "changed-elsewhere" };
+  assert.equal(await adapter.ideas.savePilot("run-1", "new", { ...weekFour, measures: [] }), false);
+  assert.equal(requests[1].get("updated_at"), "eq.new");
+  assert.deepEqual(stored.input.pilot_checkins, [weekOne, weekFour]);
 });

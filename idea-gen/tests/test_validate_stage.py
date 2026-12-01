@@ -122,6 +122,16 @@ def test_judge_scores_and_reasons_must_be_mappings():
     assert "judge item 0: 'scores' must be a mapping" in errs
     assert "judge item 0: 'reasons' must be a mapping" in errs
 
+def test_judge_accepts_a_specific_validation_question_and_older_items():
+    criteria = ("demand", "competition", "effort", "money", "fit")
+    item = {"id": "I1", "scores": {c: 3 for c in criteria}, "reasons": {c: "Fixture" for c in criteria}}
+    meta = {"stage": "judge", "items": [item]}
+    assert validate(meta) == []
+    item["validation_question"] = "Would the owner pay for a one-week pilot?"
+    assert validate(meta) == []
+    item["validation_question"] = "Needs research"
+    assert any("validation_question" in e for e in validate(meta))
+
 
 def test_unhashable_stage_is_reported_not_raised():
     assert validate({"stage": ["a"]}) == ["unknown stage: ['a']"]

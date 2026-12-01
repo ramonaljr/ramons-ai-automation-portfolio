@@ -18,6 +18,7 @@ You did NOT write these ideas. Be a skeptical investor/operator. Input: `00-inta
 ## Rules
 - Score EVERY idea in `judge-input.yaml` exactly once, using its exact id. Do not add, skip or rename ids (the validator rejects unscored or unknown ids).
 - For each criterion write the **reason first**, then the score. Reasons must point at evidence (`P#`, `S#`) where possible.
+- Write one `validation_question` for each idea. In plain English, ask what the owner most needs to find out from customers, a small trial, or a pricing test.
 - Write each reason as a double-quoted one-liner; never use a double quote or backslash inside it (use single quotes).
 - Do not pad or spread scores artificially; equal scores are fine when the ideas are equal.
 - Judge each idea on its pitch and the evidence alone.
@@ -38,6 +39,7 @@ You did NOT write these ideas. Be a skeptical investor/operator. Input: `00-inta
           fit: "<why>"
         # every score: 1 = worst, 5 = best; effort 5 = very low effort (easiest), 1 = very heavy build
         scores: {demand: 4, competition: 3, effort: 5, money: 3, fit: 4}
+        validation_question: "Will independent operators pay monthly to prevent these missed bookings?"
     ---
     # Judgement — <industry>
     (one paragraph per idea; ranking table is appended by score.py)

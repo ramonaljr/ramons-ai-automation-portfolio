@@ -50,6 +50,16 @@ def test_main_writes_json(run, capsys):
     data = json.loads((run / "run.json").read_text(encoding="utf-8"))
     assert data["format"] == "idea-gen/run@1"
 
+def test_ranking_keeps_validation_questions_when_present(run):
+    question = "Will groomers pay to fill cancelled slots?"
+    _write(run, "04-judge.md", {"stage": "judge", "items": [
+        {"id": "I2", "scores": SCORES, "reasons": REASONS, "total": 3.9, "validation_question": question},
+        {"id": "I1", "scores": SCORES, "reasons": REASONS, "total": 2.1},
+    ]})
+    ranking = build(run)["ranking"]
+    assert ranking[0]["validation_question"] == question
+    assert "validation_question" not in ranking[1]
+
 def test_main_error(run, capsys):
     (run / "05-briefs.md").unlink()
     assert main(["build_run_json.py", str(run)]) == 1

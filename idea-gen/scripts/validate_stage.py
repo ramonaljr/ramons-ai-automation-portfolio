@@ -116,6 +116,10 @@ def _validate_judge_item(i, item):
             ok = _score(d.get(c)) if field == "scores" else _nonempty_str(d.get(c))
             if not ok:
                 errs.append(f"judge item {i}: {field}.{c} missing or invalid")
+    if "validation_question" in item:
+        question = item["validation_question"]
+        if not _nonempty_str(question) or len(question) > 300 or not question.rstrip().endswith("?"):
+            errs.append(f"judge item {i}: 'validation_question' must be a question of up to 300 characters")
     return errs
 
 # ---- outcome flow: research stage (quoted evidence) ----
