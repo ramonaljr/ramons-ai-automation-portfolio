@@ -458,6 +458,10 @@ html.walled{
   --line:color-mix(in oklab,var(--ink) 14%,transparent);
 }
 html.walled .top{background:transparent;backdrop-filter:none}
+html.walled .top .brand{justify-self:start;max-width:100%;gap:8px;padding:4px 10px 4px 4px;border-radius:14px;background:var(--surface);box-shadow:var(--shadow)}
+html.walled .top .brand>div{min-width:0}
+html.walled .top .brand b{line-height:1.25;white-space:normal;overflow-wrap:anywhere}
+html.walled .top .brand span{color:var(--ink-2)}
 html.walled :is(.nav,.ibtn,.engbar,.card,.kpi:not(.dark),#phase,.rail,.gcard,.tool,.tcard,.ccard,.gantt,.col,.vhead,.ghead,.refs,.filters button:not([aria-pressed="true"]),.tg>h2,.empty.solo){
   background:var(--glass);backdrop-filter:var(--gf);position:relative;
   box-shadow:0 1px 0 color-mix(in oklab,#fff 40%,transparent) inset,0 18px 40px -20px rgba(10,5,2,.45)}
@@ -654,9 +658,9 @@ html.walled .ccell{background:var(--glass-2)}
 .gfield output{display:flex;align-items:center;gap:10px;height:56px;padding:0 24px;border-radius:999px;background:color-mix(in oklab,var(--surface) 82%,transparent);font-size:16px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
 .gfield output i{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
 .gfield output em{font-style:normal;overflow:hidden;text-overflow:ellipsis}
-.gbtn{display:flex;align-items:center;justify-content:center;width:100%;height:64px;border-radius:999px;border:0;background:var(--accent);color:var(--accent-ink);font-size:18px;font-weight:500;cursor:pointer;margin-top:12px;transition:transform .25s cubic-bezier(.34,1.56,.64,1),filter .2s}
-.gbtn:hover{filter:brightness(1.06);transform:translateY(-1px)}
-.gbtn:active{transform:scale(.98)}
+.gate .gbtn{display:flex;align-items:center;justify-content:center;width:100%;height:64px;border-radius:999px;border:0;background:var(--accent);color:var(--accent-ink);font-size:18px;font-weight:500;cursor:pointer;margin-top:12px;transition:transform .25s cubic-bezier(.34,1.56,.64,1),filter .2s}
+.gate .gbtn:hover{filter:brightness(1.06);transform:translateY(-1px)}
+.gate .gbtn:active{transform:scale(.98)}
 .galt{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
 .galt button{display:flex;align-items:center;justify-content:center;gap:8px;height:56px;border-radius:999px;border:1.5px solid color-mix(in oklab,var(--ink-3) 50%,transparent);background:transparent;cursor:pointer;font-size:15.5px;color:var(--ink)}
 .galt button:hover{border-color:var(--ink-2)}
@@ -723,7 +727,7 @@ html.walled .ccell{background:var(--glass-2)}
 #ideadetail .card p,#ideadetail .card li,#ideadetail .tool li{font-size:14px;color:var(--ink-2);margin:0 0 6px}
 #ideadetail .tool ul,#ideadetail .tool ol,#ideadetail .card ol{margin:0;padding-left:20px}
 #ideadetail .tool h2{font-size:22px}
-#idealist .gcard h2{font-size:21px}
+#idealist{grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr))}
 /* ideas */
 #v-ideas .ictl{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 #v-ideas .ictl .btn[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -741,7 +745,7 @@ html.walled #v-ideas .ikhint{background:var(--glass-2)}
 /* scrollable diagrams and wide tables can be reached and scrolled with the keyboard */
 #v-ideas .svgw:focus-visible,#v-ideas .tbl:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
 /* run cards: the title is the real button, stretched over the whole card */
-#idealist .gcard .gbtn{appearance:none;background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;text-align:left;cursor:pointer;letter-spacing:inherit}
+#idealist .gcard .gbtn{display:block;width:100%;appearance:none;background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;text-align:left;cursor:pointer;letter-spacing:inherit;overflow-wrap:anywhere}
 #idealist .gcard .gbtn::after{content:"";position:absolute;inset:0;border-radius:inherit}
 #idealist .gcard .gbtn:focus-visible{outline:none}
 #idealist .gcard:has(.gbtn:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
