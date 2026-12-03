@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 
 import Link from 'next/link'
 import {
@@ -21,20 +21,12 @@ import {
 
 import { getSupabase } from '@/lib/supabase'
 
+import { AgentBoard, type AgentBoardTask } from './agent-board'
+import { AppearanceSettings, BlossomFilm, useMissionAppearance } from './appearance'
 import { KickoffApproval } from './kickoff-approval'
 
 type View = 'brief' | 'map' | 'missions' | 'board' | 'timeline' | 'approvals' | 'activity'
-type Task = {
-  title: string
-  owner: string
-  status: string
-  description: string
-  evidence: string
-  source?: 'hermes' | 'sample'
-  id?: string
-  parents?: string[]
-  children?: string[]
-}
+type Task = AgentBoardTask
 type Overview = {
   status: string
   source: string
@@ -91,21 +83,21 @@ const departments = [
     name: 'Sales & Revenue Ops',
     short: 'SR',
     description: 'Deal scope & commitments',
-    state: 'Starter scope',
+    state: 'Sample scope',
     tone: 'peach'
   },
   {
     name: 'Delivery & Client Ops',
     short: 'DO',
     description: 'Kickoff & project delivery',
-    state: 'Starter scope',
+    state: 'Sample scope',
     tone: 'blue'
   },
   {
     name: 'Finance & Back Office',
     short: 'FB',
     description: 'Billing & business operations',
-    state: 'Starter scope',
+    state: 'Sample scope',
     tone: 'lavender'
   },
   { name: 'Marketing', short: 'MK', description: 'Brand & demand generation', state: 'Not active', tone: 'yellow' },
@@ -113,11 +105,11 @@ const departments = [
   { name: 'Engineering & Data', short: 'ED', description: 'Systems & intelligence', state: 'Not active', tone: 'pink' }
 ]
 
-const nav: { id: View; label: string; icon: typeof LayoutDashboard }[] = [
-  { id: 'brief', label: 'Owner Brief', icon: LayoutDashboard },
-  { id: 'map', label: 'Company Map', icon: Boxes },
+const nav: { id: View; label: string; short?: string; icon: typeof LayoutDashboard }[] = [
+  { id: 'brief', label: 'Owner Brief', short: 'Brief', icon: LayoutDashboard },
+  { id: 'map', label: 'Company Map', short: 'Team', icon: Boxes },
   { id: 'missions', label: 'Missions', icon: Compass },
-  { id: 'board', label: 'Agent Board', icon: ClipboardList },
+  { id: 'board', label: 'Agent Board', short: 'Board', icon: ClipboardList },
   { id: 'timeline', label: 'Timeline', icon: GitBranch },
   { id: 'approvals', label: 'Approvals', icon: ShieldCheck },
   { id: 'activity', label: 'Activity', icon: Activity }
@@ -133,17 +125,38 @@ const titles: Record<View, string> = {
   activity: 'Activity'
 }
 
+const viewDescriptions: Partial<Record<View, string>> = {
+  map: 'Inspect department roles and readiness.',
+  missions: 'Follow the objective, assigned team, and outcome.',
+  timeline: 'Follow the handoffs, decisions, and events behind the work.',
+  approvals: 'Review the exact action before sending it to ClickUp.',
+  activity: 'Check connections and available telemetry.'
+}
+
 export function MissionControl() {
   const [view, setView] = useState<View>('brief')
   const [selectedTask, setSelectedTask] = useState<Task | null>(null)
   const [selectedDepartment, setSelectedDepartment] = useState<string | null>(null)
+  const [startWithSampleBoard, setStartWithSampleBoard] = useState(false)
   const [connection, setConnection] = useState('Checking connection')
   const [overview, setOverview] = useState<Overview | null>(null)
   const taskDialog = useRef<HTMLDialogElement>(null)
+  const departmentDialog = useRef<HTMLDialogElement>(null)
+  const department = departments.find(item => item.name === selectedDepartment)
+  const { appearance, reducedMotion, motionEnabled } = useMissionAppearance()
 
   useEffect(() => {
     if (selectedTask && !taskDialog.current?.open) taskDialog.current?.showModal()
   }, [selectedTask])
+
+  useEffect(() => {
+    if (department && !departmentDialog.current?.open) departmentDialog.current?.showModal()
+  }, [department])
+
+  function openSampleBoard() {
+    setStartWithSampleBoard(true)
+    setView('board')
+  }
 
   useEffect(() => {
     let active = true
@@ -222,8 +235,21 @@ export function MissionControl() {
         }))
       : []
 
+  const description =
+    view === 'brief'
+      ? overview?.source === 'hermes'
+        ? 'Review the sample handoff or open the connected Hermes board.'
+        : 'Explore the sample handoff and check the Hermes connection.'
+      : viewDescriptions[view]
+
   return (
-    <div className='mc'>
+    <div
+      className='mc'
+      data-wallpaper={appearance.wallpaper}
+      data-motion={motionEnabled ? 'on' : 'off'}
+      style={{ '--mc-wall-dim': appearance.dim / 100 } as CSSProperties}
+    >
+      <div className='mc-wallpaper' aria-hidden='true' />
       <header className='mc-topbar'>
         <div className='mc-wrap mc-header-grid'>
           <button type='button' className='mc-brand' onClick={() => setView('brief')}>
@@ -237,13 +263,14 @@ export function MissionControl() {
           </button>
           <div className='mc-nav-wrap'>
             <nav aria-label='Mission Control navigation' className='mc-nav'>
-              {nav.map(({ id, label, icon: Icon }) => (
+              {nav.map(({ id, label, short, icon: Icon }) => (
                 <button
                   key={id}
                   type='button'
                   aria-label={label}
                   title={label}
                   onClick={event => {
+                    setStartWithSampleBoard(false)
                     setView(id)
                     setSelectedTask(null)
                     setSelectedDepartment(null)
@@ -252,12 +279,14 @@ export function MissionControl() {
                   aria-current={view === id ? 'page' : undefined}
                 >
                   <Icon size={17} aria-hidden='true' />
-                  <span>{label}</span>
+                  <span className='mc-nav-label'>{label}</span>
+                  <span className='mc-nav-short'>{short ?? label}</span>
                 </button>
               ))}
             </nav>
           </div>
           <div className='mc-top-right'>
+            <AppearanceSettings appearance={appearance} reducedMotion={reducedMotion} />
             <Link href='/dashboards' className='mc-switch' aria-label='Switch dashboard' title='Switch dashboard'>
               <LayoutGrid size={18} aria-hidden='true' />
             </Link>
@@ -270,367 +299,306 @@ export function MissionControl() {
       <main className='mc-wrap mc-content'>
         <div className='mc-workspace'>
           <span>
-            <LockKeyhole size={16} aria-hidden='true' /> Private workspace
+            <LockKeyhole size={16} aria-hidden='true' />
+            <span className='mc-private-label'>Private workspace</span>
+            <span className='mc-private-short'>Private</span>
           </span>
           <span className='mc-status' data-live={overview?.source === 'hermes' && !overview.stale} role='status'>
             <span aria-hidden='true' /> {connection}
           </span>
         </div>
-        <div className='mc-page-heading'>
-          <div>
-            {view === 'brief' && <p className='mc-eyebrow'>Owner Brief</p>}
-            <h1>{view === 'brief' ? 'Good to see you, Ramon.' : titles[view]}</h1>
-            <p>
-              {view === 'brief'
-                ? 'Here’s what’s happening across your AI team.'
-                : (
-                    {
-                      map: 'Meet the team and see how work moves across your organization.',
-                      missions: 'Follow the work from a clear objective to a verified outcome.',
-                      board: 'A closer look at assignments and the people responsible.',
-                      timeline: 'Follow the handoffs, decisions, and events behind the work.',
-                      approvals: 'Review decisions that need your attention.',
-                      activity: 'A view of connections and operational health.'
-                    } as Record<string, string>
-                  )[view]}
-            </p>
+        <div key={view} className='mc-view'>
+          <div className='mc-page-heading'>
+            <div>
+              {view === 'brief' && <p className='mc-eyebrow'>Owner Brief</p>}
+              <h1>{view === 'brief' ? 'Good to see you, Ramon.' : titles[view]}</h1>
+              {description && <p>{description}</p>}
+            </div>
           </div>
-        </div>
-        {view === 'brief' && (
-          <>
-            <div className='mc-stats' aria-label='Sample workspace summary'>
-              <button onClick={() => setView('missions')}>
-                <small>Sample missions</small>
-                <strong>1</strong>
-                <span>Client kickoff</span>
-              </button>
-              <button onClick={() => setView('board')}>
-                <small>Sample tasks</small>
-                <strong>{tasks.length}</strong>
-                <span>Sales, Delivery, Finance, and Ramon</span>
-              </button>
-              <button onClick={() => setView('approvals')}>
-                <small>Sample decisions</small>
-                <strong>1</strong>
-                <span>ClickUp kickoff review</span>
-              </button>
-            </div>
-            <div className='mc-overview-grid'>
-              <section className='mc-hero' aria-labelledby='mc-brief-title'>
-                <div className='mc-hero-copy'>
-                  <p className='mc-hero-label'>
-                    <Sparkles size={16} aria-hidden='true' /> Miku&apos;s sample brief
-                  </p>
-                  <h2 id='mc-brief-title'>Client kickoff handoff</h2>
-                  <p>Follow the sample deal from a scope review to the ClickUp decision.</p>
-                  <div className='mc-actions'>
-                    <button onClick={() => setView('missions')}>Open sample mission</button>
-                    <button onClick={() => setView('approvals')}>Review approval</button>
-                  </div>
-                </div>
-              </section>
-              <div className='mc-overview-side'>
-                <section className='mc-panel'>
-                  <div className='mc-panel-heading'>
-                    <div>
-                      <span>IN FOCUS</span>
-                      <h3>Mission spotlight</h3>
-                    </div>
-                  </div>
-                  <MissionCard onOpen={() => setView('missions')} />
-                </section>
-                <section className='mc-panel'>
-                  <div className='mc-panel-heading'>
-                    <div>
-                      <span>YOUR TEAM</span>
-                      <h3>Meet your partners</h3>
-                    </div>
-                    <button onClick={() => setView('map')}>Company map</button>
-                  </div>
-                  <div className='mc-person'>
-                    <span className='mc-person-avatar nash'>N</span>
-                    <div>
-                      <b>Nash</b>
-                      <p>Chief of Staff · Coordinates work</p>
-                    </div>
-                    <span className='mc-person-tag'>ROUTING</span>
-                  </div>
-                  <div className='mc-person'>
-                    <span className='mc-person-avatar miku'>M</span>
-                    <div>
-                      <b>Miku</b>
-                      <p>Executive Business Partner · Briefs you</p>
-                    </div>
-                    <span className='mc-person-tag'>BRIEFING</span>
-                  </div>
-                </section>
-              </div>
-            </div>
-          </>
-        )}
-        {view === 'map' && (
-          <>
-            <div className='mc-map-intro'>
-              <div>
-                <span className='mc-person-avatar owner'>R</span>
-                <b>Ramon</b>
-                <small>FOUNDER & OWNER</small>
-              </div>
-              <div className='mc-map-line' />
-              <div className='mc-map-leads'>
-                <div>
-                  <span className='mc-person-avatar nash'>N</span>
-                  <b>Nash</b>
-                  <small>CHIEF OF STAFF</small>
-                  <p>Routes missions and coordinates handoffs.</p>
-                </div>
-                <div>
-                  <span className='mc-person-avatar miku'>M</span>
-                  <b>Miku</b>
-                  <small>EXECUTIVE BUSINESS PARTNER</small>
-                  <p>Prepares briefs and surfaces decisions.</p>
-                </div>
-              </div>
-            </div>
-            <div className='mc-section-title'>
-              <div>
-                <h2>Departments</h2>
-              </div>
-            </div>
-            <div className='mc-departments'>
-              {departments.map(d => (
-                <button key={d.name} onClick={() => setSelectedDepartment(d.name)} className='mc-department'>
-                  <span className={`mc-dept-icon ${d.tone}`}>{d.short}</span>
-                  <span>
-                    <b>{d.name}</b>
-                    <small>{d.description}</small>
-                    <em>{d.state}</em>
-                  </span>
+          {view === 'brief' && (
+            <>
+              <div className='mc-stats' aria-label='Sample workspace summary'>
+                <button onClick={() => setView('missions')}>
+                  <small>Sample missions</small>
+                  <strong>1</strong>
+                  <span>Client kickoff</span>
                 </button>
-              ))}
-            </div>
-            {selectedDepartment && (
-              <div className='mc-detail-inline'>
-                <button aria-label='Close department details' onClick={() => setSelectedDepartment(null)}>
-                  <X size={18} />
+                <button onClick={openSampleBoard}>
+                  <small>Sample tasks</small>
+                  <strong>{tasks.length}</strong>
+                  <span>Sales, Delivery &amp; Finance</span>
                 </button>
-                <span>DEPARTMENT DETAILS</span>
-                <h3>{selectedDepartment}</h3>
-                <p>
-                  {departments.find(d => d.name === selectedDepartment)?.description}.{' '}
-                  {departments.find(d => d.name === selectedDepartment)?.state === 'Not active'
-                    ? 'This department is not active yet; recurring work has not been defined.'
-                    : 'This department has an initial sample workflow scope. Live agent readiness has not been verified.'}
-                </p>
+                <button onClick={() => setView('approvals')}>
+                  <small>Sample decisions</small>
+                  <strong>1</strong>
+                  <span>ClickUp kickoff review</span>
+                </button>
               </div>
-            )}
-          </>
-        )}
-        {view === 'missions' && (
-          <>
-            <div className='mc-section-title'>
-              <div>
-                <h2>Sample mission</h2>
-              </div>
-            </div>
-            <div className='mc-mission-full'>
-              <MissionCard onOpen={() => setView('board')} />
-              <div className='mc-mission-summary'>
-                <div>
-                  <small>OBJECTIVE</small>
-                  <p>Move a sample deal from scope review to a verified kickoff task.</p>
-                </div>
-                <div>
-                  <small>TEAM</small>
-                  <p>Nash · Sales · Delivery · Finance</p>
-                </div>
-                <div>
-                  <small>OUTCOME</small>
-                  <p>Awaiting approval and verification in this illustrative workflow.</p>
-                </div>
-              </div>
-              <div className='mc-actions'>
-                <button onClick={() => setView('board')}>Open sample board</button>
-                <button onClick={() => setView('timeline')}>View timeline</button>
-              </div>
-            </div>
-          </>
-        )}
-        {view === 'board' && (
-          <>
-            {overview?.source === 'hermes' && (
-              <section className='mc-panel mc-list-panel'>
-                <div className='mc-panel-heading'>
-                  <div>
-                    <span>HERMES BOARD</span>
-                    <h3>Live board snapshot</h3>
+              <div className='mc-overview-grid'>
+                <section className='mc-hero' aria-labelledby='mc-brief-title'>
+                  {motionEnabled && <BlossomFilm />}
+                  <div className='mc-hero-copy'>
+                    <p className='mc-hero-label'>
+                      <Sparkles size={16} aria-hidden='true' /> Miku&apos;s sample brief
+                    </p>
+                    <h2 id='mc-brief-title'>Client kickoff handoff</h2>
+                    <p>Follow the sample deal from a scope review to the ClickUp decision.</p>
+                    <div className='mc-actions'>
+                      <button onClick={() => setView('missions')}>Open sample mission</button>
+                      <button onClick={() => setView('approvals')}>Review approval</button>
+                    </div>
                   </div>
-                  <span className='mc-count'>{overview.stale ? 'STALE' : 'READ ONLY'}</span>
-                </div>
-                <p className='mc-note'>
-                  {overview.stale ? 'Refresh failed; showing the last successful snapshot.' : overview.message} Last
-                  seen: {overview.fetchedAt ? new Date(overview.fetchedAt).toLocaleString() : 'unknown'}.
-                </p>
-                {liveTasks.length ? (
-                  <div className='mc-board'>
-                    {Array.from(new Set(liveTasks.map(t => t.status))).map(status => (
-                      <section key={status} className='mc-board-column' data-status={status.toLowerCase()}>
-                        <div className='mc-board-header'>
-                          <span>
-                            <i />
-                            {status}
-                          </span>
-                          <b>{liveTasks.filter(t => t.status === status).length}</b>
-                        </div>
-                        {liveTasks
-                          .filter(t => t.status === status)
-                          .map((t, index) => (
-                            <button
-                              className='mc-task'
-                              key={t.id || `${t.title}-${index}`}
-                              onClick={() => setSelectedTask(t)}
-                            >
-                              <span>HERMES SNAPSHOT</span>
-                              <b>{t.title}</b>
-                              <p>{t.description}</p>
-                              <div>
-                                <span className='mc-task-avatar'>{t.owner[0]}</span>
-                                {t.owner}
-                              </div>
-                            </button>
-                          ))}
-                      </section>
-                    ))}
-                  </div>
-                ) : (
-                  <p className='mc-note'>No tasks in the current snapshot.</p>
-                )}
-              </section>
-            )}
-            <div className='mc-section-title'>
-              <div>
-                <span>SAMPLE MISSION / KICKOFF</span>
-                <h2>Agent board</h2>
-              </div>
-              <span className='mc-count'>READ-ONLY PREVIEW</span>
-            </div>
-            <p className='mc-note'>Illustrative cards below are not Hermes board data.</p>
-            <div className='mc-board'>
-              {['To do', 'In progress', 'Needs review', 'Done'].map(status => (
-                <section key={status} className='mc-board-column' data-status={status.toLowerCase()}>
-                  <div className='mc-board-header'>
-                    <span>
-                      <i />
-                      {status}
-                    </span>
-                    <b>{tasks.filter(t => t.status === status).length}</b>
-                  </div>
-                  {tasks
-                    .filter(t => t.status === status)
-                    .map(t => (
-                      <button className='mc-task' key={t.title} onClick={() => setSelectedTask(t)}>
-                        <span>SAMPLE TASK</span>
-                        <b>{t.title}</b>
-                        <p>{t.description}</p>
-                        <div>
-                          <span className='mc-task-avatar'>{t.owner[0]}</span>
-                          {t.owner}
-                        </div>
-                      </button>
-                    ))}
                 </section>
-              ))}
-            </div>
-          </>
-        )}
-        {view === 'timeline' && (
-          <>
-            {overview?.source === 'hermes' && (
-              <section className='mc-panel mc-list-panel'>
-                <div className='mc-panel-heading'>
-                  <div>
-                    <span>HERMES</span>
-                    <h3>Live timeline</h3>
-                  </div>
-                  <span className='mc-count'>{overview.stale ? 'STALE' : 'READ ONLY'}</span>
-                </div>
-                {overview.events.length ? (
-                  overview.events.map(event => (
-                    <div className='mc-timeline-row' key={event.id}>
-                      <span>•</span>
+                <div className='mc-overview-side'>
+                  <section className='mc-panel'>
+                    <div className='mc-panel-heading'>
                       <div>
-                        <b>{event.kind}</b>
-                        <p>{event.summary || 'No event summary available.'}</p>
-                        <p>{event.at}</p>
+                        <span>IN FOCUS</span>
+                        <h3>Mission spotlight</h3>
                       </div>
                     </div>
-                  ))
-                ) : (
-                  <p className='mc-note'>{overview.message || 'No live timeline events are available.'}</p>
-                )}
+                    <MissionCard onOpen={() => setView('missions')} />
+                  </section>
+                  <section className='mc-panel'>
+                    <div className='mc-panel-heading'>
+                      <div>
+                        <span>YOUR TEAM</span>
+                        <h3>Meet your partners</h3>
+                      </div>
+                      <button onClick={() => setView('map')}>Company map</button>
+                    </div>
+                    <div className='mc-person'>
+                      <span className='mc-person-avatar nash'>N</span>
+                      <div>
+                        <b>Nash</b>
+                        <p>Chief of Staff · Coordinates work</p>
+                      </div>
+                      <span className='mc-person-tag'>ROUTING</span>
+                    </div>
+                    <div className='mc-person'>
+                      <span className='mc-person-avatar miku'>M</span>
+                      <div>
+                        <b>Miku</b>
+                        <p>Executive Business Partner · Briefs you</p>
+                      </div>
+                      <span className='mc-person-tag'>BRIEFING</span>
+                    </div>
+                  </section>
+                </div>
+              </div>
+            </>
+          )}
+          {view === 'map' && (
+            <>
+              <div className='mc-map-intro'>
+                <div>
+                  <span className='mc-person-avatar owner'>R</span>
+                  <b>Ramon</b>
+                  <small>FOUNDER & OWNER</small>
+                </div>
+                <div className='mc-map-line' />
+                <div className='mc-map-leads'>
+                  <div>
+                    <span className='mc-person-avatar nash'>N</span>
+                    <b>Nash</b>
+                    <small>CHIEF OF STAFF</small>
+                    <p>Routes missions and coordinates handoffs.</p>
+                  </div>
+                  <div>
+                    <span className='mc-person-avatar miku'>M</span>
+                    <b>Miku</b>
+                    <small>EXECUTIVE BUSINESS PARTNER</small>
+                    <p>Prepares briefs and surfaces decisions.</p>
+                  </div>
+                </div>
+              </div>
+              <div className='mc-section-title'>
+                <div>
+                  <h2>Departments</h2>
+                </div>
+              </div>
+              <div className='mc-departments'>
+                {departments.map(d => (
+                  <button
+                    key={d.name}
+                    type='button'
+                    className='mc-department'
+                    aria-haspopup='dialog'
+                    onClick={() => setSelectedDepartment(d.name)}
+                  >
+                    <span className={`mc-dept-icon ${d.tone}`}>{d.short}</span>
+                    <span>
+                      <b>{d.name}</b>
+                      <small>{d.description}</small>
+                      <em>{d.state}</em>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          {view === 'missions' && (
+            <>
+              <div className='mc-section-title'>
+                <div>
+                  <h2>Sample mission</h2>
+                </div>
+              </div>
+              <div className='mc-mission-full'>
+                <MissionCard onOpen={openSampleBoard} />
+                <div className='mc-mission-summary'>
+                  <div>
+                    <small>OBJECTIVE</small>
+                    <p>Move a sample deal from scope review to a verified kickoff task.</p>
+                  </div>
+                  <div>
+                    <small>TEAM</small>
+                    <p>Nash · Sales · Delivery · Finance</p>
+                  </div>
+                  <div>
+                    <small>OUTCOME</small>
+                    <p>Awaiting approval and verification in this illustrative workflow.</p>
+                  </div>
+                </div>
+                <div className='mc-actions'>
+                  <button onClick={openSampleBoard}>Open sample board</button>
+                  <button onClick={() => setView('timeline')}>View timeline</button>
+                </div>
+              </div>
+            </>
+          )}
+          {view === 'board' && (
+            <AgentBoard
+              tasks={tasks}
+              liveTasks={liveTasks}
+              live={overview?.source === 'hermes' ? overview : null}
+              initialSource={startWithSampleBoard ? 'sample' : undefined}
+              onOpenTask={setSelectedTask}
+            />
+          )}
+          {view === 'timeline' && (
+            <>
+              {overview?.source === 'hermes' && (
+                <section className='mc-panel mc-list-panel'>
+                  <div className='mc-panel-heading'>
+                    <div>
+                      <span>HERMES</span>
+                      <h3>Live timeline</h3>
+                    </div>
+                    <span className='mc-count'>{overview.stale ? 'STALE' : 'READ ONLY'}</span>
+                  </div>
+                  {overview.events.length ? (
+                    overview.events.map(event => (
+                      <div className='mc-timeline-row' key={event.id}>
+                        <span>•</span>
+                        <div>
+                          <b>{event.kind}</b>
+                          <p>{event.summary || 'No event summary available.'}</p>
+                          <p>{event.at}</p>
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <p className='mc-note'>{overview.message || 'No live timeline events are available.'}</p>
+                  )}
+                </section>
+              )}
+              <section className='mc-panel mc-list-panel'>
+                <div className='mc-panel-heading'>
+                  <div>
+                    <span>SAMPLE MISSION / KICKOFF</span>
+                    <h3>Illustrative handoff</h3>
+                  </div>
+                  <span className='mc-count'>PREVIEW</span>
+                </div>
+                {[
+                  ['01', 'Nash routes the mission', 'A sample deal is assigned for scope review.'],
+                  ['02', 'Sales reviews the scope', 'The proposed handoff moves to Delivery & Client Ops.'],
+                  ['03', 'Delivery prepares the checklist', 'The team drafts the sample kickoff checklist.'],
+                  [
+                    '04',
+                    'Ramon reviews the decision',
+                    'An approval would be required before creating the ClickUp task.'
+                  ]
+                ].map(([n, title, description]) => (
+                  <div className='mc-timeline-row' key={n}>
+                    <span>{n}</span>
+                    <div>
+                      <b>{title}</b>
+                      <p>{description}</p>
+                    </div>
+                  </div>
+                ))}
+                <p className='mc-note'>
+                  This is a planned sequence, not a record of events. Runtime and delegation telemetry are unavailable.
+                </p>
               </section>
-            )}
+            </>
+          )}
+          {view === 'approvals' && <KickoffApproval />}
+          {view === 'activity' && (
             <section className='mc-panel mc-list-panel'>
               <div className='mc-panel-heading'>
                 <div>
-                  <span>SAMPLE MISSION / KICKOFF</span>
-                  <h3>Illustrative handoff</h3>
+                  <span>CONNECTIONS & TELEMETRY</span>
+                  <h3>Operational activity</h3>
                 </div>
-                <span className='mc-count'>PREVIEW</span>
               </div>
-              {[
-                ['01', 'Nash routes the mission', 'A sample deal is assigned for scope review.'],
-                ['02', 'Sales reviews the scope', 'The proposed handoff moves to Delivery & Client Ops.'],
-                ['03', 'Delivery prepares the checklist', 'The team drafts the sample kickoff checklist.'],
-                ['04', 'Ramon reviews the decision', 'An approval would be required before creating the ClickUp task.']
-              ].map(([n, title, description]) => (
-                <div className='mc-timeline-row' key={n}>
-                  <span>{n}</span>
-                  <div>
-                    <b>{title}</b>
-                    <p>{description}</p>
-                  </div>
+              <div className='mc-health'>
+                <span className='mc-stat-icon blue'>
+                  <Radio size={19} />
+                </span>
+                <div>
+                  <b>Mission Control overview</b>
+                  <p>{connection}</p>
                 </div>
-              ))}
-              <p className='mc-note'>
-                This is a planned sequence, not a record of events. Runtime and delegation telemetry are unavailable.
-              </p>
+                <span className='mc-health-label'>STATUS</span>
+              </div>
+              <div className='mc-health'>
+                <span className='mc-stat-icon lavender'>
+                  <Activity size={19} />
+                </span>
+                <div>
+                  <b>Hermes and workflow telemetry</b>
+                  <p>Live runtime health, receipts, schedules, and usage have not been verified.</p>
+                </div>
+                <span className='mc-health-label'>UNAVAILABLE</span>
+              </div>
             </section>
-          </>
-        )}
-        {view === 'approvals' && <KickoffApproval />}
-        {view === 'activity' && (
-          <section className='mc-panel mc-list-panel'>
-            <div className='mc-panel-heading'>
-              <div>
-                <span>CONNECTIONS & TELEMETRY</span>
-                <h3>Operational activity</h3>
-              </div>
-            </div>
-            <div className='mc-health'>
-              <span className='mc-stat-icon blue'>
-                <Radio size={19} />
-              </span>
-              <div>
-                <b>Mission Control overview</b>
-                <p>{connection}</p>
-              </div>
-              <span className='mc-health-label'>STATUS</span>
-            </div>
-            <div className='mc-health'>
-              <span className='mc-stat-icon lavender'>
-                <Activity size={19} />
-              </span>
-              <div>
-                <b>Hermes and workflow telemetry</b>
-                <p>Live runtime health, receipts, schedules, and usage have not been verified.</p>
-              </div>
-              <span className='mc-health-label'>UNAVAILABLE</span>
-            </div>
-          </section>
-        )}
+          )}
+        </div>
         <footer className='mc-footer'>Ramon AI Automation</footer>
       </main>
+      {department && (
+        <dialog
+          className='mc-modal'
+          ref={departmentDialog}
+          aria-labelledby='mc-department-title'
+          onClose={() => setSelectedDepartment(null)}
+          onClick={event => {
+            if (event.target === event.currentTarget) departmentDialog.current?.close()
+          }}
+        >
+          <div className='mc-modal-body'>
+            <button
+              type='button'
+              className='mc-modal-close'
+              aria-label='Close department details'
+              onClick={() => departmentDialog.current?.close()}
+            >
+              <X size={19} aria-hidden='true' />
+            </button>
+            <p className='mc-eyebrow'>{department.state}</p>
+            <h2 id='mc-department-title'>{department.name}</h2>
+            <p>{department.description}.</p>
+            <p className='mc-note'>
+              {department.state === 'Not active'
+                ? 'Recurring work has not been defined for this department.'
+                : 'This department has a sample workflow. Its live agent readiness has not been verified.'}
+            </p>
+          </div>
+        </dialog>
+      )}
       {selectedTask && (
         <dialog
           ref={taskDialog}

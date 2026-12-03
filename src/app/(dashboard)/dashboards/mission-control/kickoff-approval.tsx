@@ -108,12 +108,12 @@ export function KickoffApproval() {
     <section className='mc-panel mc-list-panel' aria-busy={busy}>
       <div className='mc-panel-heading'>
         <div>
-          <span>LIVE DESTINATION · SAMPLE DATA</span>
-          <h3>Sample kickoff approval</h3>
+          <span>LIVE CLICKUP ACTION</span>
+          <h3>Approve the sample kickoff</h3>
         </div>
         <span className='mc-count'>{state ? statusCopy[state.status] : busy ? 'Loading' : 'Unavailable'}</span>
       </div>
-      <p className='mc-note'>Approval creates one sample task in your private ClickUp List.</p>
+      <p className='mc-note'>Approval creates a real ClickUp task with fictional kickoff data.</p>
       <div className='mc-approval-payload'>
         <b>Destination</b>
         <span>ClickUp · Client Delivery / Kickoffs</span>
@@ -142,10 +142,10 @@ export function KickoffApproval() {
         {state?.enabled && state.status === 'pending' && (
           <>
             <button type='button' disabled={busy} onClick={() => void submit('approve')}>
-              Approve and create sample task
+              Create sample task in ClickUp
             </button>
             <button type='button' disabled={busy} onClick={() => void submit('reject')}>
-              Reject sample
+              Reject kickoff
             </button>
           </>
         )}
