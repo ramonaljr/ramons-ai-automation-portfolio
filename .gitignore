@@ -55,3 +55,7 @@ dashboard-src/
 
 # Claude Code local state
 .claude/
+
+# Private workflow exports and Supabase CLI connection metadata.
+/workflows/n8n/Mission Control - Private/
+/supabase/.temp/

@@ -35,7 +35,7 @@ export type N8nResult = { status: number; body: unknown }
 
 export async function callN8n(
   path: string,
-  init: { method: 'GET' | 'POST'; body?: unknown; query?: Record<string, string>; timeoutMs?: number }
+  init: { method: 'GET' | 'POST'; body?: unknown; query?: Record<string, string>; timeoutMs?: number; redirect?: RequestRedirect }
 ): Promise<N8nResult> {
   const url = new URL(`${BASE}/webhook/${path}`)
 
@@ -56,6 +56,7 @@ export async function callN8n(
       method: init.method,
       headers,
       body: init.body ? JSON.stringify(init.body) : undefined,
+      redirect: init.redirect,
       signal: controller.signal,
       cache: 'no-store'
     })

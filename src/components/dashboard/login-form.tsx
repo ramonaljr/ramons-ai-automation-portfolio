@@ -4,9 +4,8 @@ import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, 
 
 import { getSupabase, supabaseConfigured } from '@/lib/supabase'
 
-// The dashboard is a standalone page (public/dashboard/index.html), not a Next
-// route, so getting there is a full page load rather than router navigation.
-const openDashboard = () => window.location.replace('/dashboard')
+// The standalone dashboard is a full page load; the chooser is a Next route.
+const openDashboards = () => window.location.replace('/dashboards')
 
 // Today's date as YYYY-MM-DD in the visitor's time zone. Read through
 // useSyncExternalStore so the server render (which can't know the visitor's
@@ -38,10 +37,8 @@ function weekOf(key: string) {
 }
 
 /**
- * Email and password sign-in for the dashboard, dressed as the desk's welcome
- * screen: the same card, film and week strip. Signed out there is no client
- * data to show (it only opens after sign-in), so the sign-in fields take the
- * place of the desk's "Active clients" and "Next up" rows.
+ * Email and password sign-in for the private dashboard chooser, using the
+ * client desk's welcome card, film and week strip.
  *
  * There is no sign-up form: the one account is created in Supabase, and
  * sign-ups are switched off there (see supabase/dashboard.sql).
@@ -71,7 +68,7 @@ export function LoginForm() {
     if (!supabase) return
 
     supabase.auth.getSession().then(({ data }) => {
-      if (data.session) openDashboard()
+      if (data.session) openDashboards()
     })
   }, [])
 
@@ -102,7 +99,7 @@ export function LoginForm() {
       return
     }
 
-    openDashboard()
+    openDashboards()
   }
 
   return (
@@ -118,7 +115,7 @@ export function LoginForm() {
               Welcome back, Ramon
             </h1>
             <p className='rvd-glead rvd-rise' style={{ '--i': 2 } as CSSProperties}>
-              Your client desk: playbook, timeline and guides in one place.
+              Sign in to open your client desk or Mission Control.
             </p>
 
             <div className='rvd-gfield rvd-rise' style={{ '--i': 3 } as CSSProperties}>

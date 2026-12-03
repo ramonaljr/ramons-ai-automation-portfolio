@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+
+usage() {
+  cat <<'EOF'
+Provision the private Mission Control starter profiles and dedicated Hermes Kanban board.
+
+Usage:
+  bootstrap.sh [--dry-run | --apply] [--hermes PATH] [--home PATH]
+
+By default this is a dry run. --apply creates only missing profiles and the
+mission-control board. Existing profiles and boards are skipped and reported.
+For new profiles, the generated SOUL.md is backed up before the role is applied.
+The script does not install Hermes, enable tools, configure credentials, start
+services, or switch the active board.
+
+Options:
+  --dry-run       Show planned actions (default)
+  --apply         Create missing profiles and board using Hermes CLI
+  --hermes PATH   Hermes executable (default: hermes from PATH)
+  --home PATH     Hermes home to inspect/use (default: HERMES_HOME or ~/.hermes)
+  -h, --help      Show this help
+EOF
+}
+
+mode=dry-run
+hermes_bin="$(command -v hermes || true)"
+hermes_home="${HERMES_HOME:-${HOME:?HOME must be set}/.hermes}"
+
+while (($#)); do
+  case "$1" in
+    --dry-run) mode=dry-run; shift ;;
+    --apply) mode=apply; shift ;;
+    --hermes)
+      (($# >= 2)) || { echo "--hermes requires a path" >&2; exit 2; }
+      hermes_bin=$2; shift 2 ;;
+    --home)
+      (($# >= 2)) || { echo "--home requires a path" >&2; exit 2; }
+      hermes_home=$2; shift 2 ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
+  esac
+done
+
+if [[ "$hermes_home" != /* ]]; then
+  hermes_home="$PWD/$hermes_home"
+fi
+
+# Avoid accidentally provisioning on a different host through a forwarded TUI gateway.
+if [[ -n "${HERMES_TUI_GATEWAY_URL:-}" ]]; then
+  echo "Refusing to run while HERMES_TUI_GATEWAY_URL is set; unset it to target the local Hermes home." >&2
+  exit 2
+fi
+
+profiles=(nash miku sales-revenue-ops delivery-client-ops finance-back-office)
+descriptions=(
+  "Chief of Staff: routes priorities, coordinates durable assignments and handoffs, and escalates decisions to Ramon."
+  "Executive Business Partner: prepares Ramon's evidence-based brief, surfaces exceptions, and presents decisions."
+  "Sales and Revenue Operations: confirms deal scope, open commitments, and evidence for revenue handoffs."
+  "Delivery and Client Operations: prepares and verifies kickoff checklists from approved scope and supplied inputs."
+  "Finance and Back Office: flags billing milestones, discrepancies, and missing financial evidence."
+)
+roles=(nash miku sales delivery finance)
+board_slug=ramon-mission-control
+board_home="$hermes_home/kanban/boards/$board_slug"
+
+if [[ "$mode" == apply ]] && [[ -z "$hermes_bin" ]]; then
+  echo "Hermes CLI was not found. Install or select it, then rerun with --hermes PATH." >&2
+  exit 127
+fi
+
+hermes_cli() {
+  # Do not pass ambient API tokens or the TUI gateway target into provisioning.
+  env -i PATH="$PATH" HOME="$HOME" HERMES_HOME="$hermes_home" "$hermes_bin" "$@"
+}
+
+echo "Hermes home: $hermes_home"
+echo "Mode: $mode"
+
+for i in "${!profiles[@]}"; do
+  name=${profiles[$i]}
+  profile_home="$hermes_home/profiles/$name"
+  role_file="$SCRIPT_DIR/roles/${roles[$i]}.md"
+
+  if [[ -e "$profile_home" ]]; then
+    echo "SKIP profile $name: path already exists; existing profile and instructions preserved."
+    continue
+  fi
+
+  echo "CREATE profile $name"
+  if [[ "$mode" == apply ]]; then
+    hermes_cli profile create "$name" \
+      --no-credentials --no-skills --no-alias --description "${descriptions[$i]}"
+    if [[ -e "$profile_home/SOUL.md" ]]; then
+      install -m 600 "$profile_home/SOUL.md" "$profile_home/SOUL.hermes-generated.md"
+    fi
+    install -m 600 "$role_file" "$profile_home/SOUL.md"
+    echo "WROTE $profile_home/SOUL.md"
+  else
+    printf '  hermes profile create %q --no-credentials --no-skills --no-alias --description %q\n' \
+      "$name" "${descriptions[$i]}"
+    printf '  install -m 600 %q %q/SOUL.md\n' "$role_file" "$profile_home"
+  fi
+done
+
+if [[ -e "$board_home" ]]; then
+  echo "SKIP board $board_slug: path already exists; board preserved."
+else
+  echo "CREATE board $board_slug (without switching the active board)"
+  if [[ "$mode" == apply ]]; then
+    hermes_cli kanban boards create "$board_slug" \
+      --name "Ramon AI Automation" \
+      --description "Private Mission Control durable work and handoffs"
+  else
+    printf '  hermes kanban boards create %q --name %q --description %q\n' \
+      "$board_slug" "Ramon AI Automation" "Private Mission Control durable work and handoffs"
+  fi
+fi
+
+if [[ "$mode" == dry-run ]]; then
+  echo "Dry run complete. Review the plan, then rerun with --apply to provision."
+else
+  echo "Provisioning complete. No tools, credentials, services, or active-board setting were changed."
+fi

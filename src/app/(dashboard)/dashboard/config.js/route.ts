@@ -8,13 +8,32 @@
  */
 export const dynamic = 'force-static'
 
+// The dashboard shell places this script after the header and before the
+// sealed app. Keep shared site navigation independent of that payload.
+const switchDashboard = `
+(() => {
+  const signOut = document.getElementById('lockbtn')
+  if (!signOut || document.getElementById('rv-switch-dashboard')) return
+
+  const link = document.createElement('a')
+  link.id = 'rv-switch-dashboard'
+  link.href = '/dashboards'
+  link.className = 'ibtn'
+  link.title = 'Switch dashboard'
+  link.setAttribute('aria-label', 'Switch dashboard')
+  link.style.textDecoration = 'none'
+  link.textContent = '⇄'
+  signOut.before(link)
+})()
+`
+
 export function GET() {
   const config = {
     url: process.env.NEXT_PUBLIC_SUPABASE_URL ?? '',
     key: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? ''
   }
 
-  return new Response(`window.RV_SUPABASE=${JSON.stringify(config)};`, {
+  return new Response(`window.RV_SUPABASE=${JSON.stringify(config)};${switchDashboard}`, {
     headers: {
       'Content-Type': 'text/javascript; charset=utf-8',
       'X-Robots-Tag': 'noindex'

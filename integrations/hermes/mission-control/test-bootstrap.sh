@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+BOOTSTRAP="$HERE/bootstrap.sh"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+mock="$tmp/hermes"
+cat > "$mock" <<'MOCK'
+#!/usr/bin/env bash
+set -euo pipefail
+mkdir -p "$HERMES_HOME"
+printf '%s\n' "$*" >> "$HERMES_HOME/commands.log"
+case "$1 $2" in
+  "profile create")
+    name=$3
+    mkdir -p "$HERMES_HOME/profiles/$name"
+    printf 'generated profile identity\n' > "$HERMES_HOME/profiles/$name/SOUL.md"
+    ;;
+  "kanban boards")
+    [[ "$3" == create ]] || exit 3
+    mkdir -p "$HERMES_HOME/kanban/boards/$4"
+    ;;
+  *) exit 4 ;;
+esac
+MOCK
+chmod +x "$mock"
+
+home="$tmp/hermes-home"
+
+dry="$("$BOOTSTRAP" --home "$home" --hermes "$mock" --dry-run)"
+[[ ! -e "$home/profiles" ]]
+[[ ! -e "$home/kanban" ]]
+[[ "$dry" == *"CREATE profile nash"* ]]
+[[ "$dry" == *"CREATE board ramon-mission-control"* ]]
+
+HERMES_HOME="$home" "$BOOTSTRAP" --home "$home" --hermes "$mock" --apply
+[[ "$(wc -l < "$home/commands.log" | tr -d ' ')" == 6 ]]
+for profile in nash miku sales-revenue-ops delivery-client-ops finance-back-office; do
+  [[ -s "$home/profiles/$profile/SOUL.md" ]]
+  [[ "$(cat "$home/profiles/$profile/SOUL.hermes-generated.md")" == 'generated profile identity' ]]
+  ! cmp -s "$home/profiles/$profile/SOUL.md" "$home/profiles/$profile/SOUL.hermes-generated.md"
+done
+[[ -d "$home/kanban/boards/ramon-mission-control" ]]
+rg --quiet --fixed-strings -- "--no-credentials --no-skills --no-alias" "$home/commands.log"
+
+# Existing profiles and their instructions are preserved; only the missing board is created.
+printf 'user-owned instructions\n' > "$home/profiles/nash/SOUL.md"
+before="$(cat "$home/profiles/nash/SOUL.md")"
+second="$("$BOOTSTRAP" --home "$home" --hermes "$mock" --apply)"
+after="$(cat "$home/profiles/nash/SOUL.md")"
+[[ "$before" == "$after" ]]
+[[ "$second" == *"SKIP profile nash"* ]]
+[[ "$(wc -l < "$home/commands.log" | tr -d ' ')" == 6 ]]
+
+echo "Hermes bootstrap mock tests passed."
