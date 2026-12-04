@@ -1,0 +1,881 @@
+{
+  "name": "Mission Control · approved client kickoff v3",
+  "nodes": [
+    {
+      "name": "Mission action",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "id": "7370cc5c-8951-4f08-ad53-e2812a4c5b0c",
+      "position": [
+        0,
+        100
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "mission-control-kickoff-v3",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "name": "Validate action",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "f3d70fc7-9a3e-4f03-a078-24b0581f36ff",
+      "position": [
+        220,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const b = $input.first().json.body;\nconst list = 'CONFIGURE_CLICKUP_LIST_ID';\nconst uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;\nif (!/^\\d{1,32}$/.test(list) || !b || b.listId !== list || !uuid.test(b.operationId) ||\n    !['dispatch','reconcile'].includes(b.mode) || (b.mode === 'dispatch' && !uuid.test(b.claimToken)) ||\n    typeof b.title !== 'string' || !b.title || b.title.length>180 ||\n    !Array.isArray(b.checklist) || !b.checklist.length || b.checklist.length>40 ||\n    b.checklist.some(x=>typeof x !== 'string' || !x || x.length>300)) throw new Error('Invalid action or deployment destination');\nconst marker = '[mission-control-action:'+b.operationId+']';\nconst description = [...b.checklist.map(x=>'- [ ] '+x),'',marker].join('\\n');\nreturn [{json:{...b,description,marker,page:0,found:null}}];"
+      }
+    },
+    {
+      "name": "Page cursor",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "1a3faa5d-d807-4283-a272-9b7966d2295b",
+      "position": [
+        450,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return $input.all();"
+      }
+    },
+    {
+      "name": "Read ClickUp page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "7504c090-73e6-43b5-a763-cb4f39d00bf1",
+      "position": [
+        680,
+        100
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://api.clickup.com/api/v2/list/'+$json.listId+'/task?include_closed=true&page='+$json.page }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "clickUpApi"
+      }
+    },
+    {
+      "name": "Inspect page",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "b693992e-9ad4-485d-a670-8f8187e398b4",
+      "position": [
+        920,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const page = $input.first().json;\nconst state = $('Page cursor').all(0,$runIndex)[0].json;\nif (!Array.isArray(page.tasks) || (page.last_page !== undefined && typeof page.last_page !== 'boolean')) throw new Error('Invalid page');\nlet found = state.found;\nfor (const task of page.tasks) {\n  if (!task || !Object.hasOwn(task,'description') || (task.description !== null && typeof task.description !== 'string')) throw new Error('Incomplete task record');\n  if (!task.description?.includes(state.marker)) continue;\n  if (found || typeof task.id !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(task.id)) throw new Error('Ambiguous marker');\n  found = task.id;\n}\nconst more = page.last_page === false || (page.last_page === undefined && page.tasks.length >= 100);\nif (more && (state.page >= 999 || !page.tasks.length)) throw new Error('Incomplete search');\nreturn [{json:{...state,found,more,page:state.page+1}}];"
+      }
+    },
+    {
+      "name": "More pages?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "id": "ac1b556d-79a8-481b-92ba-733ae7c67ec6",
+      "position": [
+        1140,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "8bcbe8e2-8201-4e1e-8409-6a5ebe31772b",
+              "leftValue": "={{ $json.more }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "id": "2dcc5188-95ee-45e9-a1bd-3d146da565d3",
+      "position": [
+        1360,
+        220
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "9d2d2c42-bb38-44df-9019-2d5734edea7e",
+              "leftValue": "={{ Boolean($json.found) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Create requested?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "id": "96ce9e16-5c71-4ed8-ab73-572547799d36",
+      "position": [
+        1580,
+        340
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4ac068df-19d9-4590-830e-a2015be325b5",
+              "leftValue": "={{ $json.mode === 'dispatch' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Consume approved payload",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "d1a9aad1-2875-4c38-8e7a-3fad5225a98f",
+      "position": [
+        1790,
+        340
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://ramonvallejera.com/api/mission-control/actions/authorize",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({operationId:$json.operationId,claimToken:$json.claimToken,title:$json.title,checklist:$json.checklist,listId:$json.listId}) }}"
+      }
+    },
+    {
+      "name": "Require claim",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "2e06ff8f-eed0-40b1-a614-ecd093d9592c",
+      "position": [
+        2010,
+        340
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "if ($input.first().json.allowed !== true) throw new Error('Authorization denied'); return [{json:$('Validate action').first().json}];"
+      }
+    },
+    {
+      "name": "Create approved task",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "eb4060b1-dc79-4068-8d57-4982b493c91b",
+      "position": [
+        2230,
+        340
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://api.clickup.com/api/v2/list/'+$json.listId+'/task' }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "clickUpApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({name:$json.title,description:$json.description}) }}"
+      }
+    },
+    {
+      "name": "Identify task",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "e026d72c-044a-4225-822c-256f31ffda9f",
+      "position": [
+        2460,
+        160
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const row = $input.first().json; const id=row.found || row.id;\nif (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw new Error('Invalid task identity');\nreturn [{json:{id}}];"
+      }
+    },
+    {
+      "name": "Read created task",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "b34a1d03-5eb8-4936-8782-5dacadfc3df1",
+      "position": [
+        2680,
+        160
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://api.clickup.com/api/v2/task/'+$json.id }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "clickUpApi"
+      }
+    },
+    {
+      "name": "Verify receipt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "fdd14171-cd4f-4687-947d-2938abbbeffd",
+      "position": [
+        2900,
+        160
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const a=$('Validate action').first().json, t=$input.first().json;\nif (t.id !== $('Identify task').first().json.id || String(t.list?.id) !== a.listId || t.name !== a.title || t.description?.trimEnd() !== a.description) throw new Error('Task contents differ from approval');\nconst checklists=Array.isArray(t.checklists)?t.checklists.filter(x=>x.name==='Kickoff'):[];\nconst items=checklists.length===1?checklists[0].items:null;\nif (!Array.isArray(items) || items.some(x=>typeof x.name!=='string') ||\n    JSON.stringify(items.map(x=>x.name).sort())!==JSON.stringify([...a.checklist].sort())) return [{json:{status:'partial',operationId:a.operationId,listId:a.listId,taskId:t.id}}];\nreturn [{json:{status:'verified',operationId:a.operationId,listId:a.listId,taskId:t.id}}];"
+      }
+    },
+    {
+      "name": "Absent receipt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "57fa0f78-97e1-4348-87c6-b3af471f06a6",
+      "position": [
+        1790,
+        560
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const a=$('Validate action').first().json;return [{json:{status:'absent',operationId:a.operationId,listId:a.listId}}];"
+      }
+    },
+    {
+      "name": "Return receipt",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "id": "f8ead7a3-887f-4dbe-8259-7f59465b0a14",
+      "position": [
+        3130,
+        260
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      }
+    },
+    {
+      "name": "Creation declined?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "id": "9dd2b0fb-481b-4857-bf5c-836293561774",
+      "position": [
+        2400,
+        450
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "9d2d2c42-bb38-44df-9019-2d5734edea7e",
+              "leftValue": "={{ [400,401,403,404,422].includes($json.statusCode) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Definitive refusal",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "3f96f7e4-6cef-4965-84ec-a792ec2770b3",
+      "position": [
+        2650,
+        540
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const a=$('Validate action').first().json;return [{json:{status:'refused',operationId:a.operationId,listId:a.listId,httpStatus:$input.first().json.statusCode}}];"
+      }
+    },
+    {
+      "name": "Check creation response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "1c0d4f5f-01c5-4a05-8fab-79e15e68b333",
+      "position": [
+        2620,
+        340
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const r=$input.first().json;\nif (!(r.statusCode>=200 && r.statusCode<300) || typeof r.body?.id !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(r.body.id)) throw new Error('Uncertain ClickUp creation');\nreturn [{json:{id:r.body.id}}];"
+      }
+    },
+    {
+      "name": "Create native checklist",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "0d9760f5-7dd6-459a-8950-7e37a075bbac",
+      "position": [
+        2800,
+        430
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://api.clickup.com/api/v2/task/'+$json.id+'/checklist' }}",
+        "options": {
+          "timeout": 12000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "clickUpApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({name:'Kickoff'}) }}"
+      }
+    },
+    {
+      "name": "Prepare approved items",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "88156d8c-4eed-414c-8e7d-be317ac80964",
+      "position": [
+        3020,
+        430
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const id=$input.first().json.checklist?.id;\nif (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(id)) throw new Error('Checklist creation needs verification');\nconst a=$('Validate action').first().json;\nreturn a.checklist.map(name=>({json:{id,name}}));"
+      }
+    },
+    {
+      "name": "Create approved items",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "bb492f2f-d3f1-442f-9309-46074b9e3bd1",
+      "position": [
+        3240,
+        430
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://api.clickup.com/api/v2/checklist/'+$json.id+'/checklist_item' }}",
+        "options": {
+          "timeout": 12000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "clickUpApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({name:$json.name}) }}"
+      }
+    },
+    {
+      "name": "Gather created items",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "1bb21c8b-791f-4cb2-8829-5461cf917306",
+      "position": [
+        3460,
+        430
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{json:{id:$('Check creation response').first().json.id}}];"
+      }
+    },
+    {
+      "name": "Adopt existing after approval?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "id": "5479fb2b-724a-4a14-814c-6e85036f11dc",
+      "position": [
+        1510,
+        -80
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4ac068df-19d9-4590-830e-a2015be325b5",
+              "leftValue": "={{ $json.mode === 'dispatch' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Authorize recovered task",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "2dea9533-157f-4eb6-93cd-dc3471d80b85",
+      "position": [
+        1760,
+        -100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://ramonvallejera.com/api/mission-control/actions/authorize",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({operationId:$json.operationId,claimToken:$json.claimToken,title:$json.title,checklist:$json.checklist,listId:$json.listId}) }}"
+      }
+    },
+    {
+      "name": "Use recovered identity",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "77898de5-d9df-4c6b-b75b-237b5bb2cb6b",
+      "position": [
+        2030,
+        -100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "if ($input.first().json.allowed !== true) throw new Error('Authorization denied');\nconst found=$('Found?').first().json.found;\nreturn [{json:{found}}];"
+      }
+    }
+  ],
+  "connections": {
+    "Mission action": {
+      "main": [
+        [
+          {
+            "node": "Validate action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate action": {
+      "main": [
+        [
+          {
+            "node": "Page cursor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Page cursor": {
+      "main": [
+        [
+          {
+            "node": "Read ClickUp page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read ClickUp page": {
+      "main": [
+        [
+          {
+            "node": "Inspect page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inspect page": {
+      "main": [
+        [
+          {
+            "node": "More pages?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consume approved payload": {
+      "main": [
+        [
+          {
+            "node": "Require claim",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Require claim": {
+      "main": [
+        [
+          {
+            "node": "Create approved task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create approved task": {
+      "main": [
+        [
+          {
+            "node": "Creation declined?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Identify task": {
+      "main": [
+        [
+          {
+            "node": "Read created task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read created task": {
+      "main": [
+        [
+          {
+            "node": "Verify receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify receipt": {
+      "main": [
+        [
+          {
+            "node": "Return receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Absent receipt": {
+      "main": [
+        [
+          {
+            "node": "Return receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "More pages?": {
+      "main": [
+        [
+          {
+            "node": "Page cursor",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Found?": {
+      "main": [
+        [
+          {
+            "node": "Adopt existing after approval?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create requested?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create requested?": {
+      "main": [
+        [
+          {
+            "node": "Consume approved payload",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Absent receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Creation declined?": {
+      "main": [
+        [
+          {
+            "node": "Definitive refusal",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check creation response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Definitive refusal": {
+      "main": [
+        [
+          {
+            "node": "Return receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check creation response": {
+      "main": [
+        [
+          {
+            "node": "Create native checklist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create native checklist": {
+      "main": [
+        [
+          {
+            "node": "Prepare approved items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare approved items": {
+      "main": [
+        [
+          {
+            "node": "Create approved items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create approved items": {
+      "main": [
+        [
+          {
+            "node": "Gather created items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gather created items": {
+      "main": [
+        [
+          {
+            "node": "Identify task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Adopt existing after approval?": {
+      "main": [
+        [
+          {
+            "node": "Authorize recovered task",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Identify task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Authorize recovered task": {
+      "main": [
+        [
+          {
+            "node": "Use recovered identity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Use recovered identity": {
+      "main": [
+        [
+          {
+            "node": "Identify task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  }
+}

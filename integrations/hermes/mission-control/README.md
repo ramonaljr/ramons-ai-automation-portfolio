@@ -1,0 +1,36 @@
+# Mission Control on the Hermes host
+
+The browser connects to the private Mission Control APIs. The worker runs on the Hermes host and uses profile-specific API keys and a scoped Mission Control worker credential. The Kanban overview uses a separate authenticated read bridge to the dedicated board.
+
+## Prerequisites
+
+- Apply the Mission Control Supabase migrations in order. Add one row to `public.mc_worker_keys` for the existing owner UUID. Set `key_digest` to the SHA-256 digest (bytea) of the 64-character lowercase hex worker key as UTF-8 text. Keep the raw key in the worker environment. The worker uses the Supabase public URL and anon key.
+- Run a Hermes release with named profile routing, Runs API, detailed health, and toolset discovery. Match the profiles installed by [bootstrap.sh](./bootstrap.sh). Add `--extended-roster` when provisioning Marketing, QA, Engineering & Data, Client Success, and Operations. Give each enabled profile separate model authentication and its own Hermes `API_SERVER_KEY`. Bind the gateway to loopback and enable `gateway.multiplex_profiles`.
+- Use dedicated inference-only profiles with the complete API toolset disabled, including terminal, files, egress tools, delegates, messaging and MCP. Keep production business credentials out of those profiles. The worker checks that Hermes reports no enabled API tools before it leases work. The model provider receives the mission's bounded input, including permitted owner-supplied source and accepted evidence.
+- Set the worker environment variables listed in [.env.example](../../../.env.example). The process stays disabled until `MISSION_CONTROL_HERMES_WORKER_ENABLED=true`.
+
+From the repository root:
+
+```bash
+node integrations/hermes/mission-control/worker.mjs --check
+node integrations/hermes/mission-control/worker.mjs --once
+node integrations/hermes/mission-control/worker.mjs
+```
+
+`--check` probes the configured profiles and stops before fetching work. `--once` evaluates due schedules and processes at most one lease. Use the last command under a supervisor for continuous scheduling and work. The worker polls for an actual Hermes response, records the run ID and reported usage, and submits output for review. No models or fallback notes are used when an assignment cannot run. An expired or ambiguous run requires manual resolution in Mission Control before further work.
+
+An optional setting, `MISSION_CONTROL_HERMES_AUTO_REVIEW_ENABLED=true`, enables allowlisted internal reviews. Nash reviews kickoff scope, the checklist, and internal billing evidence, then acknowledges the ClickUp receipt recorded by the action service. Miku independently reviews the final report when it cites that verified receipt. Lead qualification and the first stage of founder and weekly briefings also support receiving-profile review. Each automatic acceptance requires distinct reviewers, an eligible draft or receipt, and an exact citation. ClickUp dispatch, financial commitments, and customer changes still require the owner's decision. Material source gaps block an assignment with a short reason and no submitted artifact.
+
+The worker defaults to two concurrent leases per owner across all processes, with one per profile. Use **Activity → Hermes dispatch limits** to pause new leases and set the concurrency limit from one to five. Optional daily token and USD limits restrict further dispatch using completed runs' reported metrics for the UTC day. A configured budget serializes work and stops dispatch if a settled run lacks the corresponding usage. A single run may cross the budget before its usage is reported. Existing leases can finish while new dispatch is paused, and due schedule records still advance. Only the provisioned workspace owner can save dispatch limits. The worker uses its scoped key to read the resulting policy and cannot edit it. Enabling the process and opting into receiving-profile review remain worker-host environment settings.
+
+The worker includes current approved SOP text from the mission owner's general library and matching engagement. The request labels those items as operating context and bounds each SOP excerpt to 2,000 characters.
+
+Keep board diagnostics and worker diagnostics distinct. The Kanban board shows card state and bounded recent history. Mission Control shows currently leased worker runs and the latest recorded outcome from the worker, including unavailable or stale checks. Run-level token counts are exposed only when the gateway supplies them. The worker does not stream private prompts, provider errors, or tool payloads.
+
+[Hermes Runs API and profile routing](https://hermes-agent.nousresearch.com/docs/user-guide/features/api-server)
+
+## Read-only Kanban bridge
+
+Start the Hermes Dashboard on loopback on the Hermes host. Run `node integrations/hermes/mission-control/board-bridge.mjs` under a supervisor on the same host. Set `HERMES_KANBAN_BOARD` to the dedicated slug and generate a separate 32-byte random hex `HERMES_DASHBOARD_SESSION_TOKEN`. Set that token in both the bridge and the Mission Control server. The bridge defaults to `http://127.0.0.1:9120` and reads the Dashboard on `http://127.0.0.1:9119`, configurable with `MISSION_CONTROL_HERMES_BOARD_BRIDGE_PORT` and `MISSION_CONTROL_HERMES_BOARD_UPSTREAM`.
+
+Route the Mission Control server to this authenticated bridge over a private connection and set `HERMES_BASE_URL` on the Mission Control server to the bridge URL. Use HTTPS when the route crosses a network. The bridge exposes only GET for the configured board snapshot and its task detail routes.

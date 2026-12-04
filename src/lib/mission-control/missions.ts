@@ -1,0 +1,162 @@
+import { z } from 'zod'
+
+export const missionTemplates = [
+  'client_kickoff',
+  'lead_review',
+  'founder_brief',
+  'proposal_review',
+  'milestone_billing',
+  'client_issue',
+  'scope_change',
+  'renewal_review',
+  'automation_recovery',
+  'weekly_review',
+  'custom_mission'
+] as const
+
+export const missionAssignees = [
+  { id: 'nash', department: 'Chief of Staff' },
+  { id: 'miku', department: 'Executive Office' },
+  { id: 'sales-revenue-ops', department: 'Sales & Revenue Ops' },
+  { id: 'delivery-client-ops', department: 'Delivery & Client Operations' },
+  { id: 'finance-back-office', department: 'Finance & Back Office' },
+  { id: 'marketing', department: 'Marketing' },
+  { id: 'client-success', department: 'Client Success' },
+  { id: 'engineering-data', department: 'Engineering & Data' },
+  { id: 'qa', department: 'Quality Assurance' },
+  { id: 'operations', department: 'Operations' }
+] as const
+
+const assigneeIds = missionAssignees.map(assignee => assignee.id)
+const prioritySchema = z.enum(['low', 'normal', 'high', 'urgent'])
+
+const artifactSchema = z
+  .object({
+    kind: z.enum(['note', 'document', 'record', 'link']),
+    reference: z.string().trim().min(1).max(500),
+    summary: z.string().trim().min(1).max(3000)
+  })
+  .strict()
+  .refine(artifact => {
+    if (artifact.kind !== 'link') return true
+
+    try {
+      const url = new URL(artifact.reference)
+
+      return url.protocol === 'https:' && !url.username && !url.password
+    } catch {
+      return false
+    }
+  })
+
+export const missionCommandSchema = z.union([
+  z
+    .object({
+      action: z.literal('create'),
+      requestId: z.uuid(),
+      template: z.enum(missionTemplates),
+      engagementId: z.uuid().optional(),
+      dueAt: z.iso.datetime({ offset: true }).optional(),
+      title: z.string().trim().min(1).max(200).optional(),
+      priority: prioritySchema.optional(),
+      objective: z.string().trim().min(1).max(3000).optional(),
+      definitionOfDone: z.string().trim().min(1).max(3000).optional(),
+      sourceContext: z.string().trim().min(1).max(3000).optional()
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal('reassign'),
+      missionId: z.uuid(),
+      assignmentId: z.uuid(),
+      expectedVersion: z.number().int().positive().max(2147483647),
+      assignee: z.enum(assigneeIds),
+      note: z.string().trim().min(1).max(3000)
+    })
+    .strict(),
+  z
+    .object({
+      action: z.enum(['start', 'submit', 'accept', 'return', 'block', 'set_due']),
+      missionId: z.uuid(),
+      assignmentId: z.uuid(),
+      expectedVersion: z.number().int().positive().max(2147483647),
+      artifact: artifactSchema.optional(),
+      note: z.string().trim().min(1).max(3000).optional(),
+      dueAt: z.iso.datetime({ offset: true }).nullable().optional()
+    })
+    .strict()
+    .refine(
+      command =>
+        (command.action === 'submit' ? Boolean(command.artifact) : command.artifact === undefined) &&
+        (command.action === 'return' || command.action === 'block' ? Boolean(command.note) : true) &&
+        (command.action === 'set_due' ? command.dueAt !== undefined : command.dueAt === undefined)
+    ),
+  z
+    .object({
+      action: z.enum(['pause', 'resume', 'cancel', 'reopen', 'set_mission_due', 'set_priority']),
+      missionId: z.uuid(),
+      expectedVersion: z.number().int().positive().max(2147483647),
+      note: z.string().trim().min(1).max(3000).optional(),
+      dueAt: z.iso.datetime({ offset: true }).nullable().optional(),
+      priority: prioritySchema.optional()
+    })
+    .strict()
+    .refine(
+      command =>
+        (command.action === 'cancel' || command.action === 'reopen' ? Boolean(command.note) : true) &&
+        (command.action === 'set_mission_due' ? command.dueAt !== undefined : command.dueAt === undefined) &&
+        (command.action === 'set_priority' ? command.priority !== undefined : command.priority === undefined)
+    )
+])
+
+export type MissionTemplate = (typeof missionTemplates)[number]
+export type MissionPriority = z.infer<typeof prioritySchema>
+export type AssignmentStatus = 'waiting' | 'ready' | 'in_progress' | 'blocked' | 'submitted' | 'returned' | 'accepted'
+export type MissionStatus = 'planned' | 'in_progress' | 'blocked' | 'needs_review' | 'completed' | 'paused' | 'canceled'
+export type MissionArtifact = Omit<z.infer<typeof artifactSchema>, 'kind'> & {
+  kind: z.infer<typeof artifactSchema>['kind'] | 'receipt'
+}
+export type MissionAssignment = {
+  id: string
+  key: string
+  department: string
+  assignee: string
+  title: string
+  instructions: string
+  executionMode: 'manual' | 'worker' | 'external_receipt'
+  status: AssignmentStatus
+  version: number
+  dependsOn: string[]
+  dueAt: string | null
+  artifact: MissionArtifact | null
+  handoffTo: string[]
+}
+export type MissionEvent = {
+  id: string
+  assignmentId: string | null
+  action: string
+  actor: string
+  note: string | null
+  artifact: MissionArtifact | null
+  createdAt: string
+}
+export type Mission = {
+  id: string
+  engagementId: string | null
+  template: MissionTemplate
+  title: string
+  objective: string
+  definitionOfDone: string
+  sourceContext: string | null
+  priority: MissionPriority
+  status: MissionStatus
+  lifecycle: 'active' | 'paused' | 'canceled'
+  version: number
+  dueAt: string | null
+  createdAt: string
+  updatedAt: string
+  assignments: MissionAssignment[]
+  audit: MissionEvent[]
+}
+export type MissionEngagement = { id: string; client: string; project: string }
+export type MissionsResponse = { missions: Mission[]; engagements: MissionEngagement[] }

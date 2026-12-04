@@ -1,0 +1,112 @@
+.mc-live {
+  display: grid;
+  gap: 18px;
+  margin-bottom: 20px;
+}
+.mc-live-section {
+  padding: 22px;
+}
+.mc-live-section p {
+  line-height: 1.5;
+}
+.mc-live-alert {
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: #fff0e8;
+  color: #743d2c;
+}
+.mc-live-alert button {
+  text-decoration: underline;
+}
+.mc-live-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.mc-live-metrics div {
+  padding: 14px;
+  background: rgba(244, 239, 234, 0.7);
+  border-radius: 12px;
+}
+.mc-live-metrics b,
+.mc-live-metrics small {
+  display: block;
+}
+.mc-live-metrics b {
+  font-size: 24px;
+}
+.mc-live-row,
+.mc-live-choice {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid #ece6e1;
+}
+.mc-live-choice {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+.mc-live-choice[aria-pressed='true'] {
+  color: #a34f39;
+}
+.mc-live-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+.mc-live-form label,
+.mc-live-select {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.mc-live-form input,
+.mc-live-form select,
+.mc-live-form textarea,
+.mc-live-select select {
+  width: 100%;
+  padding: 9px;
+  border: 1px solid #d9d1ca;
+  border-radius: 8px;
+  background: white;
+  color: #292424;
+}
+.mc-live-form button,
+.mc-live-actions button {
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: #754c45;
+  color: white;
+}
+.mc-live-form button:disabled,
+.mc-live-actions button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.mc-live-assignment {
+  border-top: 1px solid #ece6e1;
+  padding: 16px 0;
+}
+.mc-live-assignment p {
+  margin: 6px 0;
+}
+.mc-live-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+@media (max-width: 600px) {
+  .mc-live-metrics {
+    grid-template-columns: 1fr;
+  }
+  .mc-live-row,
+  .mc-live-choice {
+    flex-direction: column;
+  }
+}

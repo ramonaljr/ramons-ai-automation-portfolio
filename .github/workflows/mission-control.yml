@@ -1,0 +1,39 @@
+name: Mission Control regression tests
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**/mission-control/**'
+      - '**/mission_control*.sql'
+      - 'supabase/migrations/*mission_control*.sql'
+      - 'tests/mission-control*'
+      - '.github/workflows/mission-control.yml'
+  pull_request:
+    paths:
+      - '**/mission-control/**'
+      - '**/mission_control*.sql'
+      - 'supabase/migrations/*mission_control*.sql'
+      - 'tests/mission-control*'
+      - '.github/workflows/mission-control.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec next typegen && pnpm check-types
+      - run: pnpm test:mission-control
+      - name: Test PostgreSQL migrations, workflows, and backup restore
+        run: |
+          export PATH="$(pg_config --bindir):$PATH"
+          pnpm test:mission-control:db

@@ -75,3 +75,30 @@ Hermes is provisioned on this Mac in the dedicated Docker volume `ramon-mission-
 The n8n sandbox uses fictional inputs and targets the private `Client Delivery / Kickoffs` List. An owner approval claims the fixed sample once in Supabase. Version 2 of the workflow consumes that claim through the control plane before it can write. n8n checks for an existing marker and reads the task back to verify its List, identity, and checklist. An uncertain result can be checked again from the inbox with a read-only operation.
 
 Deploy the approval migrations and populate the private control-key table with the SHA-256 digest of the random hex `MISSION_CONTROL_KICKOFF_CONTROL_KEY`. Configure that raw key in the application secret store, and set `MISSION_CONTROL_CLICKUP_LIST_ID` to the same List used by the private workflow. Enable the v2 webhook, verify that it rejects an unapproved claim, and retire the v1 webhook. The feature flag is `MISSION_CONTROL_CLICKUP_KICKOFF_ENABLED`.
+
+## Business-event intake
+
+Send normalized business facts to `POST /api/mission-control/events` from an authenticated integration such as a private n8n workflow. Apply migration `20261205000600_mission_control_event_intake.sql` and set the existing `IDEA_OWNER_ID` for the application. Provision a separate random 32-byte key, encoded as 64 lowercase hex characters, for each integration scope. Keep the raw key in the integration's secret store and send it as `Authorization: Bearer <key>`. Store only the SHA-256 digest of the hex text in `public.mc_event_credentials.key_digest`. Set the row's `owner` to the existing Supabase account UUID and `source` to `crm`, `clickup`, `service`, or `incident`. Set `engagement_id` to an engagement owned by that account. Leave it empty only for unlinked leads and internal incidents. To rotate a key, provision a replacement with the same scope and set `revoked_at` on the old row after the integration switches.
+
+| Event type | Mission template |
+| --- | --- |
+| `crm.lead_received` | Lead review |
+| `crm.deal_won` | Client kickoff |
+| `crm.proposal_requested` | Proposal review |
+| `crm.scope_changed` | Scope change |
+| `crm.renewal_due` | Renewal review |
+| `clickup.milestone_completed` | Milestone billing |
+| `service.issue_opened` | Client issue |
+| `incident.workflow_failed` | Automation recovery |
+
+```json
+{
+  "type": "crm.deal_won",
+  "eventId": "crm/acme:deal-won-001",
+  "occurredAt": "2026-12-05T05:00:00+08:00",
+  "summary": "The signed agreement is ready for scope and billing review.",
+  "references": ["crm/deal-001", "contract/signed-001"]
+}
+```
+
+Use a stable, provider-namespaced event ID and between one and five record references. Send a single-line summary of the reported facts. Keep raw records and credentials in the source system. Mission Control derives the account, source, engagement, and mission workflow from the credential and event type. A new event returns `201` with `eventId`, `missionId`, and `duplicate: false`. The same event and facts in the same scope return `200` with the same IDs and `duplicate: true`. A retry with conflicting facts returns `409`. Intake starts internal review and records its source in the mission timeline. ClickUp creation still requires the accepted prerequisite handoffs and a separate owner approval.
