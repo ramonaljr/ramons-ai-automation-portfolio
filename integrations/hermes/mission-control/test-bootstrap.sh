@@ -43,7 +43,7 @@ for profile in nash miku sales-revenue-ops delivery-client-ops finance-back-offi
   ! cmp -s "$home/profiles/$profile/SOUL.md" "$home/profiles/$profile/SOUL.hermes-generated.md"
 done
 [[ -d "$home/kanban/boards/ramon-mission-control" ]]
-rg --quiet --fixed-strings -- "--no-credentials --no-skills --no-alias" "$home/commands.log"
+grep -Fq -e '--no-credentials --no-skills --no-alias' "$home/commands.log"
 
 # Existing profiles and their instructions are preserved; only the missing board is created.
 printf 'user-owned instructions\n' > "$home/profiles/nash/SOUL.md"
