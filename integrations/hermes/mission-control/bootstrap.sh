@@ -8,7 +8,7 @@ usage() {
 Provision the private Mission Control starter profiles and dedicated Hermes Kanban board.
 
 Usage:
-  bootstrap.sh [--dry-run | --apply] [--hermes PATH] [--home PATH]
+  bootstrap.sh [--dry-run | --apply] [--extended-roster] [--hermes PATH] [--home PATH]
 
 By default this is a dry run. --apply creates only missing profiles and the
 mission-control board. Existing profiles and boards are skipped and reported.
@@ -19,6 +19,7 @@ services, or switch the active board.
 Options:
   --dry-run       Show planned actions (default)
   --apply         Create missing profiles and board using Hermes CLI
+  --extended-roster  Include Marketing, QA, Engineering & Data, Client Success, and Operations
   --hermes PATH   Hermes executable (default: hermes from PATH)
   --home PATH     Hermes home to inspect/use (default: HERMES_HOME or ~/.hermes)
   -h, --help      Show this help
@@ -26,6 +27,7 @@ EOF
 }
 
 mode=dry-run
+extended_roster=false
 hermes_bin="$(command -v hermes || true)"
 hermes_home="${HERMES_HOME:-${HOME:?HOME must be set}/.hermes}"
 
@@ -33,6 +35,7 @@ while (($#)); do
   case "$1" in
     --dry-run) mode=dry-run; shift ;;
     --apply) mode=apply; shift ;;
+    --extended-roster) extended_roster=true; shift ;;
     --hermes)
       (($# >= 2)) || { echo "--hermes requires a path" >&2; exit 2; }
       hermes_bin=$2; shift 2 ;;
@@ -63,6 +66,17 @@ descriptions=(
   "Finance and Back Office: flags billing milestones, discrepancies, and missing financial evidence."
 )
 roles=(nash miku sales delivery finance)
+if [[ "$extended_roster" == true ]]; then
+  profiles+=(marketing qa engineering-data client-success operations)
+  descriptions+=(
+    "Marketing: prepares grounded internal drafts, positioning reviews, and campaign briefs."
+    "Quality Assurance: independently checks internal artifacts against explicit acceptance criteria."
+    "Engineering and Data: reviews technical evidence, impact, verification, and recovery plans."
+    "Client Success: prepares evidence-backed triage, health, and engagement summaries."
+    "Operations: reviews internal recurring work, process gaps, and handoffs."
+  )
+  roles+=(marketing qa engineering-data client-success operations)
+fi
 board_slug=ramon-mission-control
 board_home="$hermes_home/kanban/boards/$board_slug"
 

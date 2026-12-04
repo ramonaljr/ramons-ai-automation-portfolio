@@ -54,4 +54,12 @@ after="$(cat "$home/profiles/nash/SOUL.md")"
 [[ "$second" == *"SKIP profile nash"* ]]
 [[ "$(wc -l < "$home/commands.log" | tr -d ' ')" == 6 ]]
 
+extended="$( "$BOOTSTRAP" --home "$home" --hermes "$mock" --extended-roster --apply )"
+[[ "$extended" == *"SKIP profile nash"* ]]
+[[ "$extended" == *"CREATE profile marketing"* ]]
+[[ "$(wc -l < "$home/commands.log" | tr -d ' ')" == 11 ]]
+for profile in marketing qa engineering-data client-success operations; do
+  [[ -s "$home/profiles/$profile/SOUL.md" ]]
+done
+
 echo "Hermes bootstrap mock tests passed."

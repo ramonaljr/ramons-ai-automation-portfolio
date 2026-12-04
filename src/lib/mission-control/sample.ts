@@ -6,6 +6,13 @@ export const missionControlSample: MissionControlOverview = {
   board: { slug: 'ramon-ai-automation', name: 'Ramon AI Automation' },
   fetchedAt: null,
   stale: false,
+  telemetry: {
+    board: 'sample',
+    taskHistory: 'sample',
+    runStream: 'unavailable',
+    agents: [],
+    detailCoverage: { requested: 0, received: 0 }
+  },
   message: 'Sample replay. This is illustrative data, not a live Hermes board.',
   tasks: [
     {
@@ -20,7 +27,7 @@ export const missionControlSample: MissionControlOverview = {
       parents: [],
       children: ['sample-kickoff-02'],
       blockers: [],
-      reviewRequested: false,
+      reviewRequested: false
     },
     {
       id: 'sample-kickoff-02',
@@ -34,11 +41,23 @@ export const missionControlSample: MissionControlOverview = {
       parents: ['sample-kickoff-01'],
       children: [],
       blockers: [],
-      reviewRequested: true,
-    },
+      reviewRequested: true
+    }
   ],
   events: [
-    { id: 'sample-event-01', taskId: 'sample-kickoff-01', kind: 'completed', at: '2026-12-04T08:25:00.000Z', summary: 'Scope review complete; one client input remains open.' },
-    { id: 'sample-event-02', taskId: 'sample-kickoff-02', kind: 'review_requested', at: '2026-12-04T09:10:00.000Z', summary: 'Checklist draft is ready for owner review.' },
-  ],
+    {
+      id: 'sample-event-01',
+      taskId: 'sample-kickoff-01',
+      kind: 'completed',
+      at: '2026-12-04T08:25:00.000Z',
+      summary: 'Scope review complete; one client input remains open.'
+    },
+    {
+      id: 'sample-event-02',
+      taskId: 'sample-kickoff-02',
+      kind: 'review_requested',
+      at: '2026-12-04T09:10:00.000Z',
+      summary: 'Checklist draft is ready for owner review.'
+    }
+  ]
 }

@@ -1,0 +1,193 @@
+'use client'
+
+import { useEffect, useState, type FormEvent } from 'react'
+
+import { parseRuntimeLimits, type RuntimeDispatchSettings } from '@/lib/mission-control/runtime-limits'
+import { getSupabase } from '@/lib/supabase'
+
+async function requestSettings(body?: RuntimeDispatchSettings, signal?: AbortSignal) {
+  const token = (await getSupabase()?.auth.getSession())?.data.session?.access_token
+
+  if (!token) throw new Error('Sign in to manage dispatch.')
+
+  const response = await fetch('/api/mission-control/runtime', {
+    method: body ? 'POST' : 'GET',
+    cache: 'no-store',
+    signal,
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: body && JSON.stringify(body)
+  })
+
+  const data = await response.json()
+
+  if (!response.ok) throw new Error(data.error ?? 'Dispatch settings are unavailable.')
+  if (!body && data.status === 'not_configured') throw new Error('Provision a Hermes worker to manage dispatch.')
+  const settings = parseRuntimeLimits(data.settings)
+
+  if (!settings) throw new Error('The dispatch settings store is unavailable.')
+
+  return settings
+}
+
+export function RuntimeLimits() {
+  const [settings, setSettings] = useState<RuntimeDispatchSettings | null>(null)
+  const [paused, setPaused] = useState(false)
+  const [concurrency, setConcurrency] = useState('2')
+  const [tokens, setTokens] = useState('')
+  const [cost, setCost] = useState('')
+  const [busy, setBusy] = useState(true)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+
+  function applySettings(value: RuntimeDispatchSettings) {
+    setSettings(value)
+    setPaused(value.dispatchPaused)
+    setConcurrency(String(value.maxConcurrent))
+    setTokens(value.dailyTokenBudget === null ? '' : String(value.dailyTokenBudget))
+    setCost(value.dailyCostBudgetUsd === null ? '' : String(value.dailyCostBudgetUsd))
+  }
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    void requestSettings(undefined, controller.signal)
+      .then(value => {
+        if (!controller.signal.aborted) applySettings(value)
+      })
+      .catch(cause => {
+        if (!controller.signal.aborted)
+          setError(cause instanceof Error ? cause.message : 'Dispatch settings are unavailable.')
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setBusy(false)
+      })
+
+    return () => controller.abort()
+  }, [])
+
+  async function reload() {
+    setBusy(true)
+    setError('')
+    setNotice('')
+
+    try {
+      applySettings(await requestSettings())
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Dispatch settings are unavailable.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    if (!settings || busy) return
+
+    const draft = parseRuntimeLimits({
+      revision: settings.revision,
+      dispatchPaused: paused,
+      maxConcurrent: Number(concurrency),
+      dailyTokenBudget: tokens === '' ? null : Number(tokens),
+      dailyCostBudgetUsd: cost === '' ? null : Number(cost)
+    })
+
+    setError('')
+    setNotice('')
+
+    if (!draft) {
+      setError('Enter a concurrency from 1 to 5 and valid daily limits.')
+
+      return
+    }
+
+    setBusy(true)
+
+    try {
+      applySettings(await requestSettings(draft))
+      setNotice('Dispatch settings saved.')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Dispatch settings could not be saved.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className='mc-panel mc-live-section' aria-labelledby='mc-runtime-limits'>
+      <h3 id='mc-runtime-limits'>Hermes dispatch limits</h3>
+      {error && <p role='alert'>{error}</p>}
+      {notice && <p role='status'>{notice}</p>}
+      {settings ? (
+        <form className='mc-live-form' onSubmit={save}>
+          <label>
+            Dispatch
+            <select
+              value={paused ? 'paused' : 'enabled'}
+              disabled={busy}
+              onChange={e => setPaused(e.target.value === 'paused')}
+            >
+              <option value='enabled'>Accept new leases</option>
+              <option value='paused'>Pause new leases</option>
+            </select>
+          </label>
+          <label>
+            Max concurrent runs
+            <input
+              type='number'
+              min={1}
+              max={5}
+              required
+              value={concurrency}
+              disabled={busy}
+              onChange={e => setConcurrency(e.target.value)}
+            />
+          </label>
+          <label>
+            Daily token limit
+            <input
+              type='number'
+              min={1}
+              max={100_000_000_000}
+              placeholder='No limit'
+              value={tokens}
+              disabled={busy}
+              onChange={e => setTokens(e.target.value)}
+            />
+          </label>
+          <label>
+            Daily USD limit
+            <input
+              type='number'
+              min={0.000001}
+              max={1_000_000}
+              step={0.000001}
+              placeholder='No limit'
+              value={cost}
+              disabled={busy}
+              onChange={e => setCost(e.target.value)}
+            />
+          </label>
+          <button type='submit' disabled={busy}>
+            Save limits
+          </button>
+          <button type='button' disabled={busy} onClick={() => void reload()}>
+            Reload
+          </button>
+        </form>
+      ) : busy ? (
+        <p role='status'>Loading dispatch settings…</p>
+      ) : (
+        <button type='button' onClick={() => void reload()}>
+          Reload
+        </button>
+      )}
+      {settings && (
+        <p className='mc-note'>
+          Pausing leaves current runs and recurring mission creation active. Daily limits use reported usage for the UTC
+          day. With a daily limit, runs execute one at a time and missing usage pauses new leases.
+        </p>
+      )}
+    </section>
+  )
+}

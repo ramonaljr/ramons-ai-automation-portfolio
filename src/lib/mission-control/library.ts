@@ -1,0 +1,35 @@
+import { z } from 'zod'
+
+const text = {
+  title: z.string().trim().min(1).max(200),
+  kind: z.enum(['sop', 'artifact']),
+  content: z.string().trim().min(1).max(12000)
+}
+
+export const libraryCommandSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('create'), engagementId: z.uuid().nullable(), ...text }).strict(),
+  z.object({ action: z.literal('save'), id: z.uuid(), expectedVersion: z.number().int().positive(), ...text }).strict(),
+  z
+    .object({
+      action: z.literal('restore'),
+      id: z.uuid(),
+      expectedVersion: z.number().int().positive(),
+      version: z.number().int().positive()
+    })
+    .strict()
+])
+export type LibraryVersion = {
+  version: number
+  title: string
+  kind: 'sop' | 'artifact'
+  content: string
+  createdAt: string
+}
+export type LibraryItem = {
+  id: string
+  engagementId: string | null
+  currentVersion: number
+  updatedAt: string
+  versions: LibraryVersion[]
+}
+export type LibrarySnapshot = { items: LibraryItem[]; engagements: { id: string; client: string; project: string }[] }

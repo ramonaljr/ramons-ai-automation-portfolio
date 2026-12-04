@@ -20,89 +20,77 @@ import {
 } from 'lucide-react'
 
 import { getSupabase } from '@/lib/supabase'
+import type { MissionControlOverview } from '@/lib/mission-control/types'
+import { missionControlSample } from '@/lib/mission-control/sample'
 
 import { AgentBoard, type AgentBoardTask } from './agent-board'
 import { AppearanceSettings, BlossomFilm, useMissionAppearance } from './appearance'
 import { KickoffApproval } from './kickoff-approval'
+import { CompanyPerformance } from './company-performance'
+import { LiveMissions } from './live-missions'
+import { KnowledgeLibrary } from './knowledge-library'
+import { MissionApprovals } from './mission-approvals'
+import { OperatingRhythms } from './operating-rhythms'
+import { RuntimeLimits } from './runtime-limits'
 
 type View = 'brief' | 'map' | 'missions' | 'board' | 'timeline' | 'approvals' | 'activity'
 type Task = AgentBoardTask
-type Overview = {
-  status: string
-  source: string
-  stale: boolean
-  fetchedAt: string | null
-  message?: string
-  tasks: {
-    id: string
-    title: string
-    body?: string
-    status: string
-    assignee?: string
-    parents: string[]
-    children: string[]
-    blockers: string[]
-    reviewRequested: boolean
-  }[]
-  events: { id: string; kind: string; at: string; summary?: string }[]
-}
+type Overview = MissionControlOverview
 
-const tasks: Task[] = [
-  {
-    title: 'Review deal scope',
-    owner: 'Sales & Revenue Ops',
-    status: 'Done',
-    description: 'Confirm the sample deal scope and identify any unresolved commitments.',
-    evidence: 'Sample deal brief'
-  },
-  {
-    title: 'Prepare kickoff checklist',
-    owner: 'Delivery & Client Ops',
-    status: 'In progress',
-    description: 'Turn the reviewed sample scope into a practical project kickoff checklist.',
-    evidence: 'Sample scope review'
-  },
-  {
-    title: 'Review billing milestones',
-    owner: 'Finance & Back Office',
-    status: 'To do',
-    description: 'Flag billing milestones and missing evidence for the kickoff.',
-    evidence: 'Sample billing record'
-  },
-  {
-    title: 'Approve kickoff task creation',
-    owner: 'Ramon',
-    status: 'Needs review',
-    description: 'Review the proposed kickoff task and checklist before it is sent to ClickUp.',
-    evidence: 'Proposed kickoff task'
-  }
-]
+const tasks: Task[] = missionControlSample.tasks.map(task => ({
+  id: task.id,
+  title: task.title,
+  owner: task.assignee || 'Unassigned',
+  status: task.status,
+  description: task.body || 'No description provided.',
+  evidence: 'Illustrative sample record'
+}))
 
 const departments = [
   {
     name: 'Sales & Revenue Ops',
     short: 'SR',
     description: 'Deal scope & commitments',
-    state: 'Sample scope',
+    state: 'Starter profile',
     tone: 'peach'
   },
   {
     name: 'Delivery & Client Ops',
     short: 'DO',
     description: 'Kickoff & project delivery',
-    state: 'Sample scope',
+    state: 'Starter profile',
     tone: 'blue'
   },
   {
     name: 'Finance & Back Office',
     short: 'FB',
     description: 'Billing & business operations',
-    state: 'Sample scope',
+    state: 'Starter profile',
     tone: 'lavender'
   },
-  { name: 'Marketing', short: 'MK', description: 'Brand & demand generation', state: 'Not active', tone: 'yellow' },
-  { name: 'Client Success', short: 'CS', description: 'Relationships & retention', state: 'Not active', tone: 'green' },
-  { name: 'Engineering & Data', short: 'ED', description: 'Systems & intelligence', state: 'Not active', tone: 'pink' }
+  {
+    name: 'Marketing',
+    short: 'MK',
+    description: 'Brand & demand generation',
+    state: 'Department role',
+    tone: 'yellow'
+  },
+  {
+    name: 'Client Success',
+    short: 'CS',
+    description: 'Relationships & retention',
+    state: 'Department role',
+    tone: 'green'
+  },
+  {
+    name: 'Engineering & Data',
+    short: 'ED',
+    description: 'Systems & intelligence',
+    state: 'Department role',
+    tone: 'pink'
+  },
+  { name: 'Quality Assurance', short: 'QA', description: 'Review & quality', state: 'Department role', tone: 'blue' },
+  { name: 'Operations', short: 'OP', description: 'Internal operations', state: 'Department role', tone: 'green' }
 ]
 
 const nav: { id: View; label: string; short?: string; icon: typeof LayoutDashboard }[] = [
@@ -135,6 +123,47 @@ const viewDescriptions: Partial<Record<View, string>> = {
 
 export function MissionControl() {
   const [view, setView] = useState<View>('brief')
+  const [locationVersion, setLocationVersion] = useState(0)
+
+  useEffect(() => {
+    const syncView = () => {
+      setLocationVersion(value => value + 1)
+      const next = (window.location.hash.slice(1) || 'brief') as View
+
+      if (nav.some(item => item.id === next)) {
+        setView(next)
+      }
+    }
+
+    const navigate = (event: Event) => setView((event as CustomEvent<View>).detail)
+
+    syncView()
+    window.addEventListener('popstate', syncView)
+    window.addEventListener('hashchange', syncView)
+    window.addEventListener('mc-navigate', navigate)
+
+    return () => {
+      window.removeEventListener('popstate', syncView)
+      window.removeEventListener('hashchange', syncView)
+      window.removeEventListener('mc-navigate', navigate)
+    }
+  }, [])
+  const viewInitialized = useRef(false)
+
+  useEffect(() => {
+    if (!viewInitialized.current) {
+      viewInitialized.current = true
+
+      return
+    }
+
+    if (window.location.hash.slice(1) === view) return
+
+    const url = new URL(window.location.href)
+
+    url.hash = view
+    window.history.pushState(null, '', url)
+  }, [view])
   const [selectedTask, setSelectedTask] = useState<Task | null>(null)
   const [selectedDepartment, setSelectedDepartment] = useState<string | null>(null)
   const [startWithSampleBoard, setStartWithSampleBoard] = useState(false)
@@ -196,7 +225,9 @@ export function MissionControl() {
               data.source === 'hermes'
                 ? data.stale
                   ? 'Hermes data stale'
-                  : 'Hermes connected'
+                  : data.telemetry?.taskHistory === 'partial'
+                    ? 'Hermes connected · partial history'
+                    : 'Hermes connected'
                 : 'Hermes · sample mode'
             )
           }
@@ -231,16 +262,36 @@ export function MissionControl() {
           status: t.status,
           description: t.body || 'No task description available.',
           source: 'hermes',
-          evidence: `Blockers: ${t.blockers.length} · Review requested: ${t.reviewRequested ? 'Yes' : 'No'}`
+          evidence: `Priority: ${t.priority ?? 'Not recorded'} · Blockers: ${t.blockers.length ? t.blockers.join(', ') : 'None listed'} · Review requested: ${t.reviewRequested ? 'Yes' : 'No'}`
         }))
       : []
 
+  function openTask(task: Task) {
+    setSelectedTask(task)
+
+    if (task.id && task.source === 'hermes') {
+      const url = new URL(window.location.href)
+
+      url.searchParams.set('task', task.id)
+      url.hash = 'board'
+      window.history.pushState(null, '', url)
+    }
+  }
+
+  useEffect(() => {
+    if (view !== 'board' || overview?.source !== 'hermes') return
+    const id = new URLSearchParams(window.location.search).get('task')
+    const task = liveTasks.find(item => item.id === id)
+
+    if (task) setSelectedTask(task)
+    else if (!id && taskDialog.current?.open) taskDialog.current.close()
+
+    // The task snapshot changes only when the overview changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, overview, locationVersion])
+
   const description =
-    view === 'brief'
-      ? overview?.source === 'hermes'
-        ? 'Review the sample handoff or open the connected Hermes board.'
-        : 'Explore the sample handoff and check the Hermes connection.'
-      : viewDescriptions[view]
+    view === 'brief' ? 'Review decisions, commitments, and verified outcomes.' : viewDescriptions[view]
 
   return (
     <div
@@ -315,8 +366,14 @@ export function MissionControl() {
               {description && <p>{description}</p>}
             </div>
           </div>
+          {(['brief', 'map', 'missions', 'board', 'timeline', 'activity'] as View[]).includes(view) && (
+            <LiveMissions view={view as 'brief' | 'map' | 'missions' | 'board' | 'timeline' | 'activity'} />
+          )}
+          {view === 'brief' && <CompanyPerformance brief />}
+          {view === 'activity' && <CompanyPerformance />}
           {view === 'brief' && (
-            <>
+            <details className='mc-panel mc-live-section'>
+              <summary>Explore the sample kickoff</summary>
               <div className='mc-stats' aria-label='Sample workspace summary'>
                 <button onClick={() => setView('missions')}>
                   <small>Sample missions</small>
@@ -386,10 +443,38 @@ export function MissionControl() {
                   </section>
                 </div>
               </div>
-            </>
+            </details>
           )}
           {view === 'map' && (
             <>
+              <KnowledgeLibrary />
+              {overview?.telemetry && (
+                <section className='mc-panel mc-live-section'>
+                  <div className='mc-panel-heading'>
+                    <div>
+                      <span>HERMES BOARD OBSERVATIONS</span>
+                      <h3>Agent activity</h3>
+                    </div>
+                  </div>
+                  <p className='mc-note'>
+                    Board activity only; this does not verify process health. Board: {overview.telemetry.board} · Task
+                    history: {overview.telemetry.taskHistory} · Run stream: {overview.telemetry.runStream}
+                  </p>
+                  {overview.telemetry.agents.length ? (
+                    overview.telemetry.agents.map(agent => (
+                      <div className='mc-live-row' key={agent.profile}>
+                        <strong>{agent.profile}</strong>
+                        <span>
+                          {agent.status} · {agent.runningTaskIds.length} running tasks
+                          {agent.lastTaskActivityAt ? ` · Last activity ${agent.lastTaskActivityAt}` : ''}
+                        </span>
+                      </div>
+                    ))
+                  ) : (
+                    <p className='mc-note'>No agent board observations available.</p>
+                  )}
+                </section>
+              )}
               <div className='mc-map-intro'>
                 <div>
                   <span className='mc-person-avatar owner'>R</span>
@@ -473,7 +558,7 @@ export function MissionControl() {
               liveTasks={liveTasks}
               live={overview?.source === 'hermes' ? overview : null}
               initialSource={startWithSampleBoard ? 'sample' : undefined}
-              onOpenTask={setSelectedTask}
+              onOpenTask={openTask}
             />
           )}
           {view === 'timeline' && (
@@ -495,6 +580,23 @@ export function MissionControl() {
                           <b>{event.kind}</b>
                           <p>{event.summary || 'No event summary available.'}</p>
                           <p>{event.at}</p>
+                          {event.taskId && (
+                            <button
+                              onClick={() => {
+                                const task = liveTasks.find(item => item.id === event.taskId)
+
+                                if (task) {
+                                  openTask(task)
+                                  setView('board')
+                                }
+                              }}
+                            >
+                              {' '}
+                              {overview.tasks.some(item => item.id === event.taskId)
+                                ? 'Open task'
+                                : `Task ${event.taskId} unavailable`}{' '}
+                            </button>
+                          )}
                         </div>
                       </div>
                     ))
@@ -511,60 +613,64 @@ export function MissionControl() {
                   </div>
                   <span className='mc-count'>PREVIEW</span>
                 </div>
-                {[
-                  ['01', 'Nash routes the mission', 'A sample deal is assigned for scope review.'],
-                  ['02', 'Sales reviews the scope', 'The proposed handoff moves to Delivery & Client Ops.'],
-                  ['03', 'Delivery prepares the checklist', 'The team drafts the sample kickoff checklist.'],
-                  [
-                    '04',
-                    'Ramon reviews the decision',
-                    'An approval would be required before creating the ClickUp task.'
-                  ]
-                ].map(([n, title, description]) => (
-                  <div className='mc-timeline-row' key={n}>
-                    <span>{n}</span>
+                {missionControlSample.events.map(event => (
+                  <div className='mc-timeline-row' key={event.id}>
+                    <span>•</span>
                     <div>
-                      <b>{title}</b>
-                      <p>{description}</p>
+                      <b>{event.kind.replaceAll('_', ' ')}</b>
+                      <p>{event.summary}</p>
+                      <p>{event.at}</p>
                     </div>
                   </div>
                 ))}
-                <p className='mc-note'>
-                  This is a planned sequence, not a record of events. Runtime and delegation telemetry are unavailable.
-                </p>
+                <p className='mc-note'>These are illustrative sample events, not a record of live work.</p>
               </section>
             </>
           )}
-          {view === 'approvals' && <KickoffApproval />}
+          {view === 'approvals' && (
+            <>
+              <MissionApprovals />
+              <KickoffApproval />
+            </>
+          )}
           {view === 'activity' && (
-            <section className='mc-panel mc-list-panel'>
-              <div className='mc-panel-heading'>
-                <div>
-                  <span>CONNECTIONS & TELEMETRY</span>
-                  <h3>Operational activity</h3>
+            <>
+              <OperatingRhythms />
+              <RuntimeLimits />
+              <section className='mc-panel mc-list-panel'>
+                <div className='mc-panel-heading'>
+                  <div>
+                    <span>CONNECTIONS & TELEMETRY</span>
+                    <h3>Operational activity</h3>
+                  </div>
                 </div>
-              </div>
-              <div className='mc-health'>
-                <span className='mc-stat-icon blue'>
-                  <Radio size={19} />
-                </span>
-                <div>
-                  <b>Mission Control overview</b>
-                  <p>{connection}</p>
+                <div className='mc-health'>
+                  <span className='mc-stat-icon blue'>
+                    <Radio size={19} />
+                  </span>
+                  <div>
+                    <b>Mission Control overview</b>
+                    <p>{connection}</p>
+                  </div>
+                  <span className='mc-health-label'>STATUS</span>
                 </div>
-                <span className='mc-health-label'>STATUS</span>
-              </div>
-              <div className='mc-health'>
-                <span className='mc-stat-icon lavender'>
-                  <Activity size={19} />
-                </span>
-                <div>
-                  <b>Hermes and workflow telemetry</b>
-                  <p>Live runtime health, receipts, schedules, and usage have not been verified.</p>
+                <div className='mc-health'>
+                  <span className='mc-stat-icon lavender'>
+                    <Activity size={19} />
+                  </span>
+                  <div>
+                    <b>Hermes task history</b>
+                    <p>
+                      Detail reads received {overview?.telemetry?.detailCoverage.received ?? 0} of{' '}
+                      {overview?.telemetry?.detailCoverage.requested ?? 0} requested.
+                    </p>
+                  </div>
+                  <span className='mc-health-label'>
+                    {overview?.telemetry?.taskHistory?.toUpperCase() ?? 'UNAVAILABLE'}
+                  </span>
                 </div>
-                <span className='mc-health-label'>UNAVAILABLE</span>
-              </div>
-            </section>
+              </section>
+            </>
           )}
         </div>
         <footer className='mc-footer'>Ramon AI Automation</footer>
@@ -592,9 +698,9 @@ export function MissionControl() {
             <h2 id='mc-department-title'>{department.name}</h2>
             <p>{department.description}.</p>
             <p className='mc-note'>
-              {department.state === 'Not active'
-                ? 'Recurring work has not been defined for this department.'
-                : 'This department has a sample workflow. Its live agent readiness has not been verified.'}
+              {department.state === 'Department role'
+                ? 'Assignments and current readiness appear in the department queues and runtime activity.'
+                : 'Check the department queue and worker diagnostics for current assignments and the last verified run.'}
             </p>
           </div>
         </dialog>
@@ -604,7 +710,15 @@ export function MissionControl() {
           ref={taskDialog}
           className='mc-modal'
           aria-labelledby='mc-task-title'
-          onClose={() => setSelectedTask(null)}
+          onClose={() => {
+            setSelectedTask(null)
+            const url = new URL(window.location.href)
+
+            if (url.searchParams.has('task')) {
+              url.searchParams.delete('task')
+              window.history.pushState(null, '', url)
+            }
+          }}
           onClick={event => {
             if (event.target === event.currentTarget) taskDialog.current?.close()
           }}

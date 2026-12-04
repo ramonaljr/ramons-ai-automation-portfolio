@@ -5,6 +5,7 @@ import { DashboardAccess } from '@/components/dashboard/dashboard-access'
 import { MissionControl } from './mission-control'
 import './mission-control.css'
 import './appearance.css'
+import './live-missions.css'
 
 export const metadata: Metadata = { title: 'Mission Control' }
 
@@ -13,7 +14,7 @@ const inter = Inter({ subsets: ['latin'], variable: '--font-mc-body', display: '
 
 export default function MissionControlPage() {
   return (
-    <DashboardAccess>
+    <DashboardAccess ownerOnly>
       <div className={`${faustina.variable} ${inter.variable}`}>
         <MissionControl />
       </div>

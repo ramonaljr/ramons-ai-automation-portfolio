@@ -33,6 +33,15 @@ async function requestKickoff(decision?: Decision): Promise<{ state: KickoffStat
 
   const data: unknown = await response.json()
 
+  if (!response.ok) {
+    const detail =
+      data && typeof data === 'object' && 'error' in data && typeof data.error === 'string'
+        ? data.error
+        : 'The approval service is unavailable.'
+
+    throw new Error(detail)
+  }
+
   if (
     !data ||
     typeof data !== 'object' ||
@@ -95,9 +104,8 @@ export function KickoffApproval() {
 
       setState(next)
       if (failed) setMessage('The request could not be completed. Check the saved status before taking another action.')
-    } catch {
-      setState(null)
-      setMessage('The result is unavailable. Refresh the saved status before taking another action.')
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : 'Refresh the saved status before taking another action.')
     } finally {
       inFlight.current = false
       setBusy(false)
@@ -111,7 +119,9 @@ export function KickoffApproval() {
           <span>LIVE CLICKUP ACTION</span>
           <h3>Approve the sample kickoff</h3>
         </div>
-        <span className='mc-count'>{state ? statusCopy[state.status] : busy ? 'Loading' : 'Unavailable'}</span>
+        <span className='mc-count'>
+          {state ? (state.enabled ? statusCopy[state.status] : 'Disabled') : busy ? 'Loading' : 'Unavailable'}
+        </span>
       </div>
       <p className='mc-note'>Approval creates a real ClickUp task with fictional kickoff data.</p>
       <div className='mc-approval-payload'>
