@@ -180,7 +180,7 @@ export function createWorker(config, { fetcher = fetch, wait = delay, now = Date
 
   async function inspect(target) {
     try {
-      const [capabilities, toolsets, health] = await Promise.all([
+      const [capabilities, toolsetReply, health] = await Promise.all([
         hermes(target, '/v1/capabilities'),
         hermes(target, '/v1/toolsets'),
         hermes(target, '/health/detailed')
@@ -195,6 +195,9 @@ export function createWorker(config, { fetcher = fetch, wait = delay, now = Date
       ) {
         return 'unavailable'
       }
+
+      // Hermes 0.23 wraps the list as { object: 'list', data: [...] }; older releases send the array.
+      const toolsets = toolsetReply?.object === 'list' ? toolsetReply.data : toolsetReply
 
       // Inference-only profiles may expose disabled toolsets or no toolsets.
       // Any effective tool or an unfamiliar response prevents dispatch.
