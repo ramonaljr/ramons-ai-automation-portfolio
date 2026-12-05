@@ -101,6 +101,17 @@ test('worker is opt-in and never sends profile keys to a remote Hermes listener'
   assert.throws(() => readConfiguration({ ...env, MISSION_CONTROL_HERMES_RUNS_URL: 'https://example.com' }))
 })
 
+test('a profile prefix routes to separate Hermes profiles and keeps key names per assignee', () => {
+  const config = readConfiguration({ ...env, MISSION_CONTROL_HERMES_PROFILE_PREFIX: 'mc-' })
+  assert.deepEqual(config.targets.map(({ assignee, profile, origin }) => ({ assignee, profile, origin })), [
+    { assignee: 'nash', profile: 'mc-nash', origin: 'http://127.0.0.1:8642/p/mc-nash' }
+  ])
+  assert.equal(readConfiguration(env).targets[0].profile, 'nash')
+  for (const bad of ['mc', 'MC-', '../', 'mc--', '-']) {
+    assert.throws(() => readConfiguration({ ...env, MISSION_CONTROL_HERMES_PROFILE_PREFIX: bad }), /prefix/)
+  }
+})
+
 test('runs the named Hermes profile and submits only observed output and usage', async () => {
   const { worker, calls } = fixture({ versionMissing: true })
 

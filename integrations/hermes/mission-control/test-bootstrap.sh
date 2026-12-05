@@ -62,4 +62,16 @@ for profile in marketing qa engineering-data client-success operations; do
   [[ -s "$home/profiles/$profile/SOUL.md" ]]
 done
 
+# A prefix creates separate profiles beside an existing live profile of the same role name.
+phome="$tmp/prefixed-home"
+mkdir -p "$phome/profiles/nash"
+printf 'live bot\n' > "$phome/profiles/nash/SOUL.md"
+prefixed="$("$BOOTSTRAP" --home "$phome" --hermes "$mock" --prefix mc- --apply)"
+[[ "$prefixed" == *"CREATE profile mc-nash"* ]]
+for profile in mc-nash mc-miku mc-sales-revenue-ops mc-delivery-client-ops mc-finance-back-office; do
+  [[ -s "$phome/profiles/$profile/SOUL.md" ]]
+done
+[[ "$(cat "$phome/profiles/nash/SOUL.md")" == 'live bot' ]]
+! "$BOOTSTRAP" --home "$phome" --hermes "$mock" --prefix ../ --dry-run 2>/dev/null
+
 echo "Hermes bootstrap mock tests passed."

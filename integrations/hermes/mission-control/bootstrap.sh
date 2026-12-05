@@ -8,7 +8,7 @@ usage() {
 Provision the private Mission Control starter profiles and dedicated Hermes Kanban board.
 
 Usage:
-  bootstrap.sh [--dry-run | --apply] [--extended-roster] [--hermes PATH] [--home PATH]
+  bootstrap.sh [--dry-run | --apply] [--extended-roster] [--prefix PREFIX] [--hermes PATH] [--home PATH]
 
 By default this is a dry run. --apply creates only missing profiles and the
 mission-control board. Existing profiles and boards are skipped and reported.
@@ -20,6 +20,8 @@ Options:
   --dry-run       Show planned actions (default)
   --apply         Create missing profiles and board using Hermes CLI
   --extended-roster  Include Marketing, QA, Engineering & Data, Client Success, and Operations
+  --prefix PREFIX Name profiles PREFIX<role>, e.g. mc- for mc-nash on a host with other profiles.
+                  Set the worker's MISSION_CONTROL_HERMES_PROFILE_PREFIX to the same value.
   --hermes PATH   Hermes executable (default: hermes from PATH)
   --home PATH     Hermes home to inspect/use (default: HERMES_HOME or ~/.hermes)
   -h, --help      Show this help
@@ -28,6 +30,7 @@ EOF
 
 mode=dry-run
 extended_roster=false
+prefix=
 hermes_bin="$(command -v hermes || true)"
 hermes_home="${HERMES_HOME:-${HOME:?HOME must be set}/.hermes}"
 
@@ -36,6 +39,10 @@ while (($#)); do
     --dry-run) mode=dry-run; shift ;;
     --apply) mode=apply; shift ;;
     --extended-roster) extended_roster=true; shift ;;
+    --prefix)
+      (($# >= 2)) || { echo "--prefix requires a value" >&2; exit 2; }
+      [[ "$2" =~ ^([a-z0-9]+-)?$ ]] || { echo "--prefix must be lowercase letters or digits followed by a hyphen" >&2; exit 2; }
+      prefix=$2; shift 2 ;;
     --hermes)
       (($# >= 2)) || { echo "--hermes requires a path" >&2; exit 2; }
       hermes_bin=$2; shift 2 ;;
@@ -94,7 +101,7 @@ echo "Hermes home: $hermes_home"
 echo "Mode: $mode"
 
 for i in "${!profiles[@]}"; do
-  name=${profiles[$i]}
+  name=$prefix${profiles[$i]}
   profile_home="$hermes_home/profiles/$name"
   role_file="$SCRIPT_DIR/roles/${roles[$i]}.md"
 

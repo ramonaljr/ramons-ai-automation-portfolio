@@ -51,8 +51,17 @@ export function readConfiguration(env) {
     throw new Error('Hermes Runs URL must target the local profile gateway')
   }
 
-  const targets = Object.entries(profiles).flatMap(([assignee, profile]) => {
-    const key = env['MISSION_CONTROL_HERMES_API_KEY_' + profile.toUpperCase().replaceAll('-', '_')]
+  // An optional prefix keeps these inference-only profiles apart from other profiles on a shared
+  // Hermes host (mc- turns nash into mc-nash). Key variables stay named after the assignee.
+  const prefix = env.MISSION_CONTROL_HERMES_PROFILE_PREFIX ?? ''
+
+  if (!/^([a-z0-9]+-)?$/.test(prefix)) {
+    throw new Error('Hermes profile prefix must be lowercase letters or digits followed by a hyphen')
+  }
+
+  const targets = Object.entries(profiles).flatMap(([assignee, name]) => {
+    const key = env['MISSION_CONTROL_HERMES_API_KEY_' + name.toUpperCase().replaceAll('-', '_')]
+    const profile = prefix + name
 
     return key ? [{ assignee, profile, key, origin: `${base.origin}/p/${profile}` }] : []
   })
