@@ -4,11 +4,13 @@ import { test } from 'node:test'
 import { createBoardBridge } from './board-bridge.mjs'
 
 const token = 'a'.repeat(64)
+const dashboardToken = 'b'.repeat(64)
 
 function fixture(fetcher = async () => Response.json({ columns: [] })) {
   const bridge = createBoardBridge({
     upstream: 'http://127.0.0.1:9119',
     token,
+    dashboardToken,
     boardSlug: 'ramon-mission-control',
     fetcher
   })
@@ -39,10 +41,10 @@ function fixture(fetcher = async () => Response.json({ columns: [] })) {
     })
 }
 
-test('reads the dedicated board without forwarding a bridge credential upstream', async () => {
+test('reads the dedicated board with the dashboard token, never the bridge credential', async () => {
   const send = fixture(async (url, options) => {
     assert.equal(url.href, 'http://127.0.0.1:9119/api/plugins/kanban/board?board=ramon-mission-control')
-    assert.deepEqual(options.headers, { Accept: 'application/json' })
+    assert.deepEqual(options.headers, { Accept: 'application/json', 'X-Hermes-Session-Token': dashboardToken })
     assert.equal(options.redirect, 'error')
 
     return Response.json({ columns: [{ name: 'ready', tasks: [] }] })
@@ -72,4 +74,12 @@ test('rejects oversized native task detail', async () => {
   const send = fixture(async () => Response.json({ comment: 'x'.repeat(256_001) }))
 
   assert.equal((await send('/api/plugins/kanban/tasks/t_fixture?board=ramon-mission-control')).status, 502)
+})
+
+test('refuses to start without a separate dashboard token', () => {
+  const base = { upstream: 'http://127.0.0.1:9119', token, boardSlug: 'ramon-mission-control' }
+
+  assert.throws(() => createBoardBridge(base), /dashboard session token/)
+  assert.throws(() => createBoardBridge({ ...base, dashboardToken: token }), /dashboard session token/)
+  assert.throws(() => createBoardBridge({ ...base, dashboardToken: 'short' }), /dashboard session token/)
 })
