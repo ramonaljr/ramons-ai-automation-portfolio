@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url'
 const route = /^\/api\/plugins\/kanban\/(board|tasks\/t_[a-zA-Z0-9_-]{1,64})$/
 const digest = value => createHash('sha256').update(value).digest()
 
-export function createBoardBridge({ upstream, token, boardSlug, fetcher = fetch }) {
+export function createBoardBridge({ upstream, token, dashboardToken, boardSlug, fetcher = fetch }) {
   const base = new URL(upstream)
 
   if (
@@ -26,6 +26,12 @@ export function createBoardBridge({ upstream, token, boardSlug, fetcher = fetch 
     boardSlug === 'default'
   ) {
     throw new Error('A dedicated board and a random hex bridge credential are required')
+  }
+
+  // The gated Hermes Dashboard accepts its deployment session token in this header. It is a
+  // separate secret from the bridge credential, so the site's key never opens the dashboard.
+  if (!/^[a-f0-9]{64}$/.test(dashboardToken ?? '') || dashboardToken === token) {
+    throw new Error('A separate random hex dashboard session token is required')
   }
 
   const secret = digest(`Bearer ${token}`)
@@ -55,13 +61,13 @@ export function createBoardBridge({ upstream, token, boardSlug, fetcher = fetch 
 
     try {
       // Construct the target from the validated path. The bridge key is never
-      // forwarded, and the Hermes Dashboard must stay on the loopback interface.
+      // forwarded; only the dashboard's own session token goes to the loopback upstream.
       const destination = new URL(target.pathname, base)
 
       destination.searchParams.set('board', boardSlug)
 
       const upstreamResponse = await fetcher(destination, {
-        headers: { Accept: 'application/json' },
+        headers: { Accept: 'application/json', 'X-Hermes-Session-Token': dashboardToken },
         redirect: 'error',
         signal: AbortSignal.timeout(4_000)
       })
@@ -97,14 +103,20 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try {
     const port = Number(process.env.MISSION_CONTROL_HERMES_BOARD_BRIDGE_PORT ?? 9120)
 
+    // Loopback by default. A reverse proxy on a private container network may need the
+    // bridge on that network's interface; the bridge enforces its own bearer either way.
+    const host = process.env.MISSION_CONTROL_HERMES_BOARD_BRIDGE_HOST ?? '127.0.0.1'
+
     if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid bridge port')
+    if (!['127.0.0.1', '::1', '0.0.0.0'].includes(host)) throw new Error('Invalid bridge host')
 
     createBoardBridge({
       upstream: process.env.MISSION_CONTROL_HERMES_BOARD_UPSTREAM ?? 'http://127.0.0.1:9119',
       token: process.env.HERMES_DASHBOARD_SESSION_TOKEN,
+      dashboardToken: process.env.MISSION_CONTROL_HERMES_DASHBOARD_TOKEN,
       boardSlug: process.env.HERMES_KANBAN_BOARD
-    }).listen(port, '127.0.0.1', () =>
-      console.log('Mission Control read-only Hermes board bridge is listening on loopback.')
+    }).listen(port, host, () =>
+      console.log(`Mission Control read-only Hermes board bridge is listening on ${host}:${port}.`)
     )
   } catch {
     console.error('Mission Control Hermes board bridge configuration is invalid.')
