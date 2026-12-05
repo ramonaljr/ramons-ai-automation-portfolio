@@ -199,11 +199,56 @@ drop policy if exists "Owner reads own worker" on public.idea_worker;
 create policy "Owner reads own worker" on public.idea_worker
   for select to authenticated using (owner = (select auth.uid()));
 
+alter table public.idea_worker add column if not exists paused boolean not null default false;
+
+-- Update only the account's own pause switch. A first pause must not look like a heartbeat.
+create or replace function public.set_idea_worker_paused(p_paused boolean)
+returns boolean
+language plpgsql security definer set search_path = ''
+as $$
+declare account uuid := auth.uid();
+begin
+  if account is null or p_paused is null then
+    raise exception 'A signed-in account and pause setting are required';
+  end if;
+  insert into public.idea_worker (owner, seen_at, paused)
+    values (account, 'epoch'::timestamptz, p_paused)
+    on conflict (owner) do update set paused = excluded.paused;
+  return p_paused;
+end;
+$$;
+
 -- ---------- v2: chat messages, waiting_reply, usage-limit pause ----------
 alter table public.idea_runs add column if not exists retry_after timestamptz;
 alter table public.idea_runs drop constraint if exists idea_runs_status_check;
 alter table public.idea_runs add constraint idea_runs_status_check check (
   status is null or status in ('queued','running','waiting_gate1','waiting_gate2','waiting_reply','answered','done','failed','cancelled'));
+
+-- Serialize the pause switch and a claim on the same worker row.
+create or replace function public.claim_idea_run(p_owner uuid, p_id uuid, p_status text)
+returns setof public.idea_runs
+language plpgsql set search_path = ''
+as $$
+declare stop_new_runs boolean;
+begin
+  if p_status is null or p_status not in ('queued', 'answered', 'waiting_reply') then
+    return;
+  end if;
+  select w.paused into stop_new_runs from public.idea_worker w
+    where w.owner = p_owner for update;
+  if not found or stop_new_runs then
+    return;
+  end if;
+  return query update public.idea_runs r set status = 'running', retry_after = null
+    where r.owner = p_owner and r.id = p_id and r.status = p_status
+    returning r.*;
+end;
+$$;
+
+revoke all on function public.set_idea_worker_paused(boolean) from public, anon, authenticated;
+grant execute on function public.set_idea_worker_paused(boolean) to authenticated;
+revoke all on function public.claim_idea_run(uuid, uuid, text) from public, anon, authenticated;
+grant execute on function public.claim_idea_run(uuid, uuid, text) to service_role;
 
 create table if not exists public.idea_messages (
   id uuid primary key default gen_random_uuid(),

@@ -1,7 +1,7 @@
 // Minimal PostgREST client for the idea worker. Uses the service key, so every query is
 // scoped to the owner explicitly (the service key bypasses RLS). No dependencies.
 
-export const WORKER_VERSION = "1";
+export const WORKER_VERSION = "2";
 const MESSAGE_ROLES = ["ai", "user", "system"];
 const MESSAGE_KINDS = ["text", "question", "gate", "status", "note"];
 const MAX_BODY = 4000;
@@ -64,9 +64,14 @@ export function makeDb({ url, key, owner, fetch = globalThis.fetch, backoffMs = 
     // conditional update: only the first caller wins, so a claim can't be taken twice.
     // Claiming also clears retry_after (a stale value would block the next re-queue check).
     async claim(id, fromStatus) {
-      const rows = await req(`idea_runs?id=eq.${enc(id)}&status=eq.${enc(fromStatus)}&${own}`,
-        { method: "PATCH", body: { status: "running", retry_after: null }, prefer: "return=representation" });
+      const rows = await req("rpc/claim_idea_run", {
+        method: "POST", body: { p_owner: owner, p_id: id, p_status: fromStatus },
+      });
       return rows[0] ?? null;
+    },
+    async isPaused() {
+      const rows = await req(`idea_worker?${own}&select=paused&limit=1`);
+      return rows[0]?.paused ?? true;
     },
     // Oldest due queued/answered run; failing that, a waiting_reply run whose question has been answered.
     async nextJob() {
