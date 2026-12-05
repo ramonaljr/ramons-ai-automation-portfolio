@@ -1,0 +1,44 @@
+name: Ideas regression tests
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'idea-gen/**'
+      - 'scripts/idea-worker/**'
+      - 'scripts/seal-dashboard*.mjs'
+      - 'supabase/dashboard.sql'
+      - '.github/workflows/ideas.yml'
+  pull_request:
+    paths:
+      - 'idea-gen/**'
+      - 'scripts/idea-worker/**'
+      - 'scripts/seal-dashboard*.mjs'
+      - 'supabase/dashboard.sql'
+      - '.github/workflows/ideas.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      # The worker runs the idea-gen scripts through `uv run --with pyyaml`.
+      - uses: astral-sh/setup-uv@v6
+      - run: pip install pytest pyyaml
+      - run: pnpm install --frozen-lockfile
+      - name: idea-gen scripts
+        working-directory: idea-gen
+        run: python -m pytest -q
+      - name: Idea worker and dashboard seal
+        run: pnpm test:worker
