@@ -112,6 +112,16 @@ test('a profile prefix routes to separate Hermes profiles and keeps key names pe
   }
 })
 
+test('reads the wrapped toolset list from Hermes 0.23 and still blocks an enabled tool', async () => {
+  const off = { object: 'list', platform: 'api_server', data: [{ name: 'terminal', enabled: false, tools: ['terminal'] }] }
+  const on = { ...off, data: [{ name: 'terminal', enabled: true, tools: ['terminal'] }] }
+  for (const [toolsets, expected] of [[off, 'ready'], [on, 'tools_enabled'], [{ object: 'list' }, 'tools_enabled']]) {
+    const { worker, calls } = fixture({ toolsets, requestedLease: null })
+    assert.equal(await worker.tick(), 'idle')
+    assert.deepEqual(calls.at(-1).payload.p_profile_status, { nash: expected })
+  }
+})
+
 test('runs the named Hermes profile and submits only observed output and usage', async () => {
   const { worker, calls } = fixture({ versionMissing: true })
 
