@@ -13,6 +13,18 @@ function fakeDb(jobs) {
 }
 const quiet = () => {};
 
+test("a paused worker leaves queued work alone until resumed", async () => {
+  const db = fakeDb([{ id: "a", status: "queued" }]);
+  let paused = true;
+  db.isPaused = async () => paused;
+  const opts = { db, deps: {}, advanceFn: async () => {}, log: quiet };
+  assert.equal(await tick(opts), false);
+  assert.deepEqual(db.s.claims, []);
+  paused = false;
+  assert.equal(await tick(opts), true);
+  assert.deepEqual(db.s.claims, [["a", "queued"]]);
+});
+
 test("tick passes the pre-claim status to advance", async () => {
   const db = fakeDb([{ id: "a", status: "answered", answer: { ids: ["P1"] } }]);
   let seen;

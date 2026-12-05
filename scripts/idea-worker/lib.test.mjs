@@ -211,6 +211,30 @@ test("runs to gate 1 and stops waiting", async () => {
   assert.equal(new Set(cwds).size, 1); assert.equal(cwds[0], join(runsDir, row.run));
 });
 
+test("a research retry offers saved findings and records the new call's token use", async () => {
+  const ctx = setup({ status: "queued", stage: "check" });
+  const dir = join(ctx.runsDir, ctx.row.run);
+  mkdirSync(dir);
+  cpSync(join(FIX, "check-market.yaml"), join(dir, "check-market.yaml"));
+  const calls = [];
+  const simulate = fakeExec(calls);
+  const usage = { input_tokens: 30, output_tokens: 10, cache_read_input_tokens: 5 };
+  const exec = async (cmd, args, opts) => {
+    const result = await simulate(cmd, args, opts);
+    if (cmd === "claude" && stageOf(args[args.indexOf("-p") + 1]) === "check") {
+      result.stdout = JSON.stringify({ ...JSON.parse(result.stdout), usage });
+    }
+    return result;
+  };
+  assert.equal(await drain(ctx, { db: ctx.db, exec, runsDir: ctx.runsDir, log() {} }), 1);
+  const prompt = calls.find(p => stageOf(p) === "check");
+  assert.match(prompt, /Research already saved: check-market\.yaml\./);
+  assert.match(prompt, /follow the stage's normal evidence and quote checks/);
+  const run = ctx.db.rows.get(ctx.row.id);
+  assert.equal(run.status, "waiting_gate1");
+  assert.deepEqual(run.log.filter(e => e.usage).map(({ stage, usage }) => ({ stage, usage })), [{ stage: "check", usage }]);
+});
+
 test("approval is published before the run waits and is reused if the transition needs retry", async () => {
   const ctx = setup({ status: "queued" });
   const { db } = ctx;

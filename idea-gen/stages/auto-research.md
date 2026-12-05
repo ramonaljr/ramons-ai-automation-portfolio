@@ -2,6 +2,8 @@
 
 **In the outcome flow:** the orchestrator runs four parallel `researcher` subagents, one per angle: `process`, `tools`, `failures`, `benchmarks`. Each writes one file, `research-<angle>.yaml`, and replies `written`. A `checker` then verifies the quotes, and the worker merges the files into `01-research.md` after the orchestrator's turn (see "After you write", below).
 
+When the worker lists angle files saved from an earlier attempt, inspect them first and keep useful findings. Send researchers only for missing angles or gaps in saved files. Run the quote checks below for the final files.
+
 You are one researcher. Your ANGLE is given in the task. Read `00-intake.md` in the run folder: `business`, `size`, `process` (start and end), `outcome` (statement and `kpis`), `volumes`, `avg_job_value`, `handled_by`, `tools`, `region`. Every finding is about the process in `process`, for businesses of the size in `size`.
 
 ## What to find, by angle

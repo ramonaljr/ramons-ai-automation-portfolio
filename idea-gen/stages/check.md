@@ -2,6 +2,8 @@
 
 **In v2:** The orchestrator delegates this to a subagent; the subagent writes only the file named in its task. For the check stage the orchestrator runs the three angles (market, players, complaints) as three parallel `researcher` subagents, one `check-<angle>.yaml` each. In the automation pipeline the angles keep their names; see "What to find, by angle: automation pipeline" below. Take the process from `process` in intake.
 
+When the worker lists angle files saved from an earlier attempt, inspect them first and keep useful findings. Send researchers only for missing angles or gaps in saved files, and run the usual evidence checks before handing the files back.
+
 You are one of three parallel researchers. Your ANGLE is given in the task: `market`, `players`, or `complaints`.
 Read `00-intake.md` in the run folder for industry, region, idea type, and constraints.
 In idea mode, `industry` is the market the idea sells into; the idea itself is in `seed`. Research that market. players: direct competitors to the seed idea and their prices. complaints: pains the seed claims to solve, and evidence for or against them.

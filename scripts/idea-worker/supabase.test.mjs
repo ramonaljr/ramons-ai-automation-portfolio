@@ -19,15 +19,22 @@ function fakeFetch(responses) {
 }
 const mk = (responses) => { const ff = fakeFetch(responses); return { ...ff, db: makeDb({ url: URL_ + "/", key: KEY, owner: OWNER, fetch: ff.f, backoffMs: 1 }) }; };
 
-test("claim sends a conditional PATCH and returns the row, or null when lost", async () => {
+test("claim asks the database to check the pause switch and claim in one call", async () => {
   const { db, calls } = mk([{ status: 200, body: [{ id: "a", status: "running" }] }, { status: 200, body: [] }]);
   assert.deepEqual(await db.claim("a", "queued"), { id: "a", status: "running" });
   const c = calls[0];
-  assert.equal(c.method, "PATCH");
-  assert.equal(c.url, `${URL_}/rest/v1/idea_runs?id=eq.a&status=eq.queued&owner=eq.${OWNER}`);
-  assert.equal(c.headers.Prefer, "return=representation");
-  assert.deepEqual(JSON.parse(c.body), { status: "running", retry_after: null });
+  assert.equal(c.method, "POST");
+  assert.equal(c.url, `${URL_}/rest/v1/rpc/claim_idea_run`);
+  assert.deepEqual(JSON.parse(c.body), { p_owner: OWNER, p_id: "a", p_status: "queued" });
   assert.equal(await db.claim("a", "queued"), null);
+});
+
+test("pause check requires a worker row with an open queue", async () => {
+  const { db, calls } = mk([[], [{ paused: true }], [{ paused: false }]].map(body => ({ status: 200, body })));
+  assert.equal(await db.isPaused(), true);
+  assert.equal(await db.isPaused(), true);
+  assert.equal(await db.isPaused(), false);
+  assert.equal(calls[0].url, `${URL_}/rest/v1/idea_worker?owner=eq.${OWNER}&select=paused&limit=1`);
 });
 
 test("nextJob reads the oldest due queued or answered row for the owner", async () => {
@@ -128,7 +135,8 @@ test("heartbeat upserts the owner row", async () => {
   assert.equal(c.url, `${URL_}/rest/v1/idea_worker?on_conflict=owner`);
   assert.match(c.headers.Prefer, /resolution=merge-duplicates/);
   const b = JSON.parse(c.body);
-  assert.equal(b.owner, OWNER); assert.ok(!Number.isNaN(Date.parse(b.seen_at))); assert.ok(b.version);
+  assert.equal(b.owner, OWNER); assert.ok(!Number.isNaN(Date.parse(b.seen_at)));
+  assert.equal(b.version, "2"); assert.equal(Object.hasOwn(b, "paused"), false);
 });
 
 test("requeueRunning puts interrupted rows back in the queue", async () => {

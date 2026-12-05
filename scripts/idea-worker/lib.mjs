@@ -439,10 +439,17 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
       const started = performance.now();
       const r = await run("claude", claudeArgs(prompt, model, dir, { agents: names.length ? stageAgents : undefined, sessionId, resume }));
       const parsed = parseClaudeJson(r.stdout.trim() ? r.stdout : r.stderr);
-      if (parsed.usage) log(`[${row.run}] ${stage}: ${model} usage ${JSON.stringify({
-        ...parsed.usage, elapsed_ms: Math.round(performance.now() - started), resumed: !!resume,
-        outcome: parsed.limited ? "limited" : r.code !== 0 || parsed.isError ? "failed" : "completed",
-      })}`);
+      if (parsed.usage) {
+        log(`[${row.run}] ${stage}: ${model} usage ${JSON.stringify({
+          ...parsed.usage, elapsed_ms: Math.round(performance.now() - started), resumed: !!resume,
+          outcome: parsed.limited ? "limited" : r.code !== 0 || parsed.isError ? "failed" : "completed",
+        })}`);
+        logLines = [...logLines, { at: now(), stage, usage: parsed.usage }];
+        await write({ log: logLines }).catch(e => {
+          if (isControl(e)) throw e;
+          log(`[${row.run}] could not save token use: ${e.message}`);
+        });
+      }
       if (parsed.limited) {
         if (!fell && model === M.orch && M.orchFallback !== M.orch) {
           fell = true; model = M.orchFallback;
@@ -496,10 +503,15 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
 
   // One orchestrator pass for a stage: resume the answered session or start fresh, then handle asks.
   const orchestrate = async (stage, extra = []) => {
+    const angles = stage === "research" ? RESEARCH_ANGLES : stage === "check" ? ["market", "players", "complaints"] : [];
+    const saved = row.status === "queued" && row.stage === stage
+      ? angles.map(angle => `${stage}-${angle}.yaml`).filter(name => existsSync(join(dir, name)))
+      : [];
+    const reuse = saved.length ? [`Research already saved: ${saved.join(", ")}. Review these files and reuse usable findings. Research the missing parts, then follow the stage's normal evidence and quote checks.`] : [];
     const fresh = async () => {
       rm(join(dir, "stage-summary.txt"));
       const notes = await userNotes(stage), prior = await priorAnswers(stage, pending?.stage === stage ? pending.reply : null);
-      await turn(stage, [...extra, ...(notes.length ? [`USER NOTES: ${notes.join(" | ")}`] : []), ...(prior.length ? ["PRIOR ANSWERS:", ...prior] : [])]);
+      await turn(stage, [...extra, ...reuse, ...(notes.length ? [`USER NOTES: ${notes.join(" | ")}`] : []), ...(prior.length ? ["PRIOR ANSWERS:", ...prior] : [])]);
     };
     if (pending?.stage === stage) {
       const id = store.get(stage);
@@ -826,6 +838,7 @@ export const MAX_POLL_FAILURES = 3;
 export async function tick({ db, deps, advanceFn = advance, log = console.log }) {
   let claimed = null;
   try {
+    if (await db.isPaused?.()) return false;
     const row = await db.nextJob();
     if (!row) return false;
     claimed = await db.claim(row.id, row.status);
