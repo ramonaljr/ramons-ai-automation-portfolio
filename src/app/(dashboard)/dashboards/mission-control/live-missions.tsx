@@ -140,11 +140,15 @@ export function LiveMissions({ view }: { view: LiveView }) {
 
     window.addEventListener('mc-actions-changed', refreshAll)
     window.addEventListener('mc-missions-changed', refreshAll)
+    const follow = (event: Event) => setSelected(String((event as CustomEvent<unknown>).detail ?? ''))
+
+    window.addEventListener('mc-mission-selected', follow)
 
     return () => {
       window.clearInterval(timer)
       window.removeEventListener('mc-actions-changed', refreshAll)
       window.removeEventListener('mc-missions-changed', refreshAll)
+      window.removeEventListener('mc-mission-selected', follow)
     }
   }, [request])
 
@@ -155,6 +159,9 @@ export function LiveMissions({ view }: { view: LiveView }) {
     if (id) url.searchParams.set('mission', id)
     else url.searchParams.delete('mission')
     window.history.replaceState(null, '', url)
+
+    // Missions renders a second instance for the timeline; keep both on the same mission.
+    window.dispatchEvent(new CustomEvent('mc-mission-selected', { detail: id }))
   }
 
   async function submit(body: object) {
