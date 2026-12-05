@@ -1,0 +1,59 @@
+# Finish the Ideas tab and bring Mission Control live
+
+Reviewed 2026-12-06 against the repo, production Supabase (`nxbfcovozqhxkhuttbtu`), hosted n8n, the VPS (`srv2153036`), Vercel and the live site. This plan sets the order of work for both projects. The design stays in the earlier plans: the Ideas plans of 2026-11-30 and [2026-12-04-mission-control.md](2026-12-04-mission-control.md).
+
+## Where things stand
+
+### Ideas tab
+
+| Area | State |
+| --- | --- |
+| Features | Largely built: runs list, chat and gate cards, outcome flow with targets gate and scoreboard, reports, pilot results, finalists and decisions, exports. |
+| Pause switch, research reuse, token log | Built, reviewed (no serious bugs), 132 worker tests pass. SQL applied to production 2026-12-06. Committed on `ideas/pause-queue`, not merged. |
+| Worker | Not running. Last seen 2026-12-02 on version 1. The launch agent (`pnpm ideas:worker:install`) was never installed. |
+| Open run | `2026-12-01-get-supplier-invoices-approved-within-2…` waits for a reply at intake since 2026-12-01. |
+| Testing | No record of the end-to-end live tests promised by the live-runs, v2 and v3 plans. The dashboard UI has no committed tests (its source is git-ignored), and no CI runs the worker or `idea-gen` tests. The v1 acceptance list in `2026-11-30-idea-generator.md` is unticked. |
+
+### Mission Control
+
+| Area | State |
+| --- | --- |
+| Code | Merged, deployed, CI green. Signed-out APIs return 401. |
+| Database | Dec 4 kickoff migrations applied. All nine Dec 5 migrations pass on a local Postgres and were applied on 2026-12-06: 16 `mc_` tables and 40 `mc_` functions. Supabase stamps its own version numbers, not the file prefixes. |
+| n8n | Kickoff v2 is active, calls the site's authorize endpoint before writing, and creates one fixed sample task in list `1301340000012055`. It keeps no execution history. v1 is inactive and must stay off (no authorize step). v3 (24 nodes, dynamic payloads, native checklists, read-back) is not imported. |
+| Hermes | VPS runs Hermes 0.23.3 with profiles `default` (Miku) and `nash`, `multiplex_profiles: true`, API server on loopback `8642`. Missing: the three department profiles, the `ramon-mission-control` board, per-profile API keys, the worker and the board bridge. The Mac copy is unconfirmed (Docker stopped). |
+| Vercel | 4 of about 20 settings set: `MISSION_CONTROL_CLICKUP_LIST_ID`, `MISSION_CONTROL_KICKOFF_CONTROL_KEY`, `MISSION_CONTROL_CLICKUP_KICKOFF_ENABLED`, `IDEA_OWNER_ID`. |
+| Security | The Supabase advisor flags `mc_kickoff_consume_v2` as callable by `anon`. This is by design: the site's authorize route calls it with the public key, and the function requires the secret control key. |
+
+## What the earlier plans missed
+
+1. **Schema before code.** The Dec 5 code shipped without its migrations. A change that needs SQL is now applied and verified on Supabase before its code deploys or its worker restarts. The version 2 Ideas worker idles while looking healthy if started without its SQL.
+2. **A check and a rollback for every step.** Listed below.
+3. **One Hermes host.** Nash and Miku already run on the VPS. A worker on the Mac stops when the Mac sleeps, so schedules would miss. Recommended: the VPS, with the worker as a small container beside `hermes` (the host has no Node; the container has Node 26).
+4. **Evidence of live tests.** Each project gets a short test log in `docs/` so "done" is checkable.
+5. **Stale status.** The old status section says v2 still needs enabling; it is active.
+
+## Order of work
+
+### Ideas tab
+
+1. ~~Review the uncommitted work~~ — done; no serious bugs.
+2. ~~Apply the SQL~~ — done. Check: `paused` column exists, `claim_idea_run` runs as `service_role` only, the pause switch only touches the caller's own row.
+3. ~~Commit on a branch~~ — `ideas/pause-queue`. **Ramon:** merge when ready.
+4. **Start the worker** (Ramon): `pnpm ideas:worker:install` so it starts at login. Check: `idea_worker.version` is `2` and `seen_at` updates every few seconds. Rollback: `pnpm ideas:worker:uninstall`.
+5. **Answer or cancel** the run waiting since 2026-12-01.
+6. **Run the live test list** once and record it in `docs/ideas-live-test-log.md`: a niche outcome run, a client-engagement run, edit a target, report with and without pricing, cancel then retry, pause then resume, n8n import, "my idea" mode.
+7. **Add CI** for `pnpm test:worker` and the `idea-gen` Python tests, matching the Mission Control workflow.
+8. Optional: show "Queue paused" only when the worker is version 2; skip saved-research reuse after a lost session (token cost only).
+
+### Mission Control
+
+9. ~~Apply the nine migrations~~ — done 2026-12-06. Checked: 16 `mc_` tables and 40 `mc_` functions exist, signed-out APIs still return 401, and the v2 kickoff endpoint still answers.
+10. **Hermes on the VPS** (agent can do with Ramon's yes; Ramon does sign-ins):
+    - Run `bootstrap.sh` in the `hermes` container to add the three department profiles and the `ramon-mission-control` board.
+    - Give each profile its model sign-in and its own `API_SERVER_KEY`, with all API tools disabled.
+    - Run the worker and board bridge as a container on loopback. Route the site to the bridge over HTTPS with the session token.
+    - Check: `worker.mjs --check` passes; Activity shows a fresh heartbeat.
+11. **Keys and settings** (Ramon holds the secrets): add the worker key digest to `mc_worker_keys`; set `HERMES_BASE_URL`, `HERMES_DASHBOARD_SESSION_TOKEN` and `HERMES_KANBAN_BOARD` in Vercel; worker-side variables stay on the VPS.
+12. **n8n v3** (Ramon signs in): import inactive; bind Header Auth on "Mission action" and ClickUp on its five HTTP nodes; set the allowed list in "Validate action"; keep payload retention off but turn on error-execution saving for an audit trail.
+13. **Two fictional deals** in a test ClickUp list, per [the operations guide](../mission-control-operations.md). Record them in `docs/mission-control-live-test-log.md`. Then set `MISSION_CONTROL_MISSION_ACTIONS_ENABLED`, deactivate v2 and archive v1.
