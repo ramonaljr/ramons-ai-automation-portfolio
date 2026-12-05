@@ -103,15 +103,20 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try {
     const port = Number(process.env.MISSION_CONTROL_HERMES_BOARD_BRIDGE_PORT ?? 9120)
 
+    // Loopback by default. A reverse proxy on a private container network may need the
+    // bridge on that network's interface; the bridge enforces its own bearer either way.
+    const host = process.env.MISSION_CONTROL_HERMES_BOARD_BRIDGE_HOST ?? '127.0.0.1'
+
     if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid bridge port')
+    if (!['127.0.0.1', '::1', '0.0.0.0'].includes(host)) throw new Error('Invalid bridge host')
 
     createBoardBridge({
       upstream: process.env.MISSION_CONTROL_HERMES_BOARD_UPSTREAM ?? 'http://127.0.0.1:9119',
       token: process.env.HERMES_DASHBOARD_SESSION_TOKEN,
       dashboardToken: process.env.MISSION_CONTROL_HERMES_DASHBOARD_TOKEN,
       boardSlug: process.env.HERMES_KANBAN_BOARD
-    }).listen(port, '127.0.0.1', () =>
-      console.log('Mission Control read-only Hermes board bridge is listening on loopback.')
+    }).listen(port, host, () =>
+      console.log(`Mission Control read-only Hermes board bridge is listening on ${host}:${port}.`)
     )
   } catch {
     console.error('Mission Control Hermes board bridge configuration is invalid.')
