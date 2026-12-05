@@ -1,0 +1,328 @@
+/* Command deck layout, Needs-you rows, mission rows and the mobile tab bar.
+   Tokens only: dark mode comes from the --mc-* overrides in mission-control.css. */
+
+.mc-deck {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 20px;
+  align-items: start;
+}
+
+.mc-deck-main {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.mc-deck-rail {
+  position: sticky;
+  top: 88px;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.mc-deck-section {
+  min-width: 0;
+  margin-bottom: 20px;
+  padding: clamp(16px, 2vw, 22px);
+  border: 1px solid var(--mc-line);
+  border-radius: 24px;
+  background: var(--mc-surface);
+  box-shadow: var(--mc-shadow);
+}
+
+@media (max-width: 1099px) {
+  .mc-deck {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mc-deck-rail {
+    position: static;
+  }
+}
+
+/* Needs you */
+.mc-needs-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--mc-line);
+}
+
+.mc-needs-row strong,
+.mc-needs-row span {
+  display: block;
+}
+
+.mc-needs-row div > span {
+  color: var(--mc-muted);
+  font-size: 0.875rem;
+}
+
+.mc-needs-row button {
+  min-height: 36px;
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--mc-accent);
+  color: var(--mc-accent-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.mc-needs-row button:hover {
+  filter: brightness(1.08);
+}
+
+.mc-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--mc-muted);
+}
+
+.mc-dot[data-tone='ok'] {
+  background: var(--mc-ok);
+}
+
+.mc-dot[data-tone='warn'] {
+  background: var(--mc-warn);
+}
+
+.mc-dot[data-tone='accent'] {
+  background: var(--mc-accent);
+}
+
+.mc-dot[data-tone='idle'] {
+  background: var(--mc-muted);
+}
+
+/* Mission rows */
+.mc-mission-row {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 120px minmax(80px, auto);
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 8px;
+  border: 0;
+  border-top: 1px solid var(--mc-line);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mc-mission-row:hover {
+  background: var(--mc-raised);
+}
+
+.mc-mission-row > span:nth-child(2) {
+  overflow: hidden;
+  color: var(--mc-muted);
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mc-mission-row > span:nth-child(4) {
+  color: var(--mc-secondary);
+  font: 0.813rem/1.45 var(--mc-mono);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.mc-progress {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--mc-raised);
+}
+
+.mc-progress i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--mc-accent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mc-mission-row,
+  .mc-needs-row button {
+    transition:
+      background-color 0.15s ease,
+      filter 0.15s ease;
+  }
+
+  .mc-progress i {
+    transition: width 0.3s ease;
+  }
+}
+
+@media (max-width: 759px) {
+  .mc-mission-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .mc-mission-row > span:nth-child(2) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .mc-mission-row > .mc-progress {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+}
+
+/* Missions: list and detail side by side. Children are, in order, the
+   "Start a mission" form, the mission list and (when one is selected) the
+   mission detail. The list sits top-left, the form below it, the detail
+   fills the right column. */
+.mc-missions-split {
+  display: grid;
+  gap: 18px;
+}
+
+@media (min-width: 1100px) {
+  .mc-missions-split {
+    grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .mc-missions-split > :nth-child(1) {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .mc-missions-split > :nth-child(2) {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .mc-missions-split > :nth-child(3) {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  /* No mission selected: the form takes the wide column. */
+  .mc-missions-split > :nth-child(2):last-child {
+    grid-column: 1;
+  }
+
+  .mc-missions-split > :nth-child(1):nth-last-child(2) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+
+.mc-sample-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--mc-warn-soft);
+  color: var(--mc-warn);
+  font: 600 0.688rem/1.5 var(--mc-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Mobile bottom tab bar. The topbar's backdrop-filter would make it the
+   containing block for the fixed nav, so it is switched off here. */
+@media (max-width: 759px) {
+  .mc-shell .mc-topbar {
+    backdrop-filter: none;
+  }
+
+  .mc-shell .mc-nav-wrap {
+    display: contents;
+  }
+
+  .mc-shell .mc-nav {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 30;
+    display: grid;
+    width: 100%;
+    max-width: none;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0;
+    padding: 0 0 env(safe-area-inset-bottom);
+    overflow: visible;
+    border: 0;
+    border-top: 1px solid var(--mc-line);
+    border-radius: 0;
+    background: var(--mc-surface);
+    box-shadow: none;
+  }
+
+  .mc-shell .mc-nav button {
+    min-width: 0;
+    min-height: 56px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    padding: 6px 2px;
+    border-radius: 0;
+    font-size: 0.75rem;
+  }
+
+  .mc-shell .mc-nav button svg {
+    display: block;
+    width: 20px;
+    height: 20px;
+  }
+
+  .mc-shell .mc-nav button[aria-current='page'] {
+    background: transparent;
+    color: var(--mc-accent);
+  }
+
+  .mc-shell .mc-nav .mc-nav-label {
+    display: none;
+  }
+
+  .mc-shell .mc-nav .mc-nav-short {
+    display: inline;
+  }
+
+  .mc-shell .mc-content {
+    padding-bottom: 84px;
+  }
+}
+
+/* Manual refresh for live missions: small and out of the way. */
+.mc-shell .mc-live-refresh {
+  display: block;
+  margin: 0 0 12px auto;
+  padding: 6px 12px;
+  border: 1px solid var(--mc-line);
+  border-radius: 999px;
+  background: var(--mc-surface);
+  color: var(--mc-secondary);
+  font: 500 0.8125rem/1.2 var(--mc-body);
+  cursor: pointer;
+}
+
+.mc-shell .mc-live-refresh:hover:not(:disabled) {
+  border-color: var(--mc-accent);
+  color: var(--mc-accent);
+}
+
+.mc-shell .mc-live-refresh:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}

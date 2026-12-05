@@ -11,7 +11,7 @@ import { PlanReview } from './plan-review'
 
 type ArtifactKind = 'note' | 'document' | 'record' | 'link'
 type Data = MissionsResponse
-type LiveView = 'brief' | 'map' | 'missions' | 'board' | 'timeline' | 'activity'
+type LiveView = 'today' | 'missions' | 'agents' | 'timeline'
 
 const display = (value: string) => value.replaceAll('_', ' ')
 const date = (value: string | null) => (value ? new Date(value).toLocaleString() : 'Not set')
@@ -139,10 +139,16 @@ export function LiveMissions({ view }: { view: LiveView }) {
     const timer = window.setInterval(refreshAll, 30_000)
 
     window.addEventListener('mc-actions-changed', refreshAll)
+    window.addEventListener('mc-missions-changed', refreshAll)
+    const follow = (event: Event) => setSelected(String((event as CustomEvent<unknown>).detail ?? ''))
+
+    window.addEventListener('mc-mission-selected', follow)
 
     return () => {
       window.clearInterval(timer)
       window.removeEventListener('mc-actions-changed', refreshAll)
+      window.removeEventListener('mc-missions-changed', refreshAll)
+      window.removeEventListener('mc-mission-selected', follow)
     }
   }, [request])
 
@@ -153,6 +159,9 @@ export function LiveMissions({ view }: { view: LiveView }) {
     if (id) url.searchParams.set('mission', id)
     else url.searchParams.delete('mission')
     window.history.replaceState(null, '', url)
+
+    // Missions renders a second instance for the timeline; keep both on the same mission.
+    window.dispatchEvent(new CustomEvent('mc-mission-selected', { detail: id }))
   }
 
   async function submit(body: object) {
@@ -231,49 +240,42 @@ export function LiveMissions({ view }: { view: LiveView }) {
           >
             Refresh live work
           </button>
-          {view === 'brief' && (
-            <section className='mc-panel mc-live-section'>
-              <div className='mc-panel-heading'>
-                <div>
-                  <span>LIVE WORK</span>
-                  <h3>Founder brief</h3>
+          {view === 'today' && (
+            <>
+              <section className='mc-panel mc-needs'>
+                <div className='mc-panel-heading'>
+                  <div>
+                    <span>TODAY</span>
+                    <h3>Needs you</h3>
+                  </div>
+                  <b className='mc-count'>{attention.length + (pendingActions ?? 0)}</b>
                 </div>
-              </div>
-              <div className='mc-live-metrics'>
-                <div>
-                  <b>{open.length}</b>
-                  <small>Open missions</small>
-                </div>
-                <div>
-                  <b>{attention.length}</b>
-                  <small>Blocked, returned or awaiting acceptance</small>
-                </div>
-                <div>
-                  <b>{assignments.filter(a => a.mission.lifecycle === 'active' && a.status === 'ready').length}</b>
-                  <small>Ready assignments</small>
-                </div>
-                <div>
-                  <b>{pendingActions ?? '—'}</b>
-                  <small>Pending live decisions</small>
-                </div>
-              </div>
-              <p className='mc-note'>
                 {pendingActions ? (
-                  <button
-                    type='button'
-                    onClick={() => window.dispatchEvent(new CustomEvent('mc-navigate', { detail: 'approvals' }))}
-                  >
-                    Review pending decisions in Approvals
-                  </button>
-                ) : attention.length ? (
-                  'Review blocked, returned, or submitted work below.'
-                ) : (
-                  'No immediate recommendation from the available mission records.'
-                )}
-              </p>
-              {attention.length ? (
-                attention.slice(0, 5).map(a => (
-                  <p key={a.id}>
+                  <div className='mc-needs-row' data-status='decision'>
+                    <span className='mc-dot' data-tone='accent' />
+                    <div>
+                      <strong>
+                        {pendingActions} ClickUp decision{pendingActions === 1 ? '' : 's'} waiting
+                      </strong>
+                    </div>
+                    <button
+                      type='button'
+                      onClick={() => {
+                        window.dispatchEvent(new CustomEvent('mc-navigate', { detail: 'missions' }))
+                        window.location.hash = 'missions'
+                      }}
+                    >
+                      Review
+                    </button>
+                  </div>
+                ) : null}
+                {attention.slice(0, 6).map(a => (
+                  <div className='mc-needs-row' data-status={a.status} key={a.id}>
+                    <span className='mc-dot' data-tone={a.status === 'submitted' ? 'accent' : 'warn'} />
+                    <div>
+                      <strong>{a.mission.title}</strong>
+                      <span>{a.title}</span>
+                    </div>
                     <button
                       type='button'
                       onClick={() => {
@@ -281,126 +283,163 @@ export function LiveMissions({ view }: { view: LiveView }) {
                         window.dispatchEvent(new CustomEvent('mc-navigate', { detail: 'missions' }))
                       }}
                     >
-                      <strong>{a.mission.title}</strong> · {a.title} · {display(a.status)} · {a.department}
+                      {a.status === 'submitted' ? 'Accept or return' : 'Unblock'}
                     </button>
-                  </p>
-                ))
-              ) : (
-                <p className='mc-note'>No blocked, returned or submitted assignments in the live record.</p>
-              )}
-            </section>
+                  </div>
+                ))}
+                {attention.length > 6 && <p className='mc-note'>and {attention.length - 6} more</p>}
+                {!attention.length && !pendingActions && <p className='mc-note'>Nothing needs you right now.</p>}
+              </section>
+              <section className='mc-panel mc-live-section'>
+                <div className='mc-panel-heading'>
+                  <div>
+                    <span>TODAY</span>
+                    <h3>Live missions</h3>
+                  </div>
+                </div>
+                {open.length ? (
+                  open.map(m => {
+                    const total = m.assignments.length
+                    const done = m.assignments.filter(a => a.status === 'accepted').length
+                    const pct = total ? Math.round((done / total) * 100) : 0
+                    const lead = m.assignments.find(a => a.status !== 'accepted') || m.assignments[0]
+
+                    return (
+                      <button
+                        key={m.id}
+                        type='button'
+                        className='mc-mission-row'
+                        onClick={() => {
+                          selectMission(m.id)
+                          window.dispatchEvent(new CustomEvent('mc-navigate', { detail: 'missions' }))
+                        }}
+                      >
+                        <strong>{m.title}</strong>
+                        <span>{lead ? `${lead.assignee} · ${lead.department}` : 'Unassigned'}</span>
+                        <span className='mc-progress' aria-label={`${done} of ${total} accepted`}>
+                          <i style={{ width: pct + '%' }} />
+                        </span>
+                        <span>{m.dueAt ? `Due ${date(m.dueAt)}` : 'No due date'}</span>
+                      </button>
+                    )
+                  })
+                ) : (
+                  <p className='mc-note'>No open missions.</p>
+                )}
+              </section>
+            </>
           )}
-          {view === 'map' && (
-            <section className='mc-panel mc-live-section'>
-              <div className='mc-panel-heading'>
-                <div>
-                  <span>LIVE WORK</span>
-                  <h3>Department queues</h3>
+          {view === 'agents' && (
+            <>
+              <section className='mc-panel mc-live-section'>
+                <div className='mc-panel-heading'>
+                  <div>
+                    <span>LIVE WORK</span>
+                    <h3>Department queues</h3>
+                  </div>
                 </div>
-              </div>
-              <p className='mc-note'>
-                Worker diagnostics: {runtime ? display(runtime.status) : 'unavailable'}
-                {runtime?.lastPollAt ? ` · Last poll ${date(runtime.lastPollAt)}` : ''}. Assignment readiness is
-                separate from worker health.
-              </p>
-              {runtime?.profiles.map(profile => (
-                <div className='mc-live-row' key={profile.profile}>
-                  <strong>{profile.profile}</strong>
-                  <span>
-                    Last check: {profile.lastCheck || 'unknown'} · Active runs: {profile.active.length}
-                  </span>
-                </div>
-              ))}
-              {assignments.length ? (
-                Object.entries(Object.groupBy(assignments, a => a.department)).map(([name, queue]) => (
-                  <div className='mc-live-row' key={name}>
-                    <strong>{name}</strong>
+                <p className='mc-note'>
+                  Worker diagnostics: {runtime ? display(runtime.status) : 'unavailable'}
+                  {runtime?.lastPollAt ? ` · Last poll ${date(runtime.lastPollAt)}` : ''}. Assignment readiness is
+                  separate from worker health.
+                </p>
+                {runtime?.profiles.map(profile => (
+                  <div className='mc-live-row' key={profile.profile}>
+                    <strong>{profile.profile}</strong>
                     <span>
-                      {queue?.filter(a => a.status === 'ready').length || 0} ready ·{' '}
-                      {queue?.filter(a => a.status === 'blocked').length || 0} blocked ·{' '}
-                      {queue?.filter(a => a.status === 'submitted').length || 0} awaiting acceptance ·{' '}
-                      {queue?.length || 0} total
+                      Last check: {profile.lastCheck || 'unknown'} · Active runs: {profile.active.length}
                     </span>
                   </div>
-                ))
-              ) : (
-                <p className='mc-note'>
-                  No live assignments yet. Readiness reflects assignment status, not agent availability.
-                </p>
-              )}
-            </section>
-          )}
-          {view === 'board' && (
-            <section className='mc-panel mc-live-section'>
-              <div className='mc-panel-heading'>
-                <div>
-                  <span>LIVE MISSIONS</span>
-                  <h3>Mission assignments</h3>
-                </div>
-              </div>
-              <div className='mc-live-form'>
-                <label>
-                  Mission
-                  <select value={boardMission} onChange={e => setBoardMission(e.target.value)}>
-                    <option value=''>All missions</option>
-                    {data.missions.map(m => (
-                      <option key={m.id} value={m.id}>
-                        {m.title}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Client / project
-                  <select value={boardEngagement} onChange={e => setBoardEngagement(e.target.value)}>
-                    <option value=''>All engagements</option>
-                    {data.engagements.map(e => (
-                      <option key={e.id} value={e.id}>
-                        {e.client} · {e.project}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Department
-                  <select value={boardDepartment} onChange={e => setBoardDepartment(e.target.value)}>
-                    <option value=''>All departments</option>
-                    {Array.from(new Set(assignments.map(a => a.department)))
-                      .sort()
-                      .map(d => (
-                        <option key={d}>{d}</option>
-                      ))}
-                  </select>
-                </label>
-              </div>
-              {assignments
-                .filter(
-                  a =>
-                    (!boardMission || a.mission.id === boardMission) &&
-                    (!boardEngagement || a.mission.engagementId === boardEngagement) &&
-                    (!boardDepartment || a.department === boardDepartment)
-                )
-                .map(a => (
-                  <button
-                    key={a.id}
-                    type='button'
-                    className='mc-live-choice'
-                    onClick={() => {
-                      selectMission(a.mission.id)
-                      window.dispatchEvent(new CustomEvent('mc-navigate', { detail: 'missions' }))
-                    }}
-                  >
-                    <strong>{a.title}</strong>
-                    <span>
-                      {a.mission.title} · {a.department} · {display(a.status)} · Due {date(a.dueAt)}
-                    </span>
-                  </button>
                 ))}
-              {!assignments.length && <p className='mc-note'>No live mission assignments.</p>}
-            </section>
+                {assignments.length ? (
+                  Object.entries(Object.groupBy(assignments, a => a.department)).map(([name, queue]) => (
+                    <div className='mc-live-row' key={name}>
+                      <strong>{name}</strong>
+                      <span>
+                        {queue?.filter(a => a.status === 'ready').length || 0} ready ·{' '}
+                        {queue?.filter(a => a.status === 'blocked').length || 0} blocked ·{' '}
+                        {queue?.filter(a => a.status === 'submitted').length || 0} awaiting acceptance ·{' '}
+                        {queue?.length || 0} total
+                      </span>
+                    </div>
+                  ))
+                ) : (
+                  <p className='mc-note'>
+                    No live assignments yet. Readiness reflects assignment status, not agent availability.
+                  </p>
+                )}
+              </section>
+              <section className='mc-panel mc-live-section'>
+                <div className='mc-panel-heading'>
+                  <div>
+                    <span>LIVE MISSIONS</span>
+                    <h3>Mission assignments</h3>
+                  </div>
+                </div>
+                <div className='mc-live-form'>
+                  <label>
+                    Mission
+                    <select value={boardMission} onChange={e => setBoardMission(e.target.value)}>
+                      <option value=''>All missions</option>
+                      {data.missions.map(m => (
+                        <option key={m.id} value={m.id}>
+                          {m.title}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Client / project
+                    <select value={boardEngagement} onChange={e => setBoardEngagement(e.target.value)}>
+                      <option value=''>All engagements</option>
+                      {data.engagements.map(e => (
+                        <option key={e.id} value={e.id}>
+                          {e.client} · {e.project}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Department
+                    <select value={boardDepartment} onChange={e => setBoardDepartment(e.target.value)}>
+                      <option value=''>All departments</option>
+                      {Array.from(new Set(assignments.map(a => a.department)))
+                        .sort()
+                        .map(d => (
+                          <option key={d}>{d}</option>
+                        ))}
+                    </select>
+                  </label>
+                </div>
+                {assignments
+                  .filter(
+                    a =>
+                      (!boardMission || a.mission.id === boardMission) &&
+                      (!boardEngagement || a.mission.engagementId === boardEngagement) &&
+                      (!boardDepartment || a.department === boardDepartment)
+                  )
+                  .map(a => (
+                    <button
+                      key={a.id}
+                      type='button'
+                      className='mc-live-choice'
+                      onClick={() => {
+                        selectMission(a.mission.id)
+                        window.dispatchEvent(new CustomEvent('mc-navigate', { detail: 'missions' }))
+                      }}
+                    >
+                      <strong>{a.title}</strong>
+                      <span>
+                        {a.mission.title} · {a.department} · {display(a.status)} · Due {date(a.dueAt)}
+                      </span>
+                    </button>
+                  ))}
+                {!assignments.length && <p className='mc-note'>No live mission assignments.</p>}
+              </section>
+            </>
           )}
           {view === 'missions' && (
-            <>
+            <div className='mc-missions-split'>
               <section className='mc-panel mc-live-section'>
                 <div className='mc-panel-heading'>
                   <div>
@@ -512,7 +551,7 @@ export function LiveMissions({ view }: { view: LiveView }) {
                     </button>
                   ))
                 ) : (
-                  <p className='mc-note'>No live missions yet. Create one above to start.</p>
+                  <p className='mc-note'>No live missions yet. Start one with the form.</p>
                 )}
               </section>
               {mission && (
@@ -823,14 +862,14 @@ export function LiveMissions({ view }: { view: LiveView }) {
                   </p>
                 </section>
               )}
-            </>
+            </div>
           )}
-          {(view === 'timeline' || view === 'activity') && (
+          {view === 'timeline' && (
             <section className='mc-panel mc-live-section'>
               <div className='mc-panel-heading'>
                 <div>
                   <span>LIVE WORK</span>
-                  <h3>Mission {view === 'timeline' ? 'timeline' : 'activity'}</h3>
+                  <h3>Mission timeline</h3>
                 </div>
               </div>
               <label className='mc-live-select'>
