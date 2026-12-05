@@ -16,7 +16,6 @@ export function TodayView({ connection, overview }: TodayViewProps) {
 
   useEffect(() => {
     let cancelled = false
-    const controller = new AbortController()
 
     async function load() {
       try {
@@ -26,7 +25,6 @@ export function TodayView({ connection, overview }: TodayViewProps) {
 
         const response = await fetch('/api/mission-control/runtime', {
           cache: 'no-store',
-          signal: controller.signal,
           headers: { Authorization: 'Bearer ' + token }
         })
 
@@ -48,7 +46,6 @@ export function TodayView({ connection, overview }: TodayViewProps) {
 
     return () => {
       cancelled = true
-      controller.abort()
       window.clearInterval(timer)
     }
   }, [])

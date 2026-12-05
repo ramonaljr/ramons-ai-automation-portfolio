@@ -303,3 +303,26 @@
     padding-bottom: 84px;
   }
 }
+
+/* Manual refresh for live missions: small and out of the way. */
+.mc-shell .mc-live-refresh {
+  display: block;
+  margin: 0 0 12px auto;
+  padding: 6px 12px;
+  border: 1px solid var(--mc-line);
+  border-radius: 999px;
+  background: var(--mc-surface);
+  color: var(--mc-secondary);
+  font: 500 0.8125rem/1.2 var(--mc-body);
+  cursor: pointer;
+}
+
+.mc-shell .mc-live-refresh:hover:not(:disabled) {
+  border-color: var(--mc-accent);
+  color: var(--mc-accent);
+}
+
+.mc-shell .mc-live-refresh:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}

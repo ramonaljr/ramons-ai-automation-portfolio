@@ -551,7 +551,7 @@ export function LiveMissions({ view }: { view: LiveView }) {
                     </button>
                   ))
                 ) : (
-                  <p className='mc-note'>No live missions yet. Create one above to start.</p>
+                  <p className='mc-note'>No live missions yet. Start one with the form.</p>
                 )}
               </section>
               {mission && (
