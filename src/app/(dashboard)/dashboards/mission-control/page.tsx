@@ -6,6 +6,7 @@ import { MissionControl } from './mission-control'
 import './mission-control.css'
 import './appearance.css'
 import './live-missions.css'
+import './command-deck.css'
 
 export const metadata: Metadata = { title: 'Mission Control' }
 
