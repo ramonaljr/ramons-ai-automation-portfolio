@@ -105,10 +105,12 @@ test('worker is opt-in and never sends profile keys to a remote Hermes listener'
 
 test('a profile prefix routes to separate Hermes profiles and keeps key names per assignee', () => {
   const config = readConfiguration({ ...env, MISSION_CONTROL_HERMES_PROFILE_PREFIX: 'mc-' })
+
   assert.deepEqual(config.targets.map(({ assignee, profile, origin }) => ({ assignee, profile, origin })), [
     { assignee: 'nash', profile: 'mc-nash', origin: 'http://127.0.0.1:8642/p/mc-nash' }
   ])
   assert.equal(readConfiguration(env).targets[0].profile, 'nash')
+
   for (const bad of ['mc', 'MC-', '../', 'mc--', '-']) {
     assert.throws(() => readConfiguration({ ...env, MISSION_CONTROL_HERMES_PROFILE_PREFIX: bad }), /prefix/)
   }
@@ -117,8 +119,10 @@ test('a profile prefix routes to separate Hermes profiles and keeps key names pe
 test('reads the wrapped toolset list from Hermes 0.23 and still blocks an enabled tool', async () => {
   const off = { object: 'list', platform: 'api_server', data: [{ name: 'terminal', enabled: false, tools: ['terminal'] }] }
   const on = { ...off, data: [{ name: 'terminal', enabled: true, tools: ['terminal'] }] }
+
   for (const [toolsets, expected] of [[off, 'ready'], [on, 'tools_enabled'], [{ object: 'list' }, 'tools_enabled']]) {
     const { worker, calls } = fixture({ toolsets, requestedLease: null })
+
     assert.equal(await worker.tick(), 'idle')
     assert.deepEqual(calls.at(-1).payload.p_profile_status, { nash: expected })
   }
@@ -256,6 +260,7 @@ test('categorizes 429, 401, and 502 admission errors without leaking raw provide
   for (const { status, body, expectedCode, secret } of cases) {
     const calls = []
     const config = readConfiguration(env)
+
     const worker = createWorker(config, {
       wait: async () => {},
       fetcher: async (url, options) => {
@@ -300,6 +305,7 @@ test('extracts and sanitizes model_served and passes p_model to record_run', asy
   for (const { model, usageModel, expected } of cases) {
     const calls = []
     const config = readConfiguration(env)
+
     const worker = createWorker(config, {
       wait: async () => {},
       fetcher: async (url, options) => {
@@ -355,8 +361,10 @@ test('concurrent dispatcher runs multiple profiles in parallel, refills slots im
   ]
 
   const gates = new Map()
+
   const deferred = profile => {
     let resolve
+
     const promise = new Promise(r => {
       resolve = r
     })
@@ -391,11 +399,13 @@ test('concurrent dispatcher runs multiple profiles in parallel, refills slots im
       if (path.endsWith('/health/detailed')) return Response.json({ status: 'healthy' })
       if (path.endsWith('_dispatch_settings')) return Response.json({ maxConcurrent: 2 })
       if (path.endsWith('_tick_schedules')) return Response.json(null)
+
       if (path.endsWith('_lease')) {
         const next = attempts[leaseIndex++] ?? null
 
         return Response.json(next)
       }
+
       if (path.endsWith('/v1/runs')) {
         const profile = path.split('/')[2]
 
@@ -406,7 +416,9 @@ test('concurrent dispatcher runs multiple profiles in parallel, refills slots im
 
         return Response.json({ run_id: `run_${profile}` }, { status: 202 })
       }
+
       if (path.endsWith('_record_run')) return Response.json(true)
+
       if (path.endsWith('/v1/runs/run_nash') || path.endsWith('/v1/runs/run_miku') || path.endsWith('/v1/runs/run_qa')) {
         const profile = path.split('/')[2]
         const item = attempts.find(a => a.profile === profile)
@@ -419,12 +431,14 @@ test('concurrent dispatcher runs multiple profiles in parallel, refills slots im
           usage: { input_tokens: 5, output_tokens: 5 }
         })
       }
+
       if (path.endsWith('_finish')) {
         finished.push(payload.p_attempt)
         if (finished.length === 3) controller.abort()
 
         return Response.json(true)
       }
+
       throw new Error(`Unexpected fixture request: ${path}`)
     }
   })
@@ -573,6 +587,7 @@ test('supports 16k-char drafts, 24k execute output cap, and 256k HTTP body limit
     const config = readConfiguration(env)
     const calls = []
     let clock = 0
+
     const worker = createWorker(config, {
       now: () => clock,
       wait: async ms => {
@@ -637,6 +652,7 @@ test('parses valid proposedActions and libraryEntry and rejects malformed stagin
       checklist: ['Confirm scope', 'Assign delivery lead']
     }
   ]
+
   const libraryEntry = {
     title: 'Acme Qualification Summary',
     kind: 'artifact',

@@ -25,6 +25,7 @@ const maxResponseBytes = 256_000
 const maxExecuteOutputChars = 24_000
 const maxDraftTextChars = 16_000
 const toolPolicies = new Set(['inference_only', 'read_only_tools'])
+
 const readOnlyToolAllowlist = new Set([
   'web_search',
   'web_fetch',
@@ -33,6 +34,7 @@ const readOnlyToolAllowlist = new Set([
   'memory_read',
   'docs_read'
 ])
+
 const canonicalActionTypes = new Set([
   'clickup_kickoff',
   'email_draft',
@@ -43,6 +45,7 @@ const canonicalActionTypes = new Set([
   'slack_brief',
   'contract_send'
 ])
+
 const controlCharsPattern = /[\u0000-\u001f\u007f]/
 const draftSubmittedKeys = new Set(['status', 'text', 'proposedActions', 'libraryEntry'])
 const proposedActionKeys = new Set(['actionType', 'title', 'destination', 'payload', 'checklist'])
@@ -119,6 +122,7 @@ export function readConfiguration(env) {
 
 function extractErrorType(payload) {
   if (!payload || typeof payload !== 'object') return ''
+
   const candidate =
     (typeof payload.error === 'string' ? payload.error : null) ??
     payload.error?.type ??
@@ -131,12 +135,15 @@ function extractErrorType(payload) {
 
 function classifyHttpError(status, rawType = '') {
   if (status === 429 || /rate_?limit|too_many_requests|quota/i.test(rawType)) return 'rate_limited'
+
   if (status === 401 || status === 403 || /auth|unauthori[sz]ed|forbidden|invalid_api_key/i.test(rawType)) {
     return 'auth_error'
   }
+
   if ((status >= 500 && status < 600) || /provider|upstream|server_error|bad_gateway|unavailable/i.test(rawType)) {
     return 'provider_error'
   }
+
   if (status === 408 || /timeout|timed_out/i.test(rawType)) return 'timeout'
 
   return null
@@ -154,6 +161,7 @@ function classifyError(error, fallback) {
 
 function classifyResultError(result) {
   const status = result?.error?.status ?? result?.status_code
+
   const rawType =
     (typeof result?.error_code === 'string' ? result.error_code : '') ||
     extractErrorType(result)
@@ -183,6 +191,7 @@ async function requestJson(fetcher, url, options = {}) {
       error.status = response.status
       error.category = classifyHttpError(response.status)
     }
+
     throw error
   }
 
@@ -359,13 +368,17 @@ function readDraft(output) {
 function isAllowedReadOnlyGroup(group) {
   if (!isPlainObject(group)) return false
   if (group.enabled === false) return true
+
   if (group.name !== undefined && (typeof group.name !== 'string' || !readOnlyToolAllowlist.has(group.name))) {
     return false
   }
+
   if (group.tools === undefined) {
     return typeof group.name === 'string' && readOnlyToolAllowlist.has(group.name)
   }
+
   if (!Array.isArray(group.tools)) return false
+
   if (group.tools.length === 0) {
     return group.enabled === true || (typeof group.name === 'string' && readOnlyToolAllowlist.has(group.name))
   }
@@ -801,6 +814,7 @@ async function main() {
   }
 
   const controller = new AbortController()
+
   const stop = () => {
     controller.abort()
   }
