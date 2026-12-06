@@ -12,7 +12,10 @@ export const missionEventTypes = [
   'billing.payment_received',
   'billing.payment_failed',
   'contract.signed',
-  'onboarding.form_submitted'
+  'onboarding.form_submitted',
+  'sales.call_booked',
+  'sales.call_completed',
+  'support.ticket_received'
 ] as const
 
 const sourceReference = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.:@/-]{0,199}$/)

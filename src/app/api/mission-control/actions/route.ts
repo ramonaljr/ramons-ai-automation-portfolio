@@ -1,6 +1,7 @@
 import {
   actionConfiguration,
   actionFields,
+  buildOutboundActionBody,
   getConnectorStatuses,
   isActionType,
   isPlainRecord,
@@ -62,7 +63,7 @@ export async function POST(request: Request) {
   if (ctx.response) return ctx.response
   const config = actionConfiguration()
 
-  if (!config) return privateJson({ error: 'Configure the control key and ClickUp destination first.' }, 503)
+  if (!config) return privateJson({ error: 'Configure the control key first.' }, 503)
   const input = await request.json().catch(() => null)
   const { command, missionId, actionId, reason } = input ?? {}
 
@@ -86,7 +87,12 @@ export async function POST(request: Request) {
     })
 
   const dbError = (code: string, message: string) => {
-    if (code === '23505') return privateJson({ error: 'This mission already has an active or verified proposal.' }, 409)
+    if (code === '23505') {
+      return privateJson(
+        { error: 'This mission already has an active or verified proposal for this action type and destination.' },
+        409
+      )
+    }
     if (code === 'P0002') return privateJson({ error: 'The requested record is unavailable.' }, 404)
     if (code === 'P0001' || code === '22023') return privateJson({ error: message }, 409)
 
@@ -99,6 +105,10 @@ export async function POST(request: Request) {
 
     if (!isActionType(resolvedActionType)) {
       return privateJson({ error: 'Invalid action type.' }, 400)
+    }
+
+    if (resolvedActionType === 'clickup_kickoff' && !config.list) {
+      return privateJson({ error: 'Configure the ClickUp destination first.' }, 503)
     }
 
     const checklistItems =
@@ -136,7 +146,7 @@ export async function POST(request: Request) {
     const { data, error } = await decide('propose', {
       p_title: title.trim(),
       p_items: checklistItems.length ? checklistItems.map(x => x.trim()) : null,
-      p_list: config.list || 'external',
+      p_list: resolvedActionType === 'clickup_kickoff' ? config.list : config.list || 'external',
       ...(actionType !== undefined ? { p_action_type: resolvedActionType } : {}),
       ...(payload !== undefined ? { p_payload: payload } : {}),
       ...(destination !== undefined
@@ -168,6 +178,10 @@ export async function POST(request: Request) {
   const actionType = action.action_type ?? 'clickup_kickoff'
   const connector = getConnectorStatuses().find(c => c.actionType === actionType)
 
+  if (actionType === 'clickup_kickoff' && !config.list) {
+    return privateJson({ error: 'Configure the ClickUp destination first.' }, 503)
+  }
+
   if (!connector || !connector.enabled) {
     return privateJson({ error: `External dispatch for ${actionType} is not enabled.` }, 501)
   }
@@ -194,21 +208,19 @@ export async function POST(request: Request) {
   let receiptPayload: Record<string, unknown> | undefined
 
   try {
+    const ownerBaseUrl = (process.env.MISSION_CONTROL_BASE_URL?.trim() || new URL(request.url).origin).replace(
+      /\/+$/,
+      ''
+    )
     const reply = await callN8n(connector.webhook, {
       method: 'POST',
       redirect: 'error',
       timeoutMs: 30_000,
-      body: {
+      body: buildOutboundActionBody(action, {
         mode: write ? 'dispatch' : 'reconcile',
-        operationId: action.id,
-        actionType,
-        listId: action.list_id,
-        title: action.title,
-        checklist: action.checklist,
-        ...(action.payload ? { payload: action.payload } : {}),
-        ...(action.destination ? { destination: action.destination } : {}),
-        ...(claimToken ? { claimToken } : {})
-      }
+        claimToken,
+        ownerBaseUrl
+      })
     })
 
     if (reply.status >= 200 && reply.status < 300) {

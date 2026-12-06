@@ -13,6 +13,10 @@ export const missionTemplates = [
   'weekly_review',
   'content_campaign',
   'ops_audit',
+  'outbound_prospecting',
+  'pre_call_brief',
+  'post_call_proposal',
+  'support_triage',
   'custom_mission'
 ] as const
 
@@ -32,11 +36,24 @@ export const missionAssignees = [
 const assigneeIds = missionAssignees.map(assignee => assignee.id)
 const prioritySchema = z.enum(['low', 'normal', 'high', 'urgent'])
 
+export const swarmTopologies = ['hierarchical', 'pipeline', 'star', 'mesh'] as const
+export type SwarmTopology = (typeof swarmTopologies)[number]
+
+export const swarmConfigSchema = z
+  .object({
+    topology: z.enum(swarmTopologies),
+    team: z.array(z.enum(assigneeIds)).min(1).max(8),
+    capabilities: z.array(z.string().trim().min(1).max(100)).max(8).optional()
+  })
+  .strict()
+
+export type SwarmConfig = z.infer<typeof swarmConfigSchema>
+
 const artifactSchema = z
   .object({
     kind: z.enum(['note', 'document', 'record', 'link']),
     reference: z.string().trim().min(1).max(500),
-    summary: z.string().trim().min(1).max(3000)
+    summary: z.string().trim().min(1).max(16000)
   })
   .strict()
   .refine(artifact => {
@@ -63,7 +80,8 @@ export const missionCommandSchema = z.union([
       priority: prioritySchema.optional(),
       objective: z.string().trim().min(1).max(3000).optional(),
       definitionOfDone: z.string().trim().min(1).max(3000).optional(),
-      sourceContext: z.string().trim().min(1).max(3000).optional()
+      sourceContext: z.string().trim().min(1).max(3000).optional(),
+      swarmConfig: swarmConfigSchema.optional()
     })
     .strict(),
   z

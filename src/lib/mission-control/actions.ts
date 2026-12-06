@@ -125,16 +125,135 @@ export function parseExecutionId(value: unknown): string | null {
   return trimmed.length >= 1 && trimmed.length <= 128 ? trimmed : null
 }
 
-export function actionConfiguration() {
-  const key = process.env.MISSION_CONTROL_KICKOFF_CONTROL_KEY
-  const list = process.env.MISSION_CONTROL_CLICKUP_LIST_ID
+export function actionConfiguration(env: Record<string, string | undefined> = process.env) {
+  const key = env.MISSION_CONTROL_KICKOFF_CONTROL_KEY
+  const rawList = env.MISSION_CONTROL_CLICKUP_LIST_ID?.trim()
+  const list = rawList && /^\d{1,32}$/.test(rawList) ? rawList : null
 
-  if (!key || !/^[0-9a-f]{64}$/.test(key) || !list || !/^\d{1,32}$/.test(list)) return null
+  if (!key || !/^[0-9a-f]{64}$/.test(key)) return null
+
+  const hasWebhookKey = Boolean(env.N8N_WEBHOOK_KEY)
+  const clickupEnabled = Boolean(list) && env.MISSION_CONTROL_MISSION_ACTIONS_ENABLED === 'true' && hasWebhookKey
+  const multiAppEnabled = getConnectorStatuses(env).some(c => c.actionType !== 'clickup_kickoff' && c.enabled)
 
   return {
     key,
     list,
-    enabled: process.env.MISSION_CONTROL_MISSION_ACTIONS_ENABLED === 'true' && Boolean(process.env.N8N_WEBHOOK_KEY)
+    clickupEnabled,
+    enabled: clickupEnabled || multiAppEnabled
+  }
+}
+
+export type OutboundActionBody = {
+  mode: 'dispatch' | 'reconcile'
+  operationId: string
+  claimToken?: string
+  actionType: ActionType
+  ownerBaseUrl: string
+  listId: string
+  title: string
+  checklist: string[]
+  destination?: string
+  payload?: Record<string, unknown>
+}
+
+export function buildOutboundActionBody(
+  action: Pick<MissionAction, 'id' | 'action_type' | 'list_id' | 'title' | 'checklist' | 'destination' | 'payload'>,
+  options: {
+    mode: 'dispatch' | 'reconcile'
+    claimToken?: string
+    ownerBaseUrl: string
+  }
+): OutboundActionBody {
+  const actionType: ActionType = action.action_type ?? 'clickup_kickoff'
+  const normalizedBaseUrl = options.ownerBaseUrl.trim().replace(/\/+$/, '')
+
+  return {
+    mode: options.mode,
+    operationId: action.id,
+    ...(options.claimToken ? { claimToken: options.claimToken } : {}),
+    actionType,
+    ownerBaseUrl: normalizedBaseUrl,
+    listId: action.list_id,
+    title: action.title,
+    checklist: Array.isArray(action.checklist) ? action.checklist : [],
+    ...(action.destination ? { destination: action.destination } : {}),
+    ...(action.payload ? { payload: action.payload } : {})
+  }
+}
+
+export type ParsedAuthorizePayload =
+  | {
+      ok: true
+      mode: 'clickup'
+      actionType: 'clickup_kickoff'
+      operationId: string
+      claimToken: string
+      title: string
+      checklist: string[]
+      listId: string
+    }
+  | {
+      ok: true
+      mode: 'typed'
+      actionType: Exclude<ActionType, 'clickup_kickoff'>
+      operationId: string
+      claimToken: string
+    }
+  | {
+      ok: false
+      status: 400 | 503
+    }
+
+export function parseAuthorizePayload(input: unknown, clickupListId: string | null): ParsedAuthorizePayload {
+  if (
+    !isPlainRecord(input) ||
+    typeof input.operationId !== 'string' ||
+    !uuid.test(input.operationId) ||
+    typeof input.claimToken !== 'string' ||
+    !uuid.test(input.claimToken)
+  ) {
+    return { ok: false, status: 400 }
+  }
+
+  const rawActionType = input.actionType === undefined ? 'clickup_kickoff' : input.actionType
+
+  if (!isActionType(rawActionType)) {
+    return { ok: false, status: 400 }
+  }
+
+  if (rawActionType === 'clickup_kickoff') {
+    if (!clickupListId) {
+      return { ok: false, status: 503 }
+    }
+
+    if (
+      typeof input.title !== 'string' ||
+      !Array.isArray(input.checklist) ||
+      input.checklist.some(item => typeof item !== 'string') ||
+      input.listId !== clickupListId
+    ) {
+      return { ok: false, status: 400 }
+    }
+
+    return {
+      ok: true,
+      mode: 'clickup',
+      actionType: 'clickup_kickoff',
+      operationId: input.operationId,
+      claimToken: input.claimToken,
+      title: input.title,
+      checklist: input.checklist,
+      listId: input.listId
+    }
+  }
+
+  return {
+    ok: true,
+    mode: 'typed',
+    actionType: rawActionType,
+    operationId: input.operationId,
+    claimToken: input.claimToken
   }
 }
 

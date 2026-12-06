@@ -35,11 +35,11 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const b = $input.first().json.body;\nif (!b || typeof b !== 'object' || Array.isArray(b)) throw new Error('Invalid Cal.com payload');\nif (b.triggerEvent === 'PING') return [];\nconst cleanRef = v => String(v || '').replace(/[^A-Za-z0-9_.:@/-]/g, '_').replace(/^[^A-Za-z0-9]+/, '').slice(0, 190);\nconst cleanText = v => String(v || '').replace(/[\\u0000-\\u001f\\u007f]+/g, ' ').replace(/\\s+/g, ' ').trim();\nconst p = b.payload && typeof b.payload === 'object' ? b.payload : b;\nconst uid = cleanRef(p.uid || p.bookingId || p.id || ('cal_' + Date.now()));\nconst attendees = Array.isArray(p.attendees) ? p.attendees : [];\nconst primary = attendees[0] && typeof attendees[0] === 'object' ? attendees[0] : {};\nconst responses = p.responses && typeof p.responses === 'object' ? p.responses : {};\nconst leadName = cleanText(primary.name || responses.name?.value || p.name || 'Prospect');\nconst leadEmail = cleanText(primary.email || responses.email?.value || p.email || '');\nconst company = cleanText(responses.company?.value || responses.organization?.value || '');\nconst title = cleanText(p.title || p.eventTitle || 'Discovery Call');\nconst startTime = cleanText(p.startTime || '');\nconst parts = [`Cal.com booking (${b.triggerEvent || 'BOOKING_CREATED'}): ${title} with ${leadName}`];\nif (company) parts.push(`company: ${company}`);\nif (leadEmail) parts.push(`email: ${leadEmail}`);\nif (startTime) parts.push(`start: ${startTime}`);\nconst occurredAtRaw = b.createdAt || p.startTime;\nconst occurredAt = typeof occurredAtRaw === 'string' && !Number.isNaN(Date.parse(occurredAtRaw)) ? new Date(occurredAtRaw).toISOString() : new Date().toISOString();\nconst refs = ['cal:' + uid];\nconst safeEmailRef = cleanRef(leadEmail);\nif (safeEmailRef) refs.push('lead:' + safeEmailRef);\nreturn [{ json: { type: 'crm.lead_received', eventId: 'cal:' + uid, occurredAt, summary: cleanText(parts.join(' | ')).slice(0, 1200), references: refs.slice(0, 5) } }];"
+        "jsCode": "const b = $input.first().json.body;\nif (!b || typeof b !== 'object' || Array.isArray(b)) throw new Error('Invalid Cal.com payload');\nif (b.triggerEvent === 'PING' || (b.triggerEvent && b.triggerEvent !== 'BOOKING_CREATED')) return [];\nconst cleanRef = v => String(v || '').replace(/[^A-Za-z0-9_.:@/-]/g, '_').replace(/^[^A-Za-z0-9]+/, '').slice(0, 190);\nconst cleanText = v => String(v || '').replace(/[\\u0000-\\u001f\\u007f]+/g, ' ').replace(/\\s+/g, ' ').trim();\nconst p = b.payload && typeof b.payload === 'object' ? b.payload : b;\nconst uid = cleanRef(p.uid || p.bookingId || p.id || ('cal_' + Date.now()));\nconst attendees = Array.isArray(p.attendees) ? p.attendees : [];\nconst primary = attendees[0] && typeof attendees[0] === 'object' ? attendees[0] : {};\nconst responses = p.responses && typeof p.responses === 'object' ? p.responses : {};\nconst leadName = cleanText(primary.name || responses.name?.value || p.name || 'Prospect');\nconst leadEmail = cleanText(primary.email || responses.email?.value || p.email || '');\nconst company = cleanText(responses.company?.value || responses.organization?.value || '');\nconst title = cleanText(p.title || p.eventTitle || 'Discovery Call');\nconst startTime = cleanText(p.startTime || '');\nconst parts = [`Cal.com booking (${b.triggerEvent || 'BOOKING_CREATED'}): ${title} with ${leadName}`];\nif (company) parts.push(`company: ${company}`);\nif (leadEmail) parts.push(`email: ${leadEmail}`);\nif (startTime) parts.push(`start: ${startTime}`);\nconst occurredAtRaw = b.createdAt || p.startTime;\nconst occurredAt = typeof occurredAtRaw === 'string' && !Number.isNaN(Date.parse(occurredAtRaw)) ? new Date(occurredAtRaw).toISOString() : new Date().toISOString();\nconst refs = ['cal:' + uid];\nconst safeEmailRef = cleanRef(leadEmail);\nif (safeEmailRef) refs.push('lead:' + safeEmailRef);\nreturn [{ json: { type: 'sales.call_booked', eventId: 'cal:' + uid, occurredAt, summary: cleanText(parts.join(' | ')).slice(0, 1200), references: refs.slice(0, 5) } }];"
       }
     },
     {
-      "name": "Emit crm.lead_received",
+      "name": "Emit sales.call_booked",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "id": "c3300001-0001-4000-8000-000000000003",
@@ -88,7 +88,7 @@
       "main": [
         [
           {
-            "node": "Emit crm.lead_received",
+            "node": "Emit sales.call_booked",
             "type": "main",
             "index": 0
           }

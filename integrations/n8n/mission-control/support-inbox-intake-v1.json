@@ -1,0 +1,107 @@
+{
+  "name": "Mission Control · Support Inbox Intake v1",
+  "nodes": [
+    {
+      "name": "Support inbox webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "id": "e5500001-0001-4000-8000-000000000001",
+      "position": [
+        0,
+        100
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "mission-control-support-inbox-v1",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE_SUPPORT_WEBHOOK_AUTH_CREDENTIAL_ID",
+          "name": "Support Inbox Webhook Auth"
+        }
+      }
+    },
+    {
+      "name": "Normalize support ticket",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "e5500001-0001-4000-8000-000000000002",
+      "position": [
+        240,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const b = $input.first().json.body;\nif (!b || typeof b !== 'object' || Array.isArray(b)) throw new Error('Invalid support ticket payload');\nif (b.type === 'ping' || b.event === 'ping' || b.triggerEvent === 'PING') return [];\nconst cleanRef = v => String(v || '').replace(/[^A-Za-z0-9_.:@/-]/g, '_').replace(/^[^A-Za-z0-9]+/, '').slice(0, 190);\nconst cleanText = v => String(v || '').replace(/[\\u0000-\\u001f\\u007f]+/g, ' ').replace(/\\s+/g, ' ').trim();\nconst data = b.ticket && typeof b.ticket === 'object' ? b.ticket : (b.data && typeof b.data === 'object' ? b.data : b);\nconst ticketId = cleanRef(data.ticketId || data.id || data.number || b.eventId || ('sup_' + Date.now()));\nconst subject = cleanText(data.subject || data.title || 'Support Request');\nconst requesterEmail = cleanText(data.requesterEmail || data.email || data.from?.email || (typeof data.from === 'string' ? data.from : '') || data.requester?.email || '');\nconst requesterName = cleanText(data.requesterName || data.name || data.from?.name || data.requester?.name || '');\nconst priority = cleanText(data.priority || data.severity || '');\nconst channel = cleanText(data.channel || b.source || 'inbox');\nconst body = cleanText(data.description || data.body || data.text || data.message || '');\nconst occurredAtRaw = data.createdAt || data.created_at || b.createdAt || b.occurredAt;\nconst occurredAt = typeof occurredAtRaw === 'string' && !Number.isNaN(Date.parse(occurredAtRaw)) ? new Date(occurredAtRaw).toISOString() : new Date().toISOString();\nconst parts = [`Support ticket received (${channel}): ${subject}`];\nif (priority) parts.push(`priority: ${priority}`);\nif (requesterName || requesterEmail) parts.push(`from: ${[requesterName, requesterEmail].filter(Boolean).join(' ')}`);\nif (body) parts.push(`details: ${body.slice(0, 500)}`);\nconst refs = ['support:' + ticketId];\nconst safeEmailRef = cleanRef(requesterEmail);\nif (safeEmailRef) refs.push('requester:' + safeEmailRef);\nreturn [{ json: { type: 'support.ticket_received', eventId: 'support:' + ticketId, occurredAt, summary: cleanText(parts.join(' | ')).slice(0, 1200), references: refs.slice(0, 5) } }];"
+      }
+    },
+    {
+      "name": "Emit support.ticket_received",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "e5500001-0001-4000-8000-000000000003",
+      "position": [
+        480,
+        100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.MISSION_CONTROL_BASE_URL || 'https://CONFIGURE_OWNER_BASE_URL') + '/api/mission-control/events' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}"
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "CONFIGURE_MISSION_CONTROL_EVENT_BEARER_CREDENTIAL_ID",
+          "name": "Mission Control Event Intake Bearer"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Support inbox webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize support ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize support ticket": {
+      "main": [
+        [
+          {
+            "node": "Emit support.ticket_received",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  }
+}

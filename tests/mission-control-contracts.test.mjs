@@ -25,7 +25,9 @@ function loadTs(relativePath) {
   return moduleExports
 }
 
-const { missionCommandSchema, missionTemplates } = loadTs('../src/lib/mission-control/missions.ts')
+const { missionCommandSchema, missionTemplates, swarmConfigSchema, swarmTopologies } = loadTs(
+  '../src/lib/mission-control/missions.ts'
+)
 const { actionFields, actionTypes, isActionType, isPlainRecord, parseExecutionId, verifiedTask } = loadTs(
   '../src/lib/mission-control/actions.ts'
 )
@@ -33,11 +35,18 @@ const { actionFields, actionTypes, isActionType, isPlainRecord, parseExecutionId
 const uuidA = '9c45cf8a-e754-4e40-a8ae-05ff2f013927'
 const uuidB = '4f0d8d58-7b32-4b68-9f5c-11b86d6ec813'
 
-test('missionTemplates includes content_campaign and ops_audit', () => {
-  assert.equal(missionTemplates.includes('content_campaign'), true)
-  assert.equal(missionTemplates.includes('ops_audit'), true)
+test('missionTemplates includes all 17 templates including new Agency OS templates', () => {
+  assert.equal(missionTemplates.length, 17)
 
-  for (const template of ['content_campaign', 'ops_audit']) {
+  for (const template of [
+    'content_campaign',
+    'ops_audit',
+    'outbound_prospecting',
+    'pre_call_brief',
+    'post_call_proposal',
+    'support_triage'
+  ]) {
+    assert.equal(missionTemplates.includes(template), true)
     assert.equal(
       missionCommandSchema.safeParse({
         action: 'create',
@@ -47,6 +56,102 @@ test('missionTemplates includes content_campaign and ops_audit', () => {
       true
     )
   }
+})
+
+test('missionCommandSchema accepts 16000-char submit artifact summaries and optional swarmConfig', () => {
+  assert.equal(
+    missionCommandSchema.safeParse({
+      action: 'submit',
+      missionId: uuidA,
+      assignmentId: uuidB,
+      expectedVersion: 1,
+      artifact: {
+        kind: 'document',
+        reference: 'ops-report-v1',
+        summary: 'x'.repeat(16000)
+      }
+    }).success,
+    true
+  )
+
+  assert.equal(
+    missionCommandSchema.safeParse({
+      action: 'submit',
+      missionId: uuidA,
+      assignmentId: uuidB,
+      expectedVersion: 1,
+      artifact: {
+        kind: 'document',
+        reference: 'ops-report-v1',
+        summary: 'x'.repeat(16001)
+      }
+    }).success,
+    false
+  )
+
+  assert.deepEqual([...swarmTopologies], ['hierarchical', 'pipeline', 'star', 'mesh'])
+
+  for (const topology of swarmTopologies) {
+    assert.equal(
+      missionCommandSchema.safeParse({
+        action: 'create',
+        requestId: uuidA,
+        template: 'outbound_prospecting',
+        swarmConfig: {
+          topology,
+          team: ['sales-revenue-ops', 'marketing'],
+          capabilities: ['CRM Update', 'Email Draft']
+        }
+      }).success,
+      true
+    )
+  }
+
+  assert.equal(
+    swarmConfigSchema.safeParse({
+      topology: 'star',
+      team: ['nash'],
+      capabilities: []
+    }).success,
+    true
+  )
+
+  assert.equal(
+    swarmConfigSchema.safeParse({
+      topology: 'ring',
+      team: ['nash']
+    }).success,
+    false
+  )
+  assert.equal(
+    swarmConfigSchema.safeParse({
+      topology: 'pipeline',
+      team: []
+    }).success,
+    false
+  )
+  assert.equal(
+    swarmConfigSchema.safeParse({
+      topology: 'pipeline',
+      team: ['unknown-agent']
+    }).success,
+    false
+  )
+  assert.equal(
+    swarmConfigSchema.safeParse({
+      topology: 'mesh',
+      team: Array.from({ length: 9 }, () => 'nash')
+    }).success,
+    false
+  )
+  assert.equal(
+    swarmConfigSchema.safeParse({
+      topology: 'mesh',
+      team: ['nash'],
+      capabilities: Array.from({ length: 9 }, (_, i) => `cap-${i}`)
+    }).success,
+    false
+  )
 })
 
 test('missionCommandSchema validates strict retry assignment command', () => {

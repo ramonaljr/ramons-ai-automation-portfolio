@@ -29,7 +29,7 @@
       "position": [220, 100],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const b = $input.first().json.body;\nconst ownerBaseUrl = (b && typeof b.ownerBaseUrl === 'string' && b.ownerBaseUrl) ? b.ownerBaseUrl : 'CONFIGURE_MISSION_CONTROL_BASE_URL';\nconst channel = (b && typeof b.channel === 'string' && b.channel) ? b.channel : 'CONFIGURE_SLACK_CHANNEL_ID';\nconst uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;\nif (!/^https:\\/\\/[a-zA-Z0-9.-]+(?::\\d+)?$/.test(ownerBaseUrl)) throw new Error('Configure Mission Control owner base URL');\nif (!/^[CGD][A-Z0-9]{6,20}$/.test(channel)) throw new Error('Configure Slack channel ID');\nif (!b || !uuid.test(b.operationId) || !uuid.test(b.claimToken) || !['founder_brief', 'executive_alert'].includes(b.actionType)) throw new Error('Invalid action');\nif (typeof b.text !== 'string' || !b.text.trim() || b.text.length > 4000) throw new Error('Invalid Slack message');\nif (b.blocks !== undefined && !Array.isArray(b.blocks)) throw new Error('Invalid Slack blocks');\nreturn [{ json: { ...b, ownerBaseUrl, channel, text: b.text.trim() } }];"
+        "jsCode": "const b = $input.first().json.body;\nconst p = b && b.payload && typeof b.payload === 'object' && !Array.isArray(b.payload) ? b.payload : {};\nconst envBaseUrl = typeof $env !== 'undefined' && typeof $env?.MISSION_CONTROL_BASE_URL === 'string' && $env.MISSION_CONTROL_BASE_URL.trim() ? $env.MISSION_CONTROL_BASE_URL.trim().replace(/\\/+$/, '') : '';\nconst bodyBaseUrl = b && typeof b.ownerBaseUrl === 'string' && b.ownerBaseUrl.trim() ? b.ownerBaseUrl.trim().replace(/\\/+$/, '') : '';\nconst ownerBaseUrl = envBaseUrl || bodyBaseUrl || 'CONFIGURE_MISSION_CONTROL_BASE_URL';\nconst envChannel = typeof $env !== 'undefined' && typeof $env?.SLACK_CHANNEL_ID === 'string' && $env.SLACK_CHANNEL_ID.trim() ? $env.SLACK_CHANNEL_ID.trim() : '';\nconst rawChannel = p.channel ?? b?.destination ?? b?.channel;\nconst channel = typeof rawChannel === 'string' && rawChannel.trim() ? rawChannel.trim() : (envChannel || 'CONFIGURE_SLACK_CHANNEL_ID');\nconst uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;\nif (!/^https:\\/\\/[a-zA-Z0-9.-]+(?::\\d+)?$|^http:\\/\\/(?:localhost|127\\.0\\.0\\.1)(?::\\d+)?$/.test(ownerBaseUrl)) throw new Error('Configure Mission Control owner base URL');\nif (!/^[CGD][A-Z0-9]{6,20}$|^#[a-z0-9._-]{1,80}$/.test(channel)) throw new Error('Configure Slack channel ID');\nif (!b || !uuid.test(b.operationId) || !uuid.test(b.claimToken) || !['slack_brief', 'founder_brief', 'executive_alert'].includes(b.actionType)) throw new Error('Invalid action');\nconst rawText = p.message ?? p.text ?? b.message ?? b.text;\nconst text = typeof rawText === 'string' ? rawText.trim() : '';\nif (!text || text.length > 4000) throw new Error('Invalid Slack message');\nconst customBlocks = p.blocks !== undefined ? p.blocks : b.blocks;\nif (customBlocks !== undefined && !Array.isArray(customBlocks)) throw new Error('Invalid Slack blocks');\nconst deepLink = ownerBaseUrl + '/dashboards/mission-control#tasks';\nconst blocks = customBlocks !== undefined ? customBlocks : [\n  { type: 'section', text: { type: 'mrkdwn', text } },\n  { type: 'context', elements: [{ type: 'mrkdwn', text: '<' + deepLink + '|Open Mission Control Tasks>' }] }\n];\nreturn [{ json: { ...b, ownerBaseUrl, actionType: 'slack_brief', channel, text, blocks } }];"
       }
     },
     {
@@ -51,7 +51,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ operationId: $json.operationId, actionType: $json.actionType, claimToken: $json.claimToken, channel: $json.channel }) }}"
+        "jsonBody": "={{ JSON.stringify({ operationId: $json.operationId, claimToken: $json.claimToken, actionType: 'slack_brief' }) }}"
       }
     },
     {
@@ -141,7 +141,7 @@
       "position": [1540, 100],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const a = $('Validate action').first().json;\nconst posted = $('Check Slack post').first().json;\nconst history = $input.first().json;\nconst msg = Array.isArray(history?.messages) ? history.messages.find(m => m.ts === posted.ts) : null;\nif (!history || history.ok !== true || !msg) throw new Error('Slack message verification failed');\nreturn [{ json: { status: 'verified', operationId: a.operationId, actionType: a.actionType, receipt: { provider: 'slack', externalId: posted.ts, url: 'https://slack.com/archives/' + posted.channel + '/p' + posted.ts.replace('.', ''), summary: 'Posted ' + a.actionType + ' to Slack channel ' + posted.channel } } }];"
+        "jsCode": "const a = $('Validate action').first().json;\nconst posted = $('Check Slack post').first().json;\nconst history = $input.first().json;\nconst msg = Array.isArray(history?.messages) ? history.messages.find(m => m.ts === posted.ts) : null;\nif (!history || history.ok !== true || !msg) throw new Error('Slack message verification failed');\nreturn [{ json: { status: 'verified', operationId: a.operationId, actionType: 'slack_brief', receipt: { provider: 'slack', externalId: posted.ts, url: 'https://slack.com/archives/' + posted.channel + '/p' + posted.ts.replace('.', ''), summary: 'Posted slack_brief to Slack channel ' + posted.channel } } }];"
       }
     },
     {

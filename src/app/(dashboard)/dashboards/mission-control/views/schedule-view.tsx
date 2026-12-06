@@ -22,7 +22,10 @@ const SUPPORTED_WORKFLOWS = [
   'weekly_review',
   'lead_review',
   'milestone_billing',
-  'renewal_review'
+  'renewal_review',
+  'outbound_prospecting',
+  'content_campaign',
+  'ops_audit'
 ] as const
 
 type SupportedWorkflow = (typeof SUPPORTED_WORKFLOWS)[number]

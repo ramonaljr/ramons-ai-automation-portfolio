@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 
-import { actionConfiguration, uuid } from '@/lib/mission-control/actions'
+import { actionConfiguration, getConnectorStatuses, parseAuthorizePayload } from '@/lib/mission-control/actions'
 import { privateJson } from '@/lib/mission-control/owner'
 
 export async function POST(request: Request) {
@@ -11,36 +11,46 @@ export async function POST(request: Request) {
 
   if (!cfg?.enabled || !owner || !url || !key) return privateJson({ allowed: false }, 503)
   const text = await request.text()
-  let input
+  let input: unknown = null
 
   try {
-    input = text.length < 24000 && JSON.parse(text)
+    input = text.length < 24000 ? JSON.parse(text) : null
   } catch {
     return privateJson({ allowed: false }, 400)
   }
 
-  if (
-    !input ||
-    typeof input.operationId !== 'string' ||
-    !uuid.test(input.operationId) ||
-    typeof input.claimToken !== 'string' ||
-    !uuid.test(input.claimToken) ||
-    typeof input.title !== 'string' ||
-    !Array.isArray(input.checklist) ||
-    input.listId !== cfg.list
-  )
-    return privateJson({ allowed: false }, 400)
+  const parsed = parseAuthorizePayload(input, cfg.list)
+
+  if (!parsed.ok) return privateJson({ allowed: false }, parsed.status)
+
+  if (parsed.mode === 'clickup') {
+    if (!cfg.clickupEnabled) return privateJson({ allowed: false }, 503)
+  } else {
+    const connector = getConnectorStatuses().find(c => c.actionType === parsed.actionType)
+
+    if (!connector?.enabled) return privateJson({ allowed: false }, 503)
+  }
+
   const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
 
-  const result = await db.rpc('mc_action_consume', {
-    p_key: cfg.key,
-    p_owner: owner,
-    p_action: input.operationId,
-    p_claim: input.claimToken,
-    p_title: input.title,
-    p_items: input.checklist,
-    p_list: input.listId
-  })
+  const result =
+    parsed.mode === 'clickup'
+      ? await db.rpc('mc_action_consume', {
+          p_key: cfg.key,
+          p_owner: owner,
+          p_action: parsed.operationId,
+          p_claim: parsed.claimToken,
+          p_title: parsed.title,
+          p_items: parsed.checklist,
+          p_list: parsed.listId
+        })
+      : await db.rpc('mc_action_consume_typed', {
+          p_key: cfg.key,
+          p_owner: owner,
+          p_action: parsed.operationId,
+          p_claim: parsed.claimToken,
+          p_action_type: parsed.actionType
+        })
 
   return privateJson(
     { allowed: result.data === true && !result.error },

@@ -1,8 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 
 import ts from 'typescript'
+
+const require = createRequire(import.meta.url)
 
 const source = await readFile(new URL('../src/lib/mission-control/views.ts', import.meta.url), 'utf8')
 const javascript = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText
@@ -10,6 +13,46 @@ const moduleExports = {}
 
 new Function('exports', javascript)(moduleExports)
 const { parseView, VIEWS } = moduleExports
+
+const missionsSource = await readFile(new URL('../src/lib/mission-control/missions.ts', import.meta.url), 'utf8')
+const missionsJs = ts.transpileModule(missionsSource, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText
+const missionsExports = {}
+
+new Function('require', 'exports', missionsJs)(require, missionsExports)
+
+async function loadPureTsxExports(relativePath) {
+  const tsxSource = await readFile(new URL(relativePath, import.meta.url), 'utf8')
+
+  const js = ts.transpileModule(tsxSource, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      jsx: ts.JsxEmit.ReactJSX,
+      target: ts.ScriptTarget.ES2022
+    }
+  }).outputText
+
+  const exportsObj = {}
+
+  const stub = new Proxy(() => null, {
+    get: (_target, prop) => {
+      if (prop === 'missionAssignees') return missionsExports.missionAssignees
+      if (prop === 'missionTemplates') return missionsExports.missionTemplates
+
+      return () => null
+    }
+  })
+
+  new Function('require', 'exports', js)(
+    specifier => {
+      if (specifier === '@/lib/mission-control/missions') return missionsExports
+
+      return stub
+    },
+    exportsObj
+  )
+
+  return exportsObj
+}
 
 test('lists the six views in nav order', () => {
   assert.deepEqual([...VIEWS], ['overview', 'agents', 'tasks', 'schedule', 'content', 'console'])
@@ -44,4 +87,190 @@ test('falls back to overview', () => {
   for (const value of ['', '#', '#nope', '#__proto__', '#constructor', undefined, null]) {
     assert.equal(parseView(value), 'overview')
   }
+})
+
+test('console-view wires AI Console endpoint, slash commands, 4 new templates, swarmConfig, and DAG preview', async () => {
+  const consoleSource = await readFile(
+    new URL('../src/app/(dashboard)/dashboards/mission-control/views/console-view.tsx', import.meta.url),
+    'utf8'
+  )
+
+  assert.match(consoleSource, /fetch\(['"]\/api\/mission-control\/console['"]/)
+  assert.match(consoleSource, /getSupabase\(\)\?\.auth\.getSession\(\)/)
+  assert.match(consoleSource, /Authorization:\s*`Bearer \$\{token\}`/)
+
+  for (const cmd of ['/status', '/blockers', '/approvals', '/outbound', '/precall', '/proposal', '/support']) {
+    assert.equal(consoleSource.includes(`'${cmd}'`), true, `Missing slash command ${cmd}`)
+  }
+
+  for (const tpl of ['outbound_prospecting', 'pre_call_brief', 'post_call_proposal', 'support_triage']) {
+    assert.equal(consoleSource.includes(`'${tpl}'`), true, `Missing SWARM_TEMPLATES entry ${tpl}`)
+  }
+
+  assert.match(consoleSource, /swarmConfig:\s*\{\s*topology,\s*team,\s*capabilities\s*\}/)
+
+  const { buildSwarmDagPreview } = await loadPureTsxExports(
+    '../src/app/(dashboard)/dashboards/mission-control/views/console-view.tsx'
+  )
+
+  const pipeline = buildSwarmDagPreview('pipeline', ['marketing', 'sales-revenue-ops'], 'Outbound')
+
+  assert.equal(pipeline.length, 3)
+  assert.deepEqual(pipeline[0].dependsOn, [])
+  assert.deepEqual(pipeline[1].dependsOn, [pipeline[0].id])
+  assert.equal(pipeline[2].assignee, 'miku')
+  assert.deepEqual(pipeline[2].dependsOn, [pipeline[1].id])
+
+  const star = buildSwarmDagPreview('star', ['sales-revenue-ops', 'marketing'], 'Brief')
+
+  assert.equal(star.length, 3)
+  assert.deepEqual(star[0].dependsOn, [])
+  assert.deepEqual(star[1].dependsOn, [])
+  assert.equal(star[2].assignee, 'miku')
+  assert.deepEqual(star[2].dependsOn, [star[0].id, star[1].id])
+
+  const hierarchical = buildSwarmDagPreview('hierarchical', ['nash', 'delivery-client-ops', 'finance-back-office'], 'SOW')
+
+  assert.equal(hierarchical.length, 4)
+  assert.equal(hierarchical[0].assignee, 'nash')
+  assert.deepEqual(hierarchical[0].dependsOn, [])
+  assert.deepEqual(hierarchical[1].dependsOn, [hierarchical[0].id])
+  assert.deepEqual(hierarchical[2].dependsOn, [hierarchical[0].id])
+  assert.equal(hierarchical[3].assignee, 'miku')
+  assert.deepEqual(hierarchical[3].dependsOn, [hierarchical[1].id, hierarchical[2].id])
+
+  const mesh = buildSwarmDagPreview('mesh', ['client-success', 'engineering-data'], 'Support')
+
+  assert.equal(mesh.length, 4)
+  assert.deepEqual(mesh[0].dependsOn, [])
+  assert.deepEqual(mesh[1].dependsOn, [])
+  assert.equal(mesh[2].assignee, 'qa')
+  assert.deepEqual(mesh[2].dependsOn, [mesh[0].id, mesh[1].id])
+  assert.equal(mesh[3].assignee, 'nash')
+  assert.deepEqual(mesh[3].dependsOn, [mesh[2].id])
+})
+
+test('mission-approvals supports multi-action staging, Agent-staged badge, and canonical payload fields', async () => {
+  const approvalsSource = await readFile(
+    new URL('../src/app/(dashboard)/dashboards/mission-control/mission-approvals.tsx', import.meta.url),
+    'utf8'
+  )
+
+  assert.equal(approvalsSource.includes('Agent-staged'), true)
+  assert.equal(approvalsSource.includes('Approve all staged'), true)
+  assert.match(approvalsSource, /cc:\s*cc\.trim\(\)/)
+  assert.match(approvalsSource, /threadId:\s*threadId\.trim\(\)/)
+
+  for (const key of [
+    'recipient',
+    'subject',
+    'body',
+    'cc',
+    'threadId',
+    'client',
+    'amount',
+    'description',
+    'record',
+    'stage',
+    'folder',
+    'docTitle',
+    'content',
+    'tab',
+    'row',
+    'channel',
+    'message',
+    'signerEmail',
+    'sowTitle'
+  ]) {
+    assert.equal(approvalsSource.includes(key), true, `Missing canonical payload key ${key}`)
+  }
+})
+
+test('schedule-view includes all 8 canonical scheduled workflows', async () => {
+  const scheduleSource = await readFile(
+    new URL('../src/app/(dashboard)/dashboards/mission-control/views/schedule-view.tsx', import.meta.url),
+    'utf8'
+  )
+
+  for (const wf of [
+    'founder_brief',
+    'weekly_review',
+    'lead_review',
+    'milestone_billing',
+    'renewal_review',
+    'outbound_prospecting',
+    'content_campaign',
+    'ops_audit'
+  ]) {
+    assert.equal(scheduleSource.includes(`'${wf}'`), true, `Missing scheduled workflow ${wf}`)
+  }
+})
+
+test('content-view attributes Agent-published vs Owner SOP and supports 16k markdown', async () => {
+  const contentSource = await readFile(
+    new URL('../src/app/(dashboard)/dashboards/mission-control/views/content-view.tsx', import.meta.url),
+    'utf8'
+  )
+
+  assert.match(contentSource, /16000/)
+
+  const { getPublicationBadge } = await loadPureTsxExports(
+    '../src/app/(dashboard)/dashboards/mission-control/views/content-view.tsx'
+  )
+
+  assert.equal(
+    getPublicationBadge(
+      { id: '1', engagementId: null, departments: ['marketing'], currentVersion: 1, updatedAt: '', versions: [] },
+      { version: 1, title: 'Campaign Brief', kind: 'artifact', content: 'x', createdAt: '' }
+    ).label,
+    'Agent-published'
+  )
+
+  assert.equal(
+    getPublicationBadge(
+      { id: '2', engagementId: null, departments: [], currentVersion: 1, updatedAt: '', versions: [] },
+      { version: 1, title: 'Billing SOP', kind: 'sop', content: 'x', createdAt: '' }
+    ).label,
+    'Owner SOP'
+  )
+
+  assert.equal(
+    getPublicationBadge(
+      {
+        id: '3',
+        engagementId: null,
+        departments: ['operations'],
+        source: 'agent',
+        currentVersion: 1,
+        updatedAt: '',
+        versions: []
+      },
+      { version: 1, title: 'Ops Runbook', kind: 'sop', content: 'x', createdAt: '' }
+    ).label,
+    'Agent-published'
+  )
+})
+
+test('live-missions and command-drawer include the 4 new Agency OS templates', async () => {
+  const liveMissionsSource = await readFile(
+    new URL('../src/app/(dashboard)/dashboards/mission-control/live-missions.tsx', import.meta.url),
+    'utf8'
+  )
+
+  const drawerSource = await readFile(
+    new URL('../src/app/(dashboard)/dashboards/mission-control/command-drawer.tsx', import.meta.url),
+    'utf8'
+  )
+
+  for (const tpl of ['outbound_prospecting', 'pre_call_brief', 'post_call_proposal', 'support_triage']) {
+    assert.equal(liveMissionsSource.includes(`'${tpl}'`), true, `live-missions missing ${tpl}`)
+    assert.equal(drawerSource.includes(`'${tpl}'`), true, `command-drawer missing ${tpl}`)
+  }
+
+  for (const cmd of ['/outbound', '/precall', '/proposal', '/support']) {
+    assert.equal(drawerSource.includes(`'${cmd}'`), true, `command-drawer missing ${cmd}`)
+  }
+
+  assert.equal(liveMissionsSource.includes("mission.template === 'client_kickoff' && <MissionApprovals"), false)
+  assert.equal(liveMissionsSource.includes('<MissionApprovals missionId={mission.id} mission={mission} />'), true)
 })

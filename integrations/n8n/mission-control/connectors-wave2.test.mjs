@@ -6,6 +6,8 @@ const wave2Files = [
   'pandadoc-esign-v1.json',
   'tally-onboarding-intake-v1.json',
   'cal-booking-intake-v1.json',
+  'fireflies-call-intake-v1.json',
+  'support-inbox-intake-v1.json',
   'n8n-error-to-incident-v1.json',
   'clickup-milestone-to-billing-v1.json'
 ]
@@ -66,10 +68,11 @@ test('all Wave 2 workflows follow portable n8n conventions and contain no hardco
   }
 })
 
-test('pandadoc-esign-v1 validates outbound contract_send, authorizes, and returns verified receipt', () => {
+test('pandadoc-esign-v1 validates canonical contract_send dispatch, authorizes with typed payload, and returns verified receipt', () => {
   const def = load('pandadoc-esign-v1.json')
   const nodes = nodeMap(def)
   const opId = '22222222-2222-4222-8222-222222222222'
+  const claimId = '33333333-3333-4333-8333-333333333333'
 
   assert.equal(nodes['Mission action'].parameters.path, 'mission-control-pandadoc-esign-v1')
   assert.equal(nodes['Mission action'].parameters.authentication, 'headerAuth')
@@ -81,14 +84,14 @@ test('pandadoc-esign-v1 validates outbound contract_send, authorizes, and return
   assert.throws(
     () =>
       runCode(nodes['Validate action'], {
-        body: { operationId: opId, claimToken: opId, actionType: 'email_draft', title: 'SOW', payload: {} }
+        body: { operationId: opId, claimToken: claimId, actionType: 'email_draft', title: 'SOW', payload: {} }
       }),
     /actionType/
   )
   assert.throws(
     () =>
       runCode(nodes['Validate action'], {
-        body: { operationId: opId, claimToken: opId, actionType: 'contract_send', title: 'SOW', payload: {} }
+        body: { operationId: opId, claimToken: claimId, actionType: 'contract_send', title: 'SOW', payload: {} }
       }),
     /signerEmail/
   )
@@ -96,17 +99,42 @@ test('pandadoc-esign-v1 validates outbound contract_send, authorizes, and return
 
   const validated = runCode(nodes['Validate action'], {
     body: {
+      mode: 'dispatch',
       operationId: opId,
-      claimToken: opId,
+      claimToken: claimId,
       actionType: 'contract_send',
+      ownerBaseUrl: 'https://example.invalid',
+      listId: 'external',
       title: 'Acme Retainer SOW',
-      payload: { signerEmail: 'ceo@acme.test', signerName: 'Ada Lovelace', templateId: 'tpl-123' }
+      checklist: [],
+      destination: 'ceo@acme.test',
+      payload: {
+        signerEmail: 'ceo@acme.test',
+        sowTitle: 'Acme Retainer SOW',
+        signerName: 'Ada Lovelace',
+        templateId: 'tpl-123'
+      }
     }
   })[0]
 
   assert.equal(validated.actionType, 'contract_send')
   assert.equal(validated.firstName, 'Ada')
   assert.equal(validated.lastName, 'Lovelace')
+
+  const authBody = JSON.parse(
+    new Function('$json', 'return (' + nodes['Authorize action'].parameters.jsonBody.slice(3, -2) + ')')(validated)
+  )
+  assert.deepEqual(authBody, {
+    operationId: opId,
+    claimToken: claimId,
+    actionType: 'contract_send'
+  })
+
+  const authUrl = new Function('$json', '$env', 'return (' + nodes['Authorize action'].parameters.url.slice(3, -2) + ')')(
+    validated,
+    {}
+  )
+  assert.equal(authUrl, 'https://example.invalid/api/mission-control/actions/authorize')
 
   const created = runCode(
     nodes['Check document created'],
@@ -183,12 +211,17 @@ test('tally-onboarding-intake-v1 normalizes client assets and goals into onboard
   assert.ok(ev.summary.includes('Automate lead intake'))
 })
 
-test('cal-booking-intake-v1 normalizes bookings into crm.lead_received and ignores PING', () => {
+test('cal-booking-intake-v1 normalizes BOOKING_CREATED into sales.call_booked and ignores PING or cancellations', () => {
   const nodes = nodeMap(load('cal-booking-intake-v1.json'))
   assert.equal(nodes['Cal.com webhook'].parameters.path, 'mission-control-cal-booking-v1')
+  assert.ok(nodes['Emit sales.call_booked'].parameters.url.includes('/api/mission-control/events'))
+  assert.equal(nodes['Emit sales.call_booked'].parameters.genericAuthType, 'httpBearerAuth')
 
   const ping = runCode(nodes['Normalize Cal.com booking'], { body: { triggerEvent: 'PING' } })
   assert.equal(ping.length, 0)
+
+  const cancelled = runCode(nodes['Normalize Cal.com booking'], { body: { triggerEvent: 'BOOKING_CANCELLED' } })
+  assert.equal(cancelled.length, 0)
 
   const [ev] = runCode(nodes['Normalize Cal.com booking'], {
     body: {
@@ -203,8 +236,75 @@ test('cal-booking-intake-v1 normalizes bookings into crm.lead_received and ignor
     }
   })
 
-  assertValidBusinessEvent(ev, 'crm.lead_received')
+  assertValidBusinessEvent(ev, 'sales.call_booked')
   assert.ok(ev.summary.includes('Grace Hopper'))
+})
+
+test('fireflies-call-intake-v1 normalizes completed calls into sales.call_completed', () => {
+  const nodes = nodeMap(load('fireflies-call-intake-v1.json'))
+  assert.equal(nodes['Fireflies webhook'].parameters.path, 'mission-control-fireflies-call-v1')
+  assert.equal(nodes['Fireflies webhook'].parameters.authentication, 'headerAuth')
+  assert.ok(nodes['Emit sales.call_completed'].parameters.url.includes('/api/mission-control/events'))
+  assert.equal(nodes['Emit sales.call_completed'].parameters.genericAuthType, 'httpBearerAuth')
+
+  const ignored = runCode(nodes['Normalize Fireflies transcript'], {
+    body: { eventType: 'Meeting started', meetingId: 'ff_1' }
+  })
+  assert.equal(ignored.length, 0)
+
+  const [ev] = runCode(nodes['Normalize Fireflies transcript'], {
+    body: {
+      eventType: 'Transcription completed',
+      occurredAt: '2026-12-06T16:30:00Z',
+      data: {
+        id: 'ff_call_789',
+        title: 'Acme Discovery Call',
+        transcript_url: 'https://app.fireflies.ai/view/ff_call_789',
+        meeting_attendees: [
+          { displayName: 'Ada Lovelace', email: 'ada@acme.test' },
+          { displayName: 'Nash', email: 'nash@agency.test' }
+        ],
+        summary: {
+          overview: 'Prospect wants RevOps automation and PandaDoc SOW.',
+          action_items: ['Send proposal', 'Schedule technical deep-dive']
+        }
+      }
+    }
+  })
+
+  assertValidBusinessEvent(ev, 'sales.call_completed')
+  assert.ok(ev.summary.includes('Acme Discovery Call'))
+  assert.ok(ev.summary.includes('Send proposal'))
+})
+
+test('support-inbox-intake-v1 normalizes incoming tickets into support.ticket_received', () => {
+  const nodes = nodeMap(load('support-inbox-intake-v1.json'))
+  assert.equal(nodes['Support inbox webhook'].parameters.path, 'mission-control-support-inbox-v1')
+  assert.equal(nodes['Support inbox webhook'].parameters.authentication, 'headerAuth')
+  assert.ok(nodes['Emit support.ticket_received'].parameters.url.includes('/api/mission-control/events'))
+  assert.equal(nodes['Emit support.ticket_received'].parameters.genericAuthType, 'httpBearerAuth')
+
+  const ping = runCode(nodes['Normalize support ticket'], { body: { type: 'ping' } })
+  assert.equal(ping.length, 0)
+
+  const [ev] = runCode(nodes['Normalize support ticket'], {
+    body: {
+      source: 'email',
+      createdAt: '2026-12-06T11:20:00Z',
+      ticket: {
+        id: 'tkt_404',
+        subject: 'Webhook failing with 401 on invoice sync',
+        priority: 'high',
+        requesterEmail: 'ops@client.test',
+        requesterName: 'Taylor',
+        description: 'Our QBO sync webhook started returning 401 after key rotation.'
+      }
+    }
+  })
+
+  assertValidBusinessEvent(ev, 'support.ticket_received')
+  assert.ok(ev.summary.includes('Webhook failing with 401'))
+  assert.ok(ev.summary.includes('high'))
 })
 
 test('n8n-error-to-incident-v1 sanitizes secrets and emits incident.workflow_failed', () => {

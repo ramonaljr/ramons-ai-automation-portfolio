@@ -8,11 +8,22 @@ import type { MissionTemplate } from '@/lib/mission-control/missions'
 
 import { useMissionControl } from './mission-control-context'
 
-const slashShortcuts: { cmd: string; template: MissionTemplate; label: string; placeholder: string }[] = [
+type DrawerTemplate =
+  | MissionTemplate
+  | 'outbound_prospecting'
+  | 'pre_call_brief'
+  | 'post_call_proposal'
+  | 'support_triage'
+
+const slashShortcuts: { cmd: string; template: DrawerTemplate; label: string; placeholder: string }[] = [
   { cmd: '/brief', template: 'founder_brief', label: 'Founder brief', placeholder: 'Daily executive brief' },
   { cmd: '/kickoff', template: 'client_kickoff', label: 'Client kickoff', placeholder: 'Kickoff for Acme Corp' },
   { cmd: '/lead', template: 'lead_review', label: 'Lead review', placeholder: 'Qualify inbound lead' },
+  { cmd: '/outbound', template: 'outbound_prospecting', label: 'Outbound prospecting', placeholder: 'Build target account list and outreach' },
+  { cmd: '/precall', template: 'pre_call_brief', label: 'Pre-call brief', placeholder: 'Prepare discovery call dossier' },
+  { cmd: '/proposal', template: 'post_call_proposal', label: 'Post-call proposal', placeholder: 'Draft SOW & proposal from call notes' },
   { cmd: '/billing', template: 'milestone_billing', label: 'Milestone billing', placeholder: 'Review Q4 milestone billing' },
+  { cmd: '/support', template: 'support_triage', label: 'Support triage', placeholder: 'Triage urgent client support ticket' },
   { cmd: '/campaign', template: 'content_campaign', label: 'Content campaign', placeholder: 'LinkedIn case study campaign' },
   { cmd: '/audit', template: 'ops_audit', label: 'Ops audit', placeholder: 'Weekly SOP & SLA audit' },
   { cmd: '/recovery', template: 'automation_recovery', label: 'Automation recovery', placeholder: 'Investigate failed n8n run' }
@@ -43,7 +54,7 @@ export function CommandDrawer({
 
     const lower = raw.toLowerCase()
     const matched = slashShortcuts.find(s => lower === s.cmd || lower.startsWith(s.cmd + ' '))
-    const template: MissionTemplate = matched ? matched.template : 'custom_mission'
+    const template: DrawerTemplate = matched ? matched.template : 'custom_mission'
     const rest = matched ? raw.slice(matched.cmd.length).trim() : raw
     const title = (rest || matched?.label || 'Custom objective').slice(0, 180)
     const objective = rest || `Execute ${matched?.label ?? 'custom objective'} via Mission Control.`
@@ -153,7 +164,7 @@ export function CommandDrawer({
                 rows={3}
                 value={input}
                 onChange={e => setInput(e.target.value)}
-                placeholder='Type /brief, /kickoff Acme Corp, or any custom objective…'
+                placeholder='Type /brief, /kickoff, /outbound, /proposal, /support, or any custom objective…'
                 aria-label='Mission command'
                 maxLength={1200}
               />

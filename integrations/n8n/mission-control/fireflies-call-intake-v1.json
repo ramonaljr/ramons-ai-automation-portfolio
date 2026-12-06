@@ -1,0 +1,107 @@
+{
+  "name": "Mission Control · Fireflies Call Intake v1",
+  "nodes": [
+    {
+      "name": "Fireflies webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "id": "d4400001-0001-4000-8000-000000000001",
+      "position": [
+        0,
+        100
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "mission-control-fireflies-call-v1",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE_FIREFLIES_WEBHOOK_AUTH_CREDENTIAL_ID",
+          "name": "Fireflies Webhook Auth"
+        }
+      }
+    },
+    {
+      "name": "Normalize Fireflies transcript",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "d4400001-0001-4000-8000-000000000002",
+      "position": [
+        240,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const b = $input.first().json.body;\nif (!b || typeof b !== 'object' || Array.isArray(b)) throw new Error('Invalid Fireflies payload');\nconst evType = b.eventType || b.event || '';\nif (evType && !/transcript.*completed|transcription.*completed|call.*completed|meeting.*completed/i.test(String(evType))) return [];\nconst cleanRef = v => String(v || '').replace(/[^A-Za-z0-9_.:@/-]/g, '_').replace(/^[^A-Za-z0-9]+/, '').slice(0, 190);\nconst cleanText = v => String(v || '').replace(/[\\u0000-\\u001f\\u007f]+/g, ' ').replace(/\\s+/g, ' ').trim();\nconst data = b.data && typeof b.data === 'object' ? b.data : (b.transcript && typeof b.transcript === 'object' ? b.transcript : b);\nconst meetingId = cleanRef(data.meetingId || data.id || b.meetingId || b.eventId || ('ff_' + Date.now()));\nconst title = cleanText(data.title || b.title || 'Sales Discovery Call');\nconst rawAttendees = Array.isArray(data.meeting_attendees) ? data.meeting_attendees : (Array.isArray(data.attendees) ? data.attendees : (Array.isArray(data.participants) ? data.participants : (Array.isArray(b.attendees) ? b.attendees : [])));\nconst attendeeNames = [];\nconst attendeeRefs = [];\nfor (const a of rawAttendees) {\n  if (typeof a === 'string') {\n    const t = cleanText(a);\n    if (t) attendeeNames.push(t);\n  } else if (a && typeof a === 'object') {\n    const label = cleanText(a.displayName || a.name || a.email || '');\n    if (label) attendeeNames.push(label);\n    const emailRef = cleanRef(a.email || '');\n    if (emailRef) attendeeRefs.push('attendee:' + emailRef);\n  }\n}\nconst summaryObj = data.summary && typeof data.summary === 'object' ? data.summary : null;\nconst overview = cleanText(summaryObj ? (summaryObj.overview || summaryObj.short_summary || summaryObj.gist || '') : (data.summary || b.summary || ''));\nconst rawActionItems = summaryObj ? summaryObj.action_items : (data.actionItems ?? b.actionItems);\nconst actionItems = cleanText(Array.isArray(rawActionItems) ? rawActionItems.join('; ') : (rawActionItems || ''));\nconst transcriptUrl = cleanRef(data.transcript_url || data.transcriptUrl || b.transcriptUrl || '');\nconst occurredAtRaw = b.occurredAt || data.dateString || (typeof data.date === 'number' ? new Date(data.date).toISOString() : data.date) || b.createdAt;\nconst occurredAt = typeof occurredAtRaw === 'string' && !Number.isNaN(Date.parse(occurredAtRaw)) ? new Date(occurredAtRaw).toISOString() : new Date().toISOString();\nconst parts = [`Fireflies call completed: ${title}`];\nif (attendeeNames.length) parts.push(`attendees: ${attendeeNames.slice(0, 5).join(', ').slice(0, 240)}`);\nif (overview) parts.push(`summary: ${overview.slice(0, 450)}`);\nif (actionItems) parts.push(`action items: ${actionItems.slice(0, 300)}`);\nconst refs = ['fireflies:' + meetingId];\nif (transcriptUrl) refs.push(transcriptUrl);\nfor (const r of attendeeRefs) {\n  if (refs.length >= 5) break;\n  if (!refs.includes(r)) refs.push(r);\n}\nreturn [{ json: { type: 'sales.call_completed', eventId: 'fireflies:' + meetingId, occurredAt, summary: cleanText(parts.join(' | ')).slice(0, 1200), references: refs.slice(0, 5) } }];"
+      }
+    },
+    {
+      "name": "Emit sales.call_completed",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "d4400001-0001-4000-8000-000000000003",
+      "position": [
+        480,
+        100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.MISSION_CONTROL_BASE_URL || 'https://CONFIGURE_OWNER_BASE_URL') + '/api/mission-control/events' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}"
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "CONFIGURE_MISSION_CONTROL_EVENT_BEARER_CREDENTIAL_ID",
+          "name": "Mission Control Event Intake Bearer"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Fireflies webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize Fireflies transcript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Fireflies transcript": {
+      "main": [
+        [
+          {
+            "node": "Emit sales.call_completed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  }
+}

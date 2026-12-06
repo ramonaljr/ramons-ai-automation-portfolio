@@ -24,9 +24,57 @@ All workflows ship **inactive (`active: false`)**, with `saveDataErrorExecution:
 | :--- | :--- | :--- | :--- |
 | `pandadoc-esign-v1.json` | `mission-control-pandadoc-esign-v1` + `mission-control-pandadoc-events-v1` | Both | `contract_send` / `contract.signed` |
 | `tally-onboarding-intake-v1.json` | `mission-control-tally-onboarding-v1` | Inbound | `onboarding.form_submitted` |
-| `cal-booking-intake-v1.json` | `mission-control-cal-booking-v1` | Inbound | `crm.lead_received` |
+| `cal-booking-intake-v1.json` | `mission-control-cal-booking-v1` | Inbound | `sales.call_booked` |
+| `fireflies-call-intake-v1.json` | `mission-control-fireflies-call-v1` | Inbound | `sales.call_completed` |
+| `support-inbox-intake-v1.json` | `mission-control-support-inbox-v1` | Inbound | `support.ticket_received` |
 | `n8n-error-to-incident-v1.json` | n8n Error Trigger | Inbound | `incident.workflow_failed` (sanitized, secrets redacted) |
 | `clickup-milestone-to-billing-v1.json` | `mission-control-clickup-milestone-v1` | Inbound | `clickup.milestone_completed` |
+
+## Canonical Connector Contracts
+
+### Outbound Dispatch Envelope (`Mission Control -> n8n`)
+Every outbound connector accepts the canonical dispatch envelope from `POST /api/mission-control/actions`:
+```json
+{
+  "mode": "dispatch",
+  "operationId": "<uuid>",
+  "claimToken": "<uuid>",
+  "actionType": "email_draft | invoice_draft | crm_update | drive_artifact | sheet_row | slack_brief | contract_send",
+  "ownerBaseUrl": "https://your-mission-control-domain.example",
+  "listId": "external",
+  "title": "Human-readable action title",
+  "checklist": [],
+  "destination": "optional target identifier",
+  "payload": {}
+}
+```
+Canonical `payload` fields by `actionType`:
+- `email_draft`: `{ recipient, subject, body, cc?, threadId? }` (also accepts legacy `gmail_draft` / flat `to`, `bodyText`)
+- `invoice_draft`: `{ client, amount, description, currency?, customerId?, lineItems?, createStripePaymentLink? }` (also accepts legacy `qbo_stripe_invoice` / `qbo_draft_invoice`)
+- `crm_update`: `{ record, stage, baseId?, tableId?, fields? }` (also accepts legacy `airtable_update_deal` / `airtable_update_lead`)
+- `drive_artifact`: `{ folder, docTitle, content?, artifactType? }` (falls back to flat `parentFolderId`, `name`)
+- `sheet_row`: `{ tab, row, spreadsheetId?, values? }` (falls back to flat `range`, `values`)
+- `slack_brief`: `{ channel, message, blocks? }` (falls back to `destination` / `text`; builds Block Kit deep link to `${ownerBaseUrl}/dashboards/mission-control#tasks` when `blocks` is omitted)
+- `contract_send`: `{ signerEmail, sowTitle, signerName?, firstName?, lastName?, templateId?, message? }`
+
+### Authorize Callback (`n8n -> POST /api/mission-control/actions/authorize`)
+All 7 non-ClickUp connectors send `{ operationId, claimToken, actionType }` using the canonical `actionType`, and require `{ allowed: true }` before writing externally.
+
+### Verified Receipt (`n8n -> Mission Control`)
+```json
+{
+  "status": "verified",
+  "operationId": "<uuid>",
+  "actionType": "<canonical actionType>",
+  "executionId": "<n8n execution id>",
+  "receipt": {
+    "provider": "gmail | qbo | qbo+stripe | airtable | google_drive | google_sheets | slack | pandadoc",
+    "externalId": "<provider resource id>",
+    "url": "https://...",
+    "summary": "Verified action summary"
+  }
+}
+```
 
 ## 1. Environment Variables
 
@@ -34,14 +82,16 @@ All workflows ship **inactive (`active: false`)**, with `saveDataErrorExecution:
 Set these in your deployment environment (`.env.local` or hosting provider):
 - `MISSION_CONTROL_BASE_URL` / owner site URL
 - `MISSION_CONTROL_MISSION_ACTIONS_ENABLED=true`
+- `MISSION_CONTROL_MULTI_APP_ACTIONS_ENABLED=true`
 - `N8N_WEBHOOK_BASE_URL` (base URL of your n8n `/webhook/` endpoint)
 - `N8N_WEBHOOK_KEY` (shared Header Auth secret for outbound Mission Control -> n8n calls)
 - `MISSION_CONTROL_KICKOFF_CONTROL_KEY` (64-char hex key for `/api/mission-control/actions/authorize`)
-- `MISSION_CONTROL_CLICKUP_LIST_ID` (numeric ClickUp destination list ID)
+- `MISSION_CONTROL_CLICKUP_LIST_ID` (numeric ClickUp destination list ID, when ClickUp kickoff is used)
 
 ### n8n Instance
-Set this variable in n8n (**Settings -> Variables** or process environment):
+Set these variables in n8n (**Settings -> Variables** or process environment):
 - `MISSION_CONTROL_BASE_URL`: e.g. `https://your-mission-control-domain.example` (no trailing slash). Used by all authorize and event-intake HTTP nodes.
+- Optional connector defaults when omitted from action payloads: `QBO_REALM_ID`, `AIRTABLE_BASE_ID`, `AIRTABLE_TABLE_ID`, `GOOGLE_DRIVE_PARENT_FOLDER_ID`, `GOOGLE_SHEET_ID`, `SLACK_CHANNEL_ID`.
 
 ## 2. Import Workflows into n8n
 
@@ -56,7 +106,7 @@ Replace every `CONFIGURE_*` placeholder credential and ID before activating:
 | Integration | n8n Credential Type | Where to Bind |
 | :--- | :--- | :--- |
 | **Mission Control Outbound Webhook Auth** | Header Auth (`X-Mission-Control-Key` or configured header matching `N8N_WEBHOOK_KEY`) | All outbound `Mission action` webhook nodes (`kickoff-v3`, `gmail-draft-v1`, `qbo-stripe-invoice-v1`, `airtable-apollo-crm-v1`, `google-drive-sheets-v1`, `slack-executive-alerts-v1`, `pandadoc-esign-v1`) |
-| **Mission Control Event Intake** | Bearer Auth (64-char hex event intake credential) | All `Emit *` HTTP Request nodes posting to `/api/mission-control/events` |
+| **Mission Control Event Intake** | Bearer Auth (64-char hex event intake credential) | All `Emit *` / `Post *` HTTP Request nodes posting to `/api/mission-control/events` |
 | **Gmail** | Gmail OAuth2 | `gmail-draft-v1.json` |
 | **QuickBooks Online (QBO)** | QuickBooks OAuth2 | `qbo-stripe-invoice-v1.json` |
 | **Stripe** | Stripe API / Webhook Secret | `qbo-stripe-invoice-v1.json` |
@@ -67,15 +117,15 @@ Replace every `CONFIGURE_*` placeholder credential and ID before activating:
 | **PandaDoc** | Header Auth (`API-Key <your-pandadoc-key>`) + Webhook Auth; set default `CONFIGURE_PANDADOC_SOW_TEMPLATE_ID` | `pandadoc-esign-v1.json` |
 | **Tally** | Webhook Header Auth (`CONFIGURE_TALLY_WEBHOOK_AUTH_CREDENTIAL_ID`) | `tally-onboarding-intake-v1.json` |
 | **Cal.com** | Webhook Header Auth (`CONFIGURE_CAL_WEBHOOK_AUTH_CREDENTIAL_ID`) | `cal-booking-intake-v1.json` |
+| **Fireflies.ai** | Webhook Header Auth (`CONFIGURE_FIREFLIES_WEBHOOK_AUTH_CREDENTIAL_ID`) | `fireflies-call-intake-v1.json` |
+| **Support Inbox** | Webhook Header Auth (`CONFIGURE_SUPPORT_WEBHOOK_AUTH_CREDENTIAL_ID`) | `support-inbox-intake-v1.json` |
 | **ClickUp** | ClickUp API (`clickUpApi`) + Webhook Header Auth | `kickoff-v3.json`, `clickup-milestone-to-billing-v1.json` |
 
 ## 4. Activate & Verify
 
 1. Run the local contract tests before deploying:
    ```bash
-   node --test integrations/n8n/mission-control/kickoff.test.mjs \
-     integrations/n8n/mission-control/connectors-wave1.test.mjs \
-     integrations/n8n/mission-control/connectors-wave2.test.mjs
+   node --test integrations/n8n/mission-control/*.test.mjs
    ```
 2. For `n8n-error-to-incident-v1.json`, set it as the **Error Workflow** in the settings of your production Mission Control workflows.
 3. Toggle each workflow **Active** in n8n once its credentials and `MISSION_CONTROL_BASE_URL` are bound.

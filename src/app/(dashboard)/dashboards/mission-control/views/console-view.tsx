@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 
 import {
   ArrowRight,
@@ -10,6 +10,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Cpu,
+  GitBranch,
   Layers,
   Play,
   Rocket,
@@ -18,38 +19,78 @@ import {
   Trash2
 } from 'lucide-react'
 
-import { missionAssignees, type MissionPriority, type MissionTemplate } from '@/lib/mission-control/missions'
+import {
+  missionAssignees,
+  type MissionAssignment,
+  type MissionPriority,
+  type MissionTemplate
+} from '@/lib/mission-control/missions'
 import type { View } from '@/lib/mission-control/views'
+import { getSupabase } from '@/lib/supabase'
 
 import { useMissionControl } from '../mission-control-context'
+import { MissionDag } from '../mission-dag'
 
 type ConsoleTab = 'console' | 'deploy'
+export type SwarmTopology = 'hierarchical' | 'pipeline' | 'star' | 'mesh'
+export type ConsoleTemplate =
+  | MissionTemplate
+  | 'outbound_prospecting'
+  | 'pre_call_brief'
+  | 'post_call_proposal'
+  | 'support_triage'
+
+type ConsoleStats = {
+  activeMissions: number
+  awaitingReview: number
+  blocked: number
+  pendingApprovals: number
+}
+
+type ConsoleApiResponse = {
+  reply?: string
+  missionId?: string
+  template?: string
+  stats?: ConsoleStats
+  snapshot?: unknown
+  error?: string
+  message?: string
+}
 
 type TranscriptEntry = {
   id: string
-  kind: 'system' | 'user' | 'launch' | 'error'
+  kind: 'system' | 'user' | 'launch' | 'reply' | 'error'
   target: string
   text: string
   missionId?: string
-  template?: MissionTemplate
+  template?: string
+  stats?: ConsoleStats
+  snapshot?: unknown
   timestamp: string
 }
 
-const SLASH_COMMANDS: { cmd: string; template: MissionTemplate; label: string; sample: string }[] = [
-  { cmd: '/brief', template: 'founder_brief', label: 'Founder brief', sample: 'Daily executive brief' },
-  { cmd: '/kickoff', template: 'client_kickoff', label: 'Client kickoff', sample: 'Kickoff for Acme Corp' },
-  { cmd: '/lead', template: 'lead_review', label: 'Lead review', sample: 'Qualify inbound enterprise lead' },
-  { cmd: '/billing', template: 'milestone_billing', label: 'Milestone billing', sample: 'Review Q4 milestone billing' },
-  { cmd: '/campaign', template: 'content_campaign', label: 'Content campaign', sample: 'LinkedIn case study campaign' },
-  { cmd: '/audit', template: 'ops_audit', label: 'Ops audit', sample: 'Weekly SOP & SLA audit' },
-  { cmd: '/recovery', template: 'automation_recovery', label: 'Automation recovery', sample: 'Investigate failed workflow run' }
+const SLASH_COMMANDS: { cmd: string; kind: 'query' | 'directive'; template?: ConsoleTemplate; label: string; sample: string }[] = [
+  { cmd: '/status', kind: 'query', label: 'Live status', sample: '' },
+  { cmd: '/blockers', kind: 'query', label: 'Blocked steps', sample: '' },
+  { cmd: '/approvals', kind: 'query', label: 'Pending approvals', sample: '' },
+  { cmd: '/brief', kind: 'directive', template: 'founder_brief', label: 'Founder brief', sample: 'Daily executive brief' },
+  { cmd: '/kickoff', kind: 'directive', template: 'client_kickoff', label: 'Client kickoff', sample: 'Kickoff for Acme Corp' },
+  { cmd: '/lead', kind: 'directive', template: 'lead_review', label: 'Lead review', sample: 'Qualify inbound enterprise lead' },
+  { cmd: '/outbound', kind: 'directive', template: 'outbound_prospecting', label: 'Outbound prospecting', sample: 'Build target account list and outreach' },
+  { cmd: '/precall', kind: 'directive', template: 'pre_call_brief', label: 'Pre-call brief', sample: 'Prepare discovery call dossier' },
+  { cmd: '/proposal', kind: 'directive', template: 'post_call_proposal', label: 'Post-call proposal', sample: 'Draft SOW & proposal from call notes' },
+  { cmd: '/billing', kind: 'directive', template: 'milestone_billing', label: 'Milestone billing', sample: 'Review Q4 milestone billing' },
+  { cmd: '/support', kind: 'directive', template: 'support_triage', label: 'Support triage', sample: 'Triage urgent client support ticket' },
+  { cmd: '/campaign', kind: 'directive', template: 'content_campaign', label: 'Content campaign', sample: 'LinkedIn case study campaign' },
+  { cmd: '/audit', kind: 'directive', template: 'ops_audit', label: 'Ops audit', sample: 'Weekly SOP & SLA audit' },
+  { cmd: '/recovery', kind: 'directive', template: 'automation_recovery', label: 'Automation recovery', sample: 'Investigate failed workflow run' }
 ]
 
 const SWARM_TEMPLATES: {
-  id: MissionTemplate
+  id: ConsoleTemplate
   title: string
   subtitle: string
-  topology: string
+  topology: SwarmTopology
   defaultTeam: string[]
   defaultCapabilities: string[]
   defaultObjective: string
@@ -110,14 +151,58 @@ const SWARM_TEMPLATES: {
     defaultObjective: 'Audit active automations, error rates, and SOP adherence across departments.',
     defaultDone: 'Audit report with prioritized remediation tasks logged.',
     priority: 'normal'
+  },
+  {
+    id: 'outbound_prospecting',
+    title: 'Outbound Prospecting',
+    subtitle: 'Research ICP accounts, enrich contacts, and stage personalized outreach.',
+    topology: 'pipeline',
+    defaultTeam: ['marketing', 'sales-revenue-ops', 'nash'],
+    defaultCapabilities: ['CRM Update', 'Email Draft', 'Knowledge Library'],
+    defaultObjective: 'Identify ICP target accounts, verify decision-makers, and stage outbound email sequences.',
+    defaultDone: 'CRM records updated and outbound Gmail drafts staged for approval.',
+    priority: 'high'
+  },
+  {
+    id: 'pre_call_brief',
+    title: 'Pre-Call Brief',
+    subtitle: 'Compile prospect intel, account history, and discovery talking points.',
+    topology: 'star',
+    defaultTeam: ['sales-revenue-ops', 'marketing', 'delivery-client-ops'],
+    defaultCapabilities: ['Knowledge Library', 'CRM Update', 'Slack Brief'],
+    defaultObjective: 'Prepare an executive pre-call intelligence dossier ahead of the discovery call.',
+    defaultDone: 'Pre-call dossier and Slack executive brief published before call start.',
+    priority: 'high'
+  },
+  {
+    id: 'post_call_proposal',
+    title: 'Post-Call Proposal',
+    subtitle: 'Turn discovery notes into scoped SOW, pricing, and client proposal drafts.',
+    topology: 'hierarchical',
+    defaultTeam: ['nash', 'sales-revenue-ops', 'delivery-client-ops', 'finance-back-office'],
+    defaultCapabilities: ['Drive Artifact', 'Email Draft', 'CRM Update'],
+    defaultObjective: 'Synthesize discovery call notes into a scoped proposal, milestones, and commercial terms.',
+    defaultDone: 'Proposal Drive artifact, CRM stage update, and follow-up email staged for review.',
+    priority: 'high'
+  },
+  {
+    id: 'support_triage',
+    title: 'Support Triage',
+    subtitle: 'Diagnose client tickets, trace root cause, and stage response or escalation.',
+    topology: 'mesh',
+    defaultTeam: ['client-success', 'engineering-data', 'qa'],
+    defaultCapabilities: ['Telemetry Read', 'Slack Brief', 'Email Draft'],
+    defaultObjective: 'Triage incoming support ticket, verify logs/repro, and prepare client remediation.',
+    defaultDone: 'Root cause documented and client response or escalation alert staged.',
+    priority: 'urgent'
   }
 ]
 
-const TOPOLOGIES = [
-  { id: 'hierarchical', name: 'Hierarchical', desc: 'Nash coordinates department leads and reviews outputs.' },
-  { id: 'pipeline', name: 'Sequential Pipeline', desc: 'Staged handoffs from research to execution to QA.' },
-  { id: 'star', name: 'Hub & Spoke', desc: 'Parallel department sweeps aggregated into one brief.' },
-  { id: 'mesh', name: 'Collaborative Mesh', desc: 'Cross-functional agents share findings dynamically.' }
+const TOPOLOGIES: { id: SwarmTopology; name: string; desc: string }[] = [
+  { id: 'hierarchical', name: 'Hierarchical', desc: 'Nash coordinates department leads and Miku synthesizes outputs.' },
+  { id: 'pipeline', name: 'Sequential Pipeline', desc: 'Staged linear handoffs followed by Miku final synthesis.' },
+  { id: 'star', name: 'Hub & Spoke', desc: 'Parallel department sweeps aggregated by Miku into one brief.' },
+  { id: 'mesh', name: 'Collaborative Mesh', desc: 'Parallel team work cross-checked by QA and consolidated by Nash.' }
 ]
 
 const CAPABILITIES = [
@@ -143,20 +228,213 @@ function nowLabel() {
   return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 }
 
+function getDeptName(id: string): string {
+  return missionAssignees.find(a => a.id === id)?.department ?? id
+}
+
+export function buildSwarmDagPreview(
+  topology: SwarmTopology,
+  rawTeam: string[],
+  swarmTitle: string
+): MissionAssignment[] {
+  const team = rawTeam.filter(Boolean).slice(0, 8)
+  const label = swarmTitle.trim() || 'Swarm'
+
+  if (!team.length) return []
+
+  const makeNode = (
+    id: string,
+    key: string,
+    assignee: string,
+    title: string,
+    dependsOn: string[],
+    handoffTo: string[] = []
+  ): MissionAssignment => ({
+    id,
+    key,
+    department: getDeptName(assignee),
+    assignee,
+    title,
+    instructions: `${title} for ${label}`,
+    executionMode: 'worker',
+    status: dependsOn.length === 0 ? 'ready' : 'waiting',
+    version: 1,
+    dependsOn,
+    dueAt: null,
+    artifact: null,
+    handoffTo
+  })
+
+  if (topology === 'pipeline') {
+    const nodes: MissionAssignment[] = []
+
+    team.forEach((member, idx) => {
+      const id = `preview-pipe-${idx + 1}`
+      const prevId = idx > 0 ? [`preview-pipe-${idx}`] : []
+      const nextId = idx < team.length - 1 ? [`preview-pipe-${idx + 2}`] : ['preview-pipe-synthesis']
+
+      nodes.push(makeNode(id, `swarm_step_${idx + 1}`, member, `${getDeptName(member)} Pass`, prevId, nextId))
+    })
+
+    const lastTeamId = nodes[nodes.length - 1]?.id
+
+    nodes.push(
+      makeNode(
+        'preview-pipe-synthesis',
+        'swarm_synthesis',
+        'miku',
+        'Executive Synthesis',
+        lastTeamId ? [lastTeamId] : []
+      )
+    )
+
+    return nodes
+  }
+
+  if (topology === 'star') {
+    const parallelNodes = team.map((member, idx) =>
+      makeNode(
+        `preview-star-${idx + 1}`,
+        `swarm_spoke_${idx + 1}`,
+        member,
+        `${getDeptName(member)} Workstream`,
+        [],
+        ['preview-star-synthesis']
+      )
+    )
+
+    const synthesis = makeNode(
+      'preview-star-synthesis',
+      'swarm_synthesis',
+      'miku',
+      'Hub Synthesis',
+      parallelNodes.map(n => n.id)
+    )
+
+    return [...parallelNodes, synthesis]
+  }
+
+  if (topology === 'hierarchical') {
+    const nonNash = team.filter(member => member !== 'nash')
+    const workerIds = nonNash.map((_, idx) => `preview-hier-worker-${idx + 1}`)
+
+    const rootNode = makeNode(
+      'preview-hier-plan',
+      'swarm_plan',
+      'nash',
+      'Coordination & Routing Plan',
+      [],
+      workerIds.length ? workerIds : ['preview-hier-synthesis']
+    )
+
+    const workerNodes = nonNash.map((member, idx) =>
+      makeNode(
+        `preview-hier-worker-${idx + 1}`,
+        `swarm_exec_${idx + 1}`,
+        member,
+        `${getDeptName(member)} Execution`,
+        [rootNode.id],
+        ['preview-hier-synthesis']
+      )
+    )
+
+    const synthesis = makeNode(
+      'preview-hier-synthesis',
+      'swarm_synthesis',
+      'miku',
+      'Executive Synthesis',
+      workerNodes.length ? workerNodes.map(n => n.id) : [rootNode.id]
+    )
+
+    return [rootNode, ...workerNodes, synthesis]
+  }
+
+  // mesh: parallel team steps -> qa cross-check -> nash consolidation
+  const parallelNodes = team.map((member, idx) =>
+    makeNode(
+      `preview-mesh-${idx + 1}`,
+      `swarm_mesh_${idx + 1}`,
+      member,
+      `${getDeptName(member)} Analysis`,
+      [],
+      ['preview-mesh-qa']
+    )
+  )
+
+  const qaNode = makeNode(
+    'preview-mesh-qa',
+    'swarm_qa_crosscheck',
+    'qa',
+    'QA Cross-Check',
+    parallelNodes.map(n => n.id),
+    ['preview-mesh-consolidation']
+  )
+
+  const consolidationNode = makeNode(
+    'preview-mesh-consolidation',
+    'swarm_consolidation',
+    'nash',
+    'Nash Consolidation',
+    [qaNode.id]
+  )
+
+  return [...parallelNodes, qaNode, consolidationNode]
+}
+
+function extractSnapshotPreview(snapshot: unknown): {
+  items: { id?: string; title: string; detail?: string }[]
+} {
+  if (!snapshot || typeof snapshot !== 'object') return { items: [] }
+  const record = snapshot as Record<string, unknown>
+  const items: { id?: string; title: string; detail?: string }[] = []
+
+  const pushArray = (arr: unknown, label: string) => {
+    if (!Array.isArray(arr)) return
+
+    for (const raw of arr.slice(0, 4)) {
+      if (!raw || typeof raw !== 'object') continue
+      const entry = raw as Record<string, unknown>
+      const id = typeof entry.missionId === 'string' ? entry.missionId : typeof entry.id === 'string' ? entry.id : undefined
+
+      const title =
+        (typeof entry.title === 'string' && entry.title) ||
+        (typeof entry.name === 'string' && entry.name) ||
+        (typeof entry.key === 'string' && entry.key) ||
+        label
+
+      const status = typeof entry.status === 'string' ? entry.status.replaceAll('_', ' ') : ''
+      const dept = typeof entry.department === 'string' ? entry.department : ''
+      const detail = [label, dept, status].filter(Boolean).join(' · ')
+
+      items.push({ id, title, detail: detail || undefined })
+    }
+  }
+
+  pushArray(record.missions, 'Mission')
+  pushArray(record.blocked, 'Blocked')
+  pushArray(record.blockers, 'Blocker')
+  pushArray(record.approvals, 'Approval')
+  pushArray(record.pendingApprovals, 'Approval')
+  pushArray(record.items, 'Item')
+
+  return { items: items.slice(0, 5) }
+}
+
 export function ConsoleView({ onNavigate }: { onNavigate: (v: View) => void }) {
-  const { missionsData, busy, submitMissionCommand, selectMission } = useMissionControl()
+  const { missionsData, busy, submitMissionCommand, selectMission, refreshAll } = useMissionControl()
   const [tab, setTab] = useState<ConsoleTab>('console')
 
   // AI Console state
   const [target, setTarget] = useState<string>('all')
   const [commandInput, setCommandInput] = useState('')
+  const [consoleBusy, setConsoleBusy] = useState(false)
 
   const [transcript, setTranscript] = useState<TranscriptEntry[]>([
     {
       id: 'init-1',
       kind: 'system',
       target: 'ruOS',
-      text: 'AgentOS Console ready. Issue /brief, /kickoff, /lead, /billing, /campaign, /audit, /recovery, @agent mentions, or any plain-English objective.',
+      text: 'AgentOS Console ready. Use /status, /blockers, /approvals for live queries, or /brief, /kickoff, /lead, /outbound, /precall, /proposal, /billing, /support, /campaign, /audit, /recovery, @agent mentions, or any plain-English objective.',
       timestamp: nowLabel()
     }
   ])
@@ -165,16 +443,21 @@ export function ConsoleView({ onNavigate }: { onNavigate: (v: View) => void }) {
 
   // Deploy Swarm 5-step wizard state
   const [wizardStep, setWizardStep] = useState(1)
-  const [selectedTemplate, setSelectedTemplate] = useState<MissionTemplate>('client_kickoff')
+  const [selectedTemplate, setSelectedTemplate] = useState<ConsoleTemplate>('client_kickoff')
   const [swarmTitle, setSwarmTitle] = useState('Client Kickoff')
   const [swarmObjective, setSwarmObjective] = useState(SWARM_TEMPLATES[0].defaultObjective)
   const [swarmDone, setSwarmDone] = useState(SWARM_TEMPLATES[0].defaultDone)
   const [swarmPriority, setSwarmPriority] = useState<MissionPriority>('high')
-  const [topology, setTopology] = useState('hierarchical')
+  const [topology, setTopology] = useState<SwarmTopology>('hierarchical')
   const [team, setTeam] = useState<string[]>(SWARM_TEMPLATES[0].defaultTeam)
   const [capabilities, setCapabilities] = useState<string[]>(SWARM_TEMPLATES[0].defaultCapabilities)
   const [deployError, setDeployError] = useState('')
   const [deployedMissionId, setDeployedMissionId] = useState<string | null>(null)
+
+  const dagPreview = useMemo(
+    () => buildSwarmDagPreview(topology, team, swarmTitle),
+    [topology, team, swarmTitle]
+  )
 
   useEffect(() => {
     transcriptEndRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -190,10 +473,9 @@ export function ConsoleView({ onNavigate }: { onNavigate: (v: View) => void }) {
     e.preventDefault()
     const raw = commandInput.trim()
 
-    if (!raw || busy) return
+    if (!raw || busy || consoleBusy) return
 
     let effectiveTarget = target
-    let cleaned = raw
 
     // Detect @agent mention at start or anywhere
     const mentionMatch = /@([a-z0-9-]+)/i.exec(raw)
@@ -207,16 +489,9 @@ export function ConsoleView({ onNavigate }: { onNavigate: (v: View) => void }) {
 
       if (found) {
         effectiveTarget = found.id
-        cleaned = raw.replace(mentionMatch[0], '').trim() || raw
       }
     }
 
-    const lower = cleaned.toLowerCase()
-    const matchedCmd = SLASH_COMMANDS.find(s => lower === s.cmd || lower.startsWith(`${s.cmd} `))
-    const template: MissionTemplate = matchedCmd ? matchedCmd.template : 'custom_mission'
-    const rest = matchedCmd ? cleaned.slice(matchedCmd.cmd.length).trim() : cleaned
-    const title = (rest || matchedCmd?.label || 'Console Directive').slice(0, 180)
-    const objective = rest || `Execute ${matchedCmd?.label ?? 'directive'} via AI Console.`
     const targetName = resolveTargetLabel(effectiveTarget)
 
     const userEntry: TranscriptEntry = {
@@ -229,47 +504,78 @@ export function ConsoleView({ onNavigate }: { onNavigate: (v: View) => void }) {
 
     setTranscript(prev => [...prev, userEntry])
     setCommandInput('')
+    setConsoleBusy(true)
 
-    const result = await submitMissionCommand({
-      action: 'create',
-      requestId: crypto.randomUUID(),
-      template,
-      title,
-      objective,
-      sourceContext: `AI Console · Target: ${targetName}`
-    })
+    try {
+      const session = await getSupabase()?.auth.getSession()
+      const token = session?.data.session?.access_token
 
-    if (!result.ok) {
+      const response = await fetch('/api/mission-control/console', {
+        method: 'POST',
+        cache: 'no-store',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({
+          command: raw,
+          target: effectiveTarget
+        })
+      })
+
+      const data = (await response.json().catch(() => ({}))) as ConsoleApiResponse
+
+      if (!response.ok) {
+        setTranscript(prev => [
+          ...prev,
+          {
+            id: `err-${Date.now()}`,
+            kind: 'error',
+            target: 'ruOS',
+            text:
+              data.error ||
+              data.message ||
+              (response.status === 401 ? 'Sign in to use AI Console.' : 'Console command failed.'),
+            timestamp: nowLabel()
+          }
+        ])
+
+        return
+      }
+
+      if (data.missionId) {
+        selectMission(data.missionId)
+        void refreshAll()
+      }
+
+      setTranscript(prev => [
+        ...prev,
+        {
+          id: `reply-${Date.now()}`,
+          kind: data.missionId ? 'launch' : 'reply',
+          target: targetName,
+          text: data.reply || 'Command executed.',
+          missionId: data.missionId,
+          template: data.template,
+          stats: data.stats,
+          snapshot: data.snapshot,
+          timestamp: nowLabel()
+        }
+      ])
+    } catch (err) {
       setTranscript(prev => [
         ...prev,
         {
           id: `err-${Date.now()}`,
           kind: 'error',
           target: 'ruOS',
-          text: result.error || 'Command failed to dispatch.',
+          text: err instanceof Error ? err.message : 'Console service unavailable.',
           timestamp: nowLabel()
         }
       ])
-
-      return
+    } finally {
+      setConsoleBusy(false)
     }
-
-    const newest = result.data?.missions[0]
-
-    if (newest) selectMission(newest.id)
-
-    setTranscript(prev => [
-      ...prev,
-      {
-        id: `launch-${Date.now()}`,
-        kind: 'launch',
-        target: targetName,
-        text: `Mission launched [${template}] "${newest?.title ?? title}"`,
-        missionId: newest?.id,
-        template,
-        timestamp: nowLabel()
-      }
-    ])
   }
 
   function applyQuickTemplate(tpl: (typeof SWARM_TEMPLATES)[number]) {
@@ -287,15 +593,25 @@ export function ConsoleView({ onNavigate }: { onNavigate: (v: View) => void }) {
   }
 
   function toggleTeamMember(id: string) {
-    setTeam(prev => (prev.includes(id) ? prev.filter(m => m !== id) : [...prev, id]))
+    setTeam(prev => {
+      if (prev.includes(id)) return prev.filter(m => m !== id)
+      if (prev.length >= 8) return prev
+
+      return [...prev, id]
+    })
   }
 
   function toggleCapability(cap: string) {
-    setCapabilities(prev => (prev.includes(cap) ? prev.filter(c => c !== cap) : [...prev, cap]))
+    setCapabilities(prev => {
+      if (prev.includes(cap)) return prev.filter(c => c !== cap)
+      if (prev.length >= 8) return prev
+
+      return [...prev, cap]
+    })
   }
 
   async function handleDeploySwarm() {
-    if (busy || !swarmObjective.trim()) return
+    if (busy || !swarmObjective.trim() || team.length === 0 || team.length > 8) return
     setDeployError('')
 
     const teamNames = team.map(id => missionAssignees.find(a => a.id === id)?.department ?? id).join(', ')
@@ -315,7 +631,12 @@ export function ConsoleView({ onNavigate }: { onNavigate: (v: View) => void }) {
       priority: swarmPriority,
       objective: swarmObjective.trim(),
       definitionOfDone: swarmDone.trim() || undefined,
-      sourceContext
+      sourceContext,
+      swarmConfig: {
+        topology,
+        team,
+        capabilities
+      }
     })
 
     if (!result.ok) {
@@ -416,7 +737,7 @@ export function ConsoleView({ onNavigate }: { onNavigate: (v: View) => void }) {
                 key={s.cmd}
                 type='button'
                 className='mc-terminal-chip'
-                onClick={() => setCommandInput(`${s.cmd} ${s.sample}`)}
+                onClick={() => setCommandInput(s.sample ? `${s.cmd} ${s.sample}` : s.cmd)}
               >
                 <code>{s.cmd}</code>
                 <span>{s.label}</span>
@@ -425,27 +746,93 @@ export function ConsoleView({ onNavigate }: { onNavigate: (v: View) => void }) {
           </div>
 
           <div className='mc-terminal-log' role='log' aria-live='polite'>
-            {transcript.map(entry => (
-              <div key={entry.id} className={`mc-terminal-line is-${entry.kind}`}>
-                <span className='mc-terminal-time'>[{entry.timestamp}]</span>
-                <span className='mc-terminal-actor'>
-                  {entry.kind === 'user' ? `you -> ${entry.target}` : entry.target}
-                </span>
-                <span className='mc-terminal-msg'>{entry.text}</span>
-                {entry.missionId && (
-                  <button
-                    type='button'
-                    className='mc-terminal-jump'
-                    onClick={() => {
-                      selectMission(entry.missionId!)
-                      onNavigate('tasks')
-                    }}
-                  >
-                    Open in Tasks <ArrowRight size={12} aria-hidden='true' />
-                  </button>
-                )}
-              </div>
-            ))}
+            {transcript.map(entry => {
+              const preview = extractSnapshotPreview(entry.snapshot)
+
+              return (
+                <div key={entry.id} className={`mc-terminal-line is-${entry.kind}`} style={{ flexDirection: 'column', alignItems: 'stretch', gap: '6px' }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '8px' }}>
+                    <span className='mc-terminal-time'>[{entry.timestamp}]</span>
+                    <span className='mc-terminal-actor'>
+                      {entry.kind === 'user' ? `you -> ${entry.target}` : entry.target}
+                    </span>
+                    {entry.template && (
+                      <code style={{ color: '#9ba5c2', fontSize: '0.75rem' }}>[{entry.template}]</code>
+                    )}
+                    <span className='mc-terminal-msg' style={{ whiteSpace: 'pre-wrap' }}>
+                      {entry.text}
+                    </span>
+                    {entry.missionId && (
+                      <button
+                        type='button'
+                        className='mc-terminal-jump'
+                        onClick={() => {
+                          selectMission(entry.missionId!)
+                          onNavigate('tasks')
+                        }}
+                      >
+                        Open in Tasks <ArrowRight size={12} aria-hidden='true' />
+                      </button>
+                    )}
+                  </div>
+
+                  {entry.stats && (
+                    <div
+                      aria-label='Live mission stats'
+                      style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        gap: '8px',
+                        marginLeft: '14px',
+                        fontSize: '0.75rem',
+                        color: '#9ba5c2'
+                      }}
+                    >
+                      <span>Active: <strong style={{ color: '#e6ebf5' }}>{entry.stats.activeMissions}</strong></span>
+                      <span>Awaiting review: <strong style={{ color: '#f28a3d' }}>{entry.stats.awaitingReview}</strong></span>
+                      <span>Blocked: <strong style={{ color: '#f27474' }}>{entry.stats.blocked}</strong></span>
+                      <span>Pending approvals: <strong style={{ color: '#3cd096' }}>{entry.stats.pendingApprovals}</strong></span>
+                    </div>
+                  )}
+
+                  {preview.items.length > 0 && (
+                    <div
+                      aria-label='Console snapshot preview'
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '4px',
+                        marginLeft: '14px',
+                        padding: '8px 10px',
+                        borderRadius: '8px',
+                        background: '#111522',
+                        border: '1px solid rgb(148 163 199 / 16%)',
+                        fontSize: '0.76rem'
+                      }}
+                    >
+                      {preview.items.map((item, idx) => (
+                        <div key={`${entry.id}-snap-${idx}`} style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                          <span style={{ color: '#e6ebf5' }}>{item.title}</span>
+                          {item.detail && <span style={{ color: '#9ba5c2' }}>{item.detail}</span>}
+                          {item.id && (
+                            <button
+                              type='button'
+                              className='mc-terminal-jump'
+                              onClick={() => {
+                                selectMission(item.id!)
+                                onNavigate('tasks')
+                              }}
+                            >
+                              Inspect <ArrowRight size={11} aria-hidden='true' />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
             <div ref={transcriptEndRef} />
           </div>
 
@@ -457,13 +844,13 @@ export function ConsoleView({ onNavigate }: { onNavigate: (v: View) => void }) {
               type='text'
               value={commandInput}
               onChange={e => setCommandInput(e.target.value)}
-              placeholder='Enter /brief, /kickoff Acme, @marketing campaign, or any objective…'
+              placeholder='Enter /status, /blockers, /outbound, /proposal, @marketing campaign, or any objective…'
               aria-label='AI Console command input'
               maxLength={1200}
             />
-            <button type='submit' className='mc-terminal-send' disabled={busy || !commandInput.trim()}>
+            <button type='submit' className='mc-terminal-send' disabled={busy || consoleBusy || !commandInput.trim()}>
               <Play size={14} aria-hidden='true' />
-              {busy ? 'Running…' : 'Execute'}
+              {busy || consoleBusy ? 'Running…' : 'Execute'}
             </button>
           </form>
         </section>
@@ -593,7 +980,14 @@ export function ConsoleView({ onNavigate }: { onNavigate: (v: View) => void }) {
               {wizardStep === 3 && (
                 <div className='mc-wizard-pane'>
                   <h3>3. Assign Department Team</h3>
-                  <p className='mc-note'>Select the agents participating in this swarm ({team.length} selected).</p>
+                  <p className='mc-note'>
+                    Select 1–8 agents participating in this swarm ({team.length}/8 selected).
+                  </p>
+                  {team.length === 0 && (
+                    <p className='mc-live-alert' role='alert'>
+                      Select at least 1 agent to materialize the swarm DAG.
+                    </p>
+                  )}
                   <div className='mc-team-grid'>
                     {missionAssignees.map(agent => {
                       const active = team.includes(agent.id)
@@ -673,6 +1067,58 @@ export function ConsoleView({ onNavigate }: { onNavigate: (v: View) => void }) {
                     </div>
                   </dl>
 
+                  <div style={{ marginTop: '14px' }}>
+                    <div className='mc-deploy-section-head'>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                        <GitBranch size={14} aria-hidden='true' /> MATERIALIZED DAG PREVIEW ({dagPreview.length} STEPS)
+                      </span>
+                      <p className='mc-note'>
+                        Exact assignment steps &amp; dependencies generated for {topology} topology.
+                      </p>
+                    </div>
+                    {dagPreview.length > 0 ? (
+                      <>
+                        <MissionDag assignments={dagPreview} />
+                        <ul
+                          aria-label='Swarm DAG step dependencies'
+                          style={{
+                            margin: '8px 0 0',
+                            padding: '10px 14px',
+                            listStyle: 'none',
+                            display: 'grid',
+                            gap: '6px',
+                            border: '1px solid var(--mc-line)',
+                            borderRadius: '12px',
+                            background: 'var(--mc-raised)',
+                            fontSize: '0.82rem'
+                          }}
+                        >
+                          {dagPreview.map((step, index) => {
+                            const deps = step.dependsOn
+                              .map(depId => dagPreview.find(d => d.id === depId)?.title ?? depId)
+                              .join(', ')
+
+                            return (
+                              <li key={step.id}>
+                                <strong>
+                                  {index + 1}. {step.title}
+                                </strong>{' '}
+                                <span style={{ color: 'var(--mc-muted)' }}>
+                                  (@{step.assignee} · {step.department})
+                                </span>{' '}
+                                — {deps ? `Depends on: ${deps}` : 'Root step (runs immediately)'}
+                              </li>
+                            )
+                          })}
+                        </ul>
+                      </>
+                    ) : (
+                      <p className='mc-live-alert' role='alert'>
+                        Select at least 1 team member in Step 3 to preview and deploy the DAG.
+                      </p>
+                    )}
+                  </div>
+
                   {deployError && (
                     <p className='mc-live-alert' role='alert'>
                       {deployError}
@@ -714,7 +1160,7 @@ export function ConsoleView({ onNavigate }: { onNavigate: (v: View) => void }) {
                 <button
                   type='button'
                   className='mc-btn-primary'
-                  disabled={busy || !swarmObjective.trim()}
+                  disabled={busy || !swarmObjective.trim() || team.length === 0 || team.length > 8}
                   onClick={() => void handleDeploySwarm()}
                 >
                   <Rocket size={15} aria-hidden='true' />

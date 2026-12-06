@@ -38,7 +38,17 @@ type StatusFilter = 'all' | 'needs_review' | 'blocked' | 'in_progress' | 'comple
 const display = (value: string) => value.replaceAll('_', ' ')
 const formatDate = (value: string | null) => (value ? new Date(value).toLocaleString() : 'Not set')
 
-const allTemplates = Array.from(new Set([...missionTemplates, 'content_campaign', 'ops_audit']))
+const allTemplates = Array.from(
+  new Set([
+    ...missionTemplates,
+    'outbound_prospecting',
+    'pre_call_brief',
+    'post_call_proposal',
+    'support_triage',
+    'content_campaign',
+    'ops_audit'
+  ])
+)
 
 const statusFilters: { id: StatusFilter; label: string }[] = [
   { id: 'all', label: 'All' },
@@ -852,7 +862,7 @@ function MissionDetail({ mission }: { mission: Mission }) {
               highlighted={highlightedId === a.id}
             />
           ))}
-          {mission.template === 'client_kickoff' && <MissionApprovals missionId={mission.id} mission={mission} />}
+          <MissionApprovals missionId={mission.id} mission={mission} />
         </div>
       ) : (
         <div className='mc-timeline-panel'>
