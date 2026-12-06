@@ -37,7 +37,9 @@ export async function POST(request: Request) {
   if (input.action === 'destination') {
     const config = actionConfiguration()
 
-    if (!config) return privateJson({ error: 'Configure the control key and ClickUp list first.' }, 503)
+    if (!config || (input.enabled && !config.list)) {
+      return privateJson({ error: 'Configure the control key and ClickUp list first.' }, 503)
+    }
 
     const result = await ctx.db.rpc('mc_proposal_destination_save', {
       p_key: config.key,
@@ -51,9 +53,16 @@ export async function POST(request: Request) {
 
   if (
     input.action !== 'schedule' ||
-    !['founder_brief', 'weekly_review', 'lead_review', 'milestone_billing', 'renewal_review'].includes(
-      input.template
-    ) ||
+    ![
+      'founder_brief',
+      'weekly_review',
+      'lead_review',
+      'milestone_billing',
+      'renewal_review',
+      'outbound_prospecting',
+      'content_campaign',
+      'ops_audit'
+    ].includes(input.template) ||
     ![1, 7].includes(input.days) ||
     typeof input.nextAt !== 'string' ||
     !Number.isFinite(Date.parse(input.nextAt))

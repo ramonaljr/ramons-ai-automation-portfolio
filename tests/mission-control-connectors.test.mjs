@@ -27,8 +27,11 @@ function loadTs(relativePath) {
 
 const {
   ACTION_REGISTRY,
+  actionConfiguration,
   actionTypes,
+  buildOutboundActionBody,
   getConnectorStatuses,
+  parseAuthorizePayload,
   verifiedConnectorReceipt,
   verifiedTask
 } = loadTs('../src/lib/mission-control/actions.ts')
@@ -230,12 +233,17 @@ test('verifiedConnectorReceipt validates multi-app receipts and preserves verifi
   )
 })
 
-test('missionEventTypes includes billing, contract, and onboarding event types', () => {
+test('missionEventTypes includes billing, contract, onboarding, sales, and support event types', () => {
+  assert.equal(missionEventTypes.length, 15)
+
   const addedTypes = [
     'billing.payment_received',
     'billing.payment_failed',
     'contract.signed',
-    'onboarding.form_submitted'
+    'onboarding.form_submitted',
+    'sales.call_booked',
+    'sales.call_completed',
+    'support.ticket_received'
   ]
 
   for (const eventType of addedTypes) {
@@ -250,4 +258,192 @@ test('missionEventTypes includes billing, contract, and onboarding event types',
 
     assert.equal(parsed.success, true)
   }
+})
+
+test('buildOutboundActionBody builds canonical dispatch and reconcile webhook envelopes', () => {
+  const emailAction = {
+    id: uuidA,
+    action_type: 'email_draft',
+    list_id: 'external',
+    title: 'Send proposal follow-up',
+    checklist: ['Send draft'],
+    destination: 'client@example.com',
+    payload: { recipient: 'client@example.com', subject: 'Proposal', body: 'Hello' }
+  }
+
+  assert.deepEqual(
+    buildOutboundActionBody(emailAction, {
+      mode: 'dispatch',
+      claimToken: uuidB,
+      ownerBaseUrl: 'https://ops.example.com/'
+    }),
+    {
+      mode: 'dispatch',
+      operationId: uuidA,
+      claimToken: uuidB,
+      actionType: 'email_draft',
+      ownerBaseUrl: 'https://ops.example.com',
+      listId: 'external',
+      title: 'Send proposal follow-up',
+      checklist: ['Send draft'],
+      destination: 'client@example.com',
+      payload: { recipient: 'client@example.com', subject: 'Proposal', body: 'Hello' }
+    }
+  )
+
+  const legacyKickoffAction = {
+    id: uuidA,
+    list_id: '12345',
+    title: 'Kickoff task',
+    checklist: ['Create board'],
+    destination: null,
+    payload: null
+  }
+
+  assert.deepEqual(
+    buildOutboundActionBody(legacyKickoffAction, {
+      mode: 'reconcile',
+      ownerBaseUrl: 'https://ops.example.com'
+    }),
+    {
+      mode: 'reconcile',
+      operationId: uuidA,
+      actionType: 'clickup_kickoff',
+      ownerBaseUrl: 'https://ops.example.com',
+      listId: '12345',
+      title: 'Kickoff task',
+      checklist: ['Create board']
+    }
+  )
+})
+
+test('actionConfiguration supports non-ClickUp connectors without ClickUp list ID', () => {
+  const validKey = 'a'.repeat(64)
+
+  assert.equal(actionConfiguration({}), null)
+  assert.equal(actionConfiguration({ MISSION_CONTROL_KICKOFF_CONTROL_KEY: 'too-short' }), null)
+
+  const multiOnly = actionConfiguration({
+    MISSION_CONTROL_KICKOFF_CONTROL_KEY: validKey,
+    MISSION_CONTROL_MULTI_APP_ACTIONS_ENABLED: 'true',
+    N8N_WEBHOOK_KEY: 'secret-key'
+  })
+
+  assert.deepEqual(multiOnly, {
+    key: validKey,
+    list: null,
+    clickupEnabled: false,
+    enabled: true
+  })
+
+  const clickupWithoutList = actionConfiguration({
+    MISSION_CONTROL_KICKOFF_CONTROL_KEY: validKey,
+    MISSION_CONTROL_MISSION_ACTIONS_ENABLED: 'true',
+    N8N_WEBHOOK_KEY: 'secret-key'
+  })
+
+  assert.deepEqual(clickupWithoutList, {
+    key: validKey,
+    list: null,
+    clickupEnabled: false,
+    enabled: false
+  })
+
+  const fullConfig = actionConfiguration({
+    MISSION_CONTROL_KICKOFF_CONTROL_KEY: validKey,
+    MISSION_CONTROL_CLICKUP_LIST_ID: '901234',
+    MISSION_CONTROL_MISSION_ACTIONS_ENABLED: 'true',
+    N8N_WEBHOOK_KEY: 'secret-key'
+  })
+
+  assert.deepEqual(fullConfig, {
+    key: validKey,
+    list: '901234',
+    clickupEnabled: true,
+    enabled: true
+  })
+})
+
+test('parseAuthorizePayload handles legacy ClickUp and all 7 typed connectors', () => {
+  assert.deepEqual(
+    parseAuthorizePayload(
+      {
+        operationId: uuidA,
+        claimToken: uuidB,
+        title: 'Kickoff',
+        checklist: ['Step 1'],
+        listId: '12345'
+      },
+      '12345'
+    ),
+    {
+      ok: true,
+      mode: 'clickup',
+      actionType: 'clickup_kickoff',
+      operationId: uuidA,
+      claimToken: uuidB,
+      title: 'Kickoff',
+      checklist: ['Step 1'],
+      listId: '12345'
+    }
+  )
+
+  assert.deepEqual(
+    parseAuthorizePayload(
+      {
+        operationId: uuidA,
+        claimToken: uuidB,
+        actionType: 'clickup_kickoff',
+        title: 'Kickoff',
+        checklist: ['Step 1'],
+        listId: 'wrong-list'
+      },
+      '12345'
+    ),
+    { ok: false, status: 400 }
+  )
+
+  assert.deepEqual(
+    parseAuthorizePayload(
+      {
+        operationId: uuidA,
+        claimToken: uuidB,
+        actionType: 'clickup_kickoff',
+        title: 'Kickoff',
+        checklist: ['Step 1'],
+        listId: '12345'
+      },
+      null
+    ),
+    { ok: false, status: 503 }
+  )
+
+  for (const typedAction of actionTypes.filter(type => type !== 'clickup_kickoff')) {
+    assert.deepEqual(
+      parseAuthorizePayload(
+        {
+          operationId: uuidA,
+          claimToken: uuidB,
+          actionType: typedAction
+        },
+        null
+      ),
+      {
+        ok: true,
+        mode: 'typed',
+        actionType: typedAction,
+        operationId: uuidA,
+        claimToken: uuidB
+      }
+    )
+  }
+
+  assert.deepEqual(
+    parseAuthorizePayload({ operationId: uuidA, claimToken: uuidB, actionType: 'unknown_type' }, '12345'),
+    { ok: false, status: 400 }
+  )
+  assert.deepEqual(
+    parseAuthorizePayload({ operationId: 'bad-id', claimToken: uuidB, actionType: 'email_draft' }, '12345'),
+    { ok: false, status: 400 }
+  )
 })
