@@ -128,63 +128,92 @@ function MissionShellInner({
 
   return (
     <div
-      className='mc mc-shell mc-app-shell'
+      className='mc mc-shell'
       data-wallpaper={appearance.wallpaper}
       data-motion={motionEnabled ? 'on' : 'off'}
       style={{ '--mc-wall-dim': appearance.dim / 100 } as CSSProperties}
     >
       <div className='mc-wallpaper' aria-hidden='true' />
 
-      <aside className='mc-sidebar' aria-label='Mission Control sidebar'>
-        <button type='button' className='mc-brand' onClick={() => setView('today')}>
-          <span className='mc-logo' aria-hidden='true'>
-            <Compass size={20} />
-          </span>
-          <span>
-            <strong>Mission Control</strong>
-            <small>Ramon AI Automation</small>
-          </span>
-        </button>
+      <header className='mc-topbar'>
+        <div className='mc-wrap mc-header-grid'>
+          <button type='button' className='mc-brand' onClick={() => setView('today')}>
+            <span className='mc-logo' aria-hidden='true'>
+              <Compass size={23} />
+            </span>
+            <span>
+              <strong>Ramon Vallejera Jr.</strong>
+              <small>Mission Control</small>
+            </span>
+          </button>
 
-        <nav aria-label='Mission Control navigation' className='mc-sidebar-nav'>
-          {nav.map(({ id, label, shortLabel, icon: Icon }) => {
-            const badge = badgeFor(id)
+          <div className='mc-nav-wrap'>
+            <nav aria-label='Mission Control navigation' className='mc-nav'>
+              {nav.map(({ id, label, shortLabel, icon: Icon }) => {
+                const badge = badgeFor(id)
 
-            return (
-              <button
-                key={id}
-                type='button'
-                aria-label={label}
-                title={label}
-                onClick={() => {
-                  setView(id)
-                  setSelectedTask(null)
-                }}
-                aria-current={view === id ? 'page' : undefined}
-              >
-                <Icon size={17} aria-hidden='true' />
-                <span className='mc-nav-label'>{label}</span>
-                <span className='mc-nav-short'>{shortLabel}</span>
-                {badge && <span className='mc-nav-badge'>{badge}</span>}
-              </button>
-            )
-          })}
-        </nav>
+                return (
+                  <button
+                    key={id}
+                    type='button'
+                    aria-label={label}
+                    title={label}
+                    onClick={event => {
+                      setView(id)
+                      setSelectedTask(null)
+                      event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+                    }}
+                    aria-current={view === id ? 'page' : undefined}
+                  >
+                    <Icon size={17} aria-hidden='true' />
+                    <span className='mc-nav-label'>{label}</span>
+                    <span className='mc-nav-short'>{shortLabel}</span>
+                    {badge && <span className='mc-nav-badge'>{badge}</span>}
+                  </button>
+                )
+              })}
+            </nav>
+          </div>
 
-        <div className='mc-sidebar-foot'>
-          <Link href='/dashboards' className='mc-sidebar-link'>
-            <LayoutGrid size={16} aria-hidden='true' />
-            <span>Switch dashboard</span>
-          </Link>
-          <div className='mc-sidebar-private'>
-            <LockKeyhole size={14} aria-hidden='true' />
-            <span>Private workspace</span>
+          <div className='mc-top-right'>
+            <button
+              type='button'
+              className='mc-cmd-apps-btn'
+              onClick={() => setConnectorsOpen(true)}
+              title='View connected n8n apps and webhooks'
+            >
+              <Plug size={14} aria-hidden='true' />
+              <span>
+                Apps{' '}
+                {actionsInbox?.connectors?.length
+                  ? `${enabledConnectorsCount}/${actionsInbox.connectors.length}`
+                  : ''}
+              </span>
+            </button>
+            <AppearanceSettings appearance={appearance} reducedMotion={reducedMotion} />
+            <Link href='/dashboards' className='mc-switch' aria-label='Switch dashboard' title='Switch dashboard'>
+              <LayoutGrid size={18} aria-hidden='true' />
+            </Link>
+            <span className='mc-avatar-owner' aria-hidden='true'>
+              RV
+            </span>
           </div>
         </div>
-      </aside>
+      </header>
 
-      <div className='mc-main-column'>
-        <header className='mc-cmdbar'>
+      <main className='mc-wrap mc-content'>
+        <div className='mc-workspace'>
+          <span>
+            <LockKeyhole size={16} aria-hidden='true' />
+            <span className='mc-private-label'>Private workspace</span>
+            <span className='mc-private-short'>Private</span>
+          </span>
+          <span className='mc-status' data-live={overview?.source === 'hermes' && !overview.stale} role='status'>
+            <span aria-hidden='true' /> {connection}
+          </span>
+        </div>
+
+        <div className='mc-cmdbar'>
           <div className='mc-cmd-search-wrap'>
             <Search size={15} className='mc-cmd-search-icon' aria-hidden='true' />
             <input
@@ -227,23 +256,6 @@ function MissionShellInner({
           </div>
 
           <div className='mc-cmd-actions'>
-            <span className='mc-status' data-live={overview?.source === 'hermes' && !overview.stale} role='status'>
-              <span aria-hidden='true' /> {connection}
-            </span>
-            <button
-              type='button'
-              className='mc-cmd-apps-btn'
-              onClick={() => setConnectorsOpen(true)}
-              title='View connected n8n apps and webhooks'
-            >
-              <Plug size={14} aria-hidden='true' />
-              <span>
-                Apps{' '}
-                {actionsInbox?.connectors?.length
-                  ? `${enabledConnectorsCount}/${actionsInbox.connectors.length}`
-                  : ''}
-              </span>
-            </button>
             <button
               type='button'
               className='mc-cmd-new-btn'
@@ -265,32 +277,26 @@ function MissionShellInner({
               <RefreshCw size={14} className={busy ? 'mc-spin' : undefined} aria-hidden='true' />
               <span className='mc-refresh-label'>Refresh</span>
             </button>
-            <AppearanceSettings appearance={appearance} reducedMotion={reducedMotion} />
-            <span className='mc-avatar-owner' aria-hidden='true'>
-              RV
-            </span>
           </div>
-        </header>
+        </div>
 
-        <main className='mc-wrap mc-content'>
-          <div key={view} className='mc-view'>
-            <div className='mc-page-heading'>
-              <div>
-                {view === 'today' && <p className='mc-eyebrow'>Overview</p>}
-                <h1>{titles[view]}</h1>
-                {description && <p>{description}</p>}
-              </div>
+        <div key={view} className='mc-view'>
+          <div className='mc-page-heading'>
+            <div>
+              {view === 'today' && <p className='mc-eyebrow'>Overview</p>}
+              <h1>{titles[view]}</h1>
+              {description && <p>{description}</p>}
             </div>
-            {view === 'today' && <TodayView overview={overview} connection={connection} />}
-            {view === 'missions' && <MissionsView />}
-            {view === 'agents' && (
-              <AgentsView overview={overview} sampleTasks={tasks} liveTasks={liveTasks} onOpenTask={openTask} />
-            )}
-            {view === 'settings' && <SettingsView overview={overview} connection={connection} />}
           </div>
-          <footer className='mc-footer'>Ramon AI Automation</footer>
-        </main>
-      </div>
+          {view === 'today' && <TodayView overview={overview} connection={connection} />}
+          {view === 'missions' && <MissionsView />}
+          {view === 'agents' && (
+            <AgentsView overview={overview} sampleTasks={tasks} liveTasks={liveTasks} onOpenTask={openTask} />
+          )}
+          {view === 'settings' && <SettingsView overview={overview} connection={connection} />}
+        </div>
+        <footer className='mc-footer'>Ramon AI Automation</footer>
+      </main>
 
       <ConnectorsModal
         open={connectorsOpen}

@@ -421,161 +421,38 @@
 
 
 /* ==========================================================================
-   AgentOS-Inspired Command Shell & Bento Telemetry Overview (--mc-* tokens)
+   Command Bar & Bento Telemetry Overview (--mc-* tokens)
    ========================================================================== */
 
-.mc-app-shell {
-  display: grid;
-  grid-template-columns: 238px minmax(0, 1fr);
-  min-height: 100dvh;
-}
-
-.mc-sidebar {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  height: 100dvh;
-  padding: 20px 14px;
-  border-right: 1px solid var(--mc-line);
-  background: color-mix(in srgb, var(--mc-surface) 92%, transparent);
-  backdrop-filter: blur(18px) saturate(1.2);
-}
-
-.mc-sidebar .mc-brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 8px;
-  border: 0;
-  border-radius: 14px;
-  background: transparent;
-  color: var(--mc-ink);
-  text-align: left;
-}
-
-.mc-sidebar .mc-brand strong {
-  display: block;
-  font-size: 0.95rem;
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.mc-sidebar .mc-brand small {
-  display: block;
-  font-size: 0.72rem;
-  color: var(--mc-muted);
-}
-
-.mc-sidebar-nav {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.mc-sidebar-nav button {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 40px;
-  padding: 8px 12px;
-  border: 1px solid transparent;
-  border-radius: 12px;
-  background: transparent;
-  color: var(--mc-secondary);
-  font-size: 0.9rem;
-  font-weight: 500;
-  text-align: left;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
-}
-
-.mc-sidebar-nav button:hover {
-  background: var(--mc-raised);
-  color: var(--mc-ink);
-}
-
-.mc-sidebar-nav button[aria-current='page'] {
-  border-color: color-mix(in srgb, var(--mc-accent) 32%, var(--mc-line));
-  background: linear-gradient(90deg, color-mix(in srgb, var(--mc-accent) 16%, transparent), transparent);
-  color: var(--mc-accent);
-  font-weight: 600;
-}
-
-.mc-nav-short {
-  display: none;
-}
-
 .mc-nav-badge {
-  margin-left: auto;
-  padding: 1px 8px;
+  padding: 1px 7px;
   border-radius: 999px;
   background: var(--mc-raised);
   color: var(--mc-ink);
   font-family: var(--mc-mono);
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 600;
 }
 
-.mc-sidebar-nav button[aria-current='page'] .mc-nav-badge {
+.mc-nav button[aria-current='page'] .mc-nav-badge {
   background: var(--mc-accent);
   color: var(--mc-accent-ink);
 }
 
-.mc-sidebar-foot {
-  display: grid;
-  gap: 8px;
-  padding-top: 12px;
-  border-top: 1px solid var(--mc-line);
-}
-
-.mc-sidebar-link {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  border-radius: 10px;
-  color: var(--mc-secondary);
-  font-size: 0.84rem;
-  text-decoration: none;
-}
-
-.mc-sidebar-link:hover {
-  background: var(--mc-raised);
-  color: var(--mc-ink);
-}
-
-.mc-sidebar-private {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 4px 10px;
-  color: var(--mc-muted);
-  font-size: 0.76rem;
-}
-
-.mc-main-column {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-}
-
 .mc-cmdbar {
-  position: sticky;
-  top: 0;
-  z-index: 15;
+  position: relative;
+  z-index: 12;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px clamp(16px, 3vw, 34px);
-  border-bottom: 1px solid var(--mc-line);
-  background: color-mix(in srgb, var(--mc-bg) 88%, transparent);
-  backdrop-filter: blur(16px) saturate(1.2);
+  margin-bottom: 18px;
+  padding: 10px 14px;
+  border: 1px solid var(--mc-line);
+  border-radius: 16px;
+  background: var(--mc-surface);
+  box-shadow: var(--mc-shadow);
 }
 
 .mc-cmd-search-wrap {
@@ -1026,46 +903,8 @@
 }
 
 @media (max-width: 860px) {
-  .mc-app-shell {
-    grid-template-columns: minmax(0, 1fr);
-    padding-bottom: 72px;
-  }
-
-  .mc-sidebar {
-    position: fixed;
-    top: auto;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    height: auto;
-    flex-direction: row;
-    padding: 8px 12px;
-    border-right: 0;
-    border-top: 1px solid var(--mc-line);
-  }
-
-  .mc-sidebar .mc-brand,
-  .mc-sidebar-foot,
-  .mc-nav-badge,
-  .mc-nav-label {
+  .mc-nav-badge {
     display: none;
-  }
-
-  .mc-nav-short {
-    display: inline;
-    font-size: 0.72rem;
-  }
-
-  .mc-sidebar-nav {
-    flex-direction: row;
-    justify-content: space-around;
-  }
-
-  .mc-sidebar-nav button {
-    flex-direction: column;
-    gap: 2px;
-    padding: 6px 8px;
-    min-height: 44px;
   }
 
   .mc-bento-gauges {
