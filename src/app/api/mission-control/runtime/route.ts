@@ -1,8 +1,25 @@
 import { getMissionOwner, privateJson } from '@/lib/mission-control/owner'
 import { parseRuntimeLimits } from '@/lib/mission-control/runtime-limits'
-import type { HermesWorkerDiagnostics } from '@/lib/mission-control/types'
+import type { HermesAssignmentAttempt, HermesWorkerDiagnostics } from '@/lib/mission-control/types'
 
 export const dynamic = 'force-dynamic'
+
+type RawAttempt = HermesAssignmentAttempt & {
+  error_code?: string | null
+  model_served?: string | null
+}
+
+function mapAttempt(attempt: RawAttempt | null | undefined): HermesAssignmentAttempt | null {
+  if (!attempt || typeof attempt !== 'object') return null
+
+  const { error_code, model_served, ...rest } = attempt
+
+  return {
+    ...rest,
+    ...(error_code !== undefined && rest.errorCode === undefined ? { errorCode: error_code } : {}),
+    ...(model_served !== undefined && rest.modelServed === undefined ? { modelServed: model_served } : {})
+  }
+}
 
 export async function GET(request: Request) {
   const access = await getMissionOwner(request)
@@ -31,6 +48,15 @@ export async function GET(request: Request) {
   }
 
   const age = Date.now() - Date.parse(data.lastPollAt)
+  const profiles = Array.isArray(data.profiles)
+    ? data.profiles.map((profile: { active?: RawAttempt[]; latest?: RawAttempt | null } & Record<string, unknown>) => ({
+        ...profile,
+        active: Array.isArray(profile.active)
+          ? profile.active.map(a => mapAttempt(a)).filter((a): a is HermesAssignmentAttempt => Boolean(a))
+          : [],
+        latest: mapAttempt(profile.latest)
+      }))
+    : []
 
   return privateJson({
     status: age >= 0 && age < 60_000 ? 'current' : 'stale',
@@ -40,7 +66,7 @@ export async function GET(request: Request) {
     dailyTokenBudget: data.dailyTokenBudget,
     dailyCostBudgetUsd: data.dailyCostBudgetUsd,
     settings: settings.error ? null : parseRuntimeLimits(settings.data),
-    profiles: data.profiles
+    profiles
   } satisfies HermesWorkerDiagnostics)
 }
 

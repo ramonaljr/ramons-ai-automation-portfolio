@@ -29,6 +29,14 @@ Keep board diagnostics and worker diagnostics distinct. The Kanban board shows c
 
 [Hermes Runs API and profile routing](https://hermes-agent.nousresearch.com/docs/user-guide/features/api-server)
 
+## Per-department model tiering and fallback providers
+
+Configure each Hermes profile with its own isolated model provider and fallback credentials under `$HERMES_HOME/profiles/<profile>/`. The Mission Control worker authenticates to each profile's Runs API via its `MISSION_CONTROL_HERMES_API_KEY_<ROLE>` and does not hardcode model names, so tiering and fallback routing are controlled per profile on the Hermes host:
+
+- **Fast / cost-efficient tier (`gather`, `triage`, `reviews`)**: Use for high-volume gathering, initial briefings, rubric checks, and routine triage (`miku`, `marketing`, `qa`, `client-success`, `operations`).
+- **High-reasoning tier (`route_plan`, `proposal`, `engineering-data`)**: Use for multi-step routing plans, commercial/delivery proposals, financial reconciliation, and technical root-cause analysis (`nash`, `sales-revenue-ops`, `delivery-client-ops`, `finance-back-office`, `engineering-data`).
+- **Independent fallback credentials per tier**: Configure each tier with a separate primary API key and an independent fallback provider credential (from a different upstream vendor or billing account) so a single provider `429` rate-limit or outage on one tier never halts the entire company.
+
 ## Read-only Kanban bridge
 
 Start the Hermes Dashboard on loopback on the Hermes host. Run `node integrations/hermes/mission-control/board-bridge.mjs` under a supervisor on the same host. Set `HERMES_KANBAN_BOARD` to the dedicated slug and generate a separate 32-byte random hex `HERMES_DASHBOARD_SESSION_TOKEN`. Set that token in both the bridge and the Mission Control server. The Dashboard's login gate also needs its own credential: generate a second, different 32-byte hex token, provision it to the Dashboard as `HERMES_DASHBOARD_SESSION_TOKEN` (Hermes 0.23 registers its `session-token` provider from it), and give the same value to the bridge only, as `MISSION_CONTROL_HERMES_DASHBOARD_TOKEN`. The bridge sends it upstream in `X-Hermes-Session-Token`; it never leaves the Hermes host. The bridge defaults to `http://127.0.0.1:9120` and reads the Dashboard on `http://127.0.0.1:9119`, configurable with `MISSION_CONTROL_HERMES_BOARD_BRIDGE_PORT` and `MISSION_CONTROL_HERMES_BOARD_UPSTREAM`. Set `MISSION_CONTROL_HERMES_BOARD_BRIDGE_HOST=0.0.0.0` only when a reverse proxy reaches the bridge over a private container network with no published port.

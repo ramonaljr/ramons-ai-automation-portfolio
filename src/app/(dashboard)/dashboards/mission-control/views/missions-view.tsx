@@ -11,13 +11,18 @@ export function MissionsView() {
       <section className='mc-deck-section'>
         <div className='mc-panel-heading'>
           <div>
+            <span>EXTERNAL APPROVALS</span>
             <h3>Decisions</h3>
           </div>
         </div>
         <MissionApprovals />
-        <KickoffApproval />
+        <details className='mc-legacy-disclosure'>
+          <summary>Legacy v2 sample approval</summary>
+          <div className='mc-legacy-disclosure-body'>
+            <KickoffApproval />
+          </div>
+        </details>
       </section>
-      <LiveMissions view='timeline' />
     </>
   )
 }

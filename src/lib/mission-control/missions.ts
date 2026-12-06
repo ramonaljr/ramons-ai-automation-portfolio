@@ -11,6 +11,8 @@ export const missionTemplates = [
   'renewal_review',
   'automation_recovery',
   'weekly_review',
+  'content_campaign',
+  'ops_audit',
   'custom_mission'
 ] as const
 
@@ -72,6 +74,15 @@ export const missionCommandSchema = z.union([
       expectedVersion: z.number().int().positive().max(2147483647),
       assignee: z.enum(assigneeIds),
       note: z.string().trim().min(1).max(3000)
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal('retry'),
+      missionId: z.uuid(),
+      assignmentId: z.uuid(),
+      expectedVersion: z.number().int().positive().max(2147483647),
+      note: z.string().trim().min(1).max(3000).optional()
     })
     .strict(),
   z

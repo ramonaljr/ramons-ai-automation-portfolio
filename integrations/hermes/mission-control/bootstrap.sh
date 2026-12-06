@@ -64,6 +64,12 @@ if [[ -n "${HERMES_TUI_GATEWAY_URL:-}" ]]; then
   exit 2
 fi
 
+# Profiles are created with --no-credentials so each role can be bound to its own
+# model tier and independent fallback provider credentials in $HERMES_HOME/profiles/<name>/:
+#   - Fast/cheap tier (gather, triage, reviews): miku, marketing, qa, client-success, operations
+#   - High-reasoning tier (route_plan, proposal, engineering-data): nash, sales-revenue-ops,
+#     delivery-client-ops, finance-back-office, engineering-data
+# Use separate fallback provider credentials per tier so a single provider 429 never halts all roles.
 profiles=(nash miku sales-revenue-ops delivery-client-ops finance-back-office)
 descriptions=(
   "Chief of Staff: routes priorities, coordinates durable assignments and handoffs, and escalates decisions to Ramon."

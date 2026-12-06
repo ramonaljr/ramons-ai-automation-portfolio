@@ -122,6 +122,23 @@ test('reads the wrapped toolset list from Hermes 0.23 and still blocks an enable
   }
 })
 
+test('scopes the assignment prompt to the current step and asks for the receipt only at handoff', async () => {
+  const instructionsFor = async stepKey => {
+    const { worker, calls } = fixture({ requestedLease: { ...lease, stepKey } })
+
+    await worker.tick()
+
+    return calls.find(({ path }) => path === '/p/nash/v1/runs').payload.instructions
+  }
+
+  const scope = await instructionsFor('scope')
+
+  assert.match(scope, /Complete only the current step/)
+  assert.match(scope, /their absence is expected/)
+  assert.doesNotMatch(scope, /ClickUp receipt/)
+  assert.match(await instructionsFor('handoff'), /exact verified ClickUp receipt URL/)
+})
+
 test('runs the named Hermes profile and submits only observed output and usage', async () => {
   const { worker, calls } = fixture({ versionMissing: true })
 
@@ -210,4 +227,231 @@ test('malformed model output is never submitted as normal evidence', async () =>
   assert.equal(await worker.tick(), 'blocked')
   assert.equal(calls.at(-1).payload.p_output, null)
   assert.equal(calls.at(-1).payload.p_block_reason, 'output')
+})
+
+test('categorizes 429, 401, and 502 admission errors without leaking raw provider text', async () => {
+  const cases = [
+    {
+      status: 429,
+      body: JSON.stringify({ error: { type: 'rate_limit_exceeded', message: 'RAW_SECRET_429 sk-secret-key' } }),
+      expectedCode: 'rate_limited',
+      secret: 'RAW_SECRET_429'
+    },
+    {
+      status: 401,
+      body: JSON.stringify({ error: { message: 'RAW_SECRET_401 invalid bearer' } }),
+      expectedCode: 'auth_error',
+      secret: 'RAW_SECRET_401'
+    },
+    {
+      status: 502,
+      body: 'Bad Gateway RAW_SECRET_502',
+      expectedCode: 'provider_error',
+      secret: 'RAW_SECRET_502'
+    }
+  ]
+
+  for (const { status, body, expectedCode, secret } of cases) {
+    const calls = []
+    const config = readConfiguration(env)
+    const worker = createWorker(config, {
+      wait: async () => {},
+      fetcher: async (url, options) => {
+        const path = new URL(url).pathname
+        const payload = options.body ? JSON.parse(options.body) : undefined
+
+        calls.push({ path, payload })
+        if (path.endsWith('/v1/capabilities'))
+          return Response.json({
+            object: 'hermes.api_server.capabilities',
+            auth: { required: true },
+            features: { run_submission: true, run_status: true }
+          })
+        if (path.endsWith('/v1/toolsets')) return Response.json([])
+        if (path.endsWith('/health/detailed')) return Response.json({ status: 'healthy' })
+        if (path.endsWith('_tick_schedules')) return Response.json(null)
+        if (path.endsWith('_lease')) return Response.json(lease)
+        if (path.endsWith('/v1/runs')) return new Response(body, { status })
+        if (path.endsWith('_finish')) return Response.json(true)
+        throw new Error('Unexpected fixture request')
+      }
+    })
+
+    assert.equal(await worker.tick(), 'blocked')
+    const finish = calls.at(-1)
+
+    assert.equal(finish.path.endsWith('_finish'), true)
+    assert.equal(finish.payload.p_block_reason, 'admission')
+    assert.equal(finish.payload.p_error_code, expectedCode)
+    assert.equal(JSON.stringify(finish.payload).includes(secret), false)
+    assert.equal(JSON.stringify(finish.payload).includes('sk-secret-key'), false)
+  }
+})
+
+test('extracts and sanitizes model_served and passes p_model to record_run', async () => {
+  const cases = [
+    { model: 'anthropic/claude-sonnet-4-20250514', expected: 'anthropic/claude-sonnet-4-20250514' },
+    { usageModel: 'gpt-4o:2024-11-20', expected: 'gpt-4o:2024-11-20' },
+    { model: 'invalid model with spaces & secret!', expected: null }
+  ]
+
+  for (const { model, usageModel, expected } of cases) {
+    const calls = []
+    const config = readConfiguration(env)
+    const worker = createWorker(config, {
+      wait: async () => {},
+      fetcher: async (url, options) => {
+        const path = new URL(url).pathname
+        const payload = options.body ? JSON.parse(options.body) : undefined
+
+        calls.push({ path, payload })
+        if (path.endsWith('/v1/capabilities'))
+          return Response.json({
+            object: 'hermes.api_server.capabilities',
+            auth: { required: true },
+            features: { run_submission: true, run_status: true }
+          })
+        if (path.endsWith('/v1/toolsets')) return Response.json([])
+        if (path.endsWith('/health/detailed')) return Response.json({ status: 'healthy' })
+        if (path.endsWith('_tick_schedules')) return Response.json(null)
+        if (path.endsWith('_lease')) return Response.json(lease)
+        if (path.endsWith('/v1/runs')) return Response.json({ run_id: 'run_hermes123' }, { status: 202 })
+        if (path.endsWith('_record_run')) return Response.json(true)
+        if (path.endsWith('_finish')) return Response.json(true)
+        if (path.endsWith('/v1/runs/run_hermes123'))
+          return Response.json({
+            run_id: 'run_hermes123',
+            session_id: `mc-${attemptId}`,
+            status: 'completed',
+            ...(model ? { model } : {}),
+            output: JSON.stringify({ status: 'submitted', text: 'Verified output.' }),
+            usage: { input_tokens: 10, output_tokens: 5, ...(usageModel ? { model: usageModel } : {}) }
+          })
+        throw new Error('Unexpected fixture request')
+      }
+    })
+
+    assert.equal(await worker.tick(), 'submitted')
+    const recorded = calls.filter(({ path }) => path.endsWith('_record_run')).at(-1)
+
+    assert.equal(recorded.payload.p_model, expected)
+    assert.equal(calls.at(-1).payload.p_error_code, null)
+  }
+})
+
+test('concurrent dispatcher runs multiple profiles in parallel, refills slots immediately, and drains on abort', async () => {
+  const multiConfig = readConfiguration({
+    ...env,
+    MISSION_CONTROL_HERMES_API_KEY_MIKU: 'fake-hermes-miku',
+    MISSION_CONTROL_HERMES_API_KEY_QA: 'fake-hermes-qa'
+  })
+
+  const attempts = [
+    { ...lease, attemptId: '123e4567-e89b-42d3-a456-426614174001', profile: 'nash' },
+    { ...lease, attemptId: '123e4567-e89b-42d3-a456-426614174002', profile: 'miku' },
+    { ...lease, attemptId: '123e4567-e89b-42d3-a456-426614174003', profile: 'qa' }
+  ]
+
+  const gates = new Map()
+  const deferred = profile => {
+    let resolve
+    const promise = new Promise(r => {
+      resolve = r
+    })
+
+    gates.set(profile, { promise, resolve })
+
+    return promise
+  }
+
+  let active = 0
+  let maxObserved = 0
+  const finished = []
+  const waitCalls = []
+  const controller = new AbortController()
+  let leaseIndex = 0
+
+  const worker = createWorker(multiConfig, {
+    wait: async ms => {
+      waitCalls.push(ms)
+    },
+    fetcher: async (url, options) => {
+      const path = new URL(url).pathname
+      const payload = options.body ? JSON.parse(options.body) : undefined
+
+      if (path.endsWith('/v1/capabilities'))
+        return Response.json({
+          object: 'hermes.api_server.capabilities',
+          auth: { required: true },
+          features: { run_submission: true, run_status: true }
+        })
+      if (path.endsWith('/v1/toolsets')) return Response.json([])
+      if (path.endsWith('/health/detailed')) return Response.json({ status: 'healthy' })
+      if (path.endsWith('_dispatch_settings')) return Response.json({ maxConcurrent: 2 })
+      if (path.endsWith('_tick_schedules')) return Response.json(null)
+      if (path.endsWith('_lease')) {
+        const next = attempts[leaseIndex++] ?? null
+
+        return Response.json(next)
+      }
+      if (path.endsWith('/v1/runs')) {
+        const profile = path.split('/')[2]
+
+        active++
+        maxObserved = Math.max(maxObserved, active)
+        await deferred(profile)
+        active--
+
+        return Response.json({ run_id: `run_${profile}` }, { status: 202 })
+      }
+      if (path.endsWith('_record_run')) return Response.json(true)
+      if (path.endsWith('/v1/runs/run_nash') || path.endsWith('/v1/runs/run_miku') || path.endsWith('/v1/runs/run_qa')) {
+        const profile = path.split('/')[2]
+        const item = attempts.find(a => a.profile === profile)
+
+        return Response.json({
+          run_id: `run_${profile}`,
+          session_id: `mc-${item.attemptId}`,
+          status: 'completed',
+          output: JSON.stringify({ status: 'submitted', text: `Done ${profile}` }),
+          usage: { input_tokens: 5, output_tokens: 5 }
+        })
+      }
+      if (path.endsWith('_finish')) {
+        finished.push(payload.p_attempt)
+        if (finished.length === 3) controller.abort()
+
+        return Response.json(true)
+      }
+      throw new Error(`Unexpected fixture request: ${path}`)
+    }
+  })
+
+  const runDone = worker.run({ signal: controller.signal })
+
+  // Wait until both nash and miku are simultaneously in-flight
+  while (!gates.has('nash') || !gates.has('miku')) {
+    await new Promise(r => setTimeout(r, 5))
+  }
+
+  assert.equal(active, 2)
+  assert.equal(maxObserved, 2)
+  assert.equal(waitCalls.includes(15_000), false)
+
+  // Complete nash -> qa should be leased immediately without a 15s idle sleep
+  gates.get('nash').resolve()
+  while (!gates.has('qa')) {
+    await new Promise(r => setTimeout(r, 5))
+  }
+
+  assert.equal(waitCalls.includes(15_000), false)
+  assert.equal(active, 2)
+
+  // Abort while miku and qa are still in-flight; runDone must wait for both to finish
+  controller.abort()
+  gates.get('miku').resolve()
+  gates.get('qa').resolve()
+  await runDone
+
+  assert.equal(finished.length, 3)
 })

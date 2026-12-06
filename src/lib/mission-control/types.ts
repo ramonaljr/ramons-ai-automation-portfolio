@@ -61,6 +61,8 @@ export type HermesAssignmentAttempt = {
   leaseUntil: string
   runId: string | null
   finishedAt?: string | null
+  errorCode?: string | null
+  modelServed?: string | null
   usage?: Partial<
     Record<
       'input_tokens' | 'output_tokens' | 'total_tokens' | 'cache_read_tokens' | 'cache_write_tokens' | 'cost_usd',

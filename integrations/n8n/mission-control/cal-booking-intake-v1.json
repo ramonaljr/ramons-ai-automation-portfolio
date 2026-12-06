@@ -1,0 +1,107 @@
+{
+  "name": "Mission Control · Cal.com Booking Intake v1",
+  "nodes": [
+    {
+      "name": "Cal.com webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "id": "c3300001-0001-4000-8000-000000000001",
+      "position": [
+        0,
+        100
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "mission-control-cal-booking-v1",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE_CAL_WEBHOOK_AUTH_CREDENTIAL_ID",
+          "name": "Cal.com Webhook Auth"
+        }
+      }
+    },
+    {
+      "name": "Normalize Cal.com booking",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "c3300001-0001-4000-8000-000000000002",
+      "position": [
+        240,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const b = $input.first().json.body;\nif (!b || typeof b !== 'object' || Array.isArray(b)) throw new Error('Invalid Cal.com payload');\nif (b.triggerEvent === 'PING') return [];\nconst cleanRef = v => String(v || '').replace(/[^A-Za-z0-9_.:@/-]/g, '_').replace(/^[^A-Za-z0-9]+/, '').slice(0, 190);\nconst cleanText = v => String(v || '').replace(/[\\u0000-\\u001f\\u007f]+/g, ' ').replace(/\\s+/g, ' ').trim();\nconst p = b.payload && typeof b.payload === 'object' ? b.payload : b;\nconst uid = cleanRef(p.uid || p.bookingId || p.id || ('cal_' + Date.now()));\nconst attendees = Array.isArray(p.attendees) ? p.attendees : [];\nconst primary = attendees[0] && typeof attendees[0] === 'object' ? attendees[0] : {};\nconst responses = p.responses && typeof p.responses === 'object' ? p.responses : {};\nconst leadName = cleanText(primary.name || responses.name?.value || p.name || 'Prospect');\nconst leadEmail = cleanText(primary.email || responses.email?.value || p.email || '');\nconst company = cleanText(responses.company?.value || responses.organization?.value || '');\nconst title = cleanText(p.title || p.eventTitle || 'Discovery Call');\nconst startTime = cleanText(p.startTime || '');\nconst parts = [`Cal.com booking (${b.triggerEvent || 'BOOKING_CREATED'}): ${title} with ${leadName}`];\nif (company) parts.push(`company: ${company}`);\nif (leadEmail) parts.push(`email: ${leadEmail}`);\nif (startTime) parts.push(`start: ${startTime}`);\nconst occurredAtRaw = b.createdAt || p.startTime;\nconst occurredAt = typeof occurredAtRaw === 'string' && !Number.isNaN(Date.parse(occurredAtRaw)) ? new Date(occurredAtRaw).toISOString() : new Date().toISOString();\nconst refs = ['cal:' + uid];\nconst safeEmailRef = cleanRef(leadEmail);\nif (safeEmailRef) refs.push('lead:' + safeEmailRef);\nreturn [{ json: { type: 'crm.lead_received', eventId: 'cal:' + uid, occurredAt, summary: cleanText(parts.join(' | ')).slice(0, 1200), references: refs.slice(0, 5) } }];"
+      }
+    },
+    {
+      "name": "Emit crm.lead_received",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "c3300001-0001-4000-8000-000000000003",
+      "position": [
+        480,
+        100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.MISSION_CONTROL_BASE_URL || 'https://CONFIGURE_OWNER_BASE_URL') + '/api/mission-control/events' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}"
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "CONFIGURE_MISSION_CONTROL_EVENT_BEARER_CREDENTIAL_ID",
+          "name": "Mission Control Event Intake Bearer"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Cal.com webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize Cal.com booking",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Cal.com booking": {
+      "main": [
+        [
+          {
+            "node": "Emit crm.lead_received",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  }
+}

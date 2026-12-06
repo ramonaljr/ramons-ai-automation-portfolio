@@ -1,0 +1,294 @@
+{
+  "name": "Mission Control · Google Drive & Sheets v1",
+  "nodes": [
+    {
+      "name": "Mission action",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "id": "a1100004-0001-4000-8000-000000000001",
+      "position": [0, 100],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "mission-control-google-drive-sheets-v1",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE_WEBHOOK_HEADER_AUTH_ID",
+          "name": "CONFIGURE_MISSION_CONTROL_WEBHOOK_AUTH"
+        }
+      }
+    },
+    {
+      "name": "Validate action",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "a1100004-0001-4000-8000-000000000002",
+      "position": [220, 100],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const b = $input.first().json.body;\nconst ownerBaseUrl = (b && typeof b.ownerBaseUrl === 'string' && b.ownerBaseUrl) ? b.ownerBaseUrl : 'CONFIGURE_MISSION_CONTROL_BASE_URL';\nconst uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;\nif (!/^https:\\/\\/[a-zA-Z0-9.-]+(?::\\d+)?$/.test(ownerBaseUrl)) throw new Error('Configure Mission Control owner base URL');\nif (!b || !uuid.test(b.operationId) || !uuid.test(b.claimToken) || !['drive_artifact', 'sheet_row'].includes(b.actionType)) throw new Error('Invalid action');\nif (b.actionType === 'drive_artifact') {\n  const parentFolderId = (typeof b.parentFolderId === 'string' && b.parentFolderId) ? b.parentFolderId : 'CONFIGURE_DRIVE_PARENT_FOLDER_ID';\n  if (!/^[A-Za-z0-9_-]{10,128}$/.test(parentFolderId)) throw new Error('Configure Drive parent folder ID');\n  if (typeof b.name !== 'string' || !b.name.trim() || b.name.length > 200) throw new Error('Invalid Drive artifact name');\n  if (!['folder', 'document'].includes(b.artifactType)) throw new Error('Invalid Drive artifactType');\n  const mimeType = b.artifactType === 'folder' ? 'application/vnd.google-apps.folder' : 'application/vnd.google-apps.document';\n  return [{ json: { ...b, ownerBaseUrl, parentFolderId, name: b.name.trim(), mimeType } }];\n}\nconst spreadsheetId = (typeof b.spreadsheetId === 'string' && b.spreadsheetId) ? b.spreadsheetId : 'CONFIGURE_GOOGLE_SHEET_ID';\nif (!/^[A-Za-z0-9_-]{10,128}$/.test(spreadsheetId)) throw new Error('Configure Google Sheet ID');\nif (typeof b.range !== 'string' || !b.range.trim() || b.range.length > 100) throw new Error('Invalid Sheet range');\nif (!Array.isArray(b.values) || !b.values.length || b.values.length > 100 || b.values.some(v => !['string', 'number', 'boolean'].includes(typeof v))) throw new Error('Invalid Sheet row values');\nreturn [{ json: { ...b, ownerBaseUrl, spreadsheetId, range: b.range.trim() } }];"
+      }
+    },
+    {
+      "name": "Authorize action",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "a1100004-0001-4000-8000-000000000003",
+      "position": [440, 100],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.ownerBaseUrl + '/api/mission-control/actions/authorize' }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ operationId: $json.operationId, actionType: $json.actionType, claimToken: $json.claimToken }) }}"
+      }
+    },
+    {
+      "name": "Require claim",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "a1100004-0001-4000-8000-000000000004",
+      "position": [660, 100],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "if ($input.first().json.allowed !== true) throw new Error('Authorization denied');\nreturn [{ json: $('Validate action').first().json }];"
+      }
+    },
+    {
+      "name": "Route actionType",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "id": "a1100004-0001-4000-8000-000000000005",
+      "position": [880, 100],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a1100004-cond-0001",
+              "leftValue": "={{ $json.actionType === 'drive_artifact' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Create Drive artifact",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "a1100004-0001-4000-8000-000000000006",
+      "position": [1100, 0],
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.googleapis.com/drive/v3/files?fields=id,name,mimeType,webViewLink",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: $json.name, mimeType: $json.mimeType, parents: [$json.parentFolderId] }) }}"
+      },
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "CONFIGURE_GOOGLE_DRIVE_CREDENTIAL_ID",
+          "name": "CONFIGURE_GOOGLE_DRIVE_OAUTH2"
+        }
+      }
+    },
+    {
+      "name": "Read back Drive artifact",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "a1100004-0001-4000-8000-000000000007",
+      "position": [1320, 0],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent($json.id) + '?fields=id,name,mimeType,webViewLink' }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api"
+      },
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "CONFIGURE_GOOGLE_DRIVE_CREDENTIAL_ID",
+          "name": "CONFIGURE_GOOGLE_DRIVE_OAUTH2"
+        }
+      }
+    },
+    {
+      "name": "Verify Drive receipt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "a1100004-0001-4000-8000-000000000008",
+      "position": [1540, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const a = $('Validate action').first().json;\nconst created = $('Create Drive artifact').first().json;\nconst file = $input.first().json;\nif (!file || typeof file.id !== 'string' || file.id !== created.id || file.name !== a.name || file.mimeType !== a.mimeType) throw new Error('Drive artifact verification failed');\nconst fallbackUrl = a.artifactType === 'folder' ? 'https://drive.google.com/drive/folders/' + file.id : 'https://docs.google.com/document/d/' + file.id;\nreturn [{ json: { status: 'verified', operationId: a.operationId, actionType: a.actionType, receipt: { provider: 'google_drive', externalId: file.id, url: file.webViewLink || fallbackUrl, summary: 'Created Drive ' + a.artifactType + ': ' + file.name } } }];"
+      }
+    },
+    {
+      "name": "Append Sheet row",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "a1100004-0001-4000-8000-000000000009",
+      "position": [1100, 220],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent($json.spreadsheetId) + '/values/' + encodeURIComponent($json.range) + ':append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS' }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [$json.values] }) }}"
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "CONFIGURE_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "CONFIGURE_GOOGLE_SHEETS_OAUTH2"
+        }
+      }
+    },
+    {
+      "name": "Read back Sheet range",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "a1100004-0001-4000-8000-000000000010",
+      "position": [1320, 220],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent($('Validate action').first().json.spreadsheetId) + '/values/' + encodeURIComponent($json.updates.updatedRange) }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api"
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "CONFIGURE_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "CONFIGURE_GOOGLE_SHEETS_OAUTH2"
+        }
+      }
+    },
+    {
+      "name": "Verify Sheet receipt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "a1100004-0001-4000-8000-000000000011",
+      "position": [1540, 220],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const a = $('Validate action').first().json;\nconst appended = $('Append Sheet row').first().json;\nconst readBack = $input.first().json;\nconst updatedRange = appended?.updates?.updatedRange;\nconst row = Array.isArray(readBack?.values) ? readBack.values[0] : null;\nif (!updatedRange || !Array.isArray(row) || JSON.stringify(row.map(String)) !== JSON.stringify(a.values.map(String))) throw new Error('Sheet row verification failed');\nreturn [{ json: { status: 'verified', operationId: a.operationId, actionType: a.actionType, receipt: { provider: 'google_sheets', externalId: updatedRange, url: 'https://docs.google.com/spreadsheets/d/' + a.spreadsheetId, summary: 'Appended row to ' + updatedRange } } }];"
+      }
+    },
+    {
+      "name": "Return receipt",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "id": "a1100004-0001-4000-8000-000000000012",
+      "position": [1760, 100],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ...$json, executionId: $execution.id }) }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Mission action": {
+      "main": [[{ "node": "Validate action", "type": "main", "index": 0 }]]
+    },
+    "Validate action": {
+      "main": [[{ "node": "Authorize action", "type": "main", "index": 0 }]]
+    },
+    "Authorize action": {
+      "main": [[{ "node": "Require claim", "type": "main", "index": 0 }]]
+    },
+    "Require claim": {
+      "main": [[{ "node": "Route actionType", "type": "main", "index": 0 }]]
+    },
+    "Route actionType": {
+      "main": [
+        [{ "node": "Create Drive artifact", "type": "main", "index": 0 }],
+        [{ "node": "Append Sheet row", "type": "main", "index": 0 }]
+      ]
+    },
+    "Create Drive artifact": {
+      "main": [[{ "node": "Read back Drive artifact", "type": "main", "index": 0 }]]
+    },
+    "Read back Drive artifact": {
+      "main": [[{ "node": "Verify Drive receipt", "type": "main", "index": 0 }]]
+    },
+    "Verify Drive receipt": {
+      "main": [[{ "node": "Return receipt", "type": "main", "index": 0 }]]
+    },
+    "Append Sheet row": {
+      "main": [[{ "node": "Read back Sheet range", "type": "main", "index": 0 }]]
+    },
+    "Read back Sheet range": {
+      "main": [[{ "node": "Verify Sheet receipt", "type": "main", "index": 0 }]]
+    },
+    "Verify Sheet receipt": {
+      "main": [[{ "node": "Return receipt", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  }
+}

@@ -4,6 +4,24 @@ import { getMissionOwner, privateJson } from '@/lib/mission-control/owner'
 export const dynamic = 'force-dynamic'
 const unavailable = () => privateJson({ error: 'Library storage is unavailable.' }, 503)
 
+function normalizeSnapshot(data: unknown) {
+  if (!data || typeof data !== 'object' || !('items' in data) || !Array.isArray(data.items)) return data
+
+  return {
+    ...data,
+    items: data.items.map(item =>
+      item && typeof item === 'object'
+        ? {
+            ...item,
+            departments: Array.isArray((item as { departments?: unknown }).departments)
+              ? (item as { departments: string[] }).departments
+              : []
+          }
+        : item
+    )
+  }
+}
+
 export async function GET(request: Request) {
   try {
     const context = await getMissionOwner(request)
@@ -11,7 +29,7 @@ export async function GET(request: Request) {
     if (context.response) return context.response
     const { data, error } = await context.db.rpc('mc_library_snapshot')
 
-    return error || !data ? unavailable() : privateJson(data)
+    return error || !data ? unavailable() : privateJson(normalizeSnapshot(data))
   } catch {
     return unavailable()
   }
@@ -42,7 +60,7 @@ export async function POST(request: Request) {
     if (error?.code === 'P0002') return privateJson({ error: 'Item, version, or engagement was not found.' }, 404)
     if (error?.code === 'MC409') return privateJson({ error: 'This item changed. Refresh before saving.' }, 409)
 
-    return error || !data ? unavailable() : privateJson(data)
+    return error || !data ? unavailable() : privateJson(normalizeSnapshot(data))
   } catch {
     return unavailable()
   }
