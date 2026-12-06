@@ -4,9 +4,9 @@ import { Faustina, Inter } from 'next/font/google'
 import { DashboardAccess } from '@/components/dashboard/dashboard-access'
 import { MissionControl } from './mission-control'
 import './mission-control.css'
-import './appearance.css'
 import './live-missions.css'
 import './command-deck.css'
+import './appearance.css'
 
 export const metadata: Metadata = { title: 'Mission Control' }
 

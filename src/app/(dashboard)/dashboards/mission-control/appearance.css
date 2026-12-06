@@ -32,9 +32,13 @@
   z-index: -1;
   inset: 0;
   pointer-events: none;
-  background:
+  background-color: var(--mc-bg);
+  background-image:
     linear-gradient(rgb(15 9 12 / var(--mc-wall-dim)), rgb(15 9 12 / var(--mc-wall-dim))),
-    var(--mc-wall-image) center / cover no-repeat;
+    var(--mc-wall-image);
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
 }
 
 .mc[data-wallpaper='paper'] .mc-wallpaper {
@@ -42,14 +46,16 @@
 }
 
 .mc:not([data-wallpaper='paper']) {
-  --mc-glass: color-mix(in srgb, var(--mc-surface) 86%, transparent);
+  background: transparent;
+  --mc-glass: color-mix(in oklab, var(--mc-surface) 74%, transparent);
+  --mc-glass-strong: color-mix(in oklab, var(--mc-surface) 88%, transparent);
   --mc-glass-shadow: 0 1px 0 rgb(255 255 255 / 31%) inset, 0 15px 32px -20px rgb(15 7 7 / 64%);
 }
 
 .mc:not([data-wallpaper='paper'])
   :is(
-    .mc-topbar,
     .mc-workspace,
+    .mc-cmdbar,
     .mc-page-heading,
     .mc-panel,
     .mc-deck-section,
@@ -64,12 +70,21 @@
     .agent-board-toolbar
   ) {
   background: var(--mc-glass);
-  backdrop-filter: blur(19px) saturate(1.2);
+  backdrop-filter: blur(24px) saturate(1.4);
   box-shadow: var(--mc-glass-shadow);
 }
 
 .mc:not([data-wallpaper='paper']) .mc-topbar {
-  background: color-mix(in srgb, var(--mc-bg) 87%, transparent);
+  background: transparent;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+.mc:not([data-wallpaper='paper']) .mc-brand {
+  padding: 4px 12px 4px 4px;
+  background: var(--mc-glass-strong);
+  backdrop-filter: blur(20px) saturate(1.3);
+  box-shadow: var(--mc-shadow);
 }
 
 .mc:not([data-wallpaper='paper']) :is(.mc-page-heading, .mc-section-title, .mc-footer) {
@@ -226,31 +241,34 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .mc[data-motion='on'] .mc-wallpaper {
-    animation: mc-wall-enter 450ms ease-out both;
+    animation: mc-wall-enter 600ms ease-out both;
   }
 
-  .mc[data-motion='on'] .mc-view,
   .mc[data-motion='on'] .mc-modal[open] {
-    animation: mc-view-enter 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: mc-dlgin 500ms var(--mc-spring, cubic-bezier(0.16, 1, 0.3, 1)) both;
   }
 
-  .mc[data-motion='on'] :is(.mc-stats > button, .mc-nav button, .mc-actions button, .agent-board-card) {
+  .mc[data-motion='on'] :is(.mc-stats > button, .mc-nav button, .mc-actions button, .agent-board-card, .mc-department) {
     transition:
       background-color 180ms ease,
       border-color 180ms ease,
-      transform 180ms ease;
+      transform 300ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .mc[data-motion='on'] :is(.mc-stats > button, .mc-actions button):active {
+    transform: scale(0.97);
   }
 
   @media (hover: hover) {
-    .mc[data-motion='on'] :is(.mc-stats > button, .agent-board-card):hover {
-      transform: translateY(-2px);
+    .mc[data-motion='on'] :is(.mc-stats > button, .agent-board-card, .mc-department):hover {
+      transform: translateY(-3px);
     }
   }
 
-  @keyframes mc-view-enter {
+  @keyframes mc-dlgin {
     from {
       opacity: 0;
-      translate: 0 10px;
+      transform: translateY(16px) scale(0.98);
     }
   }
 

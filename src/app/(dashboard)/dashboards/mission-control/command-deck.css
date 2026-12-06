@@ -234,6 +234,10 @@
     display: contents;
   }
 
+  .mc-shell .mc-nav-pill {
+    display: none;
+  }
+
   .mc-shell .mc-nav {
     position: fixed;
     inset: auto 0 0;

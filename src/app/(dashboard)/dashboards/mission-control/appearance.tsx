@@ -14,7 +14,7 @@ const wallpapers = [
 type Wallpaper = (typeof wallpapers)[number]['id']
 type Appearance = { wallpaper: Wallpaper; dim: number; motion: boolean }
 
-const defaults: Appearance = { wallpaper: 'paper', dim: 18, motion: true }
+const defaults: Appearance = { wallpaper: 'blossom', dim: 14, motion: true }
 const storageKey = 'rv-mission-control-appearance'
 const updateEvent = 'mc-appearance-updated'
 const motionMedia = '(prefers-reduced-motion: reduce)'

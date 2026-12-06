@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 
 import Link from 'next/link'
 import {
@@ -26,6 +26,7 @@ import { parseView, type View } from '@/lib/mission-control/views'
 
 import { type AgentBoardTask } from './agent-board'
 import { AppearanceSettings, useMissionAppearance } from './appearance'
+import { getSpringCurve, riseElement, runSweep } from './motion'
 import { CommandDrawer } from './command-drawer'
 import { ConnectorsModal } from './connectors-modal'
 import { MissionControlProvider, useMissionControl } from './mission-control-context'
@@ -101,7 +102,86 @@ function MissionShellInner({
   const [connectorsOpen, setConnectorsOpen] = useState(false)
   const [brandMenuOpen, setBrandMenuOpen] = useState(false)
   const brandMenuRef = useRef<HTMLDivElement>(null)
+  const shellRef = useRef<HTMLDivElement>(null)
+  const navRef = useRef<HTMLElement>(null)
+  const navPillRef = useRef<HTMLSpanElement>(null)
+  const sweepRef = useRef<HTMLDivElement>(null)
+  const mainRef = useRef<HTMLElement>(null)
   const description = viewDescriptions[view]
+
+  const openMissionsCount =
+    missionsData?.missions.filter(m => !['completed', 'canceled'].includes(m.status)).length ?? 0
+
+  const readyProfilesCount = runtime?.profiles.filter(p => p.lastCheck === 'ready').length ?? 0
+  const enabledConnectorsCount = actionsInbox?.connectors?.filter(c => c.enabled).length ?? 0
+
+  useEffect(() => {
+    if (shellRef.current) {
+      shellRef.current.style.setProperty('--mc-spring', getSpringCurve())
+    }
+  }, [])
+
+  useLayoutEffect(() => {
+    const movePill = () => {
+      const nav = navRef.current
+      const pill = navPillRef.current
+
+      if (!nav || !pill) return
+      const active = nav.querySelector<HTMLElement>("button[aria-current='page']")
+
+      if (!active) return
+      pill.style.left = `${active.offsetLeft}px`
+      pill.style.width = `${active.offsetWidth}px`
+    }
+
+    movePill()
+    window.addEventListener('resize', movePill)
+    void document.fonts?.ready.then(movePill)
+
+    return () => window.removeEventListener('resize', movePill)
+  }, [view, openMissionsCount, readyProfilesCount, enabledConnectorsCount])
+
+  useEffect(() => {
+    if (!motionEnabled || !mainRef.current) return
+
+    runSweep(sweepRef.current)
+    const root = mainRef.current
+
+    const targets = Array.from(
+      root.querySelectorAll<HTMLElement>(
+        '.mc-workspace, .mc-cmdbar, .mc-page-heading, .mc-deck-section, .mc-panel, .mc-stats > button, .mc-department, .mc-mission-full, .mc-section-title, .agent-board-lane'
+      )
+    )
+
+    let ioIdx = 0
+
+    const observer = new IntersectionObserver(
+      entries => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue
+          const target = entry.target as HTMLElement
+
+          riseElement(target, 0.05 + Math.min(ioIdx++, 5) * 0.06, 24)
+          observer.unobserve(target)
+        }
+      },
+      { threshold: 0.06 }
+    )
+
+    let aboveIdx = 0
+
+    for (const el of targets) {
+      const rect = el.getBoundingClientRect()
+
+      if (rect.top < window.innerHeight) {
+        riseElement(el, Math.min(aboveIdx++, 8) * 0.06, 18)
+      } else {
+        observer.observe(el)
+      }
+    }
+
+    return () => observer.disconnect()
+  }, [view, motionEnabled])
 
   useEffect(() => {
     if (!brandMenuOpen) return
@@ -124,12 +204,6 @@ function MissionShellInner({
       document.removeEventListener('keydown', onKeyDown)
     }
   }, [brandMenuOpen])
-
-  const openMissionsCount =
-    missionsData?.missions.filter(m => !['completed', 'canceled'].includes(m.status)).length ?? 0
-
-  const readyProfilesCount = runtime?.profiles.filter(p => p.lastCheck === 'ready').length ?? 0
-  const enabledConnectorsCount = actionsInbox?.connectors?.filter(c => c.enabled).length ?? 0
 
   const badgeFor = (id: View): string | null => {
     if (id === 'missions' && openMissionsCount > 0) return String(openMissionsCount)
@@ -156,6 +230,7 @@ function MissionShellInner({
 
   return (
     <div
+      ref={shellRef}
       className='mc mc-shell'
       data-wallpaper={appearance.wallpaper}
       data-motion={motionEnabled ? 'on' : 'off'}
@@ -213,7 +288,8 @@ function MissionShellInner({
           </div>
 
           <div className='mc-nav-wrap'>
-            <nav aria-label='Mission Control navigation' className='mc-nav'>
+            <nav ref={navRef} aria-label='Mission Control navigation' className='mc-nav'>
+              <span className='mc-nav-pill' ref={navPillRef} aria-hidden='true' />
               {nav.map(({ id, label, shortLabel, icon: Icon }) => {
                 const badge = badgeFor(id)
 
@@ -264,9 +340,10 @@ function MissionShellInner({
             </span>
           </div>
         </div>
+        <div className='mc-sweep' ref={sweepRef} aria-hidden='true' />
       </header>
 
-      <main className='mc-wrap mc-content'>
+      <main ref={mainRef} className='mc-wrap mc-content'>
         <div className='mc-workspace'>
           <span>
             <LockKeyhole size={16} aria-hidden='true' />

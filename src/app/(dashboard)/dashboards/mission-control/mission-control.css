@@ -237,6 +237,7 @@
 }
 
 .mc-nav {
+  position: relative;
   display: flex;
   max-width: 100%;
   gap: 2px;
@@ -249,7 +250,24 @@
   scrollbar-width: none;
 }
 
+.mc-nav-pill {
+  position: absolute;
+  z-index: 0;
+  top: 5px;
+  bottom: 5px;
+  left: 0;
+  width: 0;
+  border-radius: 999px;
+  background: var(--mc-ink);
+  pointer-events: none;
+  transition:
+    left 550ms var(--mc-spring, cubic-bezier(0.16, 1, 0.3, 1)),
+    width 550ms var(--mc-spring, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
 .mc-nav button {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   flex: none;
   min-height: 40px;
@@ -263,20 +281,30 @@
   font-size: 0.875rem;
   font-weight: 550;
   white-space: nowrap;
+  transition: color 300ms ease;
 }
 
 .mc-nav .mc-nav-short {
   display: none;
 }
 
-.mc-nav button:hover {
+.mc-nav button:hover:not([aria-current='page']) {
   background: var(--mc-raised);
   color: var(--mc-ink);
 }
 
 .mc-nav button[aria-current='page'] {
-  background: var(--mc-ink);
+  background: transparent;
   color: var(--mc-bg);
+}
+
+.mc-sweep {
+  height: 2px;
+  background: linear-gradient(90deg, var(--mc-accent), #d27b61);
+  transform-origin: left;
+  transform: scaleX(0);
+  opacity: 0;
+  pointer-events: none;
 }
 
 .mc-nav button:focus-visible {
