@@ -12,6 +12,7 @@ function loadTs(relativePath) {
   const source = readFileSync(fileUrl, 'utf8')
   const javascript = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText
   const moduleExports = {}
+
   const localRequire = specifier => {
     if (specifier.startsWith('./') || specifier.startsWith('../')) {
       return loadTs(new URL(specifier + '.ts', fileUrl).href)
@@ -28,6 +29,7 @@ function loadTs(relativePath) {
 const { missionCommandSchema, missionTemplates, swarmConfigSchema, swarmTopologies } = loadTs(
   '../src/lib/mission-control/missions.ts'
 )
+
 const { actionFields, actionTypes, isActionType, isPlainRecord, parseExecutionId, verifiedTask } = loadTs(
   '../src/lib/mission-control/actions.ts'
 )

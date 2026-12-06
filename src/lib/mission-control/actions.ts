@@ -265,6 +265,7 @@ export function getConnectorStatuses(env: Record<string, string | undefined> = p
     const entry = ACTION_REGISTRY[actionType]
     const override = entry.envWebhookKey ? env[entry.envWebhookKey]?.trim() : undefined
     const webhook = override || entry.defaultWebhook
+
     const enabled =
       actionType === 'clickup_kickoff'
         ? env.MISSION_CONTROL_MISSION_ACTIONS_ENABLED === 'true' && hasWebhookKey
@@ -300,6 +301,7 @@ export function verifiedTask(data: unknown, action: MissionAction, status: 'veri
 }
 
 const receiptIdPattern = /^[A-Za-z0-9_-]{1,64}$/
+
 const receiptIdKeys = [
   'id',
   'taskId',

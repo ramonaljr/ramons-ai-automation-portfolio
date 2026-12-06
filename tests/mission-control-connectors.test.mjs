@@ -12,6 +12,7 @@ function loadTs(relativePath) {
   const source = readFileSync(fileUrl, 'utf8')
   const javascript = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText
   const moduleExports = {}
+
   const localRequire = specifier => {
     if (specifier.startsWith('./') || specifier.startsWith('../')) {
       return loadTs(new URL(specifier + '.ts', fileUrl).href)
@@ -35,6 +36,7 @@ const {
   verifiedConnectorReceipt,
   verifiedTask
 } = loadTs('../src/lib/mission-control/actions.ts')
+
 const { businessEventSchema, missionEventTypes } = loadTs('../src/lib/mission-control/events.ts')
 
 const uuidA = '9c45cf8a-e754-4e40-a8ae-05ff2f013927'
@@ -118,6 +120,7 @@ test('getConnectorStatuses respects N8N_WEBHOOK_KEY, feature flags, and webhook 
     N8N_WEBHOOK_KEY: 'secret-key',
     MISSION_CONTROL_MISSION_ACTIONS_ENABLED: 'true'
   })
+
   const byTypeClickup = Object.fromEntries(clickupOnly.map(c => [c.actionType, c]))
 
   assert.equal(byTypeClickup.clickup_kickoff.enabled, true)
@@ -128,9 +131,11 @@ test('getConnectorStatuses respects N8N_WEBHOOK_KEY, feature flags, and webhook 
     N8N_WEBHOOK_KEY: 'secret-key',
     MISSION_CONTROL_MULTI_APP_ACTIONS_ENABLED: 'true'
   })
+
   const byTypeMulti = Object.fromEntries(multiApp.map(c => [c.actionType, c]))
 
   assert.equal(byTypeMulti.clickup_kickoff.enabled, false)
+
   for (const type of actionTypes.filter(t => t !== 'clickup_kickoff')) {
     assert.equal(byTypeMulti[type].enabled, true)
     assert.equal(byTypeMulti[type].webhook, ACTION_REGISTRY[type].defaultWebhook)
@@ -140,6 +145,7 @@ test('getConnectorStatuses respects N8N_WEBHOOK_KEY, feature flags, and webhook 
     N8N_WEBHOOK_KEY: 'secret-key',
     MISSION_CONTROL_WEBHOOK_SLACK_BRIEF: '  custom-slack-hook  '
   })
+
   const byTypeOverride = Object.fromEntries(singleOverride.map(c => [c.actionType, c]))
 
   assert.equal(byTypeOverride.slack_brief.enabled, true)
@@ -248,6 +254,7 @@ test('missionEventTypes includes billing, contract, onboarding, sales, and suppo
 
   for (const eventType of addedTypes) {
     assert.equal(missionEventTypes.includes(eventType), true)
+
     const parsed = businessEventSchema.safeParse({
       type: eventType,
       eventId: 'evt_123',

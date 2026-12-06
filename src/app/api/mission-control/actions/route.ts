@@ -24,6 +24,7 @@ export async function GET(request: Request) {
   const missionId = new URL(request.url).searchParams.get('missionId')
 
   if (missionId && !uuid.test(missionId)) return privateJson({ error: 'Invalid mission ID.' }, 400)
+
   const runSelect = (fields: string) => {
     let query = ctx.db
       .from('mc_actions')
@@ -93,6 +94,7 @@ export async function POST(request: Request) {
         409
       )
     }
+
     if (code === 'P0002') return privateJson({ error: 'The requested record is unavailable.' }, 404)
     if (code === 'P0001' || code === '22023') return privateJson({ error: message }, 409)
 
@@ -212,6 +214,7 @@ export async function POST(request: Request) {
       /\/+$/,
       ''
     )
+
     const reply = await callN8n(connector.webhook, {
       method: 'POST',
       redirect: 'error',
@@ -230,6 +233,7 @@ export async function POST(request: Request) {
       } else {
         receipt = verifiedConnectorReceipt(reply.body, action)
       }
+
       const body = reply.body as Record<string, unknown> | null
 
       executionId = parseExecutionId(body?.executionId)
