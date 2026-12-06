@@ -88,6 +88,10 @@ export function TaskDonut({
               strokeDasharray={`${arc.dash} ${circumference}`}
               strokeDashoffset={arc.offset}
               strokeLinecap='butt'
+              style={{
+                transition:
+                  'stroke-dasharray 900ms cubic-bezier(0.16, 1, 0.3, 1), stroke-dashoffset 900ms cubic-bezier(0.16, 1, 0.3, 1)'
+              }}
               transform={`rotate(-90 ${cx} ${cy})`}
             >
               <title>{`${arc.label}: ${arc.count} (${arc.pct}%)`}</title>

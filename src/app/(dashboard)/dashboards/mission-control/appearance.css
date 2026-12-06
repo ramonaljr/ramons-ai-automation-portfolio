@@ -97,6 +97,10 @@
 
 .mc:not([data-wallpaper='paper'])
   :is(
+    .mc-nav,
+    .mc-switch,
+    .mc-op-pill,
+    .mc-cmd-apps-btn,
     .mc-workspace,
     .mc-cmdbar,
     .mc-page-heading,
@@ -120,6 +124,90 @@
   background: var(--mc-glass);
   backdrop-filter: blur(24px) saturate(1.4);
   box-shadow: var(--mc-glass-shadow);
+}
+
+.mc:not([data-wallpaper='paper'])
+  :is(
+    .mc-nav,
+    .mc-workspace,
+    .mc-cmdbar,
+    .mc-panel,
+    .mc-deck-section,
+    .aos-hero,
+    .aos-card,
+    .aos-kpi-card,
+    .aos-agent-card,
+    .mc-ops-header,
+    .mc-ops-kpi,
+    .mc-ops-card,
+    .mc-studio-head,
+    .mc-studio-kpi,
+    .mc-studio-pane
+  ) {
+  position: relative;
+}
+
+.mc:not([data-wallpaper='paper'])
+  :is(
+    .mc-nav,
+    .mc-workspace,
+    .mc-cmdbar,
+    .mc-panel,
+    .mc-deck-section,
+    .aos-hero,
+    .aos-card,
+    .aos-kpi-card,
+    .aos-agent-card,
+    .mc-ops-header,
+    .mc-ops-kpi,
+    .mc-ops-card,
+    .mc-studio-head,
+    .mc-studio-kpi,
+    .mc-studio-pane
+  )::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    160deg,
+    rgb(255 255 255 / 72%) 0%,
+    rgb(255 255 255 / 26%) 18%,
+    rgb(255 255 255 / 4%) 55%,
+    rgb(255 255 255 / 24%) 100%
+  );
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+
+.mc[data-wallpaper='obsidian']
+  :is(
+    .mc-nav,
+    .mc-workspace,
+    .mc-cmdbar,
+    .mc-panel,
+    .mc-deck-section,
+    .aos-hero,
+    .aos-card,
+    .aos-kpi-card,
+    .aos-agent-card,
+    .mc-ops-header,
+    .mc-ops-kpi,
+    .mc-ops-card,
+    .mc-studio-head,
+    .mc-studio-kpi,
+    .mc-studio-pane
+  )::after {
+  background: linear-gradient(
+    160deg,
+    rgb(255 255 255 / 16%) 0%,
+    rgb(255 255 255 / 6%) 24%,
+    rgb(255 255 255 / 2%) 60%,
+    rgb(255 255 255 / 10%) 100%
+  );
 }
 
 .mc:not([data-wallpaper='paper']) .mc-topbar {
@@ -317,19 +405,72 @@
     animation: mc-dlgin 500ms var(--mc-spring, cubic-bezier(0.16, 1, 0.3, 1)) both;
   }
 
-  .mc[data-motion='on'] :is(.mc-stats > button, .mc-nav button, .mc-actions button, .agent-board-card, .mc-department) {
+  .mc[data-motion='on'] :is(.mc-brand-drop, .mc-cmd-results, .mc-ops-modal) {
+    animation: mc-drop-in 320ms var(--mc-spring, cubic-bezier(0.16, 1, 0.3, 1)) both;
+  }
+
+  .mc[data-motion='on'] .mc-op-pill:not([data-degraded='true']) .mc-op-dot,
+  .mc[data-motion='on'] .aos-agent-status-dot[data-status='active'] {
+    animation: mc-halo 2.2s ease-out infinite;
+  }
+
+  .mc[data-motion='on'] .mc-op-pill[data-degraded='true'] .mc-op-dot,
+  .mc[data-motion='on'] .mc-subtab-badge {
+    animation: mc-warn-pulse 2s ease-in-out infinite;
+  }
+
+  .mc[data-motion='on'] .aos-feed-item {
+    animation: mc-feed-in 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .mc[data-motion='on'] .aos-health-fill {
+    transform-origin: left;
+    transition: width 800ms cubic-bezier(0.16, 1, 0.3, 1);
+    animation: mc-bar-in 750ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .mc[data-motion='on']
+    :is(
+      .mc-stats > button,
+      .mc-nav button,
+      .mc-actions button,
+      .agent-board-card,
+      .mc-department,
+      .aos-kpi-card,
+      .aos-agent-card,
+      .aos-mini-stat,
+      .mc-ops-kpi,
+      .mc-ops-card,
+      .mc-studio-kpi,
+      .mc-swarm-card,
+      .mc-cmd-new-btn,
+      .mc-live-refresh,
+      .mc-cmd-apps-btn
+    ) {
     transition:
       background-color 180ms ease,
       border-color 180ms ease,
       transform 300ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
-  .mc[data-motion='on'] :is(.mc-stats > button, .mc-actions button):active {
+  .mc[data-motion='on'] :is(.mc-stats > button, .mc-actions button, .mc-cmd-new-btn, .mc-live-refresh, .mc-cmd-apps-btn):active {
     transform: scale(0.97);
   }
 
   @media (hover: hover) {
-    .mc[data-motion='on'] :is(.mc-stats > button, .agent-board-card, .mc-department):hover {
+    .mc[data-motion='on']
+      :is(
+        .mc-stats > button,
+        .agent-board-card,
+        .mc-department,
+        .aos-kpi-card,
+        .aos-agent-card,
+        .aos-mini-stat,
+        .mc-ops-kpi,
+        .mc-ops-card,
+        .mc-studio-kpi,
+        .mc-swarm-card
+      ):hover {
       transform: translateY(-3px);
     }
   }
@@ -341,9 +482,50 @@
     }
   }
 
+  @keyframes mc-drop-in {
+    from {
+      opacity: 0;
+      transform: translateY(-6px) scale(0.98);
+    }
+  }
+
   @keyframes mc-wall-enter {
     from {
       opacity: 0;
+    }
+  }
+
+  @keyframes mc-halo {
+    0% {
+      box-shadow: 0 0 0 0 color-mix(in oklab, var(--mc-ok) 45%, transparent);
+    }
+
+    100% {
+      box-shadow: 0 0 0 10px transparent;
+    }
+  }
+
+  @keyframes mc-warn-pulse {
+    0%,
+    100% {
+      box-shadow: 0 0 0 0 color-mix(in oklab, var(--mc-warn) 50%, transparent);
+    }
+
+    50% {
+      box-shadow: 0 0 0 6px color-mix(in oklab, var(--mc-warn) 18%, transparent);
+    }
+  }
+
+  @keyframes mc-feed-in {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+
+  @keyframes mc-bar-in {
+    from {
+      transform: scaleX(0);
     }
   }
 }

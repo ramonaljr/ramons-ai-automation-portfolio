@@ -1,6 +1,8 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+
+import { getSpringCurve } from '../motion'
 
 export type CronScheduleItem = {
   template: string
@@ -75,6 +77,33 @@ export function CronTimeline({
 }) {
   const [range, setRange] = useState<TimelineRange>('7d')
   const [selectedDayKey, setSelectedDayKey] = useState<string | null>(null)
+  const stripRef = useRef<HTMLDivElement>(null)
+  const prevRangeRef = useRef<TimelineRange>('7d')
+
+  useEffect(() => {
+    if (prevRangeRef.current === range) return
+    const dir = range === '30d' ? 10 : -10
+
+    prevRangeRef.current = range
+    const container = stripRef.current
+
+    if (!container || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+
+    const cols = Array.from(container.children) as HTMLElement[]
+    const spring = getSpringCurve()
+
+    cols.forEach((col, i) => {
+      if (typeof col.animate !== 'function') return
+
+      col.animate(
+        [
+          { opacity: 0, transform: `translateX(${dir}px)` },
+          { opacity: 1, transform: 'none' }
+        ],
+        { duration: 500, delay: Math.min(i, 30) * 10, easing: spring, fill: 'backwards' }
+      )
+    })
+  }, [range])
 
   const totalDays = range === '7d' ? 7 : 30
 
@@ -224,6 +253,7 @@ export function CronTimeline({
       </div>
 
       <div
+        ref={stripRef}
         className={`mc-cron-strip ${range === '30d' ? 'is-month' : 'is-week'}`}
         role='group'
         aria-label={range === '7d' ? 'Next 7 days schedule' : 'Next 30 days schedule'}

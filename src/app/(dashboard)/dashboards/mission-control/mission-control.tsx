@@ -148,10 +148,15 @@ function MissionShellInner({
     }
 
     movePill()
+    const raf = requestAnimationFrame(movePill)
+
     window.addEventListener('resize', movePill)
     void document.fonts?.ready.then(movePill)
 
-    return () => window.removeEventListener('resize', movePill)
+    return () => {
+      cancelAnimationFrame(raf)
+      window.removeEventListener('resize', movePill)
+    }
   }, [view, openMissionsCount, readyProfilesCount, enabledConnectorsCount])
 
   useEffect(() => {
@@ -162,7 +167,7 @@ function MissionShellInner({
 
     const targets = Array.from(
       root.querySelectorAll<HTMLElement>(
-        '.mc-workspace, .mc-cmdbar, .mc-page-heading, .mc-deck-section, .mc-panel, .mc-stats > button, .mc-department, .mc-mission-full, .mc-section-title, .agent-board-lane, [class*="aos-hero"], [class*="aos-kpi"], [class*="aos-card"], [class*="aos-panel"], .mc-ops-header, .mc-ops-kpi, .mc-ops-card, .mc-cron-timeline, .mc-studio-head, .mc-studio-kpi, .mc-studio-pane, .mc-terminal-shell, .mc-swarm-card, .mc-wizard-shell'
+        '.mc-workspace, .mc-cmdbar, .mc-page-heading, .mc-deck-section, .mc-panel, .mc-stats > button, .mc-department, .mc-mission-full, .mc-section-title, .agent-board-lane, .agent-board-card, [class*="aos-hero"], [class*="aos-kpi"], [class*="aos-card"], [class*="aos-panel"], .aos-agent-card, .aos-mini-stat, .aos-feed-item, .mc-ops-header, .mc-ops-kpi, .mc-ops-card, .mc-cron-timeline, .mc-studio-head, .mc-studio-kpi, .mc-studio-pane, .mc-terminal-shell, .mc-swarm-card, .mc-wizard-shell'
       )
     )
 
