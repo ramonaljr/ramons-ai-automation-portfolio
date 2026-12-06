@@ -14,11 +14,13 @@ const wave2Files = [
 
 const load = file => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'))
 const nodeMap = def => Object.fromEntries(def.nodes.map(n => [n.name, n]))
+
 const runCode = (node, input, context = {}) => {
   const get = key => ({
     first: () => ({ json: context[key] }),
     all: () => [{ json: context[key] }]
   })
+
   return new Function('$input', '$', '$runIndex', node.parameters.jsCode)(
     { first: () => ({ json: input }) },
     get,
@@ -124,6 +126,7 @@ test('pandadoc-esign-v1 validates canonical contract_send dispatch, authorizes w
   const authBody = JSON.parse(
     new Function('$json', 'return (' + nodes['Authorize action'].parameters.jsonBody.slice(3, -2) + ')')(validated)
   )
+
   assert.deepEqual(authBody, {
     operationId: opId,
     claimToken: claimId,
@@ -134,6 +137,7 @@ test('pandadoc-esign-v1 validates canonical contract_send dispatch, authorizes w
     validated,
     {}
   )
+
   assert.equal(authUrl, 'https://example.invalid/api/mission-control/actions/authorize')
 
   const created = runCode(
@@ -141,8 +145,10 @@ test('pandadoc-esign-v1 validates canonical contract_send dispatch, authorizes w
     { id: 'pd_doc_999', name: 'Acme Retainer SOW' },
     { 'Validate action': validated }
   )[0]
+
   const receiptPayload = runCode(nodes['Build verified receipt'], {}, { 'Check document created': created })[0]
   const responseBody = nodes['Return receipt'].parameters.responseBody
+
   const finalJson = JSON.parse(
     new Function('$json', '$execution', 'return (' + responseBody.slice(3, -2) + ')')(receiptPayload, { id: 'exec-77' })
   )
@@ -162,6 +168,7 @@ test('pandadoc-esign-v1 inbound webhook normalizes document.completed into contr
   const ignored = runCode(nodes['Normalize PandaDoc event'], {
     body: [{ event: 'document_state_changed', data: { id: 'pd_1', status: 'document.viewed' } }]
   })
+
   assert.equal(ignored.length, 0)
 
   const emitted = runCode(nodes['Normalize PandaDoc event'], {
@@ -179,6 +186,7 @@ test('pandadoc-esign-v1 inbound webhook normalizes document.completed into contr
       }
     ]
   })
+
   assert.equal(emitted.length, 1)
   assertValidBusinessEvent(emitted[0], 'contract.signed')
   assert.ok(emitted[0].summary.includes('Acme Retainer SOW'))
@@ -186,6 +194,7 @@ test('pandadoc-esign-v1 inbound webhook normalizes document.completed into contr
 
 test('tally-onboarding-intake-v1 normalizes client assets and goals into onboarding.form_submitted', () => {
   const nodes = nodeMap(load('tally-onboarding-intake-v1.json'))
+
   assert.equal(nodes['Tally webhook'].parameters.path, 'mission-control-tally-onboarding-v1')
 
   const [ev] = runCode(nodes['Normalize Tally submission'], {
@@ -213,14 +222,17 @@ test('tally-onboarding-intake-v1 normalizes client assets and goals into onboard
 
 test('cal-booking-intake-v1 normalizes BOOKING_CREATED into sales.call_booked and ignores PING or cancellations', () => {
   const nodes = nodeMap(load('cal-booking-intake-v1.json'))
+
   assert.equal(nodes['Cal.com webhook'].parameters.path, 'mission-control-cal-booking-v1')
   assert.ok(nodes['Emit sales.call_booked'].parameters.url.includes('/api/mission-control/events'))
   assert.equal(nodes['Emit sales.call_booked'].parameters.genericAuthType, 'httpBearerAuth')
 
   const ping = runCode(nodes['Normalize Cal.com booking'], { body: { triggerEvent: 'PING' } })
+
   assert.equal(ping.length, 0)
 
   const cancelled = runCode(nodes['Normalize Cal.com booking'], { body: { triggerEvent: 'BOOKING_CANCELLED' } })
+
   assert.equal(cancelled.length, 0)
 
   const [ev] = runCode(nodes['Normalize Cal.com booking'], {
@@ -242,6 +254,7 @@ test('cal-booking-intake-v1 normalizes BOOKING_CREATED into sales.call_booked an
 
 test('fireflies-call-intake-v1 normalizes completed calls into sales.call_completed', () => {
   const nodes = nodeMap(load('fireflies-call-intake-v1.json'))
+
   assert.equal(nodes['Fireflies webhook'].parameters.path, 'mission-control-fireflies-call-v1')
   assert.equal(nodes['Fireflies webhook'].parameters.authentication, 'headerAuth')
   assert.ok(nodes['Emit sales.call_completed'].parameters.url.includes('/api/mission-control/events'))
@@ -250,6 +263,7 @@ test('fireflies-call-intake-v1 normalizes completed calls into sales.call_comple
   const ignored = runCode(nodes['Normalize Fireflies transcript'], {
     body: { eventType: 'Meeting started', meetingId: 'ff_1' }
   })
+
   assert.equal(ignored.length, 0)
 
   const [ev] = runCode(nodes['Normalize Fireflies transcript'], {
@@ -279,12 +293,14 @@ test('fireflies-call-intake-v1 normalizes completed calls into sales.call_comple
 
 test('support-inbox-intake-v1 normalizes incoming tickets into support.ticket_received', () => {
   const nodes = nodeMap(load('support-inbox-intake-v1.json'))
+
   assert.equal(nodes['Support inbox webhook'].parameters.path, 'mission-control-support-inbox-v1')
   assert.equal(nodes['Support inbox webhook'].parameters.authentication, 'headerAuth')
   assert.ok(nodes['Emit support.ticket_received'].parameters.url.includes('/api/mission-control/events'))
   assert.equal(nodes['Emit support.ticket_received'].parameters.genericAuthType, 'httpBearerAuth')
 
   const ping = runCode(nodes['Normalize support ticket'], { body: { type: 'ping' } })
+
   assert.equal(ping.length, 0)
 
   const [ev] = runCode(nodes['Normalize support ticket'], {
@@ -309,6 +325,7 @@ test('support-inbox-intake-v1 normalizes incoming tickets into support.ticket_re
 
 test('n8n-error-to-incident-v1 sanitizes secrets and emits incident.workflow_failed', () => {
   const nodes = nodeMap(load('n8n-error-to-incident-v1.json'))
+
   assert.equal(nodes['Workflow error'].type, 'n8n-nodes-base.errorTrigger')
 
   const [ev] = runCode(nodes['Sanitize workflow error'], {
@@ -330,6 +347,7 @@ test('n8n-error-to-incident-v1 sanitizes secrets and emits incident.workflow_fai
 
 test('clickup-milestone-to-billing-v1 emits clickup.milestone_completed only on completion', () => {
   const nodes = nodeMap(load('clickup-milestone-to-billing-v1.json'))
+
   assert.equal(nodes['ClickUp webhook'].parameters.path, 'mission-control-clickup-milestone-v1')
 
   const inProgress = runCode(nodes['Normalize ClickUp milestone'], {
@@ -339,6 +357,7 @@ test('clickup-milestone-to-billing-v1 emits clickup.milestone_completed only on 
       history_items: [{ id: 'h1', field: 'status', after: { status: 'in progress', type: 'custom' } }]
     }
   })
+
   assert.equal(inProgress.length, 0)
 
   const [ev] = runCode(nodes['Normalize ClickUp milestone'], {
