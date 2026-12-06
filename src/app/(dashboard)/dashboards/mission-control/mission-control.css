@@ -92,7 +92,7 @@
 .mc-topbar {
   position: sticky;
   top: 0;
-  z-index: 10;
+  z-index: 20;
   background: color-mix(in srgb, var(--mc-bg) 88%, transparent);
   backdrop-filter: blur(14px) saturate(1.2);
 }
@@ -203,6 +203,7 @@
 
 .mc-top-right {
   display: flex;
+  align-items: center;
   gap: 8px;
 }
 
@@ -918,6 +919,10 @@
   .mc-person-tag,
   .mc-avatar-owner {
     display: none;
+  }
+
+  .mc-top-right {
+    gap: 6px;
   }
 
   .mc-modal dl > div {

@@ -285,6 +285,19 @@
   .mc-shell .mc-content {
     padding-bottom: 84px;
   }
+
+  .mc-cmd-search-wrap {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+
+  .mc-triage-card .mc-needs-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .mc-triage-card .mc-triage-quick-actions {
+    grid-column: 2 / -1;
+  }
 }
 
 /* Manual refresh in workspace bar: compact pill next to connection status. */
@@ -458,6 +471,7 @@
 .mc-cmd-search-wrap {
   position: relative;
   flex: 1 1 280px;
+  min-width: 0;
   max-width: 440px;
 }
 
@@ -975,10 +989,10 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 36px;
+  min-height: 40px;
   padding: 6px 12px;
   border: 1px solid var(--mc-line);
-  border-radius: 10px;
+  border-radius: 999px;
   background: var(--mc-surface);
   color: var(--mc-ink);
   font-size: 0.84rem;
@@ -1017,6 +1031,10 @@
   border: 1px solid var(--mc-line);
   border-radius: 12px;
   background: var(--mc-raised);
+}
+
+.mc-connector-modal-row button {
+  flex-shrink: 0;
 }
 
 .mc-connector-modal-info {
@@ -1107,6 +1125,11 @@
   gap: 12px;
 }
 
+.mc-drawer-head .mc-modal-close {
+  position: static;
+  flex: none;
+}
+
 .mc-drawer-head span {
   display: block;
   font-family: var(--mc-mono);
@@ -1192,9 +1215,22 @@
   resize: vertical;
 }
 
-@media (max-width: 860px) {
+@media (max-width: 759px) {
   .mc-fab {
     right: 16px;
-    bottom: 84px;
+    bottom: calc(74px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 580px) {
+  .mc-dot-matrix {
+    gap: 3px;
+  }
+}
+
+@media (max-width: 480px) {
+  .mc-matrix-legend {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
   }
 }
