@@ -368,9 +368,10 @@ function readDraft(output) {
 function isAllowedReadOnlyGroup(group) {
   if (!isPlainObject(group)) return false
   if (group.enabled === false) return true
+  if (group.enabled !== true) return false
 
-  if (group.name !== undefined && (typeof group.name !== 'string' || !readOnlyToolAllowlist.has(group.name))) {
-    return false
+  if (Array.isArray(group.tools) && group.tools.length === 0) {
+    return true
   }
 
   if (group.tools === undefined) {
@@ -378,10 +379,6 @@ function isAllowedReadOnlyGroup(group) {
   }
 
   if (!Array.isArray(group.tools)) return false
-
-  if (group.tools.length === 0) {
-    return group.enabled === true || (typeof group.name === 'string' && readOnlyToolAllowlist.has(group.name))
-  }
 
   return group.tools.every(tool => {
     const toolName = typeof tool === 'string' ? tool : tool?.name

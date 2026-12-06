@@ -27,7 +27,7 @@ export async function POST(request: Request) {
 
     if (context.response) return context.response
 
-    if (Number(request.headers.get('content-length')) > 24_576) {
+    if (Number(request.headers.get('content-length')) > 65_536) {
       return reply({ error: 'Mission command is too large.' }, 413)
     }
 
@@ -36,7 +36,7 @@ export async function POST(request: Request) {
     try {
       const input = await request.text()
 
-      if (input.length > 24_576) return reply({ error: 'Mission command is too large.' }, 413)
+      if (input.length > 65_536) return reply({ error: 'Mission command is too large.' }, 413)
       body = JSON.parse(input)
     } catch {
       return reply({ error: 'A JSON mission command is required.' }, 400)

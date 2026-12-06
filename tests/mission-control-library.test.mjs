@@ -13,6 +13,7 @@ function loadTs(relativePath) {
   const source = readFileSync(fileUrl, 'utf8')
   const javascript = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText
   const moduleExports = {}
+
   const localRequire = specifier => {
     if (specifier.startsWith('./') || specifier.startsWith('../')) {
       return loadTs(new URL(specifier + '.ts', fileUrl).href)
@@ -40,6 +41,8 @@ test('library commands validate owner-editable content and optimistic versions',
   }
 
   assert.equal(libraryCommandSchema.safeParse(create).success, true)
+  assert.equal(libraryCommandSchema.safeParse({ ...create, content: 'c'.repeat(16000) }).success, true)
+  assert.equal(libraryCommandSchema.safeParse({ ...create, content: 'c'.repeat(16001) }).success, false)
   assert.equal(libraryCommandSchema.safeParse({ ...create, engagementId: 'bad' }).success, false)
   assert.equal(libraryCommandSchema.safeParse({ ...create, content: ' ' }).success, false)
   assert.equal(libraryCommandSchema.safeParse({ ...create, owner: id }).success, false)

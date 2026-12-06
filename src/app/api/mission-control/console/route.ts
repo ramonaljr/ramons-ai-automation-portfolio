@@ -111,7 +111,7 @@ function formatBlockersReply(snapshot: MissionsResponse): string {
       const steps = blockedSteps.map(step => {
         const lastBlockNote = [...mission.audit]
           .reverse()
-          .find(e => e.assignmentId === step.id && e.action === 'block' && e.note)?.note
+          .find(e => e.assignmentId === step.id && ['block', 'hermes_blocked', 'hermes_expired'].includes(e.action) && e.note)?.note
 
         return lastBlockNote ? `${step.title} (${step.assignee}: ${lastBlockNote})` : `${step.title} (${step.assignee})`
       })

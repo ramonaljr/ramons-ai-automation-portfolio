@@ -1,4 +1,5 @@
 import {
+  ACTION_REGISTRY,
   actionConfiguration,
   actionFields,
   buildOutboundActionBody,
@@ -178,6 +179,7 @@ export async function POST(request: Request) {
   if (!data) return privateJson({ error: 'Action unavailable.' }, 404)
   const action: MissionAction = data
   const actionType = action.action_type ?? 'clickup_kickoff'
+  const appLabel = ACTION_REGISTRY[actionType].app
   const connector = getConnectorStatuses().find(c => c.actionType === actionType)
 
   if (actionType === 'clickup_kickoff' && !config.list) {
@@ -265,7 +267,7 @@ export async function POST(request: Request) {
 
   if (refusal) {
     const result = await decide('refused', {
-      p_note: 'ClickUp declined the task with HTTP ' + refusal + '. A revised proposal can now be submitted.',
+      p_note: `${appLabel} declined the action with HTTP ${refusal}. A revised proposal can now be submitted.`,
       ...executionMeta
     })
 
@@ -301,7 +303,7 @@ export async function POST(request: Request) {
 
   if (absent) {
     const result = await decide('absent', {
-      p_note: 'ClickUp search found no task and the unused dispatch authorization expired.',
+      p_note: `${appLabel} lookup found no record and the unused dispatch authorization expired.`,
       ...executionMeta
     })
 
@@ -312,8 +314,8 @@ export async function POST(request: Request) {
   return privateJson(
     {
       error: absent
-        ? 'No task was found. The write may still be in flight. The original action is held for verification.'
-        : 'ClickUp inspection was inconclusive. The saved action is still under review.'
+        ? `No ${appLabel} record was found. The write may still be in flight. The original action is held for verification.`
+        : `${appLabel} inspection was inconclusive. The saved action is still under review.`
     },
     409
   )

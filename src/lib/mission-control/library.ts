@@ -10,7 +10,7 @@ const departmentIds = missionAssignees.map(assignee => assignee.id) as [
 const text = {
   title: z.string().trim().min(1).max(200),
   kind: z.enum(['sop', 'artifact']),
-  content: z.string().trim().min(1).max(12000),
+  content: z.string().trim().min(1).max(16000),
   departments: z.array(z.enum(departmentIds)).max(10).optional()
 }
 

@@ -24,6 +24,10 @@ security definer
 set search_path = ''
 as $$
 begin
+  if p_action_type is null or p_action_type = 'clickup_kickoff' then
+    return false;
+  end if;
+
   if not coalesce(public.mc_kickoff_key_valid(p_key), false) then
     return false;
   end if;
@@ -43,6 +47,7 @@ begin
   where id = p_action
     and owner = p_owner
     and action_type = p_action_type
+    and p_action_type <> 'clickup_kickoff'
     and status in ('dispatching', 'needs_review')
     and consumed_at is null
     and claim_token = p_claim
@@ -252,6 +257,7 @@ declare
   v_steps jsonb := '[]'::jsonb;
   v_dep_keys jsonb := '[]'::jsonb;
   v_member text;
+  v_seen_members text[] := '{}'::text[];
   v_department text;
   v_idx integer := 0;
   v_step_key text;
@@ -317,6 +323,11 @@ begin
   for v_member in
     select elem #>> '{}' from pg_catalog.jsonb_array_elements(v_team_json) elem
   loop
+    if v_member = any (v_seen_members) then
+      continue;
+    end if;
+    v_seen_members := pg_catalog.array_append(v_seen_members, v_member);
+
     if v_topology = 'hierarchical' and v_member = 'nash' then
       continue;
     end if;
@@ -840,6 +851,17 @@ begin
       end if;
 
       if v_action_type = 'clickup_kickoff' then
+        if not exists (
+          select 1 from public.mc_missions m
+          join public.mc_assignments a on a.mission_id = m.id
+          where m.id = v_mission
+            and m.template = 'client_kickoff'
+            and a.step_key = 'kickoff_receipt'
+            and a.execution_mode = 'external_receipt'
+            and a.status = 'ready'
+        ) then
+          continue;
+        end if;
         select list_id into v_list_id from public.mc_proposal_destinations where owner = v_owner;
         if v_list_id is null then
           continue;

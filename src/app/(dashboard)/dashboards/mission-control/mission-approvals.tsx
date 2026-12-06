@@ -319,12 +319,18 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
     }
   }
 
+  const isConnectorEnabled = (type: string) =>
+    inbox?.connectors?.find(c => c.actionType === type)?.enabled ?? Boolean(inbox?.enabled)
+
   const pendingNonExpired = (inbox?.actions ?? []).filter(
-    action => action.status === 'pending' && new Date(action.expires_at).getTime() > Date.now()
+    action =>
+      action.status === 'pending' &&
+      new Date(action.expires_at).getTime() > Date.now() &&
+      isConnectorEnabled(action.action_type || 'clickup_kickoff')
   )
 
   async function approveAllPending() {
-    if (!pendingNonExpired.length || !inbox?.enabled) return
+    if (!pendingNonExpired.length) return
     setBusy(true)
     setMessage('')
     const failures: string[] = []
@@ -463,9 +469,9 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
               <p className='mc-note'>
                 {action.destination
                   ? `Destination: ${action.destination}`
-                  : action.list_id
+                  : currentActionType === 'clickup_kickoff' && action.list_id
                     ? `ClickUp list ${action.list_id}`
-                    : 'Destination pending'}
+                    : 'External connector'}
               </p>
 
               {hasReceiptDetails && (
@@ -516,7 +522,7 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
 
               {action.reason && <p className='mc-note'>{action.reason}</p>}
 
-              {!receiptUrl && action.task_id && (
+              {currentActionType === 'clickup_kickoff' && !receiptUrl && action.task_id && (
                 <p>
                   <a
                     href={'https://app.clickup.com/t/' + encodeURIComponent(action.task_id)}
@@ -546,7 +552,7 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
                       <button
                         type='button'
                         className='mc-btn-primary'
-                        disabled={cardBusy || !inbox.enabled}
+                        disabled={cardBusy || !isConnectorEnabled(currentActionType)}
                         onClick={() => void decide('approve', action)}
                       >
                         {busyIds[action.id]

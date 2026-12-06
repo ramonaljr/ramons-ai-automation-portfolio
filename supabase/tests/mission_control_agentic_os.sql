@@ -215,17 +215,17 @@ begin
     null,
     null,
     jsonb_build_array(
-      jsonb_build_object('actionType', 'clickup_kickoff', 'title', 'Track outbound followups', 'checklist', jsonb_build_array('Call 1', 'Email 2'))
+      jsonb_build_object('actionType', 'slack_brief', 'title', 'Notify outbound sequence ready', 'destination', '#sales-alerts', 'payload', jsonb_build_object('channel', '#sales-alerts', 'message', 'Outreach sequence ready.'))
     ),
     jsonb_build_object('title', 'Outbound Sequence SOP', 'kind', 'sop', 'content', 'Always personalize first line with recent company news.')
   ) then
-    raise exception 'Failed to finish outreach with clickup_kickoff and library_entry';
+    raise exception 'Failed to finish outreach with slack_brief and library_entry';
   end if;
 
   if not exists (
-    select 1 from public.mc_actions where mission_id = v_mission and action_type = 'clickup_kickoff' and list_id = '90123456'
+    select 1 from public.mc_actions where mission_id = v_mission and action_type = 'slack_brief' and list_id = 'external'
   ) then
-    raise exception 'clickup_kickoff was not staged with mc_proposal_destinations list_id';
+    raise exception 'slack_brief was not staged with list_id = external';
   end if;
 
   -- Independent review by nash accepts outreach and auto-publishes Outbound Sequence SOP
@@ -450,6 +450,50 @@ begin
     or (select assignee from public.mc_assignments where mission_id = v_mission_2 and step_key = 'swarm_qa') <> 'qa'
     or (select assignee from public.mc_assignments where mission_id = v_mission_2 and step_key = 'swarm_consolidate') <> 'nash' then
     raise exception 'Mesh swarmConfig DAG mismatch';
+  end if;
+
+  -- 8. Audit hardening checks:
+  -- 8a. mc_action_consume_typed must refuse clickup_kickoff even with a valid claim token
+  if public.mc_action_consume_typed(v_action_key, v_owner, gen_random_uuid(), gen_random_uuid(), 'clickup_kickoff') then
+    raise exception 'mc_action_consume_typed must reject clickup_kickoff';
+  end if;
+
+  -- 8b. mc_worker_finish must skip clickup_kickoff in p_proposed_actions when kickoff_receipt is not ready
+  perform public.mc_proposal_destination_save(v_action_key, '901234567');
+  perform public.mc_mission_apply(jsonb_build_object(
+    'action', 'create', 'requestId', gen_random_uuid(), 'template', 'lead_review', 'title', 'ClickUp Guard Test'
+  ));
+  select id into strict v_mission_2 from public.mc_missions where owner = v_owner and title = 'ClickUp Guard Test';
+  v_lease := public.mc_worker_lease(v_worker_key, '{"sales-revenue-ops":"ready"}'::jsonb, false);
+  v_attempt := (v_lease ->> 'attemptId')::uuid;
+  if not public.mc_worker_record_run(v_worker_key, v_attempt, 'run_guard_test_1', '{"total_tokens":50}'::jsonb, 'test') then
+    raise exception 'Failed to record run for ClickUp guard test';
+  end if;
+  if not public.mc_worker_finish(
+    v_worker_key,
+    v_attempt,
+    'Lead review draft.',
+    null,
+    null,
+    null,
+    '[{"actionType":"clickup_kickoff","title":"Should be skipped","checklist":["Item 1"]}]'::jsonb,
+    null
+  ) then
+    raise exception 'mc_worker_finish failed on ClickUp guard test';
+  end if;
+  if exists (select 1 from public.mc_actions where mission_id = v_mission_2 and action_type = 'clickup_kickoff') then
+    raise exception 'mc_worker_finish should not stage clickup_kickoff when kickoff_receipt is not ready';
+  end if;
+
+  -- 8c. mc_build_swarm_steps deduplicates repeated team members while preserving order
+  perform public.mc_mission_apply(jsonb_build_object(
+    'action', 'create', 'requestId', gen_random_uuid(), 'template', 'custom_mission',
+    'title', 'Swarm Dedup Test',
+    'swarmConfig', jsonb_build_object('topology', 'star', 'team', jsonb_build_array('marketing', 'marketing', 'qa', 'marketing'))
+  ));
+  select id into strict v_mission_2 from public.mc_missions where owner = v_owner and title = 'Swarm Dedup Test';
+  if (select count(*) from public.mc_assignments where mission_id = v_mission_2) <> 3 then
+    raise exception 'Expected duplicate swarm team members to be deduplicated to 2 workers + 1 synthesis';
   end if;
 end;
 $test$;

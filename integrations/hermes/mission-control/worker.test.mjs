@@ -512,6 +512,8 @@ test('read_only_tools policy allows allowlisted read-only toolsets and blocks wr
   for (const toolsets of [
     readOnlyWrapped,
     [{ enabled: true, tools: ['web_search', 'docs_read'] }],
+    [{ name: 'web', enabled: true, tools: [{ name: 'web_search' }] }],
+    [{ name: 'terminal', enabled: true, tools: [] }],
     [{ name: 'memory_read', enabled: true }]
   ]) {
     const { worker, calls } = fixture({ toolsets, toolPolicy: 'read_only_tools', requestedLease: null })
@@ -530,7 +532,8 @@ test('read_only_tools policy allows allowlisted read-only toolsets and blocks wr
     [{ name: 'delegate', enabled: true, tools: ['delegate'] }],
     [{ name: 'browser_write', enabled: true, tools: ['browser_write'] }],
     [{ name: 'web_search', enabled: true, tools: ['web_search', 'browser_write'] }],
-    [{ name: 'write', enabled: true, tools: ['web_search'] }],
+    [{ name: 'web', enabled: true, tools: [{ name: 'web_search' }, { name: 'bash' }] }],
+    [{ name: 'web_search', tools: ['web_search'] }],
     [{ enabled: true }]
   ]
 
