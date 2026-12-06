@@ -1,11 +1,30 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 
+import {
+  AlertTriangle,
+  CheckCircle2,
+  CheckSquare,
+  FileSignature,
+  FolderOpen,
+  Mail,
+  MessageSquare,
+  Receipt,
+  ShieldAlert,
+  Table,
+  Users,
+  XCircle
+} from 'lucide-react'
+
+import { AlertBanner } from '@/components/ui/alert-banner'
+import { ApprovalRequest, type ApprovalStatus } from '@/components/ui/approval-request'
+import { EmptyState } from '@/components/ui/empty-state'
 import type { Mission } from '@/lib/mission-control/missions'
 import { getSupabase } from '@/lib/supabase'
 
 import { useMissionControl, type ActionsInbox, type ExtendedMissionAction } from './mission-control-context'
+import './mission-approvals-uistacks.css'
 
 export type ActionType =
   | 'clickup_kickoff'
@@ -31,6 +50,32 @@ const ACTION_TYPE_OPTIONS: { value: ActionType; label: string; tone: string; pre
 const actionTypeLabels: Record<string, { label: string; tone: string }> = Object.fromEntries(
   ACTION_TYPE_OPTIONS.map(opt => [opt.value, { label: opt.label, tone: opt.tone }])
 )
+
+const HIGH_RISK_ACTION_TYPES = new Set<string>(['invoice_draft', 'contract_send'])
+const MONO_PAYLOAD_KEYS = new Set<string>(['amount', 'threadId', 'record', 'destination'])
+
+function getActionIcon(actionType: string): ReactNode {
+  switch (actionType) {
+    case 'clickup_kickoff':
+      return <CheckSquare size={20} strokeWidth={1.5} />
+    case 'email_draft':
+      return <Mail size={20} strokeWidth={1.5} />
+    case 'invoice_draft':
+      return <Receipt size={20} strokeWidth={1.5} />
+    case 'crm_update':
+      return <Users size={20} strokeWidth={1.5} />
+    case 'drive_artifact':
+      return <FolderOpen size={20} strokeWidth={1.5} />
+    case 'sheet_row':
+      return <Table size={20} strokeWidth={1.5} />
+    case 'slack_brief':
+      return <MessageSquare size={20} strokeWidth={1.5} />
+    case 'contract_send':
+      return <FileSignature size={20} strokeWidth={1.5} />
+    default:
+      return <ShieldAlert size={20} strokeWidth={1.5} />
+  }
+}
 
 function getHttpsUrl(value: unknown): string | null {
   if (typeof value !== 'string') return null
@@ -108,6 +153,98 @@ function formatPayloadValue(value: unknown): string {
   return JSON.stringify(value)
 }
 
+function hasNonEmptyField(record: Record<string, unknown>, key: string): boolean {
+  const val = record[key]
+
+  if (typeof val === 'string') return val.trim().length > 0
+  if (typeof val === 'number') return Number.isFinite(val)
+  if (Array.isArray(val)) return val.length > 0
+
+  return Boolean(val)
+}
+
+function arePayloadFieldsVerified(
+  action: ExtendedMissionAction,
+  actionType: string,
+  payloadEntries: [string, unknown][],
+  inboxDestination?: string | null
+): boolean {
+  const payload =
+    action.payload && typeof action.payload === 'object' && !Array.isArray(action.payload) ? action.payload : {}
+
+  switch (actionType) {
+    case 'clickup_kickoff': {
+      const hasChecklist = Array.isArray(payload.checklist) ? payload.checklist.length > 0 : action.checklist.length > 0
+
+      return hasChecklist && Boolean(action.destination || action.list_id || inboxDestination)
+    }
+
+    case 'email_draft':
+      return (
+        hasNonEmptyField(payload, 'recipient') &&
+        hasNonEmptyField(payload, 'subject') &&
+        hasNonEmptyField(payload, 'body')
+      )
+    case 'invoice_draft':
+      return (
+        hasNonEmptyField(payload, 'client') &&
+        hasNonEmptyField(payload, 'amount') &&
+        hasNonEmptyField(payload, 'description')
+      )
+    case 'crm_update':
+      return hasNonEmptyField(payload, 'record') && hasNonEmptyField(payload, 'stage')
+    case 'drive_artifact':
+      return (
+        hasNonEmptyField(payload, 'folder') &&
+        hasNonEmptyField(payload, 'docTitle') &&
+        hasNonEmptyField(payload, 'content')
+      )
+    case 'sheet_row':
+      return hasNonEmptyField(payload, 'tab') && hasNonEmptyField(payload, 'row')
+    case 'slack_brief':
+      return hasNonEmptyField(payload, 'channel') && hasNonEmptyField(payload, 'message')
+    case 'contract_send':
+      return hasNonEmptyField(payload, 'signerEmail') && hasNonEmptyField(payload, 'sowTitle')
+    default:
+      return payloadEntries.length > 0 || action.checklist.length > 0
+  }
+}
+
+function buildApprovalDetails(
+  action: ExtendedMissionAction,
+  currentActionType: string,
+  payloadEntries: [string, unknown][]
+): { label: string; value: string; mono?: boolean }[] {
+  const rows: { label: string; value: string; mono?: boolean }[] = [
+    { label: 'Action type', value: currentActionType, mono: true }
+  ]
+
+  const destinationValue =
+    action.destination ||
+    (currentActionType === 'clickup_kickoff' && action.list_id ? `ClickUp list ${action.list_id}` : '')
+
+  if (destinationValue) {
+    rows.push({ label: 'Destination', value: destinationValue, mono: true })
+  }
+
+  for (const [key, val] of payloadEntries) {
+    rows.push({
+      label: PAYLOAD_FIELD_LABELS[key] ?? key,
+      value: formatPayloadValue(val),
+      mono: MONO_PAYLOAD_KEYS.has(key)
+    })
+  }
+
+  const hasChecklistInPayload =
+    action.payload && typeof action.payload === 'object' && !Array.isArray(action.payload) && 'checklist' in action.payload
+
+  if (action.checklist.length > 0 && !hasChecklistInPayload) {
+    rows.push({ label: 'Checklist', value: action.checklist.join(', ') })
+  }
+
+  return rows
+}
+
 function buildDefaultTitle(actionType: ActionType, mission?: Mission): string {
   if (!mission) return ''
   const meta = ACTION_TYPE_OPTIONS.find(o => o.value === actionType)
@@ -132,11 +269,26 @@ async function exchange(missionId?: string, body?: object) {
   return data as ActionsInbox
 }
 
+type PreflightCheck = {
+  key: string
+  label: string
+  state: 'pass' | 'warn' | 'fail'
+}
+
+function PreflightIcon({ state }: { state: PreflightCheck['state'] }) {
+  if (state === 'pass') return <CheckCircle2 size={13} strokeWidth={2} aria-hidden />
+  if (state === 'warn') return <AlertTriangle size={13} strokeWidth={2} aria-hidden />
+
+  return <XCircle size={13} strokeWidth={2} aria-hidden />
+}
+
 export function MissionApprovals({ missionId, mission }: { missionId?: string; mission?: Mission }) {
-  const { actionsInbox, refreshAll } = useMissionControl()
+  const { actionsInbox, missionsData, refreshAll, selectMission } = useMissionControl()
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const [busyIds, setBusyIds] = useState<Record<string, boolean>>({})
+  const [busyCommands, setBusyCommands] = useState<Record<string, string>>({})
+  const [actionErrors, setActionErrors] = useState<Record<string, string>>({})
   const [reasons, setReasons] = useState<Record<string, string>>({})
 
   const [actionType, setActionType] = useState<ActionType>('clickup_kickoff')
@@ -278,9 +430,26 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
     }
   }
 
-  async function decide(command: string, action?: ExtendedMissionAction) {
+  function clearActionError(actionId: string) {
+    setActionErrors(prev => {
+      if (!(actionId in prev)) return prev
+      const next = { ...prev }
+
+      delete next[actionId]
+
+      return next
+    })
+  }
+
+  async function decide(command: string, action?: ExtendedMissionAction, reasonOverride?: string) {
     setBusy(true)
-    if (action) setBusyIds(prev => ({ ...prev, [action.id]: true }))
+
+    if (action) {
+      setBusyIds(prev => ({ ...prev, [action.id]: true }))
+      setBusyCommands(prev => ({ ...prev, [action.id]: command }))
+      clearActionError(action.id)
+    }
+
     setMessage('')
 
     try {
@@ -301,33 +470,93 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
           command,
           missionId: action?.mission_id ?? missionId,
           actionId: action?.id,
-          reason: action ? reasons[action.id] : undefined,
+          reason: action ? (reasonOverride ?? reasons[action.id]) : undefined,
           title: action?.title ?? title,
-          checklist: action?.checklist ?? items
-            .split('\n')
-            .map(x => x.trim())
-            .filter(Boolean)
+          checklist:
+            action?.checklist ??
+            items
+              .split('\n')
+              .map(x => x.trim())
+              .filter(Boolean)
         })
       }
 
       await refreshAll()
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : 'Could not save the decision.')
+      const errMessage = err instanceof Error ? err.message : 'Could not save the decision.'
+
+      if (action) {
+        setActionErrors(prev => ({ ...prev, [action.id]: errMessage }))
+      }
+
+      setMessage(errMessage)
     } finally {
       setBusy(false)
-      if (action) setBusyIds(prev => ({ ...prev, [action.id]: false }))
+
+      if (action) {
+        setBusyIds(prev => ({ ...prev, [action.id]: false }))
+        setBusyCommands(prev => {
+          const next = { ...prev }
+
+          delete next[action.id]
+
+          return next
+        })
+      }
     }
   }
 
-  const isConnectorEnabled = (type: string) =>
-    inbox?.connectors?.find(c => c.actionType === type)?.enabled ?? Boolean(inbox?.enabled)
+  const getConnector = (type: string) => inbox?.connectors?.find(c => c.actionType === type)
+  const isConnectorEnabled = (type: string) => getConnector(type)?.enabled ?? Boolean(inbox?.enabled)
 
-  const pendingNonExpired = (inbox?.actions ?? []).filter(
+  const pendingActions = (inbox?.actions ?? []).filter(action => action.status === 'pending')
+  const historyActions = (inbox?.actions ?? []).filter(action => action.status !== 'pending')
+
+  const pendingNonExpired = pendingActions.filter(
     action =>
-      action.status === 'pending' &&
-      new Date(action.expires_at).getTime() > Date.now() &&
-      isConnectorEnabled(action.action_type || 'clickup_kickoff')
+      new Date(action.expires_at).getTime() > Date.now() && isConnectorEnabled(action.action_type || 'clickup_kickoff')
   )
+
+  async function handleAuthorize(
+    action: ExtendedMissionAction,
+    opts: { expired: boolean; connectorEnabled: boolean; label: string }
+  ) {
+    if (busy || busyIds[action.id]) return
+
+    if (opts.expired) {
+      const err = 'This proposal has expired. Close it or stage a new proposal.'
+
+      setActionErrors(prev => ({ ...prev, [action.id]: err }))
+      setMessage(err)
+
+      return
+    }
+
+    if (!opts.connectorEnabled) {
+      const err = `Connector "${opts.label}" is currently disabled.`
+
+      setActionErrors(prev => ({ ...prev, [action.id]: err }))
+      setMessage(err)
+
+      return
+    }
+
+    await decide('approve', action)
+  }
+
+  async function handleCancel(action: ExtendedMissionAction, opts: { expired: boolean }) {
+    if (busy || busyIds[action.id]) return
+
+    if (opts.expired) {
+      await decide('expire', action)
+
+      return
+    }
+
+    const cancelReason = reasons[action.id]?.trim() || 'Denied by owner'
+
+    await decide('reject', action, cancelReason)
+  }
 
   async function approveAllPending() {
     if (!pendingNonExpired.length) return
@@ -337,6 +566,8 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
 
     for (const action of pendingNonExpired) {
       setBusyIds(prev => ({ ...prev, [action.id]: true }))
+      setBusyCommands(prev => ({ ...prev, [action.id]: 'approve' }))
+      clearActionError(action.id)
 
       try {
         await exchange(undefined, {
@@ -347,9 +578,19 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
           checklist: action.checklist
         })
       } catch (err) {
-        failures.push(`${action.title}: ${err instanceof Error ? err.message : 'failed'}`)
+        const errText = err instanceof Error ? err.message : 'failed'
+
+        setActionErrors(prev => ({ ...prev, [action.id]: errText }))
+        failures.push(`${action.title}: ${errText}`)
       } finally {
         setBusyIds(prev => ({ ...prev, [action.id]: false }))
+        setBusyCommands(prev => {
+          const next = { ...prev }
+
+          delete next[action.id]
+
+          return next
+        })
       }
     }
 
@@ -363,10 +604,10 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
   }
 
   const propose = Boolean(
-    missionId &&
-      (inbox?.destination || inbox?.enabled) &&
-      (!mission || mission.lifecycle === 'active')
+    missionId && (inbox?.destination || inbox?.enabled) && (!mission || mission.lifecycle === 'active')
   )
+
+  const missionTitleById = new Map((missionsData?.missions ?? []).map(m => [m.id, m.title]))
 
   return (
     <section className='mc-panel mc-live-section' aria-label='Mission approvals'>
@@ -393,214 +634,475 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
           </div>
         )}
       </div>
-      {message && (
-        <p className='mc-live-alert' role='alert'>
-          {message}{' '}
-          <button
-            type='button'
-            onClick={() => {
-              setMessage('')
-              void refreshAll()
-            }}
-          >
-            Refresh
-          </button>
-        </p>
+
+      {(message || (inbox && !inbox.enabled) || (!inbox && !message)) && (
+        <div className='mc-approvals-alerts'>
+          {message && (
+            <AlertBanner
+              variant='danger'
+              title='Approval queue error'
+              dismissible
+              action={{
+                label: 'Refresh',
+                onClick: () => {
+                  setMessage('')
+                  void refreshAll()
+                }
+              }}
+              onOpenChange={open => {
+                if (!open) setMessage('')
+              }}
+            >
+              {message}
+            </AlertBanner>
+          )}
+          {inbox && !inbox.enabled && (
+            <AlertBanner variant='warning' title='External dispatch is disabled'>
+              Enable Mission Control connector webhooks before authorizing outbound dispatches.
+            </AlertBanner>
+          )}
+          {!inbox && !message && (
+            <AlertBanner variant='info' title='Loading decisions…'>
+              Syncing pending approval requests and connector readiness.
+            </AlertBanner>
+          )}
+        </div>
       )}
-      {inbox && !inbox.enabled && <p className='mc-note'>External dispatch is disabled.</p>}
-      {!inbox && !message && <p className='mc-note'>Loading decisions…</p>}
-      {inbox && !inbox.actions.length && <p className='mc-note'>No proposals recorded.</p>}
-      <div className='mc-approvals-list'>
-        {inbox?.actions.map(action => {
-          const expired = new Date(action.expires_at).getTime() <= Date.now()
-          const currentActionType = action.action_type || 'clickup_kickoff'
 
-          const typeMeta = actionTypeLabels[currentActionType] || {
-            label: currentActionType.replaceAll('_', ' '),
-            tone: 'neutral'
-          }
+      {inbox && inbox.actions.length === 0 && (
+        <div className='mc-approvals-subsection'>
+          <div className='mc-approvals-empty'>
+            <EmptyState
+              variant='first-use'
+              size='sm'
+              meta='Queue clear'
+              title='No proposals recorded'
+              description={
+                propose
+                  ? 'Use Stage External Action below to propose a connector action for owner review.'
+                  : 'Agent-staged proposals and owner-queued external actions will appear here for authorization.'
+              }
+            />
+          </div>
+        </div>
+      )}
 
-          const receipt = action.receipt && typeof action.receipt === 'object' ? action.receipt : null
-          const receiptUrl = getHttpsUrl(receipt?.url)
+      {inbox && inbox.actions.length > 0 && (
+        <>
+          <div className='mc-approvals-subsection'>
+            <div className='mc-approvals-subsection-head'>
+              <span>Pending authorizations ({pendingActions.length})</span>
+            </div>
 
-          const receiptExternalId =
-            typeof receipt?.externalId === 'string' || typeof receipt?.externalId === 'number'
-              ? String(receipt.externalId)
-              : null
-
-          const receiptProvider = typeof receipt?.provider === 'string' ? receipt.provider : null
-          const hasReceiptDetails = Boolean(receiptUrl || receiptExternalId || receiptProvider || action.execution_id)
-          const agentStaged = isAgentStagedAction(action)
-
-          const payloadEntries =
-            action.payload && typeof action.payload === 'object' && !Array.isArray(action.payload)
-              ? Object.entries(action.payload).filter(([, v]) => v !== undefined && v !== null && v !== '')
-              : []
-
-          const cardBusy = busy || Boolean(busyIds[action.id])
-
-          return (
-            <article key={action.id} className='mc-approval-card'>
-              <div className='mc-approval-card-head'>
-                <div>
-                  <div className='mc-approval-badges'>
-                    <span className='mc-pill' data-tone={typeMeta.tone}>
-                      {typeMeta.label}
-                    </span>
-                    <span className='mc-pill' data-status={action.status}>
-                      {action.status.replaceAll('_', ' ')}
-                    </span>
-                    {agentStaged && (
-                      <span className='mc-pill' data-tone='accent'>
-                        Agent-staged
-                      </span>
-                    )}
-                    <span className='mc-pill mc-pill-subtle'>Rev {action.revision}</span>
-                  </div>
-                  <strong>{action.title}</strong>
-                </div>
-                {!missionId && (
-                  <a href={'?mission=' + action.mission_id + '#missions'} className='mc-approval-link'>
-                    Open mission
-                  </a>
-                )}
+            {pendingActions.length === 0 ? (
+              <div className='mc-approvals-empty'>
+                <EmptyState
+                  variant='no-results'
+                  size='sm'
+                  meta='0 pending'
+                  title='No pending approvals'
+                  description='All staged proposals have been resolved. Receipts and history appear below.'
+                />
               </div>
+            ) : (
+              <div className='mc-approvals-list'>
+                {pendingActions.map(action => {
+                  const expired = new Date(action.expires_at).getTime() <= Date.now()
+                  const currentActionType = action.action_type || 'clickup_kickoff'
 
-              <p className='mc-note'>
-                {action.destination
-                  ? `Destination: ${action.destination}`
-                  : currentActionType === 'clickup_kickoff' && action.list_id
-                    ? `ClickUp list ${action.list_id}`
-                    : 'External connector'}
-              </p>
+                  const typeMeta = actionTypeLabels[currentActionType] || {
+                    label: currentActionType.replaceAll('_', ' '),
+                    tone: 'neutral'
+                  }
 
-              {hasReceiptDetails && (
-                <div className='mc-receipt-box'>
-                  <div className='mc-receipt-meta'>
-                    {receiptProvider && (
-                      <span className='mc-pill mc-pill-subtle'>Provider: {receiptProvider}</span>
-                    )}
-                    {receiptExternalId && (
-                      <span className='mc-execution-receipt'>
-                        External ID: <code>{receiptExternalId}</code>
-                      </span>
-                    )}
-                    {action.execution_id && (
-                      <span className='mc-execution-receipt'>
-                        Execution ID: <code>{action.execution_id}</code>
-                      </span>
-                    )}
-                  </div>
-                  {receiptUrl && (
-                    <a href={receiptUrl} target='_blank' rel='noreferrer' className='mc-receipt-link'>
-                      Open verified receipt
-                    </a>
-                  )}
-                </div>
-              )}
+                  const connector = getConnector(currentActionType)
+                  const connectorEnabled = isConnectorEnabled(currentActionType)
+                  const agentStaged = isAgentStagedAction(action)
+                  const isHighRisk = HIGH_RISK_ACTION_TYPES.has(currentActionType)
 
-              {payloadEntries.length > 0 && (
-                <div className='mc-receipt-box' aria-label='Staged action payload'>
-                  {payloadEntries.map(([key, val]) => (
-                    <div key={key} style={{ fontSize: '0.82rem', overflowWrap: 'anywhere' }}>
-                      <strong style={{ marginRight: '6px', color: 'var(--mc-muted)' }}>
-                        {PAYLOAD_FIELD_LABELS[key] ?? key}:
-                      </strong>
-                      <span style={{ whiteSpace: 'pre-wrap' }}>{formatPayloadValue(val)}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
+                  const payloadEntries =
+                    action.payload && typeof action.payload === 'object' && !Array.isArray(action.payload)
+                      ? Object.entries(action.payload).filter(([, v]) => v !== undefined && v !== null && v !== '')
+                      : []
 
-              {action.checklist.length > 0 && (
-                <ul className='mc-approval-checklist'>
-                  {action.checklist.map((item, i) => (
-                    <li key={i}>{item}</li>
-                  ))}
-                </ul>
-              )}
+                  const payloadVerified = arePayloadFieldsVerified(
+                    action,
+                    currentActionType,
+                    payloadEntries,
+                    inbox.destination
+                  )
 
-              {action.reason && <p className='mc-note'>{action.reason}</p>}
+                  const linkedMissionTitle =
+                    mission?.id === action.mission_id ? mission.title : missionTitleById.get(action.mission_id)
 
-              {currentActionType === 'clickup_kickoff' && !receiptUrl && action.task_id && (
-                <p>
-                  <a
-                    href={'https://app.clickup.com/t/' + encodeURIComponent(action.task_id)}
-                    target='_blank'
-                    rel='noreferrer'
-                    className='mc-receipt-link'
-                  >
-                    {action.status === 'verified' ? 'Open verified task' : 'Inspect original task'}
-                  </a>
-                </p>
-              )}
+                  const missionLinked = Boolean(action.mission_id)
 
-              {action.status === 'pending' && (
-                <div className='mc-live-form mc-approval-actions'>
-                  <small className='mc-note'>Expires {new Date(action.expires_at).toLocaleString()}</small>
-                  {expired ? (
-                    <button
-                      type='button'
-                      className='mc-btn-secondary'
-                      disabled={cardBusy}
-                      onClick={() => void decide('expire', action)}
-                    >
-                      Close expired proposal
-                    </button>
-                  ) : (
-                    <>
-                      <button
-                        type='button'
-                        className='mc-btn-primary'
-                        disabled={cardBusy || !isConnectorEnabled(currentActionType)}
-                        onClick={() => void decide('approve', action)}
-                      >
-                        {busyIds[action.id]
-                          ? 'Dispatching…'
-                          : currentActionType === 'clickup_kickoff'
-                            ? 'Approve and create task'
-                            : 'Approve & dispatch'}
-                      </button>
-                      <label>
-                        Reason for revision or rejection
-                        <input
-                          maxLength={1000}
-                          value={reasons[action.id] || ''}
-                          onChange={e => setReasons({ ...reasons, [action.id]: e.target.value })}
-                        />
-                      </label>
-                      <div className='mc-live-actions'>
-                        {['revise', 'reject'].map(cmd => (
+                  const preflightChecks: PreflightCheck[] = [
+                    {
+                      key: 'connector',
+                      label: connectorEnabled
+                        ? `Connector: ${connector?.app ?? typeMeta.label} enabled`
+                        : `Connector: ${connector?.app ?? typeMeta.label} disabled`,
+                      state: connectorEnabled ? 'pass' : 'fail'
+                    },
+                    {
+                      key: 'payload',
+                      label: payloadVerified
+                        ? `Payload verified (${payloadEntries.length || action.checklist.length})`
+                        : 'Payload incomplete',
+                      state: payloadVerified ? 'pass' : 'warn'
+                    },
+                    {
+                      key: 'mission',
+                      label: missionLinked
+                        ? linkedMissionTitle
+                          ? `Mission: ${linkedMissionTitle}`
+                          : 'Mission linked'
+                        : 'Mission unlinked',
+                      state: missionLinked ? 'pass' : 'fail'
+                    }
+                  ]
+
+                  const passedCount = preflightChecks.filter(c => c.state === 'pass').length
+
+                  const preflightState: PreflightCheck['state'] = preflightChecks.some(c => c.state === 'fail')
+                    ? 'fail'
+                    : preflightChecks.some(c => c.state === 'warn')
+                      ? 'warn'
+                      : 'pass'
+
+                  const cardBusy = busy || Boolean(busyIds[action.id])
+                  const activeCommand = busyCommands[action.id]
+                  const actionError = actionErrors[action.id]
+
+                  const approvalStatus: ApprovalStatus =
+                    activeCommand === 'approve' ? 'approved' : activeCommand === 'reject' ? 'denied' : 'pending'
+
+                  const details = buildApprovalDetails(action, currentActionType, payloadEntries)
+                  const originLabel = agentStaged ? 'Agent-staged' : 'Owner-queued'
+
+                  return (
+                    <article key={action.id} className='mc-approval-pending-item'>
+                      <div className='mc-approval-pending-meta'>
+                        <div className='mc-approval-badges'>
+                          <span className='mc-pill' data-tone={typeMeta.tone}>
+                            {typeMeta.label}
+                          </span>
+                          <span className='mc-pill' data-status={action.status}>
+                            {busyIds[action.id]
+                              ? activeCommand === 'approve'
+                                ? 'Dispatching…'
+                                : 'Updating…'
+                              : action.status.replaceAll('_', ' ')}
+                          </span>
+                          {agentStaged && (
+                            <span className='mc-pill' data-tone='accent'>
+                              Agent-staged
+                            </span>
+                          )}
+                          {expired && (
+                            <span className='mc-pill' data-tone='warn'>
+                              Expired
+                            </span>
+                          )}
+                          <span className='mc-pill mc-pill-subtle'>Rev {action.revision}</span>
+                        </div>
+                        {!missionId && (
                           <button
-                            key={cmd}
+                            type='button'
+                            className='mc-approval-link'
+                            onClick={() => {
+                              selectMission(action.mission_id)
+                              window.dispatchEvent(new Event('mc-open-missions-tab'))
+                            }}
+                          >
+                            Open mission
+                          </button>
+                        )}
+                      </div>
+
+                      <div className='mc-preflight-strip' aria-label='Pre-flight checks'>
+                        <span className='mc-preflight-summary' data-state={preflightState}>
+                          Pre-flight {passedCount}/{preflightChecks.length}
+                        </span>
+                        {preflightChecks.map(check => (
+                          <span key={check.key} className='mc-preflight-check' data-state={check.state}>
+                            <PreflightIcon state={check.state} />
+                            {check.label}
+                          </span>
+                        ))}
+                      </div>
+
+                      <ApprovalRequest
+                        className='mc-approval-request-card'
+                        overline={`${originLabel} · ${typeMeta.label}`}
+                        title={action.title}
+                        description={action.reason ?? undefined}
+                        risk={isHighRisk ? 'high' : 'low'}
+                        warning={
+                          isHighRisk
+                            ? 'External financial or e-signature action — cannot be automatically undone after dispatch.'
+                            : undefined
+                        }
+                        expiry={
+                          expired
+                            ? `Expired ${new Date(action.expires_at).toLocaleString()}`
+                            : `Expires ${new Date(action.expires_at).toLocaleString()}`
+                        }
+                        details={details}
+                        icon={getActionIcon(currentActionType)}
+                        allowAlways={false}
+                        status={approvalStatus}
+                        onApprove={() =>
+                          void handleAuthorize(action, {
+                            expired,
+                            connectorEnabled,
+                            label: typeMeta.label
+                          })
+                        }
+                        onDeny={() => void handleCancel(action, { expired })}
+                      />
+
+                      {actionError && (
+                        <AlertBanner
+                          variant='danger'
+                          title='Action failed'
+                          dismissible
+                          onOpenChange={open => {
+                            if (!open) clearActionError(action.id)
+                          }}
+                        >
+                          {actionError}
+                        </AlertBanner>
+                      )}
+
+                      {expired ? (
+                        <AlertBanner
+                          variant='warning'
+                          title='Proposal window expired'
+                          action={{
+                            label: cardBusy ? 'Closing…' : 'Close expired proposal',
+                            onClick: () => {
+                              if (!cardBusy) void decide('expire', action)
+                            }
+                          }}
+                        >
+                          This proposal expired before authorization. Close it or stage a fresh proposal.
+                        </AlertBanner>
+                      ) : (
+                        <div className='mc-approval-secondary-controls'>
+                          <label className='mc-approval-reason-field'>
+                            <span>Optional cancel reason (required for revision)</span>
+                            <input
+                              maxLength={1000}
+                              placeholder='Explain why to deny or what to revise…'
+                              value={reasons[action.id] || ''}
+                              onChange={e => setReasons(prev => ({ ...prev, [action.id]: e.target.value }))}
+                            />
+                          </label>
+                          <button
                             type='button'
                             className='mc-btn-secondary'
                             disabled={cardBusy || !reasons[action.id]?.trim()}
-                            onClick={() => void decide(cmd, action)}
+                            onClick={() => void decide('revise', action)}
                           >
-                            {cmd === 'revise' ? 'Request revision' : 'Reject'}
+                            {busyIds[action.id] && activeCommand === 'revise'
+                              ? 'Requesting…'
+                              : 'Request revision'}
                           </button>
-                        ))}
-                      </div>
-                    </>
-                  )}
-                </div>
-              )}
+                        </div>
+                      )}
+                    </article>
+                  )
+                })}
+              </div>
+            )}
+          </div>
 
-              {['dispatching', 'needs_review'].includes(action.status) && (
-                <button
-                  type='button'
-                  className='mc-btn-secondary'
-                  disabled={cardBusy}
-                  onClick={() => void decide('reconcile', action)}
-                >
-                  Verify existing action
-                </button>
-              )}
-            </article>
-          )
-        })}
-      </div>
+          <div className='mc-approvals-subsection'>
+            <div className='mc-approvals-subsection-head'>
+              <span>History &amp; receipts ({historyActions.length})</span>
+            </div>
+
+            {historyActions.length === 0 ? (
+              <div className='mc-approvals-empty'>
+                <EmptyState
+                  variant='first-use'
+                  size='sm'
+                  meta='0 completed'
+                  title='No history or receipts yet'
+                  description='Authorized dispatches, verified receipts, and closed proposals will be logged here.'
+                />
+              </div>
+            ) : (
+              <div className='mc-approvals-list'>
+                {historyActions.map(action => {
+                  const currentActionType = action.action_type || 'clickup_kickoff'
+
+                  const typeMeta = actionTypeLabels[currentActionType] || {
+                    label: currentActionType.replaceAll('_', ' '),
+                    tone: 'neutral'
+                  }
+
+                  const receipt = action.receipt && typeof action.receipt === 'object' ? action.receipt : null
+                  const receiptUrl = getHttpsUrl(receipt?.url)
+
+                  const receiptExternalId =
+                    typeof receipt?.externalId === 'string' || typeof receipt?.externalId === 'number'
+                      ? String(receipt.externalId)
+                      : null
+
+                  const receiptProvider = typeof receipt?.provider === 'string' ? receipt.provider : null
+
+                  const hasReceiptDetails = Boolean(
+                    receiptUrl || receiptExternalId || receiptProvider || action.execution_id
+                  )
+
+                  const agentStaged = isAgentStagedAction(action)
+
+                  const payloadEntries =
+                    action.payload && typeof action.payload === 'object' && !Array.isArray(action.payload)
+                      ? Object.entries(action.payload).filter(([, v]) => v !== undefined && v !== null && v !== '')
+                      : []
+
+                  const cardBusy = busy || Boolean(busyIds[action.id])
+                  const actionError = actionErrors[action.id]
+
+                  return (
+                    <article key={action.id} className='mc-approval-card'>
+                      <div className='mc-approval-card-head'>
+                        <div>
+                          <div className='mc-approval-badges'>
+                            <span className='mc-pill' data-tone={typeMeta.tone}>
+                              {typeMeta.label}
+                            </span>
+                            <span className='mc-pill' data-status={action.status}>
+                              {action.status.replaceAll('_', ' ')}
+                            </span>
+                            {agentStaged && (
+                              <span className='mc-pill' data-tone='accent'>
+                                Agent-staged
+                              </span>
+                            )}
+                            <span className='mc-pill mc-pill-subtle'>Rev {action.revision}</span>
+                          </div>
+                          <strong>{action.title}</strong>
+                        </div>
+                        {!missionId && (
+                          <button
+                            type='button'
+                            className='mc-approval-link'
+                            onClick={() => {
+                              selectMission(action.mission_id)
+                              window.dispatchEvent(new Event('mc-open-missions-tab'))
+                            }}
+                          >
+                            Open mission
+                          </button>
+                        )}
+                      </div>
+
+                      <p className='mc-note'>
+                        {action.destination
+                          ? `Destination: ${action.destination}`
+                          : currentActionType === 'clickup_kickoff' && action.list_id
+                            ? `ClickUp list ${action.list_id}`
+                            : 'External connector'}
+                      </p>
+
+                      {hasReceiptDetails && (
+                        <div className='mc-receipt-box'>
+                          <div className='mc-receipt-meta'>
+                            {receiptProvider && (
+                              <span className='mc-pill mc-pill-subtle'>Provider: {receiptProvider}</span>
+                            )}
+                            {receiptExternalId && (
+                              <span className='mc-execution-receipt'>
+                                External ID: <code>{receiptExternalId}</code>
+                              </span>
+                            )}
+                            {action.execution_id && (
+                              <span className='mc-execution-receipt'>
+                                Execution ID: <code>{action.execution_id}</code>
+                              </span>
+                            )}
+                          </div>
+                          {receiptUrl && (
+                            <a href={receiptUrl} target='_blank' rel='noreferrer' className='mc-receipt-link'>
+                              Open verified receipt
+                            </a>
+                          )}
+                        </div>
+                      )}
+
+                      {payloadEntries.length > 0 && (
+                        <div className='mc-receipt-box' aria-label='Staged action payload'>
+                          {payloadEntries.map(([key, val]) => (
+                            <div key={key} style={{ fontSize: '0.82rem', overflowWrap: 'anywhere' }}>
+                              <strong style={{ marginRight: '6px', color: 'var(--mc-muted)' }}>
+                                {PAYLOAD_FIELD_LABELS[key] ?? key}:
+                              </strong>
+                              <span style={{ whiteSpace: 'pre-wrap' }}>{formatPayloadValue(val)}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {action.checklist.length > 0 && (
+                        <ul className='mc-approval-checklist'>
+                          {action.checklist.map((item, i) => (
+                            <li key={i}>{item}</li>
+                          ))}
+                        </ul>
+                      )}
+
+                      {action.reason && <p className='mc-note'>{action.reason}</p>}
+
+                      {currentActionType === 'clickup_kickoff' && !receiptUrl && action.task_id && (
+                        <p>
+                          <a
+                            href={'https://app.clickup.com/t/' + encodeURIComponent(action.task_id)}
+                            target='_blank'
+                            rel='noreferrer'
+                            className='mc-receipt-link'
+                          >
+                            {action.status === 'verified' ? 'Open verified task' : 'Inspect original task'}
+                          </a>
+                        </p>
+                      )}
+
+                      {actionError && (
+                        <AlertBanner
+                          variant='danger'
+                          title='Reconcile failed'
+                          dismissible
+                          onOpenChange={open => {
+                            if (!open) clearActionError(action.id)
+                          }}
+                        >
+                          {actionError}
+                        </AlertBanner>
+                      )}
+
+                      {['dispatching', 'needs_review'].includes(action.status) && (
+                        <button
+                          type='button'
+                          className='mc-btn-secondary'
+                          disabled={cardBusy}
+                          onClick={() => void decide('reconcile', action)}
+                        >
+                          {busyIds[action.id] ? 'Verifying…' : 'Verify existing action'}
+                        </button>
+                      )}
+                    </article>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
       {propose && (
         <form
           className='mc-live-form mc-approval-propose mc-action-composer'
@@ -610,7 +1112,7 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
           }}
         >
           <div className='mc-form-span-full mc-composer-head'>
-            <span>TYPED ACTION COMPOSER</span>
+            <span>STAGE EXTERNAL ACTION</span>
             <p className='mc-note'>Choose an external connector action and review pre-filled mission details.</p>
           </div>
 
@@ -665,19 +1167,11 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
               </label>
               <label>
                 CC (optional)
-                <input
-                  placeholder='partner@company.com'
-                  value={cc}
-                  onChange={e => setCc(e.target.value)}
-                />
+                <input placeholder='partner@company.com' value={cc} onChange={e => setCc(e.target.value)} />
               </label>
               <label>
                 Gmail Thread ID (optional)
-                <input
-                  placeholder='18c9f...'
-                  value={threadId}
-                  onChange={e => setThreadId(e.target.value)}
-                />
+                <input placeholder='18c9f...' value={threadId} onChange={e => setThreadId(e.target.value)} />
               </label>
               <label className='mc-form-span-full'>
                 Email body
@@ -707,7 +1201,12 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
             <>
               <label>
                 Airtable record
-                <input required placeholder='Record ID or name' value={record} onChange={e => setRecord(e.target.value)} />
+                <input
+                  required
+                  placeholder='Record ID or name'
+                  value={record}
+                  onChange={e => setRecord(e.target.value)}
+                />
               </label>
               <label>
                 Pipeline stage
@@ -720,7 +1219,12 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
             <>
               <label>
                 Drive folder
-                <input required placeholder='Folder ID or path' value={folder} onChange={e => setFolder(e.target.value)} />
+                <input
+                  required
+                  placeholder='Folder ID or path'
+                  value={folder}
+                  onChange={e => setFolder(e.target.value)}
+                />
               </label>
               <label>
                 Document title
@@ -756,7 +1260,12 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
             <>
               <label className='mc-form-span-full'>
                 Slack channel
-                <input required placeholder='#client-delivery' value={channel} onChange={e => setChannel(e.target.value)} />
+                <input
+                  required
+                  placeholder='#client-delivery'
+                  value={channel}
+                  onChange={e => setChannel(e.target.value)}
+                />
               </label>
               <label className='mc-form-span-full'>
                 Brief message

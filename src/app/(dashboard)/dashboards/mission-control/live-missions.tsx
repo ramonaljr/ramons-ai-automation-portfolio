@@ -5,10 +5,13 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
   Check,
+  CheckCircle2,
+  CircleDot,
   Clock,
   Cpu,
   History,
   Layers,
+  Loader2,
   Plus,
   RotateCcw,
   Search,
@@ -17,9 +20,12 @@ import {
   X
 } from 'lucide-react'
 
+import { AlertBanner } from '@/components/ui/alert-banner'
+import { Progress } from '@/components/ui/progress'
 import {
   missionAssignees,
   missionTemplates,
+  type AssignmentStatus,
   type Mission,
   type MissionAssignment,
   type MissionEngagement
@@ -27,9 +33,9 @@ import {
 
 import { useMissionControl } from './mission-control-context'
 import { MissionApprovals } from './mission-approvals'
-import { MissionDag } from './mission-dag'
 import { PlanReview } from './plan-review'
 import { TodayTriageCard, formatErrorCode, getLatestBlockReason } from './today-triage-card'
+import './agentos-uistacks.css'
 
 type ArtifactKind = 'note' | 'document' | 'record' | 'link'
 type LiveView = 'today' | 'missions' | 'agents'
@@ -641,6 +647,276 @@ function AssignmentRow({
   )
 }
 
+function WorkflowStatusIcon({ status }: { status: AssignmentStatus }) {
+  switch (status) {
+    case 'accepted':
+      return <CheckCircle2 size={14} aria-hidden='true' />
+    case 'in_progress':
+      return <Loader2 size={14} className='mc-spin' aria-hidden='true' />
+    case 'blocked':
+      return <AlertTriangle size={14} aria-hidden='true' />
+    case 'submitted':
+      return <CircleDot size={14} aria-hidden='true' />
+    case 'returned':
+      return <RotateCcw size={14} aria-hidden='true' />
+    case 'ready':
+    case 'waiting':
+    default:
+      return <Clock size={14} aria-hidden='true' />
+  }
+}
+
+const WF_NODE_W = 216
+const WF_NODE_H = 96
+const WF_COL_GAP = 56
+const WF_ROW_GAP = 16
+const WF_PAD_X = 16
+const WF_PAD_Y = 14
+
+function MissionWorkflowCanvas({
+  mission,
+  activeAssignmentId,
+  onSelectAssignment
+}: {
+  mission: Mission
+  activeAssignmentId: string | null
+  onSelectAssignment: (assignmentId: string) => void
+}) {
+  const assignments = mission.assignments
+
+  const layout = useMemo(() => {
+    const byId = new Map(assignments.map(a => [a.id, a]))
+    const byKey = new Map(assignments.map(a => [a.key, a]))
+    const resolveDep = (ref: string) => byId.get(ref) ?? byKey.get(ref)
+    const memo = new Map<string, number>()
+
+    function getLayer(id: string, visiting = new Set<string>()): number {
+      if (memo.has(id)) return memo.get(id)!
+      if (visiting.has(id)) return 0
+
+      visiting.add(id)
+      const node = byId.get(id)
+
+      if (!node || !node.dependsOn.length) {
+        memo.set(id, 0)
+
+        return 0
+      }
+
+      let maxParent = -1
+
+      for (const depRef of node.dependsOn) {
+        const parent = resolveDep(depRef)
+
+        if (parent && parent.id !== id) {
+          maxParent = Math.max(maxParent, getLayer(parent.id, visiting))
+        }
+      }
+
+      const layer = maxParent + 1
+
+      memo.set(id, layer)
+
+      return layer
+    }
+
+    const grouped = new Map<number, MissionAssignment[]>()
+
+    for (const a of assignments) {
+      const layer = getLayer(a.id)
+      const list = grouped.get(layer) ?? []
+
+      list.push(a)
+      grouped.set(layer, list)
+    }
+
+    const layers = Array.from(grouped.entries())
+      .sort(([a], [b]) => a - b)
+      .map(([, items]) => items)
+
+    const maxRows = Math.max(1, ...layers.map(col => col.length))
+    const stageW = WF_PAD_X * 2 + layers.length * WF_NODE_W + Math.max(0, layers.length - 1) * WF_COL_GAP
+    const stageH = WF_PAD_Y * 2 + maxRows * WF_NODE_H + Math.max(0, maxRows - 1) * WF_ROW_GAP
+
+    const positions = new Map<string, { x: number; y: number }>()
+    const hasOutgoing = new Set<string>()
+    const hasIncoming = new Set<string>()
+
+    layers.forEach((col, colIdx) => {
+      const colH = col.length * WF_NODE_H + Math.max(0, col.length - 1) * WF_ROW_GAP
+      const startY = (stageH - colH) / 2
+      const x = WF_PAD_X + colIdx * (WF_NODE_W + WF_COL_GAP)
+
+      col.forEach((item, rowIdx) => {
+        positions.set(item.id, { x, y: startY + rowIdx * (WF_NODE_H + WF_ROW_GAP) })
+      })
+    })
+
+    const edges: { id: string; d: string; state: 'accepted' | 'in_progress' | 'blocked' | 'idle' }[] = []
+
+    for (const child of assignments) {
+      const cPos = positions.get(child.id)
+
+      if (!cPos) continue
+
+      for (const depRef of child.dependsOn) {
+        const parent = resolveDep(depRef)
+
+        if (!parent || parent.id === child.id) continue
+        const pPos = positions.get(parent.id)
+
+        if (!pPos) continue
+
+        hasOutgoing.add(parent.id)
+        hasIncoming.add(child.id)
+
+        const x1 = pPos.x + WF_NODE_W
+        const y1 = pPos.y + WF_NODE_H / 2
+        const x2 = cPos.x
+        const y2 = cPos.y + WF_NODE_H / 2
+        const dx = Math.max(24, Math.abs(x2 - x1) * 0.55)
+        const d = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`
+
+        const state: 'accepted' | 'in_progress' | 'blocked' | 'idle' =
+          child.status === 'blocked' || child.status === 'returned' || parent.status === 'blocked'
+            ? 'blocked'
+            : child.status === 'in_progress' || parent.status === 'in_progress'
+              ? 'in_progress'
+              : parent.status === 'accepted' && child.status === 'accepted'
+                ? 'accepted'
+                : 'idle'
+
+        edges.push({ id: `${parent.id}->${child.id}`, d, state })
+      }
+    }
+
+    return { layers, stageW, stageH, positions, edges, hasOutgoing, hasIncoming }
+  }, [assignments])
+
+  if (!assignments.length) return null
+
+  const totalSteps = assignments.length
+  const acceptedCount = assignments.filter(a => a.status === 'accepted').length
+  const blockedAssignments = assignments.filter(a => a.status === 'blocked' || a.status === 'returned')
+  const isCompleted = mission.status === 'completed' || (totalSteps > 0 && acceptedCount === totalSteps)
+  const footerLabel = isCompleted ? 'Completed' : 'Running'
+
+  const footerDotState = isCompleted
+    ? 'completed'
+    : blockedAssignments.length > 0
+      ? 'blocked'
+      : 'running'
+
+  const progressTone = isCompleted ? 'success' : blockedAssignments.length > 0 ? 'danger' : 'accent'
+  const firstBlocker = blockedAssignments[0]
+  const firstBlockerReason = firstBlocker ? getLatestBlockReason(mission, firstBlocker.id) : null
+
+  const focusNode = (id: string) => {
+    onSelectAssignment(id)
+    document.getElementById(`assignment-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }
+
+  return (
+    <div className='mc-workflow-canvas' role='region' aria-label='Mission workflow canvas'>
+      <div className='mc-wf-head'>
+        <div className='mc-wf-head-title'>
+          <span className='mc-wf-eyebrow'>WORKFLOW CANVAS</span>
+          <strong>
+            {layout.layers.length} stage{layout.layers.length === 1 ? '' : 's'} · {totalSteps} step
+            {totalSteps === 1 ? '' : 's'}
+          </strong>
+        </div>
+        <span className='mc-pill' data-status={isCompleted ? 'completed' : mission.status}>
+          {footerLabel} · {acceptedCount} of {totalSteps} steps
+        </span>
+      </div>
+
+      {firstBlocker && (
+        <AlertBanner
+          variant={firstBlocker.status === 'blocked' ? 'danger' : 'warning'}
+          title={`${blockedAssignments.length} step${blockedAssignments.length === 1 ? '' : 's'} need attention: ${firstBlocker.title}`}
+          action={{ label: 'Jump to step', onClick: () => focusNode(firstBlocker.id) }}
+        >
+          {firstBlockerReason || `${firstBlocker.department} assignment is ${display(firstBlocker.status)}.`}
+        </AlertBanner>
+      )}
+
+      <div className='mc-wf-viewport'>
+        <div className='mc-wf-stage' style={{ width: layout.stageW, height: layout.stageH }}>
+          <svg
+            className='mc-wf-svg'
+            width={layout.stageW}
+            height={layout.stageH}
+            viewBox={`0 0 ${layout.stageW} ${layout.stageH}`}
+            aria-hidden='true'
+          >
+            {layout.edges.map(edge => (
+              <path key={edge.id} d={edge.d} className='mc-wf-edge' data-state={edge.state} />
+            ))}
+          </svg>
+
+          {assignments.map(a => {
+            const pos = layout.positions.get(a.id)
+
+            if (!pos) return null
+
+            return (
+              <button
+                key={a.id}
+                type='button'
+                className='mc-wf-node'
+                data-status={a.status}
+                data-active={activeAssignmentId === a.id ? 'true' : undefined}
+                style={{ left: pos.x, top: pos.y, width: WF_NODE_W, height: WF_NODE_H }}
+                onClick={() => focusNode(a.id)}
+                title={`${a.title} (${a.department}) · ${display(a.status)}`}
+              >
+                {layout.hasIncoming.has(a.id) && <span className='mc-wf-port mc-wf-port-in' aria-hidden='true' />}
+                {layout.hasOutgoing.has(a.id) && <span className='mc-wf-port mc-wf-port-out' aria-hidden='true' />}
+                <div className='mc-wf-node-head'>
+                  <span className='mc-wf-badge' data-status={a.status}>
+                    <WorkflowStatusIcon status={a.status} />
+                  </span>
+                  <span className='mc-wf-dept'>{a.department}</span>
+                </div>
+                <strong className='mc-wf-title'>{a.title}</strong>
+                <div className='mc-wf-meta'>
+                  <span>{display(a.status)}</span>
+                  <span>{a.assignee || 'unassigned'}</span>
+                </div>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      <div className='mc-wf-footer'>
+        <div className='mc-wf-footer-row'>
+          <span className='mc-wf-footer-status'>
+            <span className='mc-wf-footer-dot' data-state={footerDotState} aria-hidden='true' />
+            <span>
+              {footerLabel} · {acceptedCount} of {totalSteps} steps
+            </span>
+          </span>
+          <span className='mc-pill mc-pill-subtle'>
+            {blockedAssignments.length > 0
+              ? `${blockedAssignments.length} blocker${blockedAssignments.length === 1 ? '' : 's'}`
+              : mission.lifecycle}
+          </span>
+        </div>
+        <Progress
+          value={acceptedCount}
+          max={Math.max(1, totalSteps)}
+          tone={progressTone}
+          size='sm'
+          label='Mission step completion'
+          valueText={`${acceptedCount} of ${totalSteps} steps`}
+        />
+      </div>
+    </div>
+  )
+}
+
 function MissionDetail({ mission }: { mission: Mission }) {
   const { busy, submitMissionCommand } = useMissionControl()
 
@@ -686,8 +962,8 @@ function MissionDetail({ mission }: { mission: Mission }) {
         </div>
       </div>
 
-      <MissionDag
-        assignments={mission.assignments}
+      <MissionWorkflowCanvas
+        mission={mission}
         activeAssignmentId={highlightedId}
         onSelectAssignment={id => {
           setDetailTab('steps')

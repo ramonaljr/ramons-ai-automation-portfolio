@@ -432,3 +432,79 @@ test('Kanban board defines 6 canonical lanes, normalizes mission/Hermes statuses
     assert.equal(sampleLanes.has(lane.id), true, `Sample tasks missing lane ${lane.id}`)
   }
 })
+
+test('Mission Control and Ideas Tab wire installed UI Stacks primitives and workflow canvases', async () => {
+  const approvalsSource = await readFile(
+    new URL('../src/app/(dashboard)/dashboards/mission-control/mission-approvals.tsx', import.meta.url),
+    'utf8'
+  )
+
+  assert.match(approvalsSource, /from ['"]@\/components\/ui\/approval-request['"]/)
+  assert.match(approvalsSource, /from ['"]@\/components\/ui\/alert-banner['"]/)
+  assert.match(approvalsSource, /from ['"]@\/components\/ui\/empty-state['"]/)
+  assert.equal(approvalsSource.includes('allowAlways={false}'), true)
+  assert.equal(approvalsSource.includes("'invoice_draft'"), true)
+  assert.equal(approvalsSource.includes("'contract_send'"), true)
+
+  const overviewSource = await readFile(
+    new URL('../src/app/(dashboard)/dashboards/mission-control/views/overview-view.tsx', import.meta.url),
+    'utf8'
+  )
+
+  assert.match(overviewSource, /from ['"]@\/components\/ui\/ring-stats['"]/)
+  assert.match(overviewSource, /from ['"]@\/components\/ui\/compare-bars['"]/)
+  assert.match(overviewSource, /from ['"]@\/components\/ui\/alert-banner['"]/)
+
+  const agentsSource = await readFile(
+    new URL('../src/app/(dashboard)/dashboards/mission-control/views/agents-view.tsx', import.meta.url),
+    'utf8'
+  )
+
+  assert.match(agentsSource, /from ['"]@\/components\/ui\/filter-chips['"]/)
+  assert.match(agentsSource, /from ['"]@\/components\/ui\/progress['"]/)
+  assert.match(agentsSource, /from ['"]@\/components\/ui\/donut-chart['"]/)
+  assert.match(agentsSource, /from ['"]@\/components\/ui\/empty-state['"]/)
+
+  const liveMissionsSource = await readFile(
+    new URL('../src/app/(dashboard)/dashboards/mission-control/live-missions.tsx', import.meta.url),
+    'utf8'
+  )
+
+  assert.match(liveMissionsSource, /from ['"]@\/components\/ui\/progress['"]/)
+  assert.match(liveMissionsSource, /from ['"]@\/components\/ui\/alert-banner['"]/)
+  assert.equal(liveMissionsSource.includes('MissionWorkflowCanvas'), true)
+
+  const ideasWorkspaceSource = await readFile(
+    new URL('../src/app/(dashboard)/dashboards/ideas/ideas-workspace.tsx', import.meta.url),
+    'utf8'
+  )
+
+  assert.match(ideasWorkspaceSource, /from ['"]@\/components\/ui\/filter-chips['"]/)
+  assert.match(ideasWorkspaceSource, /from ['"]@\/components\/ui\/progress['"]/)
+  assert.match(ideasWorkspaceSource, /from ['"]@\/components\/ui\/alert-banner['"]/)
+  assert.match(ideasWorkspaceSource, /from ['"]@\/components\/ui\/empty-state['"]/)
+
+  const stageBarSource = await readFile(
+    new URL('../src/app/(dashboard)/dashboards/ideas/components/stage-bar.tsx', import.meta.url),
+    'utf8'
+  )
+
+  assert.match(stageBarSource, /from ['"]@\/components\/ui\/progress['"]/)
+
+  const businessOutputSource = await readFile(
+    new URL('../src/app/(dashboard)/dashboards/ideas/components/business-output.tsx', import.meta.url),
+    'utf8'
+  )
+
+  assert.match(businessOutputSource, /from ['"]@\/components\/ui\/stat-card['"]/)
+  assert.match(businessOutputSource, /from ['"]@\/components\/ui\/ring-stats['"]/)
+
+  const automationOutputSource = await readFile(
+    new URL('../src/app/(dashboard)/dashboards/ideas/components/automation-output.tsx', import.meta.url),
+    'utf8'
+  )
+
+  assert.match(automationOutputSource, /from ['"]@\/components\/ui\/stat-card['"]/)
+  assert.match(automationOutputSource, /from ['"]@\/components\/ui\/ring-stats['"]/)
+  assert.equal(automationOutputSource.includes('ideas-workflow-canvas'), true)
+})

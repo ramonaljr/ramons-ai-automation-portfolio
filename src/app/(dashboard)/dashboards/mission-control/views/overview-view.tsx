@@ -1,16 +1,93 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
-import { Activity, ArrowRight, Cpu, Layers, Radio, ShieldCheck, Sparkles, Zap } from 'lucide-react'
+import {
+  Activity,
+  ArrowRight,
+  Clock,
+  Cpu,
+  Layers,
+  Loader2,
+  Radio,
+  ShieldCheck,
+  Sparkles,
+  Zap
+} from 'lucide-react'
 
-import { computeAgentOsSummary, formatCompactNumber, relativeTimeShort } from '@/lib/mission-control/agentos-metrics'
+import { AlertBanner } from '@/components/ui/alert-banner'
+import { CompareBars } from '@/components/ui/compare-bars'
+import { EmptyState } from '@/components/ui/empty-state'
+import { RingStats } from '@/components/ui/ring-stats'
+import {
+  computeAgentOsSummary,
+  formatCompactNumber,
+  formatCountdown,
+  relativeTimeShort
+} from '@/lib/mission-control/agentos-metrics'
+import { missionAssignees } from '@/lib/mission-control/missions'
 import type { MissionControlOverview } from '@/lib/mission-control/types'
 import type { View } from '@/lib/mission-control/views'
 
 import { AgentRadar } from '../components/agent-radar'
 import { useMissionControl } from '../mission-control-context'
 import { SplineTrendChart } from '../telemetry-charts'
+import '../agentos-uistacks.css'
+
+const MS_PER_DAY = 86_400_000
+
+function formatElapsed(startedAt: string, nowMs: number): string {
+  if (nowMs <= 0) return '0s'
+  const startMs = Date.parse(startedAt)
+
+  if (Number.isNaN(startMs)) return '0s'
+
+  const totalSeconds = Math.max(0, Math.floor((nowMs - startMs) / 1000))
+
+  if (totalSeconds < 60) return `${totalSeconds}s`
+
+  const minutes = Math.floor(totalSeconds / 60)
+  const seconds = totalSeconds % 60
+
+  if (minutes < 60) return `${minutes}m ${String(seconds).padStart(2, '0')}s`
+
+  const hours = Math.floor(minutes / 60)
+  const remMinutes = minutes % 60
+
+  return `${hours}h ${String(remMinutes).padStart(2, '0')}m`
+}
+
+function computeMissionAudit7DayCounts(missions: { audit: { createdAt: string }[] }[], nowMs: number): number[] {
+  const todayMidnightUtc = Date.UTC(
+    new Date(nowMs).getUTCFullYear(),
+    new Date(nowMs).getUTCMonth(),
+    new Date(nowMs).getUTCDate()
+  )
+
+  const indexByKey = new Map<string, number>()
+
+  for (let offset = 6; offset >= 0; offset--) {
+    const dayKey = new Date(todayMidnightUtc - offset * MS_PER_DAY).toISOString().slice(0, 10)
+
+    indexByKey.set(dayKey, 6 - offset)
+  }
+
+  const counts = [0, 0, 0, 0, 0, 0, 0]
+
+  for (const mission of missions) {
+    for (const event of mission.audit) {
+      const ms = Date.parse(event.createdAt)
+
+      if (Number.isNaN(ms)) continue
+
+      const idx = indexByKey.get(new Date(ms).toISOString().slice(0, 10))
+
+      if (idx !== undefined) counts[idx] += 1
+    }
+  }
+
+  return counts
+}
 
 export function OverviewView({
   overview,
@@ -21,14 +98,72 @@ export function OverviewView({
   connection: string
   onNavigate: (v: View) => void
 }) {
-  const { missionsData, runtime, runtimeUnavailable } = useMissionControl()
+  const { missionsData, runtime, runtimeUnavailable, actionsInbox, selectMission } = useMissionControl()
+  const [nowMs, setNowMs] = useState<number>(0)
 
   const summary = useMemo(
     () => computeAgentOsSummary({ missionsData, runtime, overview }),
     [missionsData, runtime, overview]
   )
 
-  const missions = missionsData?.missions ?? []
+  const missions = useMemo(() => missionsData?.missions ?? [], [missionsData])
+
+  const liveRuns = useMemo(() => {
+    const runs: {
+      key: string
+      missionId: string
+      assignmentId: string
+      title: string
+      department: string
+      missionTitle: string
+      purpose: string
+      modelServed: string | null
+      startedAt: string
+    }[] = []
+
+    const seen = new Set<string>()
+    const missionMap = new Map(missions.map(m => [m.id, m]))
+
+    for (const profile of runtime?.profiles ?? []) {
+      const dept = missionAssignees.find(a => a.id === profile.profile)?.department ?? profile.profile
+
+      for (const attempt of profile.active) {
+        const key = attempt.runId ?? `${attempt.assignmentId}:${attempt.startedAt}`
+
+        if (seen.has(key)) continue
+        seen.add(key)
+
+        const mission = missionMap.get(attempt.missionId)
+        const assignment = mission?.assignments.find(a => a.id === attempt.assignmentId)
+
+        runs.push({
+          key,
+          missionId: attempt.missionId,
+          assignmentId: attempt.assignmentId,
+          title: assignment?.title ?? `Assignment ${attempt.assignmentId.slice(0, 8)}`,
+          department: assignment?.department ?? dept,
+          missionTitle: mission?.title ?? 'Active mission',
+          purpose: attempt.purpose,
+          modelServed: attempt.modelServed ?? null,
+          startedAt: attempt.startedAt
+        })
+      }
+    }
+
+    return runs
+  }, [missions, runtime])
+
+  const hasLiveRuns = liveRuns.length > 0
+
+  useEffect(() => {
+    const initial = window.setTimeout(() => setNowMs(Date.now()), 0)
+    const timer = window.setInterval(() => setNowMs(Date.now()), hasLiveRuns ? 1000 : 30_000)
+
+    return () => {
+      window.clearTimeout(initial)
+      window.clearInterval(timer)
+    }
+  }, [hasLiveRuns])
 
   const activeDirective =
     missions.find(m => m.status === 'in_progress') ??
@@ -46,6 +181,119 @@ export function OverviewView({
 
   const openMissionsCount = missions.filter(m => !['completed', 'canceled'].includes(m.status)).length
   const activeMissionsPct = missions.length > 0 ? Math.min(100, Math.round((openMissionsCount / missions.length) * 100)) : 0
+
+  const isDegraded =
+    runtimeUnavailable ||
+    runtime?.status === 'unavailable' ||
+    runtime?.status === 'stale' ||
+    Boolean(overview?.stale) ||
+    overview?.status === 'error' ||
+    overview?.status === 'disconnected'
+
+  const isHardOffline =
+    runtimeUnavailable ||
+    runtime?.status === 'unavailable' ||
+    overview?.status === 'error' ||
+    overview?.status === 'disconnected'
+
+  const waitingItems = useMemo(() => {
+    const items: {
+      id: string
+      kind: 'approval' | 'review'
+      kindLabel: string
+      title: string
+      subtitle: string
+      missionId: string
+      meta: string
+    }[] = []
+
+    const pendingActions = (actionsInbox?.actions ?? []).filter(
+      a => a.status === 'pending' && (nowMs === 0 || new Date(a.expires_at).getTime() > nowMs)
+    )
+
+    for (const action of pendingActions) {
+      items.push({
+        id: `action-${action.id}`,
+        kind: 'approval',
+        kindLabel: 'Approval',
+        title: action.title,
+        subtitle: action.destination || action.action_type?.replaceAll('_', ' ') || 'External connector',
+        missionId: action.mission_id,
+        meta: nowMs > 0 ? formatCountdown(action.expires_at, nowMs) : 'Pending'
+      })
+    }
+
+    for (const mission of missions) {
+      if (mission.lifecycle !== 'active') continue
+
+      for (const assignment of mission.assignments) {
+        if (assignment.status !== 'submitted') continue
+
+        items.push({
+          id: `assign-${assignment.id}`,
+          kind: 'review',
+          kindLabel: 'Review',
+          title: assignment.title,
+          subtitle: `${mission.title} · ${assignment.department}`,
+          missionId: mission.id,
+          meta: 'Submitted'
+        })
+      }
+    }
+
+    return items
+  }, [actionsInbox, missions, nowMs])
+
+  const missionAudit7Days = useMemo(
+    () => (nowMs > 0 ? computeMissionAudit7DayCounts(missions, nowMs) : [0, 0, 0, 0, 0, 0, 0]),
+    [missions, nowMs]
+  )
+
+  const comparePeriods = useMemo(
+    () => [
+      {
+        id: 'events',
+        label: 'All Events',
+        range: 'Last 7 days · Audit & board',
+        values: summary.throughput.counts,
+        days: summary.throughput.dayLabels
+      },
+      {
+        id: 'missions',
+        label: 'Missions',
+        range: 'Last 7 days · Mission audit',
+        values: missionAudit7Days,
+        days: summary.throughput.dayLabels
+      }
+    ],
+    [missionAudit7Days, summary.throughput.counts, summary.throughput.dayLabels]
+  )
+
+  const rings = useMemo(
+    () => [
+      {
+        label: 'Integrity',
+        value: summary.integrityPct,
+        goal: 100,
+        format: (v: number) => `${Math.round(v)}%`,
+        color: 'var(--success)'
+      },
+      {
+        label: 'Readiness',
+        value: readinessPct,
+        goal: 100,
+        format: (v: number) => `${Math.round(v)}%`,
+        color: 'var(--select)'
+      },
+      {
+        label: 'Concurrency',
+        value: summary.activeRunsCount,
+        goal: maxConcurrent,
+        format: (v: number) => `${Math.round(v)}`
+      }
+    ],
+    [maxConcurrent, readinessPct, summary.activeRunsCount, summary.integrityPct]
+  )
 
   const healthBars = [
     {
@@ -119,8 +367,31 @@ export function OverviewView({
     }
   ]
 
+  const jumpToMission = (missionId: string, tab: 'missions' | 'approvals' = 'missions') => {
+    if (missionId) selectMission(missionId)
+    onNavigate('tasks')
+    window.setTimeout(
+      () => window.dispatchEvent(new Event(tab === 'approvals' ? 'mc-open-approvals-tab' : 'mc-open-missions-tab')),
+      40
+    )
+  }
+
   return (
     <div className='aos-overview'>
+      {isDegraded && (
+        <div className='aos-alert-slot'>
+          <AlertBanner
+            variant={isHardOffline ? 'danger' : 'warning'}
+            title={isHardOffline ? 'Hermes runtime or telemetry unavailable' : 'Hermes telemetry snapshot is stale'}
+            action={{ label: 'Open Console', onClick: () => onNavigate('console') }}
+          >
+            {isHardOffline
+              ? 'Live worker execution or board synchronization is currently degraded. Check runtime diagnostics or retry.'
+              : 'Showing the most recent telemetry snapshot while the Hermes runtime sync catches up.'}
+          </AlertBanner>
+        </div>
+      )}
+
       {/* Top Telemetry Hero */}
       <section className='aos-hero' aria-label='Hermes Orchestrator Telemetry'>
         <div className='aos-hero-radar'>
@@ -137,7 +408,7 @@ export function OverviewView({
               <span className='aos-eyebrow'>AGENTOS COCKPIT</span>
               <h1 className='aos-hero-title'>Hermes Orchestrator</h1>
             </div>
-            <div className='aos-hero-status-pill' data-state={runtimeUnavailable ? 'degraded' : 'live'}>
+            <div className='aos-hero-status-pill' data-state={isDegraded ? 'degraded' : 'live'}>
               <Radio size={13} aria-hidden='true' />
               <span>{runtimeUnavailable ? 'Runtime Degraded' : connection}</span>
             </div>
@@ -190,6 +461,134 @@ export function OverviewView({
               </div>
             ))}
           </dl>
+        </div>
+      </section>
+
+      {/* 2-Column Operational Strip: Waiting on you + Live runs */}
+      <section className='aos-ops-strip' aria-label='Operational queue and live runs'>
+        <article className='aos-card'>
+          <header className='aos-card-head'>
+            <div>
+              <span className='aos-eyebrow'>HUMAN IN THE LOOP</span>
+              <h2>Waiting on you</h2>
+            </div>
+            <button type='button' className='aos-link-btn' onClick={() => onNavigate('tasks')}>
+              {waitingItems.length} pending <ArrowRight size={13} aria-hidden='true' />
+            </button>
+          </header>
+
+          {waitingItems.length === 0 ? (
+            <div className='aos-ops-empty'>
+              <EmptyState
+                size='sm'
+                variant='first-use'
+                title='Nothing waiting on you'
+                description='Pending connector approvals and submitted agent deliverables will surface here.'
+              />
+            </div>
+          ) : (
+            <div className='aos-ops-list'>
+              {waitingItems.map(item => (
+                <button
+                  key={item.id}
+                  type='button'
+                  className='aos-ops-item'
+                  onClick={() => jumpToMission(item.missionId, item.kind === 'approval' ? 'approvals' : 'missions')}
+                >
+                  <span className='aos-ops-kind' data-kind={item.kind}>
+                    {item.kindLabel}
+                  </span>
+                  <div className='aos-ops-body'>
+                    <strong>{item.title}</strong>
+                    <span>{item.subtitle}</span>
+                  </div>
+                  <div className='aos-ops-right'>
+                    <span className='aos-ops-due'>{item.meta}</span>
+                    <ArrowRight size={14} aria-hidden='true' />
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </article>
+
+        <article className='aos-card'>
+          <header className='aos-card-head'>
+            <div>
+              <span className='aos-eyebrow'>HERMES WORKERS</span>
+              <h2>Live runs</h2>
+            </div>
+            <button type='button' className='aos-link-btn' onClick={() => onNavigate('tasks')}>
+              {liveRuns.length} active <ArrowRight size={13} aria-hidden='true' />
+            </button>
+          </header>
+
+          {liveRuns.length === 0 ? (
+            <div className='aos-ops-empty'>
+              <EmptyState
+                size='sm'
+                variant='first-use'
+                title='No live worker runs'
+                description='Active Hermes runtime attempts will display here with a live elapsed timer.'
+                primaryAction={{ label: 'Open Tasks', onClick: () => onNavigate('tasks') }}
+              />
+            </div>
+          ) : (
+            <div className='aos-ops-list'>
+              {liveRuns.map(run => (
+                <button
+                  key={run.key}
+                  type='button'
+                  className='aos-ops-item'
+                  onClick={() => jumpToMission(run.missionId, 'missions')}
+                >
+                  <span className='aos-ops-kind' data-kind='running'>
+                    <Loader2 size={11} className='mc-spin' aria-hidden='true' />
+                    {run.purpose}
+                  </span>
+                  <div className='aos-ops-body'>
+                    <strong>{run.title}</strong>
+                    <span>
+                      {run.department} · {run.missionTitle}
+                      {run.modelServed ? ` · ${run.modelServed}` : ''}
+                    </span>
+                  </div>
+                  <div className='aos-ops-right'>
+                    <span className='aos-ops-timer' title={`Started ${relativeTimeShort(run.startedAt, nowMs)}`}>
+                      <Clock size={11} aria-hidden='true' />
+                      {formatElapsed(run.startedAt, nowMs)}
+                    </span>
+                    <ArrowRight size={14} aria-hidden='true' />
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </article>
+      </section>
+
+      {/* UI Stacks Telemetry Grid: RingStats + CompareBars */}
+      <section className='aos-telemetry-grid' aria-label='System health and throughput telemetry'>
+        <div className='aos-telemetry-slot'>
+          <RingStats
+            title='Orchestrator Health'
+            description={`${summary.activeAgents} active · ${summary.idleAgents} idle · ${maxConcurrent} max slots`}
+            rings={rings}
+            className='aos-uistacks-card'
+          />
+        </div>
+
+        <div className='aos-telemetry-slot'>
+          <CompareBars
+            title='7-Day Throughput'
+            labels={summary.throughput.dayLabels}
+            periods={comparePeriods}
+            format={v => Math.round(v).toLocaleString('en-US')}
+            describe={({ count, length }) =>
+              `${count} of ${length} days · Peak ${summary.throughput.mostActiveDay} (${summary.throughput.mostActiveCount})`
+            }
+            statLabels={['Biggest day', 'Daily average']}
+          />
         </div>
       </section>
 

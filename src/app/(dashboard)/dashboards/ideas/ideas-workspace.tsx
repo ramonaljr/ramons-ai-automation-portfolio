@@ -6,6 +6,10 @@ import Link from 'next/link'
 
 import type { autoToOpportunity } from '@/lib/ideas/pure';
 import { ACTIVE_STATUSES } from '@/lib/ideas/pure'
+import { AlertBanner } from '@/components/ui/alert-banner'
+import { EmptyState } from '@/components/ui/empty-state'
+import { FilterChips } from '@/components/ui/filter-chips'
+import { Progress } from '@/components/ui/progress'
 import type {
   BusinessMode,
   EngagementSummary,
@@ -19,7 +23,7 @@ import { getSupabase } from '@/lib/supabase'
 import { AutomationOutput } from './components/automation-output'
 import { BusinessOutput } from './components/business-output'
 import { RunChat } from './components/run-chat'
-import { StageBar } from './components/stage-bar'
+import { getStageProgress, StageBar } from './components/stage-bar'
 
 export function IdeasWorkspace() {
   const [section, setSection] = useState<IdeasSection>('business')
@@ -166,9 +170,26 @@ export function IdeasWorkspace() {
     }
   }, [loadRuns, loadDetail])
 
+  const sectionRuns = useMemo(() => runs.filter((r) => r.section === section), [runs, section])
+
+  const statusCounts = useMemo(() => {
+    let active = 0
+    let waiting = 0
+    let done = 0
+    let failed = 0
+
+    for (const r of sectionRuns) {
+      if (r.status && ACTIVE_STATUSES.has(r.status)) active += 1
+      if (r.status === 'waiting_gate1' || r.status === 'waiting_gate2' || r.status === 'waiting_reply') waiting += 1
+      if (r.status === 'done') done += 1
+      if (r.status === 'failed') failed += 1
+    }
+
+    return { active, waiting, done, failed }
+  }, [sectionRuns])
+
   const filteredRuns = useMemo(() => {
-    return runs.filter((r) => {
-      if (r.section !== section) return false
+    return sectionRuns.filter((r) => {
       if (statusFilter === 'all') return true
       if (statusFilter === 'active') return Boolean(r.status && ACTIVE_STATUSES.has(r.status))
 
@@ -178,7 +199,38 @@ export function IdeasWorkspace() {
 
       return r.status === statusFilter
     })
-  }, [runs, section, statusFilter])
+  }, [sectionRuns, statusFilter])
+
+  const activeRuns = useMemo(
+    () => runs.filter((r) => Boolean(r.status && ACTIVE_STATUSES.has(r.status))),
+    [runs]
+  )
+
+  const liveFocusRun = useMemo(
+    () =>
+      activeRuns.find((r) => r.id === selectedRunId) ??
+      activeRuns.find((r) => r.status === 'running') ??
+      activeRuns[0] ??
+      null,
+    [activeRuns, selectedRunId]
+  )
+
+  const runningCount = useMemo(
+    () => activeRuns.filter((r) => r.status === 'running' || r.status === 'queued' || r.status === 'answered').length,
+    [activeRuns]
+  )
+
+  const waitingGateCount = useMemo(
+    () =>
+      activeRuns.filter(
+        (r) => r.status === 'waiting_gate1' || r.status === 'waiting_gate2' || r.status === 'waiting_reply'
+      ).length,
+    [activeRuns]
+  )
+
+  const liveProgress = liveFocusRun
+    ? getStageProgress(liveFocusRun.section, liveFocusRun.stage ?? '', liveFocusRun.status ?? 'queued')
+    : null
 
   async function handleStartRun(e: React.FormEvent) {
     e.preventDefault()
@@ -342,6 +394,46 @@ export function IdeasWorkspace() {
         </div>
       </header>
 
+      {activeRuns.length > 0 && liveFocusRun && liveProgress ? (
+        <div className='ideas-live-ticker' role='status' aria-label='Live Idea Runs'>
+          <div className='ideas-live-ticker-inner'>
+            <div className='ideas-live-ticker-meta'>
+              <span className='ideas-canvas-badge'>
+                <span className='ideas-live-dot' aria-hidden />
+                <span>Live Idea Runs</span>
+              </span>
+              <span className='ideas-pill ideas-pill-bronze'>
+                {activeRuns.length} active
+                {runningCount > 0 ? ` · ${runningCount} running` : ''}
+                {waitingGateCount > 0 ? ` · ${waitingGateCount} waiting gate` : ''}
+              </span>
+              <button
+                type='button'
+                className='ideas-live-ticker-link'
+                onClick={() => {
+                  setSection(liveFocusRun.section)
+                  setSelectedRunId(liveFocusRun.id)
+                  setMobilePane('detail')
+                }}
+              >
+                {liveFocusRun.title}
+              </button>
+            </div>
+            <div className='ideas-live-ticker-progress'>
+              <Progress
+                value={liveProgress.step}
+                max={liveProgress.total}
+                type='bar'
+                tone='accent'
+                size='sm'
+                label={liveProgress.label}
+                valueText={`Step ${liveProgress.step} of ${liveProgress.total}`}
+              />
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       <div className='ideas-layout'>
         <aside className={`ideas-sidebar ${mobilePane === 'detail' ? 'ideas-pane-hidden' : ''}`}>
           <section className='ideas-card'>
@@ -477,9 +569,9 @@ export function IdeasWorkspace() {
             </form>
 
             {!worker?.online ? (
-              <p style={{ margin: '12px 0 0', fontSize: 12, color: 'var(--ideas-ink-3)' }}>
-                Worker is offline. Start it locally with <code>pnpm ideas:worker</code> to process queued runs.
-              </p>
+              <AlertBanner variant='warning' title='Worker offline' className='mt-3'>
+                Start it locally with <code>pnpm ideas:worker</code> to process queued runs.
+              </AlertBanner>
             ) : null}
           </section>
 
@@ -488,24 +580,44 @@ export function IdeasWorkspace() {
               <h2 className='ideas-serif' style={{ margin: 0, fontSize: 17 }}>
                 Runs ({filteredRuns.length})
               </h2>
-              <select
-                className='ideas-select'
-                style={{ width: 128, minHeight: 34, fontSize: 12 }}
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                aria-label='Filter runs by status'
-              >
-                <option value='all'>All</option>
-                <option value='active'>Active</option>
-                <option value='waiting'>Waiting</option>
-                <option value='done'>Done</option>
-                <option value='failed'>Failed</option>
-              </select>
             </div>
+
+            <FilterChips
+              aria-label='Filter runs by status'
+              multiple={false}
+              all='All'
+              allCount={sectionRuns.length}
+              clearLabel={false}
+              size='sm'
+              className='mb-3'
+              value={statusFilter === 'all' ? [] : [statusFilter]}
+              onValueChange={(next) => setStatusFilter(next[0] ?? 'all')}
+              options={[
+                { value: 'active', label: 'Active', count: statusCounts.active },
+                { value: 'waiting', label: 'Waiting Gate', count: statusCounts.waiting },
+                { value: 'done', label: 'Done', count: statusCounts.done },
+                { value: 'failed', label: 'Error', count: statusCounts.failed }
+              ]}
+            />
 
             <div className='ideas-run-list'>
               {filteredRuns.length === 0 ? (
-                <p style={{ margin: 0, fontSize: 13, color: 'var(--ideas-ink-3)' }}>No runs match this filter.</p>
+                <EmptyState
+                  variant={statusFilter === 'all' ? 'first-use' : 'no-results'}
+                  size='sm'
+                  align='start'
+                  meta={statusFilter === 'all' ? '0 runs yet' : `0 of ${sectionRuns.length} match`}
+                  title={statusFilter === 'all' ? `No ${section} runs yet` : 'No runs match this filter'}
+                  description={
+                    statusFilter === 'all'
+                      ? 'Describe a topic above to queue your first run.'
+                      : 'Switch back to All runs or start a new run.'
+                  }
+                  primaryAction={
+                    statusFilter !== 'all' ? { label: 'Show all', onClick: () => setStatusFilter('all') } : undefined
+                  }
+                  className='py-3'
+                />
               ) : (
                 filteredRuns.map((item) => (
                   <button
@@ -551,20 +663,27 @@ export function IdeasWorkspace() {
           </div>
 
           {error ? (
-            <div className='ideas-card' role='alert' style={{ borderColor: 'var(--ideas-err)', color: 'var(--ideas-err)' }}>
-              {error}
-            </div>
+            <AlertBanner
+              variant='danger'
+              title={error}
+              dismissible
+              onOpenChange={(open) => {
+                if (!open) setError('')
+              }}
+            />
           ) : null}
 
           <div className={mobilePane === 'runs' ? 'ideas-pane-hidden' : ''} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             {!selectedRun ? (
               <div className='ideas-card'>
-                <h2 className='ideas-serif' style={{ margin: '0 0 6px', fontSize: 20 }}>
-                  Select or start a run
-                </h2>
-                <p style={{ margin: 0, fontSize: 14, color: 'var(--ideas-ink-2)' }}>
-                  Choose a run from the list or queue a new Business Idea or Automation run on the left.
-                </p>
+                <EmptyState
+                  variant='first-use'
+                  headingAs='h2'
+                  meta={section === 'automation' ? 'Automation Pipeline' : 'Business Ideas Pipeline'}
+                  title='Select or start a run'
+                  description='Choose a run from the list or queue a new Business Idea or Automation run on the left.'
+                  className='mx-auto py-6'
+                />
               </div>
             ) : (
               <>
@@ -596,9 +715,18 @@ export function IdeasWorkspace() {
                   </div>
 
                   {selectedRun.error ? (
-                    <div style={{ padding: 10, borderRadius: 10, background: 'rgba(164, 40, 32, 0.1)', color: 'var(--ideas-err)', fontSize: 13, marginBottom: 12 }}>
+                    <AlertBanner
+                      variant='danger'
+                      title='Run failed'
+                      className='mb-3'
+                      action={
+                        selectedRun.status === 'failed' || selectedRun.status === 'cancelled'
+                          ? { label: 'Retry', onClick: () => void handleRunAction('retry') }
+                          : undefined
+                      }
+                    >
                       {selectedRun.error}
-                    </div>
+                    </AlertBanner>
                   ) : null}
 
                   <StageBar

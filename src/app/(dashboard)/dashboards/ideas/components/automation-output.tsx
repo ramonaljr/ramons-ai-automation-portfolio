@@ -2,6 +2,9 @@
 
 import { useState } from 'react'
 
+import { AlertBanner } from '@/components/ui/alert-banner'
+import { RingStats } from '@/components/ui/ring-stats'
+import { StatCard } from '@/components/ui/stat-card'
 import {
   autoName,
   autoToOpportunity,
@@ -18,6 +21,20 @@ import { buildAutomationZip } from '@/lib/ideas/report'
 import type { EngagementSummary, IdeaRunRow, OutcomeBrief } from '@/lib/ideas/types'
 import { OutcomeChartSvg } from './outcome-chart-svg'
 import { ProcessMapSvg } from './process-map-svg'
+import { getStageProgress } from './stage-bar'
+
+function safeNum(value: unknown, fallback = 0): number {
+  const n = Number(value)
+
+  return Number.isFinite(n) ? n : fallback
+}
+
+function midOf(range: { lo: number; hi: number } | null): number {
+  if (!range) return 0
+  const mid = (range.lo + range.hi) / 2
+
+  return Number.isFinite(mid) ? mid : 0
+}
 
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob)
@@ -59,6 +76,24 @@ export function AutomationOutput({
   const leaks = Array.isArray(data.map?.leaks) ? data.map!.leaks! : []
   const steps = Array.isArray(data.map?.steps) ? data.map!.steps! : []
 
+  const focusImpact = selectedIds.length > 0 ? ranked.filter((item) => selectedIds.includes(String(item.id))) : ranked
+
+  const netMonthly = safeNum(
+    focusImpact.reduce((sum, item) => sum + midOf(netMonthOf(item) ?? rangeOf(item.usd_month)), 0)
+  )
+
+  const buildHours = safeNum(focusImpact.reduce((sum, item) => sum + midOf(rangeOf(item.effort_hours)), 0))
+  const paybackValues = focusImpact.map((item) => midOf(rangeOf(item.payback_weeks))).filter((v) => v > 0)
+  const fastestPayback = safeNum(paybackValues.length > 0 ? Math.min(...paybackValues) : 0)
+  const leakMonthly = safeNum(leaks.reduce((sum, leak) => sum + midOf(rangeOf(leak.usd_month)), 0))
+
+  const netSeries = ranked.map((item) => midOf(netMonthOf(item) ?? rangeOf(item.usd_month))).filter((v) => v > 0)
+  const hoursSeries = ranked.map((item) => midOf(rangeOf(item.effort_hours))).filter((v) => v > 0)
+  const paybackSeries = ranked.map((item) => midOf(rangeOf(item.payback_weeks))).filter((v) => v > 0)
+  const exportCount = data.exports ? Object.keys(data.exports).length : 0
+  const stageProgress = getStageProgress('automation', run.stage ?? '', run.status ?? 'queued')
+  const showHeadlineMetrics = ranked.length > 0 || designs.length > 0 || leaks.length > 0 || scoreboard.length > 0
+
   const [pilotWeek, setPilotWeek] = useState<1 | 4 | 12>(1)
   const [pilotKpi, setPilotKpi] = useState(scoreboard[0]?.kpi ?? '')
   const [pilotVal, setPilotVal] = useState('')
@@ -79,12 +114,71 @@ export function AutomationOutput({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {!outcome && run.data?.format === 'auto@1' ? (
-        <div className='ideas-card' style={{ borderColor: 'var(--ideas-warn)' }}>
-          <strong>Legacy Automation Run (`auto@1`, read-only)</strong>
-          <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--ideas-ink-2)' }}>
-            New automation runs use the outcome-first `auto@2` pipeline. Legacy `auto@1` artifacts remain viewable and downloadable here.
-          </p>
-        </div>
+        <AlertBanner variant='warning' title='Legacy Automation Run (auto@1, read-only)'>
+          New automation runs use the outcome-first <code>auto@2</code> pipeline. Legacy <code>auto@1</code> artifacts remain viewable and downloadable here.
+        </AlertBanner>
+      ) : null}
+
+      {showHeadlineMetrics ? (
+        <section className='ideas-metrics-grid' aria-label='Automation ROI and blueprint metrics'>
+          <StatCard
+            label='Projected Net ROI / mo'
+            value={netMonthly}
+            format={(v) => `$${Math.round(v).toLocaleString('en-US')}`}
+            goodDirection='up'
+            comparison={
+              selectedIds.length
+                ? `${selectedIds.length} selected workflow${selectedIds.length === 1 ? '' : 's'}`
+                : `${ranked.length} ranked workflow${ranked.length === 1 ? '' : 's'}`
+            }
+            data={netSeries.length >= 2 ? netSeries : undefined}
+          />
+          <StatCard
+            label='Build Effort'
+            value={buildHours}
+            format={(v) => `${Math.round(v)}h`}
+            goodDirection='down'
+            comparison={
+              focusImpact.length
+                ? `Across ${focusImpact.length} workflow${focusImpact.length === 1 ? '' : 's'}`
+                : 'Awaiting effort sizing'
+            }
+            data={hoursSeries.length >= 2 ? hoursSeries : undefined}
+          />
+          <StatCard
+            label='Fastest Payback'
+            value={fastestPayback}
+            format={(v) => (v > 0 ? `${v.toFixed(1)} wks` : '0 wks')}
+            goodDirection='down'
+            comparison={
+              leakMonthly > 0 ? `$${Math.round(leakMonthly).toLocaleString('en-US')}/mo leaks mapped` : 'Payback horizon'
+            }
+            data={paybackSeries.length >= 2 ? paybackSeries : undefined}
+          />
+          <RingStats
+            title='Blueprint Readiness'
+            description={outcome ? 'Outcome-first auto@2 pipeline' : 'Automation pipeline'}
+            size={120}
+            thickness={10}
+            rings={[
+              {
+                label: 'Selected',
+                value: selectedIds.length,
+                goal: Math.max(1, ranked.length || designs.length || 1)
+              },
+              {
+                label: 'Briefs',
+                value: briefs.length,
+                goal: Math.max(1, selectedIds.length || ranked.length || 1)
+              },
+              {
+                label: 'Exports',
+                value: exportCount,
+                goal: Math.max(1, selectedIds.length || ranked.length || 1)
+              }
+            ]}
+          />
+        </section>
       ) : null}
 
       {scoreboard.length > 0 ? (
@@ -223,10 +317,31 @@ export function AutomationOutput({
 
       {steps.length > 0 ? (
         <section className='ideas-card'>
-          <h3 className='ideas-serif' style={{ margin: '0 0 10px', fontSize: 18 }}>
-            Current Process Map
-          </h3>
-          <ProcessMapSvg steps={steps} />
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
+            <h3 className='ideas-serif' style={{ margin: 0, fontSize: 18 }}>
+              Current Process Map
+            </h3>
+            <span className='ideas-pill ideas-pill-bronze'>
+              {steps.length} step{steps.length === 1 ? '' : 's'} · {leaks.length} value leak{leaks.length === 1 ? '' : 's'}
+            </span>
+          </div>
+          <div className='ideas-workflow-canvas'>
+            <div className='ideas-workflow-canvas-bar'>
+              <span className='ideas-canvas-badge'>
+                <span
+                  className={`ideas-live-dot ${run.status === 'done' ? 'ideas-live-dot-ok' : run.status === 'failed' ? 'ideas-live-dot-err' : ''}`}
+                  aria-hidden
+                />
+                <span>
+                  Blueprint · {stageProgress.label} (Step {stageProgress.step}/{stageProgress.total})
+                </span>
+              </span>
+              <span style={{ fontSize: 12, color: 'var(--ideas-ink-3)' }}>
+                {run.status === 'done' ? 'Verified workflow graph' : 'Live blueprint canvas'}
+              </span>
+            </div>
+            <ProcessMapSvg steps={steps} />
+          </div>
           {leaks.length > 0 ? (
             <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
               <div className='ideas-label'>Identified Value Leaks</div>

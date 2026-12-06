@@ -141,13 +141,16 @@ export function TasksView({
   useEffect(() => {
     const onOpenCreate = () => setDialogOpen(true)
     const onOpenMissionsTab = () => setSubView('missions')
+    const onOpenApprovalsTab = () => setSubView('approvals')
 
     window.addEventListener('mc-open-create-mission', onOpenCreate)
     window.addEventListener('mc-open-missions-tab', onOpenMissionsTab)
+    window.addEventListener('mc-open-approvals-tab', onOpenApprovalsTab)
 
     return () => {
       window.removeEventListener('mc-open-create-mission', onOpenCreate)
       window.removeEventListener('mc-open-missions-tab', onOpenMissionsTab)
+      window.removeEventListener('mc-open-approvals-tab', onOpenApprovalsTab)
     }
   }, [])
 

@@ -1,8 +1,16 @@
 'use client'
 
+import { RingStats } from '@/components/ui/ring-stats'
+import { StatCard } from '@/components/ui/stat-card'
 import { compareFinalists, slugRunName } from '@/lib/ideas/pure'
 import { buildBusinessDocx } from '@/lib/ideas/report'
 import type { BusinessBrief, IdeaRunRow } from '@/lib/ideas/types'
+
+function safeNum(value: unknown, fallback = 0): number {
+  const n = Number(value)
+
+  return Number.isFinite(n) ? n : fallback
+}
 
 function recBadgeClass(rec?: string) {
   if (rec === 'build') return 'ideas-pill ideas-pill-ok'
@@ -29,6 +37,26 @@ export function BusinessOutput({ run }: { run: IdeaRunRow }) {
   const findings = Array.isArray(data.findings) ? data.findings : []
   const comparisons = compareFinalists(data, selectedIds.length ? selectedIds : ideas.map((i) => String(i.id)))
 
+  const rankedScores = ranking.map((r) => safeNum(r.total)).filter((n) => n > 0)
+  const rankedLabels = ranking.map((r) => ideas.find((i) => String(i.id) === String(r.id))?.title ?? String(r.id))
+
+  const topRank = ranking.reduce<typeof ranking[number] | undefined>((best, cur) => {
+    if (!best) return cur
+
+    return safeNum(cur.total) > safeNum(best.total) ? cur : best
+  }, undefined)
+
+  const topScore = safeNum(topRank?.total)
+  const scoreGoal = topScore > 25 ? 100 : 25
+  const topIdeaTitle = topRank ? ideas.find((i) => String(i.id) === String(topRank.id))?.title ?? String(topRank.id) : ''
+  const buildCount = ranking.filter((r) => r.recommendation === 'build').length
+  const painSeverities = pains.map((p) => safeNum(p.severity)).filter((n) => n > 0)
+
+  const avgPainSeverity =
+    painSeverities.length > 0 ? painSeverities.reduce((sum, v) => sum + v, 0) / painSeverities.length : 0
+
+  const showHeadlineMetrics = ideas.length > 0 || ranking.length > 0 || pains.length > 0
+
   function downloadDocx() {
     const { bytes, name } = buildBusinessDocx(run)
 
@@ -47,6 +75,50 @@ export function BusinessOutput({ run }: { run: IdeaRunRow }) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      {showHeadlineMetrics ? (
+        <section className='ideas-metrics-grid' aria-label='Business opportunity metrics'>
+          <StatCard
+            label='Top Opportunity Score'
+            value={topScore}
+            format={(v) => `${Math.round(v)} / ${scoreGoal}`}
+            comparison={topIdeaTitle || 'Awaiting judge ranking'}
+            data={rankedScores.length >= 2 ? rankedScores : undefined}
+            labels={rankedScores.length >= 2 ? rankedLabels : undefined}
+          />
+          <StatCard
+            label='Avg Pain Severity'
+            value={avgPainSeverity}
+            format={(v) => `${v.toFixed(1)} / 10`}
+            comparison={`${pains.length} validated pain${pains.length === 1 ? '' : 's'}`}
+            data={painSeverities.length >= 2 ? painSeverities : undefined}
+          />
+          <RingStats
+            title='Venture Readiness'
+            description={`${ideas.length} ideas · ${findings.length} research sources`}
+            size={120}
+            thickness={10}
+            rings={[
+              {
+                label: 'Top Score',
+                value: topScore,
+                goal: scoreGoal,
+                format: (v) => `${Math.round(v)}`
+              },
+              {
+                label: 'Build Picks',
+                value: buildCount,
+                goal: Math.max(1, ideas.length)
+              },
+              {
+                label: 'Briefs',
+                value: briefs.length,
+                goal: Math.max(1, selectedIds.length || Math.min(3, ideas.length) || 1)
+              }
+            ]}
+          />
+        </section>
+      ) : null}
+
       {ideas.length > 0 ? (
         <section className='ideas-card'>
           <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: 10 }}>

@@ -1,0 +1,167 @@
+/* UI Stacks overrides & preflight/layout styles scoped to MissionApprovals (.mc). */
+
+.mc .mc-approvals-alerts {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.mc .mc-approvals-subsection {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.mc .mc-approvals-subsection-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mc .mc-approvals-subsection-head > span {
+  font: 700 0.72rem/1.3 var(--mc-mono);
+  letter-spacing: 0.06em;
+  color: var(--mc-muted);
+  text-transform: uppercase;
+}
+
+.mc .mc-approvals-empty {
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  border: 1px dashed var(--mc-line);
+  border-radius: 16px;
+  background: var(--mc-raised);
+}
+
+.mc .mc-approval-pending-item {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--mc-line);
+  border-radius: 20px;
+  background: var(--mc-raised);
+}
+
+.mc .mc-approval-pending-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mc .mc-approval-pending-meta .mc-approval-badges {
+  margin-bottom: 0;
+}
+
+.mc .mc-preflight-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--mc-line);
+  border-radius: 12px;
+  background: var(--mc-surface);
+}
+
+.mc .mc-preflight-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 700 0.72rem/1.3 var(--mc-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--mc-ok);
+  margin-right: 4px;
+}
+
+.mc .mc-preflight-summary[data-state='warn'] {
+  color: var(--mc-warn);
+}
+
+.mc .mc-preflight-summary[data-state='fail'] {
+  color: var(--danger);
+}
+
+.mc .mc-preflight-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 500;
+  line-height: 1.35;
+  background: var(--mc-raised);
+  color: var(--mc-secondary);
+  border: 1px solid var(--mc-line);
+}
+
+.mc .mc-preflight-check[data-state='pass'] {
+  background: var(--mc-ok-soft);
+  color: var(--mc-ok);
+  border-color: color-mix(in srgb, var(--mc-ok) 25%, transparent);
+}
+
+.mc .mc-preflight-check[data-state='warn'] {
+  background: var(--mc-warn-soft);
+  color: var(--mc-warn);
+  border-color: color-mix(in srgb, var(--mc-warn) 28%, transparent);
+}
+
+.mc .mc-preflight-check[data-state='fail'] {
+  background: var(--danger-soft);
+  color: var(--danger-text);
+  border-color: color-mix(in srgb, var(--danger) 28%, transparent);
+}
+
+.mc .mc-approval-request-card {
+  width: 100%;
+  max-width: none;
+}
+
+.mc .mc-approval-secondary-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--mc-line);
+  border-radius: 14px;
+  background: var(--mc-surface);
+}
+
+.mc .mc-approval-reason-field {
+  flex: 1 1 240px;
+  display: grid;
+  gap: 4px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--mc-secondary);
+}
+
+.mc .mc-approval-reason-field input {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--mc-line);
+  border-radius: 10px;
+  background: var(--mc-raised);
+  color: var(--mc-ink);
+  font-size: 0.84rem;
+}
+
+@media (max-width: 640px) {
+  .mc .mc-approval-secondary-controls {
+    align-items: stretch;
+  }
+
+  .mc .mc-approval-secondary-controls > button {
+    width: 100%;
+  }
+}

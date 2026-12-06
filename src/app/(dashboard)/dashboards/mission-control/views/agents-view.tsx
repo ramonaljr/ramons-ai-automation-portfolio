@@ -2,14 +2,18 @@
 
 import { useMemo, useState } from 'react'
 
-import { ArrowRight, ChevronDown, ChevronUp, Cpu, FilterX, Terminal } from 'lucide-react'
+import { ArrowRight, ChevronDown, ChevronUp, Cpu, FilterX, Plug, Terminal } from 'lucide-react'
 
+import { DonutChart } from '@/components/ui/donut-chart'
+import { EmptyState } from '@/components/ui/empty-state'
+import { FilterChips } from '@/components/ui/filter-chips'
+import { Progress } from '@/components/ui/progress'
 import { computeAgentOsSummary, relativeTimeShort } from '@/lib/mission-control/agentos-metrics'
 import type { MissionControlOverview } from '@/lib/mission-control/types'
 import type { View } from '@/lib/mission-control/views'
 
-import { TaskDonut } from '../components/task-donut'
 import { useMissionControl } from '../mission-control-context'
+import '../agentos-uistacks.css'
 
 export function AgentsView({
   overview,
@@ -18,14 +22,54 @@ export function AgentsView({
   overview: MissionControlOverview | null
   onNavigate: (v: View) => void
 }) {
-  const { missionsData, runtime } = useMissionControl()
+  const { missionsData, runtime, actionsInbox } = useMissionControl()
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null)
+  const [statusFilter, setStatusFilter] = useState<string[]>([])
   const [logsOpen, setLogsOpen] = useState(true)
 
   const summary = useMemo(
     () => computeAgentOsSummary({ missionsData, runtime, overview }),
     [missionsData, runtime, overview]
   )
+
+  const filterOptions = useMemo(
+    () => [
+      { value: 'active', label: 'Active', count: summary.activeAgents },
+      { value: 'idle', label: 'Idle', count: summary.idleAgents },
+      { value: 'dormant', label: 'Dormant', count: summary.dormantAgents }
+    ],
+    [summary.activeAgents, summary.dormantAgents, summary.idleAgents]
+  )
+
+  const filteredCollectives = useMemo(() => {
+    if (statusFilter.length === 0) return summary.collectives
+
+    return summary.collectives.filter(agent => statusFilter.includes(agent.status))
+  }, [summary.collectives, statusFilter])
+
+  const leadAgent = useMemo(
+    () => summary.collectives.find(c => c.id === 'nash') ?? summary.collectives[0] ?? null,
+    [summary.collectives]
+  )
+
+  const engagedDepartments = useMemo(
+    () => summary.collectives.filter(c => c.id !== leadAgent?.id && c.status !== 'dormant'),
+    [summary.collectives, leadAgent?.id]
+  )
+
+  const connectors = useMemo(() => actionsInbox?.connectors ?? [], [actionsInbox])
+  const enabledConnectorsCount = useMemo(() => connectors.filter(c => c.enabled).length, [connectors])
+
+  const donutSlices = useMemo(() => {
+    if (summary.distribution.length <= 6) {
+      return summary.distribution.map(item => ({ label: item.label, value: item.count }))
+    }
+
+    const top = summary.distribution.slice(0, 5).map(item => ({ label: item.label, value: item.count }))
+    const restCount = summary.distribution.slice(5).reduce((sum, item) => sum + item.count, 0)
+
+    return restCount > 0 ? [...top, { label: 'Other', value: restCount }] : top
+  }, [summary.distribution])
 
   const weekTotal = useMemo(
     () => summary.collectives.reduce((sum, c) => sum + c.daily7.reduce((s, v) => s + v, 0), 0),
@@ -62,7 +106,7 @@ export function AgentsView({
           <span className='aos-eyebrow'>THE COLLECTIVE</span>
           <h1 className='aos-page-title'>Autonomous Departments</h1>
           <p className='aos-page-sub'>
-            Click any department agent to filter mission audit logs below.
+            Filter by status or click any department agent to inspect mission audit logs below.
           </p>
         </div>
 
@@ -85,89 +129,225 @@ export function AgentsView({
         </div>
       </header>
 
-      {/* Collective Card Grid */}
-      <section className='aos-collective-grid' aria-label='Agent Collective'>
-        {summary.collectives.map(agent => {
-          const isSelected = selectedAgentId === agent.id
-          const maxDaily = Math.max(1, ...agent.daily7)
-
-          const initials = agent.name
-            .split(/[\s&]+/)
-            .filter(Boolean)
-            .slice(0, 2)
-            .map(part => part[0]?.toUpperCase() ?? '')
-            .join('')
-
-          return (
+      {/* Agent & Connector Map Strip */}
+      <section className='aos-card aos-connector-map' aria-label='Agent and connector map'>
+        <div className='aos-map-stage'>
+          <div className='aos-map-stage-head'>
+            <span className='aos-eyebrow'>LEAD ORCHESTRATOR</span>
+            {leadAgent && <span className='aos-agent-status-dot' data-status={leadAgent.status} title={leadAgent.status} />}
+          </div>
+          {leadAgent ? (
             <button
-              key={agent.id}
               type='button'
-              className='aos-agent-card'
-              data-selected={isSelected ? 'true' : undefined}
-              data-status={agent.status}
-              onClick={() => setSelectedAgentId(prev => (prev === agent.id ? null : agent.id))}
-              aria-pressed={isSelected}
+              className='aos-map-lead'
+              onClick={() => setSelectedAgentId(prev => (prev === leadAgent.id ? null : leadAgent.id))}
+              aria-pressed={selectedAgentId === leadAgent.id}
             >
-              <div className='aos-agent-card-top'>
-                <span className='aos-agent-avatar'>{initials || 'AG'}</span>
-                <div className='aos-agent-identity'>
-                  <strong>{agent.name}</strong>
-                  <span>{agent.role || agent.department}</span>
-                </div>
-                <span className='aos-agent-status-dot' data-status={agent.status} title={agent.status} />
-              </div>
-
-              {/* 7-day scaled activity bubble strip */}
-              <div className='aos-bubble-strip' aria-label='7-day activity'>
-                {agent.daily7.map((count, idx) => {
-                  const ratio = count > 0 ? Math.max(0.35, count / maxDaily) : 0.22
-                  const sizePx = Math.round(6 + ratio * 10)
-
-                  return (
-                    <span
-                      key={idx}
-                      className='aos-bubble-slot'
-                      title={`${summary.throughput.dayLabels[idx] ?? `Day ${idx + 1}`}: ${count} events`}
-                    >
-                      <span
-                        className='aos-bubble'
-                        data-active={count > 0 ? 'true' : undefined}
-                        style={{
-                          width: `${sizePx}px`,
-                          height: `${sizePx}px`,
-                          opacity: count > 0 ? 0.45 + ratio * 0.55 : 0.22
-                        }}
-                      />
-                    </span>
-                  )
-                })}
-              </div>
-
-              <dl className='aos-agent-metrics'>
-                <div>
-                  <dt>Runs</dt>
-                  <dd>{agent.totalRuns}</dd>
-                </div>
-                <div>
-                  <dt>Success</dt>
-                  <dd>{agent.successPct}%</dd>
-                </div>
-                <div>
-                  <dt>Model</dt>
-                  <dd className='aos-model-tag'>{agent.modelServed || 'Hermes'}</dd>
-                </div>
-              </dl>
-
-              <div className='aos-agent-latest'>
-                <p>{agent.latestAction || 'Standing by for mission assignment'}</p>
-                {agent.latestAt && <time dateTime={agent.latestAt}>{relativeTimeShort(agent.latestAt)}</time>}
-              </div>
+              <span className='aos-agent-avatar'>NA</span>
+              <span className='aos-map-lead-meta'>
+                <strong>{leadAgent.name}</strong>
+                <span>{leadAgent.department} · {leadAgent.totalRuns} runs</span>
+              </span>
             </button>
-          )
-        })}
+          ) : (
+            <span className='aos-filter-meta'>Nash unavailable</span>
+          )}
+        </div>
+
+        <div className='aos-map-arrow' aria-hidden='true'>
+          <ArrowRight size={16} />
+        </div>
+
+        <div className='aos-map-stage'>
+          <div className='aos-map-stage-head'>
+            <span className='aos-eyebrow'>DEPARTMENT AGENTS</span>
+            <strong>{engagedDepartments.length} active/idle</strong>
+          </div>
+          <div className='aos-map-pills'>
+            {engagedDepartments.length === 0 ? (
+              <span className='aos-filter-meta'>All departments currently dormant</span>
+            ) : (
+              engagedDepartments.map(dept => (
+                <button
+                  key={dept.id}
+                  type='button'
+                  className='aos-map-node-pill'
+                  data-selected={selectedAgentId === dept.id ? 'true' : undefined}
+                  onClick={() => setSelectedAgentId(prev => (prev === dept.id ? null : dept.id))}
+                >
+                  <span className='aos-agent-status-dot' data-status={dept.status} aria-hidden='true' />
+                  <span>{dept.name}</span>
+                </button>
+              ))
+            )}
+          </div>
+        </div>
+
+        <div className='aos-map-arrow' aria-hidden='true'>
+          <ArrowRight size={16} />
+        </div>
+
+        <div className='aos-map-stage'>
+          <div className='aos-map-stage-head'>
+            <span className='aos-eyebrow'>CONNECTED N8N TOOLS</span>
+            <strong>
+              <Plug size={12} style={{ display: 'inline', marginRight: 4 }} aria-hidden='true' />
+              {enabledConnectorsCount}/{connectors.length}
+            </strong>
+          </div>
+          <div className='aos-map-pills'>
+            {connectors.length === 0 ? (
+              <span className='aos-filter-meta'>No n8n connectors loaded</span>
+            ) : (
+              connectors.map(connector => (
+                <span
+                  key={connector.actionType}
+                  className='aos-tool-pill'
+                  data-enabled={connector.enabled ? 'true' : undefined}
+                  title={`${connector.app}: ${connector.label} (${connector.enabled ? 'enabled' : 'disabled'})`}
+                >
+                  <span className='aos-tool-dot' aria-hidden='true' />
+                  <span>{connector.app || connector.label}</span>
+                </span>
+              ))
+            )}
+          </div>
+        </div>
       </section>
 
-      {/* Agent Statistics 2x2 Grid + TaskDonut */}
+      {/* FilterChips Bar */}
+      <div className='aos-filter-bar'>
+        <FilterChips
+          options={filterOptions}
+          value={statusFilter}
+          onValueChange={setStatusFilter}
+          multiple={false}
+          all='All'
+          allCount={summary.collectives.length}
+          clearLabel={false}
+          size='sm'
+          aria-label='Filter collective by status'
+        />
+        <span className='aos-filter-meta'>
+          Showing {filteredCollectives.length} of {summary.collectives.length} departments
+        </span>
+      </div>
+
+      {/* Collective Card Grid */}
+      {filteredCollectives.length === 0 ? (
+        <section className='aos-card aos-empty-center'>
+          <EmptyState
+            variant='no-results'
+            size='sm'
+            meta={`0 of ${summary.collectives.length} match`}
+            title='No agents match this status'
+            description='Switch back to All or pick another status chip to inspect collective agents.'
+            primaryAction={{ label: 'Show all agents', onClick: () => setStatusFilter([]) }}
+          />
+        </section>
+      ) : (
+        <section className='aos-collective-grid' aria-label='Agent Collective'>
+          {filteredCollectives.map(agent => {
+            const isSelected = selectedAgentId === agent.id
+            const maxDaily = Math.max(1, ...agent.daily7)
+
+            const initials = agent.name
+              .split(/[\s&]+/)
+              .filter(Boolean)
+              .slice(0, 2)
+              .map(part => part[0]?.toUpperCase() ?? '')
+              .join('')
+
+            const progressTone =
+              agent.totalRuns === 0
+                ? 'default'
+                : agent.successPct >= 80
+                  ? 'success'
+                  : agent.successPct >= 50
+                    ? 'accent'
+                    : 'danger'
+
+            return (
+              <button
+                key={agent.id}
+                type='button'
+                className='aos-agent-card'
+                data-selected={isSelected ? 'true' : undefined}
+                data-status={agent.status}
+                onClick={() => setSelectedAgentId(prev => (prev === agent.id ? null : agent.id))}
+                aria-pressed={isSelected}
+              >
+                <div className='aos-agent-card-top'>
+                  <span className='aos-agent-avatar'>{initials || 'AG'}</span>
+                  <div className='aos-agent-identity'>
+                    <strong>{agent.name}</strong>
+                    <span>{agent.role || agent.department}</span>
+                  </div>
+                  <span className='aos-agent-status-dot' data-status={agent.status} title={agent.status} />
+                </div>
+
+                {/* 7-day scaled activity bubble strip */}
+                <div className='aos-bubble-strip' aria-label='7-day activity'>
+                  {agent.daily7.map((count, idx) => {
+                    const ratio = count > 0 ? Math.max(0.35, count / maxDaily) : 0.22
+                    const sizePx = Math.round(6 + ratio * 10)
+
+                    return (
+                      <span
+                        key={idx}
+                        className='aos-bubble-slot'
+                        title={`${summary.throughput.dayLabels[idx] ?? `Day ${idx + 1}`}: ${count} events`}
+                      >
+                        <span
+                          className='aos-bubble'
+                          data-active={count > 0 ? 'true' : undefined}
+                          style={{
+                            width: `${sizePx}px`,
+                            height: `${sizePx}px`,
+                            opacity: count > 0 ? 0.45 + ratio * 0.55 : 0.22
+                          }}
+                        />
+                      </span>
+                    )
+                  })}
+                </div>
+
+                <Progress
+                  className='aos-agent-progress'
+                  size='sm'
+                  value={agent.totalRuns > 0 ? agent.successPct : 0}
+                  max={100}
+                  tone={progressTone}
+                  label='Run success'
+                  valueText={agent.totalRuns > 0 ? `${agent.successPct}% · ${agent.totalRuns} runs` : 'Standby'}
+                />
+
+                <dl className='aos-agent-metrics'>
+                  <div>
+                    <dt>Runs</dt>
+                    <dd>{agent.totalRuns}</dd>
+                  </div>
+                  <div>
+                    <dt>Success</dt>
+                    <dd>{agent.successPct}%</dd>
+                  </div>
+                  <div>
+                    <dt>Model</dt>
+                    <dd className='aos-model-tag'>{agent.modelServed || 'Hermes'}</dd>
+                  </div>
+                </dl>
+
+                <div className='aos-agent-latest'>
+                  <p>{agent.latestAction || 'Standing by for mission assignment'}</p>
+                  {agent.latestAt && <time dateTime={agent.latestAt}>{relativeTimeShort(agent.latestAt)}</time>}
+                </div>
+              </button>
+            )
+          })}
+        </section>
+      )}
+
+      {/* Agent Statistics 2x2 Grid + UI Stacks DonutChart */}
       <section className='aos-stats-split' aria-label='Agent Statistics'>
         <div className='aos-stats-2x2'>
           <article className='aos-mini-stat'>
@@ -202,7 +382,25 @@ export function AgentsView({
               <Cpu size={13} aria-hidden='true' /> Deploy <ArrowRight size={13} aria-hidden='true' />
             </button>
           </header>
-          <TaskDonut segments={summary.distribution} totalCount={summary.totalRuns} />
+
+          {donutSlices.length === 0 ? (
+            <div className='aos-empty-center'>
+              <EmptyState
+                size='sm'
+                variant='first-use'
+                title='No workload recorded yet'
+                description='Launch a mission or deploy a swarm to see workload share by department.'
+                primaryAction={{ label: 'Deploy in Console', onClick: () => onNavigate('console') }}
+              />
+            </div>
+          ) : (
+            <DonutChart
+              className='aos-donut-embedded'
+              slices={donutSlices}
+              totalLabel='Runs'
+              format={v => Math.round(v).toLocaleString('en-US')}
+            />
+          )}
         </article>
       </section>
 
@@ -232,10 +430,23 @@ export function AgentsView({
         {logsOpen && (
           <div className='aos-logs-body'>
             {filteredLogs.length === 0 ? (
-              <div className='aos-empty-state'>
-                {selectedAgent
-                  ? `No recent audit events for ${selectedAgent.name}.`
-                  : 'No mission audit events recorded yet.'}
+              <div className='aos-empty-center'>
+                <EmptyState
+                  variant={selectedAgent ? 'no-results' : 'first-use'}
+                  size='sm'
+                  meta={selectedAgent ? `0 of ${summary.recentActivity.length} events` : undefined}
+                  title={selectedAgent ? `No audit events for ${selectedAgent.name}` : 'No mission audit events yet'}
+                  description={
+                    selectedAgent
+                      ? 'This department has no recorded mission audit events in the current window.'
+                      : 'Audit events appear here as collective agents execute assignments.'
+                  }
+                  primaryAction={
+                    selectedAgent
+                      ? { label: 'Clear agent filter', onClick: () => setSelectedAgentId(null) }
+                      : undefined
+                  }
+                />
               </div>
             ) : (
               filteredLogs.map(log => (
