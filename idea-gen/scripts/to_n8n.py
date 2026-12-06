@@ -1,4 +1,4 @@
-import copy, json, sys, uuid
+import copy, json, re, sys, uuid
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from catalog import load_catalog
@@ -111,7 +111,7 @@ MAPPERS = {
     "form": lambda c: {"formTitle": c["title"], "formFields": {"values": [
         {"fieldLabel": str(n)} for n in (c["fields"] if isinstance(c.get("fields"), list) and c["fields"]
                                          else DEFAULT_FORM_FIELDS)]}, "options": {}},
-    "email_in": lambda c: {"mailbox": c.get("folder") or "INBOX", "postProcessAction": "read", "options": {}},
+    "email_in": lambda c: {"mailbox": (c.get("folder") or (c.get("mailbox") if c.get("mailbox") and c.get("mailbox") != "FILL_IN" and "@" not in str(c.get("mailbox")) else None) or "INBOX"), "postProcessAction": "read", "options": {}},
     "sms_in": lambda c: {"updates": ["com.twilio.messaging.inbound-message.received"]},
     "http": _http,
     "if": lambda c: {
@@ -138,7 +138,14 @@ MAPPERS = {
                            "message": c["body"]},
     "slack_post": lambda c: {"select": "channel", "channelId": _rl(c["channel"], "name"), "text": c["text"],
                              "otherOptions": {}},
-    "wait_approval": lambda c: {"resume": "webhook", "options": {}},
+    "wait_approval": lambda c: {
+        "resume": "form",
+        "formTitle": "Approval required",
+        "formFields": {"values": [{"fieldLabel": "Decision", "fieldType": "dropdown",
+                                   "fieldOptions": {"values": [{"option": "Approve"}, {"option": "Reject"}]},
+                                   "requiredField": True}]},
+        "options": {},
+    },
     "crm_upsert": lambda c: {"resource": "contact", "operation": "upsert", "email": c["email"],
                              "authentication": "appToken", "additionalFields": {}},
     "_parse": lambda c: {"mode": "runOnceForEachItem", "jsCode": _parse_code(c["keys"])},
@@ -197,15 +204,37 @@ def _extra_notes(obj, cfg):
         if cfg.get("json_keys"):
             notes.append("The reply is JSON; the next node splits it into: " + ", ".join(cfg["json_keys"]) + ".")
     elif kind == "wait_approval":
-        notes.append("Resumes when the approver opens the resume URL sent by the node before this one.")
+        notes.append("Resumes when the approver submits the approval form link sent by 'Send approval link'.")
     elif kind == "_parse":
         notes.append("Splits the AI reply into fields. If the reply is not valid JSON, parse_error is set and the keys are null.")
+    if obj.get("_after_side_effect") and kind == "sheets_append":
+        notes.append("Preceded by a notification/approval step; map columns from the trigger or Parse node instead of $json.")
     return notes
+
+
+_JSON_FIELD_RE = re.compile(r"\{\{\s*\$json\.([A-Za-z0-9_.\-]+)\s*\}\}")
+
+
+def _rewrite_json_refs(v, field_to_node):
+    if isinstance(v, str):
+        def sub(m):
+            fld = m.group(1)
+            root = fld.split(".", 1)[0]
+            node_name = field_to_node.get(fld) or field_to_node.get(root)
+            if not node_name:
+                return m.group(0)
+            return "{{ $('" + node_name.replace("'", "\\'") + "').item.json." + fld + " }}"
+        return _JSON_FIELD_RE.sub(sub, v)
+    if isinstance(v, dict):
+        return {k: _rewrite_json_refs(x, field_to_node) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_rewrite_json_refs(x, field_to_node) for x in v]
+    return v
 
 
 def _prepare(spec):
     """Copy of the spec with converter-added steps: a JSON parse step after each ai step that
-    declares json_keys, and a notify step (carrying the resume URL) before each wait_approval."""
+    declares json_keys, and a notify step (carrying the resume form URL) before each wait_approval."""
     spec = copy.deepcopy(spec)
     steps = [s for s in spec.get("steps") or [] if isinstance(s, dict)]
     has_slack = any(s.get("kind") == "slack_post" for s in steps)
@@ -213,7 +242,9 @@ def _prepare(spec):
     for s in steps:
         if s.get("kind") == "wait_approval":
             nid = f"{s['id']}_notify"
-            if has_slack:
+            via = str((s.get("config") or {}).get("via") or "").lower()
+            use_slack = ("slack" in via) if via and ("slack" in via or "email" in via or "mail" in via) else has_slack
+            if use_slack:
                 notify = {"id": nid, "kind": "slack_post", "name": "Send approval link",
                           "config": {"channel": "{{fill_in:approval channel}}",
                                      "text": "Approval needed: " + str(spec.get("name", "")) + ". Approve here: {{$execution.resumeUrl}}"},
@@ -262,6 +293,55 @@ def build_n8n(spec):
     edges = {"trigger": [(None, spec["steps"][0]["id"])] if spec.get("steps") else []}
     for sid, s in steps.items():
         edges[sid] = _succ(s)
+    # Track predecessors to flag sheets_append after side-effect nodes & preserve upstream $json refs across wait_approval
+    preds = {}
+    for src, outs in edges.items():
+        for _l, t in outs:
+            preds.setdefault(t, []).append(src)
+    for sid, s in steps.items():
+        if s["kind"] == "sheets_append" and any(
+            p in steps and steps[p]["kind"] in ("slack_post", "email_send", "sms_send", "wait_approval")
+            for p in preds.get(sid, [])
+        ):
+            s["_after_side_effect"] = True
+    # Build field -> node name mapping from trigger form fields and _parse nodes
+    field_to_node = {}
+    if trig.get("kind") == "form":
+        t_fields = (trig.get("config") or {}).get("fields")
+        for f in (t_fields if isinstance(t_fields, list) and t_fields else DEFAULT_FORM_FIELDS):
+            field_to_node[str(f)] = names["trigger"]
+    parse_nodes = [(sid, s) for sid, s in steps.items() if s["kind"] == "_parse"]
+    for sid, s in parse_nodes:
+        for k in (s.get("config") or {}).get("keys") or []:
+            field_to_node[str(k)] = names[sid]
+    # Enrich approval notifications with drafted fields & rewrite downstream $json.<field> after wait_approval
+    for sid, s in steps.items():
+        if s["kind"] == "wait_approval":
+            nid = f"{sid}_notify"
+            if nid in steps and parse_nodes:
+                preview = ", ".join(
+                    f"{k}: {{{{ $('{names[pid].replace(chr(39), chr(92) + chr(39))}').item.json.{k} }}}}"
+                    for pid, ps in parse_nodes for k in (ps.get("config") or {}).get("keys") or []
+                )
+                if preview:
+                    nc = steps[nid]["config"]
+                    if "text" in nc:
+                        nc["text"] += f" ({preview})"
+                    elif "body" in nc:
+                        nc["body"] += f" ({preview})"
+            # BFS downstream from wait_approval
+            queue = [t for _l, t in edges.get(sid, []) if t in steps]
+            visited = set()
+            while queue:
+                cur = queue.pop(0)
+                if cur in visited:
+                    continue
+                visited.add(cur)
+                if steps[cur].get("config") and field_to_node:
+                    steps[cur]["config"] = _rewrite_json_refs(steps[cur]["config"], field_to_node)
+                for _l, nxt in edges.get(cur, []):
+                    if nxt in steps and nxt not in visited:
+                        queue.append(nxt)
     # depth = longest path from trigger; y from first-visit branch offsets
     depth, ypos = {"trigger": 0}, {"trigger": 0}
     for _ in range(len(items) + 1):
@@ -349,7 +429,7 @@ def n8n_checklist(spec, aid=""):
         elif k == "schedule":
             wires.append(f"Check the schedule ({c.get('cron')}) and the workflow time zone.")
     if any(i["kind"] == "wait_approval" for i in info):
-        wires.append("Approval step: the resume URL is sent by the 'Send approval link' node; test it once before going live.")
+        wires.append("Approval step: the resume URL (approval form link) is sent by 'Send approval link'; the approver submits the form to resume (link previews will not trigger it).")
     lines += [f"- [ ] {w}" for w in wires] or ["- None."]
     lines += ["", "## 4. Before you activate", "",
               "- [ ] Run once with test data and check each node's output.",

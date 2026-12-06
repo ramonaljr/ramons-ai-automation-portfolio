@@ -6,10 +6,16 @@ const MESSAGE_ROLES = ["ai", "user", "system"];
 const MESSAGE_KINDS = ["text", "question", "gate", "status", "note"];
 const MAX_BODY = 4000;
 
-export function makeDb({ url, key, owner, fetch = globalThis.fetch, backoffMs = 500, attempts = 4, timeoutMs = 15000 }) {
+export function makeDb({ url, key, owner, workerKey = "", workerId = "worker", fetch = globalThis.fetch, backoffMs = 500, attempts = 4, timeoutMs = 15000 }) {
   const base = String(url).replace(/\/+$/, "") + "/rest/v1/";
-  const own = `owner=eq.${encodeURIComponent(owner)}`;
+  const own = `owner=eq.${encodeURIComponent(owner || "")}`;
   const enc = encodeURIComponent;
+  const scrub = (s) => {
+    let out = String(s ?? "");
+    if (key) out = out.split(key).join("[key]");
+    if (workerKey) out = out.split(workerKey).join("[workerKey]");
+    return out;
+  };
 
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -24,7 +30,7 @@ export function makeDb({ url, key, owner, fetch = globalThis.fetch, backoffMs = 
       try {
         res = await fetch(base + path, { method, headers, signal: AbortSignal.timeout(timeoutMs), body: body === undefined ? undefined : JSON.stringify(body) });
       } catch (e) {
-        lastErr = new Error(`Supabase ${method} ${path.split("?")[0]} network error: ${String(e.message || e.name).split(key).join("[key]")}`);
+        lastErr = new Error(`Supabase ${method} ${path.split("?")[0]} network error: ${scrub(e.message || e.name)}`);
         continue;
       }
       if (res.ok) {
@@ -32,11 +38,73 @@ export function makeDb({ url, key, owner, fetch = globalThis.fetch, backoffMs = 
         return text ? JSON.parse(text) : [];
       }
       let detail = "";
-      try { detail = String(await res.text()).split(key).join("[key]").slice(0, 200); } catch { /* no body */ }
+      try { detail = scrub(await res.text()).slice(0, 200); } catch { /* no body */ }
       lastErr = new Error(`Supabase ${method} ${path.split("?")[0]} failed: ${res.status}${detail ? " " + detail : ""}`);
       if (res.status < 500) throw lastErr;
     }
     throw lastErr;
+  }
+
+  if (workerKey) {
+    return {
+      async get(id) {
+        const status = await req("rpc/idea_worker_get_run_status", { method: "POST", body: { p_key: workerKey, p_run_id: id } });
+        return status ? { id, status } : null;
+      },
+      async update(id, fields) {
+        const rows = await req("rpc/idea_worker_update_run", {
+          method: "POST", body: { p_key: workerKey, p_run_id: id, p_expected_statuses: null, p_patch: fields },
+        });
+        return rows[0] ?? null;
+      },
+      async updateIf(id, statusFilter, fields) {
+        let expected = null;
+        if (String(statusFilter).startsWith("eq.")) expected = [statusFilter.slice(3)];
+        else if (String(statusFilter).startsWith("neq.")) {
+          const excl = statusFilter.slice(4);
+          expected = ["queued", "running", "waiting_gate1", "waiting_gate2", "waiting_reply", "answered", "done", "failed", "cancelled"].filter(s => s !== excl);
+        }
+        const rows = await req("rpc/idea_worker_update_run", {
+          method: "POST", body: { p_key: workerKey, p_run_id: id, p_expected_statuses: expected, p_patch: fields },
+        });
+        return rows[0] ?? null;
+      },
+      async claimNext() {
+        const res = await req("rpc/idea_worker_claim_next", {
+          method: "POST", body: { p_key: workerKey, p_worker_id: workerId, p_lease_seconds: 120 },
+        });
+        if (!res || !res.run) return null;
+        return { run: res.run, preStatus: res.pre_status, reply: res.reply_message ?? null };
+      },
+      async postMessage(runId, { role, kind, body, options = null, meta = null }) {
+        if (!MESSAGE_ROLES.includes(role)) throw new Error(`postMessage: invalid role ${JSON.stringify(role)}`);
+        if (!MESSAGE_KINDS.includes(kind)) throw new Error(`postMessage: invalid kind ${JSON.stringify(kind)}`);
+        const rows = await req("rpc/idea_worker_post_message", {
+          method: "POST",
+          body: { p_key: workerKey, p_run_id: runId, p_role: role, p_kind: kind, p_body: String(body ?? "").slice(0, MAX_BODY), p_options: options, p_meta: meta },
+        });
+        return rows[0] ?? null;
+      },
+      async messages(runId, sinceIso = null) {
+        return req("rpc/idea_worker_list_messages", {
+          method: "POST", body: { p_key: workerKey, p_run_id: runId, p_since: sinceIso },
+        });
+      },
+      async consume(msg) {
+        return req("rpc/idea_worker_consume_message", {
+          method: "POST", body: { p_key: workerKey, p_message_id: msg.id },
+        });
+      },
+      async heartbeat() {
+        await req("rpc/idea_worker_heartbeat", {
+          method: "POST", body: { p_key: workerKey, p_version: WORKER_VERSION, p_worker_id: workerId, p_lease_seconds: 120 },
+        });
+      },
+      async requeueRunning() {
+        // Lease reclamation happens atomically inside idea_worker_claim_next.
+        return 0;
+      },
+    };
   }
 
   // newest answered question that the worker hasn't consumed yet. Gate answers travel on the run

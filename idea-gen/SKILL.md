@@ -47,7 +47,7 @@ It rejects unknown or empty ids; on ERROR, show it and ask again.
 
 **3 Ideate.** One subagent, `ideate` → `03-ideas.md`.
 
-**4 Judge.** A NEW subagent (fresh context), `judge` → `04-judge.md`. Then, in this order:
+**4 Judge.** First run `uv run --with pyyaml python "<SKILL_DIR>/scripts/blind_ideas.py" "<run>"` to write `judge-input.yaml` and `judge-intake.yaml`. Then a NEW subagent (fresh context), `judge` → `04-judge.md`. Then, in this order:
 1. Validate the file.
 2. Run `score.py "<run>"` (computes totals, ranks, appends the ranking table; preserves extra front matter keys).
 3. Gate 2.

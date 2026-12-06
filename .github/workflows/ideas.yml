@@ -6,14 +6,28 @@ on:
       - 'idea-gen/**'
       - 'scripts/idea-worker/**'
       - 'scripts/seal-dashboard*.mjs'
+      - 'public/dashboard/index.html'
       - 'supabase/dashboard.sql'
+      - 'supabase/migrations/*ideas*'
+      - 'supabase/tests/ideas*'
+      - 'src/lib/ideas/**'
+      - 'src/app/api/ideas/**'
+      - 'src/app/(dashboard)/dashboards/ideas/**'
+      - 'tests/ideas-*'
       - '.github/workflows/ideas.yml'
   pull_request:
     paths:
       - 'idea-gen/**'
       - 'scripts/idea-worker/**'
       - 'scripts/seal-dashboard*.mjs'
+      - 'public/dashboard/index.html'
       - 'supabase/dashboard.sql'
+      - 'supabase/migrations/*ideas*'
+      - 'supabase/tests/ideas*'
+      - 'src/lib/ideas/**'
+      - 'src/app/api/ideas/**'
+      - 'src/app/(dashboard)/dashboards/ideas/**'
+      - 'tests/ideas-*'
       - '.github/workflows/ideas.yml'
 permissions:
   contents: read
@@ -42,3 +56,9 @@ jobs:
         run: python -m pytest -q
       - name: Idea worker and dashboard seal
         run: pnpm test:worker
+      - name: Ideas Next.js pure and API tests
+        run: pnpm test:ideas
+      - name: Ideas database schema and worker RPC tests
+        run: |
+          sudo apt-get update && sudo apt-get install -y postgresql
+          PATH="/usr/lib/postgresql/$(ls /usr/lib/postgresql | sort -V | tail -n 1)/bin:$PATH" pnpm test:ideas:db

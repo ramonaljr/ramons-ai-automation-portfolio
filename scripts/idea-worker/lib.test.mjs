@@ -601,9 +601,11 @@ test("parseClaudeJson: normal, is_error, limits, garbage", () => {
   assert.equal(bad.isError, true); assert.equal(bad.limited, false);
   const now = new Date(2026, 10, 30, 10, 0, 0);
   const l1 = parseClaudeJson(JSON.stringify({ is_error: true, result: "You've hit your session limit · resets 3pm", session_id: UUID }), now);
-  assert.equal(l1.limited, true); assert.equal(l1.resetAt, new Date(2026, 10, 30, 15, 0, 0).toISOString());
+  assert.equal(l1.limited, true); assert.equal(l1.resetAt, new Date(2026, 10, 30, 15, 1, 0).toISOString());
   const l2 = parseClaudeJson(JSON.stringify({ is_error: true, result: "Usage limit reached, resets at 09:30" }), now);
-  assert.equal(l2.resetAt, new Date(2026, 10, 31, 9, 30, 0).toISOString());
+  assert.equal(l2.resetAt, new Date(2026, 10, 31, 9, 31, 0).toISOString());
+  const lDate = parseClaudeJson(JSON.stringify({ is_error: true, result: "You've hit your weekly limit · resets Dec 10 at 3pm" }), now);
+  assert.equal(lDate.limited, true); assert.equal(lDate.resetAt, null);
   const l3 = parseClaudeJson(JSON.stringify({ is_error: true, result: "You've hit your weekly limit" }), now);
   assert.equal(l3.limited, true); assert.equal(l3.resetAt, null);
   const g = parseClaudeJson("Error: rate limit exceeded\nnot json");
@@ -649,7 +651,7 @@ test("parseClaudeJson: limit wording only counts on failed calls", () => {
   assert.equal(ok.limited, false); assert.equal(ok.resetAt, null);
   const now = new Date(2026, 10, 30, 10, 0, 0);
   const l = parseClaudeJson(JSON.stringify({ is_error: true, result: "You've hit your session limit · resets 3pm" }), now);
-  assert.equal(l.limited, true); assert.equal(l.resetAt, new Date(2026, 10, 30, 15, 0, 0).toISOString());
+  assert.equal(l.limited, true); assert.equal(l.resetAt, new Date(2026, 10, 30, 15, 1, 0).toISOString());
 });
 
 // ---- chat questions, resume, notes, automation pipeline, usage limits ----
@@ -1357,4 +1359,35 @@ test("v2 automation: a selected key the model wrote into the problems or impact 
   assert.equal(r.status, "waiting_gate2", r.error);
   assert.doesNotMatch(readFileSync(join(runsDir, ctx.row.run, "05-impact.md"), "utf8"), /^selected:/m);
   assert.match(readFileSync(join(runsDir, ctx.row.run, "03-problems.md"), "utf8"), /^selected:/m, "the worker's own gate 1 pick stays");
+});
+
+test("claudeArgs: offline stages omit web tools and lock completed stage files", () => {
+  const run = "/tmp/x/runs/2026-11-30-t";
+  const a = claudeArgs("hi", "opus", run, { allowWeb: false, readonlyFiles: ["04-design.md", "05-impact.md"] });
+  const tools = after(a, "--tools"), allowed = after(a, "--allowedTools"), denied = after(a, "--disallowedTools");
+  assert.ok(!tools.includes("WebSearch") && !tools.includes("WebFetch"));
+  assert.ok(!allowed.includes("WebSearch") && !allowed.includes("WebFetch"));
+  assert.ok(denied.includes(`Edit(//${run.slice(1)}/04-design.md)`));
+  assert.ok(denied.includes(`Edit(//${run.slice(1)}/05-impact.md)`));
+  for (const h of ["[::]", "[::ffff:*]", "100.64.*", "*.local", "*.internal"]) {
+    assert.ok(WEBFETCH_DENY_HOSTS.includes(h), h);
+  }
+});
+
+test("validateFile recovers from SessionLost by starting a fresh turn", async () => {
+  const ctx = setup(); const calls = [];
+  const d = deps(ctx, { calls, failValidateOnce: true, lost: true });
+  await advance(ctx.row, d);
+  const pains = ctx.db.rows.get("r1").data.pains.map(p => p.id).slice(0, 2);
+  await ctx.db.update("r1", { status: "running", answer: { ids: pains } });
+  await advance({ ...ctx.db.rows.get("r1"), status: "answered" }, d);
+  assert.equal(ctx.db.rows.get("r1").status, "waiting_gate2", ctx.db.rows.get("r1").error);
+  assert.equal(countStage(calls, "ideate"), 3); // initial + lost resume + fresh fallback
+});
+
+test("business judge stage runs blind_ideas.py before judge", async () => {
+  const ctx = setup(); const calls = [];
+  await toGate2(ctx, calls);
+  assert.ok(existsSync(join(ctx.runsDir, ctx.row.run, "judge-input.yaml")));
+  assert.ok(existsSync(join(ctx.runsDir, ctx.row.run, "judge-intake.yaml")));
 });

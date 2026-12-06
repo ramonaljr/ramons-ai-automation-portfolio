@@ -48,7 +48,8 @@ next-env.d.ts
 /docs/storify-films/out/
 
 # idea-gen
-runs/
+/runs/
+/idea-gen/runs/
 __pycache__/
 .pytest_cache/
 dashboard-src/

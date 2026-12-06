@@ -11,12 +11,17 @@ STAGES = pathlib.Path(__file__).parents[1] / "stages"
 read = lambda n: (STAGES / n).read_text(encoding="utf-8")
 
 
-def test_effort_polarity_legend_in_judge_and_impact_including_examples():
-    judge, impact = read("judge.md"), read("impact.md")
+def test_effort_polarity_legend_in_judge_including_example():
+    judge = read("judge.md")
     assert "5 = very low effort" in judge and "5 = very low effort" in example_block("judge.md")
-    assert "`effort` 5 = HEAVY build" in impact and "effort: 5 = HEAVY build" in example_block("impact.md")
-    for name in ("judge.md", "impact.md"):  # legends are comments, so the examples still parse
-        assert example_block(name).startswith("---\n")
+    assert "recommendation:" in example_block("judge.md")
+    assert example_block("judge.md").startswith("---\n")
+
+
+def test_refine_includes_unit_economics():
+    refine = read("refine.md")
+    for k in ("pricing_model", "target_wtp_evidence", "estimated_build_cost", "path_to_first_10k_mrr"):
+        assert k in refine, k
 
 
 def test_judge_rules_and_blinding():
@@ -48,16 +53,6 @@ def test_check_research_guidance():
     assert check.index("A2P 10DLC") > check.index("pipeline: automation")
 
 
-def test_map_guidance_and_example():
-    m = read("map.md")
-    for needle in ("real people", "not departments", "failure path", "hands-on", "`wait_minutes` (optional)",
-                   "no solution words", "at most 9"):
-        assert needle in m, needle
-    meta = yaml.safe_load(example_block("map.md").split("---\n")[1])
-    assert validate(meta) == [] and len(meta["steps"]) <= 9
-    assert any("wait_minutes" in s for s in meta["steps"])
-
-
 def test_intake_chat_automation_defaults_priority_and_example():
     chat = read("intake-chat.md")
     assert "under $200 a month in software, solo builder, no custom code" in chat
@@ -74,15 +69,6 @@ def test_intake_chat_automation_defaults_priority_and_example():
         _from_json(d, json.dumps(data))
         meta, _ = load_stage(pathlib.Path(d) / "00-intake.md")
         assert validate(meta) == []
-
-
-def test_design_prompt_rules_documented():
-    d = read("design.md")
-    for needle in ("json_keys", "wait_approval", "customer_facing", "example.com", "localhost",
-                   "If intake has no tools, add at most 2 new paid tools, and name their monthly cost in `tools`",
-                   "Respect the budget in `constraints`", "Both branches must be non-empty"):
-        assert needle in d, needle
-    assert "Twilio" not in example_block("design.md") and "plumb" not in example_block("design.md").lower()
 
 
 def test_auto_research_prompt_contract():

@@ -57,3 +57,24 @@ def test_score_maps_ids_back_from_shuffled_order(tmp_path):
     assert [(i["id"], i["rank"]) for i in meta["items"]] == [("I2", 1), ("I4", 2), ("I3", 3), ("I1", 4)]
     from validate_stage import validate, cross_check
     assert validate(meta, run / "04-judge.md") == [] and cross_check(meta, run / "04-judge.md") == []
+
+
+def test_mode_idea_remaps_ids_strips_seed_and_unblinds(tmp_path):
+    run = tmp_path / "2026-12-06-dental-bot"
+    run.mkdir()
+    (run / "00-intake.md").write_text("---\nstage: intake\nindustry: Dental\nidea_type: startup\nmode: idea\nseed: My secret bot\nregion: US\nconstraints: solo\npipeline: business\n---\n")
+    (run / "03-ideas.md").write_text("---\nstage: ideas\nitems:\n"
+        + "".join(f"  - id: I{n}\n    title: T{n}\n    solves: [P1]\n    pitch: Pitch {n}.\n" for n in range(1, 5)) + "---\n")
+    map_file = tmp_path / "state" / "blind-map.json"
+    blind_ideas.write_blinded(run, map_path=map_file)
+    intake_text = (run / "judge-intake.yaml").read_text()
+    assert "seed" not in intake_text and "mode" not in intake_text and "Dental" in intake_text
+    blinded = yaml.safe_load((run / "judge-input.yaml").read_text())["items"]
+    assert [i["id"] for i in blinded] == ["C1", "C2", "C3", "C4"]
+    j_items = [{"id": i["id"], "reasons": {c: f"for {i['id']}" for c in score.CRITERIA},
+                "scores": {c: 3 for c in score.CRITERIA}} for i in blinded]
+    (run / "04-judge.md").write_text("---\n" + yaml.safe_dump({"stage": "judge", "items": j_items}) + "---\nJudged C1.\n")
+    blind_ideas.unblind_judge(run, map_file)
+    meta, body = load_stage(run / "04-judge.md")
+    assert sorted(i["id"] for i in meta["items"]) == ["I1", "I2", "I3", "I4"]
+    assert "C1" not in body

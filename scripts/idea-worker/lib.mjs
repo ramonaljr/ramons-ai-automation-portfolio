@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -77,22 +77,30 @@ export function realExec(cmd, args, { cwd, signal, timeoutMs = STAGE_TIMEOUT, ki
 // Hosts a web fetch must never reach (loopback, private ranges, link-local/metadata). The permission
 // rule syntax allows "*" in a domain pattern; this was checked against the CLI (a "*.com" and an
 // "exam*.com" deny both blocked example.com).
-export const WEBFETCH_DENY_HOSTS = ["localhost", "127.*", "10.*", "192.168.*", ...Array.from({ length: 16 }, (_, i) => `172.${16 + i}.*`),
-  "169.254.*", "169.254.169.254", "[::1]", "0.0.0.0"];
+export const WEBFETCH_DENY_HOSTS = [
+  "localhost", "*.localhost", "*.local", "*.internal", "metadata.google.internal",
+  "127.*", "10.*", "192.168.*", "0.*", "0.0.0.0",
+  ...Array.from({ length: 16 }, (_, i) => `172.${16 + i}.*`),
+  ...Array.from({ length: 64 }, (_, i) => `100.${64 + i}.*`),
+  "169.254.*", "169.254.169.254", "[::1]", "[::]", "[::ffff:*]", "[fc*]", "[fd*]", "[fe80:*]",
+];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export function claudeArgs(prompt, model, runDir, { agents, sessionId, resume } = {}) {
+export function claudeArgs(prompt, model, runDir, { agents, sessionId, resume, allowWeb = true, readonlyFiles = [] } = {}) {
   if (sessionId !== undefined && resume !== undefined) throw new Error("claudeArgs: pass sessionId or resume, not both");
   for (const [k, v] of [["sessionId", sessionId], ["resume", resume]])
     if (v !== undefined && !UUID_RE.test(String(v))) throw new Error(`claudeArgs: ${k} must be a UUID`);
   const abs = (p) => "/" + resolve(p);   // "//Users/..." = absolute path in permission rules
   const run = abs(runDir), skill = abs(SKILL_DIR), repo = abs(REPO);
   const withAgents = agents && typeof agents === "object";
+  const webTools = allowWeb ? ["WebSearch", "WebFetch"] : [];
+  const webDenies = allowWeb ? WEBFETCH_DENY_HOSTS.map(h => `WebFetch(domain:${h})`) : [];
+  const lockDenies = (readonlyFiles || []).map(f => `Edit(${run}/${f})`);
   const args = ["-p", prompt, "--model", model, "--permission-mode", "acceptEdits",
-    "--tools", "Read", "Write", "Edit", "WebSearch", "WebFetch", ...(withAgents ? ["Agent"] : []),
-    "--allowedTools", `Read(${run}/**)`, `Read(${skill}/stages/**)`, `Edit(${run}/**)`, "WebSearch", "WebFetch", ...(withAgents ? ["Agent"] : []),
-    "--disallowedTools", `Read(${repo}/**/.env*)`, `Read(${repo}/.env*)`, "Read(~/.ssh/**)", ...WEBFETCH_DENY_HOSTS.map(h => `WebFetch(domain:${h})`), `Edit(${skill}/**)`, `Edit(${repo}/**/.env*)`,
-    // the agent must not plant project settings/memory or touch files the worker owns
-    `Edit(${run}/.claude/**)`, `Edit(${run}/CLAUDE.md)`, `Edit(${run}/models.yaml)`, `Edit(${run}/exports/.done)`,
+    "--tools", "Read", "Write", "Edit", ...webTools, ...(withAgents ? ["Agent"] : []),
+    "--allowedTools", `Read(${run}/**)`, `Read(${skill}/stages/**)`, `Edit(${run}/**)`, ...webTools, ...(withAgents ? ["Agent"] : []),
+    "--disallowedTools", `Read(${repo}/**/.env*)`, `Read(${repo}/.env*)`, "Read(~/.ssh/**)", ...webDenies, `Edit(${skill}/**)`, `Edit(${repo}/**/.env*)`,
+    // the agent must not plant project settings/memory or touch files the worker owns or completed stages
+    `Edit(${run}/.claude/**)`, `Edit(${run}/CLAUDE.md)`, `Edit(${run}/models.yaml)`, `Edit(${run}/exports/.done)`, ...lockDenies,
     "--setting-sources", "", "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
     "--output-format", "json"];
   if (withAgents) args.push("--agents", JSON.stringify(agents));
@@ -130,9 +138,12 @@ export function agentDefs(defs, m = models()) {
 }
 
 const LIMIT_RE = /hit your (session|usage|weekly) limit|usage limit reached|rate limit/i;
+const DATE_OR_TZ_RE = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|mon|tue|wed|thu|fri|sat|sun|utc|gmt|pst|pdt|est|edt|cst|cdt|mst|mdt)\b|\d{4}-\d{2}-\d{2}/i;
 // Reset time parsing is deliberately modest: "resets 3pm", "resets at 3:30 pm", "resets at 15:00".
-// Returns the next occurrence of that clock time (local time) after `now`, as an ISO string.
+// Returns the next occurrence of that clock time (local time) + 60s buffer after `now`, as an ISO string.
+// Returns null if a non-local timezone or explicit calendar date is detected so caller falls back to PAUSE_MS.
 function parseReset(text, now = new Date()) {
+  if (DATE_OR_TZ_RE.test(text)) return null;
   const m = /resets?\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i.exec(text);
   if (!m) return null;
   let h = +m[1]; const min = m[2] ? +m[2] : 0; const ap = m[3]?.toLowerCase();
@@ -141,7 +152,7 @@ function parseReset(text, now = new Date()) {
   else if (h > 23) return null;
   const d = new Date(now); d.setHours(h, min, 0, 0);
   if (d <= now) d.setDate(d.getDate() + 1);
-  return d.toISOString();
+  return new Date(d.getTime() + 60_000).toISOString();
 }
 
 // Parses `claude --output-format json` stdout.
@@ -157,9 +168,13 @@ export function parseClaudeJson(stdout, now = new Date()) {
   const limited = failed && (LIMIT_RE.test(result) || LIMIT_RE.test(raw));
   const usage = ["input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"]
     .flatMap(key => Number.isSafeInteger(j.usage?.[key]) && j.usage[key] >= 0 ? [[key, j.usage[key]]] : []);
+  const modelUsage = j.modelUsage && typeof j.modelUsage === "object" && !Array.isArray(j.modelUsage) ? j.modelUsage : undefined;
+  const totalCost = typeof j.total_cost_usd === "number" && Number.isFinite(j.total_cost_usd) ? j.total_cost_usd : undefined;
   return { sessionId: j.session_id ?? null, isError: failed, result, limited,
     resetAt: limited ? parseReset(result || raw, now) : null,
-    ...(usage.length ? { usage: Object.fromEntries(usage) } : {}) };
+    ...(usage.length ? { usage: Object.fromEntries(usage) } : {}),
+    ...(modelUsage ? { modelUsage } : {}),
+    ...(totalCost !== undefined ? { total_cost_usd: totalCost } : {}) };
 }
 
 // Session ids per stage, kept in <stateDir>/.sessions.json (the state dir is outside the run folder). Missing or corrupt file = empty.
@@ -196,17 +211,17 @@ const MAX_PAUSES = 6;   // 6 x 30 min: a run still limited after that fails inst
 // re-validated on resume (latest first) and the stages that only run once gate 1 has been answered.
 const PIPELINES = {
   business: {
-    files: { diagnose: "02-diagnose.md", ideate: "03-ideas.md", judge: "04-judge.md", refine: "05-briefs.md" },
+    files: { check: "01-check.md", diagnose: "02-diagnose.md", ideate: "03-ideas.md", judge: "04-judge.md", refine: "05-briefs.md" },
     gates: { gate1: "02-diagnose.md", gate2: "04-judge.md" },
     what: { gate1: "pains", gate2: "ideas" },
-    latest: ["refine", "judge", "ideate", "diagnose"],
+    latest: ["refine", "judge", "ideate", "diagnose", "check"],
     afterGate1: ["ideate", "judge", "gate2", "refine", "report"],
   },
   automation: {
-    files: { map: "02-map.md", problems: "03-problems.md", design: "04-design.md", impact: "05-impact.md", briefs: "06-briefs.md" },
+    files: { check: "01-check.md", map: "02-map.md", problems: "03-problems.md", design: "04-design.md", impact: "05-impact.md", briefs: "06-briefs.md" },
     gates: { gate1: "03-problems.md", gate2: "05-impact.md" },
     what: { gate1: "problems", gate2: "automations" },
-    latest: ["briefs", "impact", "design", "problems", "map"],
+    latest: ["briefs", "impact", "design", "problems", "map", "check"],
     afterGate1: ["design", "impact", "gate2", "briefs", "exports", "report"],
   },
   // automation with `flow: outcome` in the intake (auto@2). Its two stops are the `targets` gate
@@ -224,11 +239,18 @@ const GATE_STOP = { gate1: 1, gate2: 2, targets: 1, build: 2 };
 // Outcome stage -> its prompt file in idea-gen/stages (intake and the v2 stages keep their own names).
 const OUTCOME_PROMPT = { intake: "auto-intake", research: "auto-research", map: "auto-map", design: "auto-design", impact: "auto-impact", briefs: "auto-briefs" };
 const RESEARCH_ANGLES = ["process", "tools", "failures", "benchmarks"];
+const CHECK_ANGLES = ["market", "players", "complaints"];
+const WEB_STAGES = new Set(["check", "research", "briefs", "refine"]);
+const COMPLETED_STAGE_FILES = [
+  "00-intake.md", "01-check.md", "01-research.md", "02-map.md", "02-diagnose.md",
+  "03-ideas.md", "03-problems.md", "04-design.md", "04-judge.md", "05-impact.md",
+];
 const STAGE_AGENTS = {
   intake: [],
   check: ["researcher", "checker"],
   research: ["researcher", "checker"],
   problems: ["thinker", "checker"],
+  design: ["thinker", "checker"],
   refine: ["researcher", "thinker"],
   briefs: ["researcher", "thinker"],
 };
@@ -284,8 +306,8 @@ export function gateItems(ns, pipeline, data = {}) {
 const GATE_BODY = { pains: "Pick the pain points to solve", ideas: "Pick the ideas to turn into briefs",
   problems: "Pick the problems to solve", automations: "Pick the automations to build", targets: "Confirm or edit your targets" };
 
-export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "runs"), models: modelSet = models(), log = console.log, cancelPollMs = 5000, signal: shutdown } = {}) {
-  const M = modelSet;
+export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "runs"), models: modelSet, env = process.env, log = console.log, cancelPollMs = 5000, signal: shutdown } = {}) {
+  const M = modelSet || models(env);
   let logLines = Array.isArray(row.log) ? row.log : [];
   let cur = row.stage || "run";
   // Writes are conditional so a cancel from the dashboard can never be overwritten:
@@ -327,7 +349,7 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
       try { if (await cancelled()) abort("cancel")(); } finally { inFlight = false; }
     }, cancelPollMs);
     try {
-      const r = await exec(cmd, args, { cwd: dir, signal: ac.signal, ...(input !== undefined ? { input } : {}) });
+      const r = await exec(cmd, args, { cwd: dir, env: cleanEnv(env), signal: ac.signal, ...(input !== undefined ? { input } : {}) });
       if (why === "cancel") throw new Stop();
       if (why === "shutdown") throw new Shutdown();
       return r;
@@ -396,7 +418,7 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
     const since = others.length ? Math.max(...others) : -Infinity;
     writeFileSync(f, JSON.stringify({ ...starts, [stage]: now() }));
     const msgs = await db.messages(row.id);
-    return msgs.filter(m => m.role === "user" && m.kind === "text" && !(Date.parse(m.at) <= since) && String(m.body ?? "").trim())
+    return msgs.filter(m => m.role === "user" && (m.kind === "text" || m.kind === "note") && !(Date.parse(m.at) <= since) && String(m.body ?? "").trim())
       .map(m => clean(m.body, 1000));
   };
 
@@ -429,22 +451,40 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
   const turn = async (stage, lines, resumeId) => {
     let model = M.orch, resume = resumeId || undefined, fell = false;
     const prompt = [await header(stage, resume), ...lines].join("\n");
+    const allowWeb = WEB_STAGES.has(stage);
+    const kind = await pipe();
+    const curOutput = PIPELINES[kind]?.files?.[stage];
+    const readonlyFiles = COMPLETED_STAGE_FILES.filter(f => f !== curOutput && existsSync(join(dir, f)));
+    if (stage === "judge" && existsSync(join(dir, "03-ideas.md")) && !readonlyFiles.includes("03-ideas.md")) readonlyFiles.push("03-ideas.md");
     const defs = agentSet();
-    const names = stage === "map" && (await pipe()) === "automation" ? ["researcher", "thinker"]
+    const names = stage === "map" && kind === "automation" ? ["researcher", "thinker"]
       : STAGE_AGENTS[stage] ?? ["thinker"];
-    const stageAgents = Object.fromEntries(names.map(name => [name, defs[name]]));
+    const stageAgents = Object.fromEntries(names.map(name => {
+      const def = defs[name];
+      if (!allowWeb && def.tools.some(t => t === "WebSearch" || t === "WebFetch")) {
+        const filtered = def.tools.filter(t => t !== "WebSearch" && t !== "WebFetch");
+        return [name, { ...def, tools: filtered.length ? filtered : ["Read", "Write", "Edit"] }];
+      }
+      return [name, def];
+    }));
     for (;;) {
       let sessionId;
       if (!resume) { sessionId = randomUUID(); store.set(stage, sessionId); }
       const started = performance.now();
-      const r = await run("claude", claudeArgs(prompt, model, dir, { agents: names.length ? stageAgents : undefined, sessionId, resume }));
+      const r = await run("claude", claudeArgs(prompt, model, dir, {
+        agents: names.length ? stageAgents : undefined, sessionId, resume, allowWeb, readonlyFiles,
+      }));
       const parsed = parseClaudeJson(r.stdout.trim() ? r.stdout : r.stderr);
       if (parsed.usage) {
         log(`[${row.run}] ${stage}: ${model} usage ${JSON.stringify({
           ...parsed.usage, elapsed_ms: Math.round(performance.now() - started), resumed: !!resume,
           outcome: parsed.limited ? "limited" : r.code !== 0 || parsed.isError ? "failed" : "completed",
         })}`);
-        logLines = [...logLines, { at: now(), stage, usage: parsed.usage }];
+        logLines = [...logLines, {
+          at: now(), stage, model, usage: parsed.usage,
+          ...(parsed.modelUsage ? { modelUsage: parsed.modelUsage } : {}),
+          ...(parsed.total_cost_usd !== undefined ? { total_cost_usd: parsed.total_cost_usd } : {}),
+        }];
         await write({ log: logLines }).catch(e => {
           if (isControl(e)) throw e;
           log(`[${row.run}] could not save token use: ${e.message}`);
@@ -454,7 +494,7 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
         if (!fell && model === M.orch && M.orchFallback !== M.orch) {
           fell = true; model = M.orchFallback;
           await note(stage, `${M.orch} usage limit reached, continuing with ${model}`);
-          await post({ role: "system", kind: "status", body: `${M.orch[0].toUpperCase()}${M.orch.slice(1)} limit reached, continuing with ${model}` });
+          if (!(await cancelled())) await post({ role: "system", kind: "status", body: `${M.orch[0].toUpperCase()}${M.orch.slice(1)} limit reached, continuing with ${model}` });
           continue;
         }
         throw new Pause(parsed.resetAt);
@@ -470,6 +510,16 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
     }
   };
 
+  const resumeOrFresh = async (stage, lines) => {
+    const id = store.get(stage);
+    if (id) {
+      try { await turn(stage, lines, id); return; }
+      catch (e) { if (!(e instanceof SessionLost)) throw e; }
+    }
+    const notes = await userNotes(stage), prior = await priorAnswers(stage, pending?.stage === stage ? pending.reply : null);
+    await turn(stage, [...lines, ...(notes.length ? [`USER NOTES: ${notes.join(" | ")}`] : []), ...(prior.length ? ["PRIOR ANSWERS:", ...prior] : [])]);
+  };
+
   // After a turn: a valid ask.yaml becomes a question message and the run waits for the reply.
   // Returns true when the run is now waiting_reply.
   const afterTurn = async (stage) => {
@@ -481,7 +531,7 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
       if ((counts[stage] || 0) >= cap) {
         if (forced) throw new Error(`${stage}: kept asking after the question limit`);
         forced = true; rm(askFile);
-        await turn(stage, ["ANSWER: (no more questions allowed; use your default)"], store.get(stage));
+        await resumeOrFresh(stage, ["ANSWER: (no more questions allowed; use your default)"]);
         continue;
       }
       let q;
@@ -490,9 +540,10 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
         if (isControl(e)) throw e;
         if (corrected) throw new Error(`${stage}: invalid ask.yaml: ${clean(e.message, 300)}`);
         corrected = true;
-        await turn(stage, [`VALIDATION ERRORS: ask.yaml is invalid: ${clean(e.message, 500)}`], store.get(stage));
+        await resumeOrFresh(stage, [`VALIDATION ERRORS: ask.yaml is invalid: ${clean(e.message, 500)}`]);
         continue;
       }
+      if (await cancelled()) throw new Stop();
       await post({ role: "ai", kind: "question", body: q.question, options: { choices: q.options, default: q.default, why: q.why }, meta: { stage } });
       writeFileSync(join(stateDir, ".asks.json"), JSON.stringify({ ...counts, [stage]: (counts[stage] || 0) + 1 }));
       rm(askFile);
@@ -503,13 +554,14 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
 
   // One orchestrator pass for a stage: resume the answered session or start fresh, then handle asks.
   const orchestrate = async (stage, extra = []) => {
-    const angles = stage === "research" ? RESEARCH_ANGLES : stage === "check" ? ["market", "players", "complaints"] : [];
+    const angles = stage === "research" ? RESEARCH_ANGLES : stage === "check" ? CHECK_ANGLES : [];
     const saved = row.status === "queued" && row.stage === stage
       ? angles.map(angle => `${stage}-${angle}.yaml`).filter(name => existsSync(join(dir, name)))
       : [];
     const reuse = saved.length ? [`Research already saved: ${saved.join(", ")}. Review these files and reuse usable findings. Research the missing parts, then follow the stage's normal evidence and quote checks.`] : [];
     const fresh = async () => {
       rm(join(dir, "stage-summary.txt"));
+      rm(askFile);
       const notes = await userNotes(stage), prior = await priorAnswers(stage, pending?.stage === stage ? pending.reply : null);
       await turn(stage, [...extra, ...reuse, ...(notes.length ? [`USER NOTES: ${notes.join(" | ")}`] : []), ...(prior.length ? ["PRIOR ANSWERS:", ...prior] : [])]);
     };
@@ -531,7 +583,7 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
     let v = await check();
     if (v.code !== 0 || !existsSync(file)) {
       await note(stage, "validation failed, retrying once");
-      await turn(stage, [`VALIDATION ERRORS: ${errText(v) || "output file missing"}`], store.get(stage));
+      await resumeOrFresh(stage, [`VALIDATION ERRORS: ${clean(errText(v) || "output file missing", 1500)}`]);
       if (await afterTurn(stage)) return true;
       v = await check();
       if (v.code !== 0 || !existsSync(file)) throw new Error(`${stage}: ${errText(v) || "output file missing"}`);
@@ -550,7 +602,7 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
       if (!errs) return false;
       if (attempt >= 1) throw new Error(`${stage}: ${errs}`);
       await note(stage, "validation failed, retrying once");
-      await turn(stage, [`VALIDATION ERRORS: ${errs}`], store.get(stage));
+      await resumeOrFresh(stage, [`VALIDATION ERRORS: ${clean(errs, 1500)}`]);
       if (await afterTurn(stage)) return true;
     }
   };
@@ -605,7 +657,7 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
     catch (e) {
       if (isControl(e) || !store.get("intake")) throw e;
       await note("intake", "intake.json rejected, retrying once");
-      await turn("intake", [`VALIDATION ERRORS: ${clean(e.message, 500)}`], store.get("intake"));
+      await resumeOrFresh("intake", [`VALIDATION ERRORS: ${clean(e.message, 500)}`]);
       if (await afterTurn("intake")) return true;
       await pyIn(readFileSync(jf, "utf8"), "intake.py", dir, "--json");
     }
@@ -641,6 +693,15 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
         if (v.code !== 1 || errs.length === 0 || errs.some(l => l.includes("not your file") || l.includes("Errno")))
           throw new Error(`validate_stage could not judge ${p0.files[stage]}: ${errText(v)}`);
         renameSync(file, `${file}.invalid-${Date.now()}`);
+        if (stage === "research" || stage === "check") {
+          const rawDir = join(dir, "raw");
+          if (existsSync(rawDir)) {
+            for (const f of readdirSync(rawDir)) {
+              if (f.startsWith(`${stage}-`) && f.endsWith(".yaml") && !existsSync(join(dir, f)))
+                copyFileSync(join(rawDir, f), join(dir, f));
+            }
+          }
+        }
         await note(stage, `existing ${p0.files[stage]} failed validation on resume (kept as .invalid), re-running: ${errs[0]}`);
       }
       break;
@@ -703,44 +764,47 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
         await note("intake", "reading your request");
         if (await intakeStep()) return;
         pcache = null; await checkPipeline();
-      } else if (ns === "check") {
-        await note("check", "researching market, players and complaints");
-        if (await orchestrate("check")) return;
-        await py("merge_check.py", dir);
-      } else if (ns === "research") {
-        await note("research", "researching the process, tools, failures and benchmarks");
-        if (await orchestrate("research")) return;
-        const file = join(dir, PIPELINES.outcome.files.research);
+      } else if (ns === "check" || ns === "research") {
+        const isRes = ns === "research";
+        await note(ns, isRes ? "researching the process, tools, failures and benchmarks" : "researching market, players and complaints");
+        if (await orchestrate(ns)) return;
+        const file = join(dir, PIPELINES[await pipe()].files[ns]);
         const mergeAndValidate = async () => {
-          const merged = await run(...PY("merge_check.py", dir, "--stage", "research"));
+          const merged = await run(...PY("merge_check.py", dir, ...(isRes ? ["--stage", "research"] : [])));
           if (merged.code !== 0) return merged;
           const validated = await run(...PY("validate_stage.py", file));
           if (validated.code !== 0) {
-            // The merge archives the inputs. Put them back so the retry can edit the angle files.
-            for (const angle of RESEARCH_ANGLES) {
-              const input = `research-${angle}.yaml`;
-              copyFileSync(join(dir, "raw", input), join(dir, input));
+            const rawDir = join(dir, "raw");
+            if (existsSync(rawDir)) {
+              for (const f of readdirSync(rawDir)) {
+                if (f.startsWith(`${ns}-`) && f.endsWith(".yaml")) copyFileSync(join(rawDir, f), join(dir, f));
+              }
             }
           } else {
             for (const line of merged.stdout.split("\n")) {
               const warning = /^WARNING: \w+: (.*)$/.exec(line);
               if (warning) {
-                await post({ role: "system", kind: "status", body: clean(`Research coverage: ${warning[1]}`, 300), meta: { stage: "research" } });
+                await post({ role: "system", kind: "status", body: clean(`Research coverage: ${warning[1]}`, 300), meta: { stage: ns } });
               }
             }
           }
           return validated;
         };
-        if (await validateFile("research", file, mergeAndValidate)) return;
+        if (await validateFile(ns, file, mergeAndValidate)) return;
       } else if (ns in PIPELINES[await pipe()].gates) {
         const pk = await pipe();
-        // The impact file may have been written (and accepted on resume) without scoring, e.g. after a
-        // crash between the turn and score_auto.py. Scoring is idempotent, so run it before the gate.
+        // The impact/judge file may have been written (and accepted on resume) without scoring, e.g. after a
+        // crash between the turn and score_auto.py / score.py. Scoring is idempotent, so run it before the gate.
         if (ns === "build" && pk === "outcome" && !scored && await scoreAndValidate("impact", join(dir, PIPELINES.outcome.files.impact))) return;
+        if (ns === "gate2" && pk === "business" && !scored) {
+          await py("score.py", dir);
+          scored = true;
+        }
         const data = await partial(), kind = gateFor(ns, pk).kind;
         // targets: the chooser items are what targets.py proposes from the map
         const items = ns === "targets" ? JSON.parse(await py("targets.py", "propose", dir)) : gateItems(ns, pk, data);
         if (ns === "targets") data.map.proposed_targets = items;
+        if (await cancelled()) throw new Stop();
         const old = await openGates(ns);
         const message = old.findLast(m => !m.answered_at && m.options?.kind === kind)
           || await post({ role: "ai", kind: "gate", body: GATE_BODY[kind], options: { kind, items }, meta: { stage: ns } });
@@ -757,15 +821,19 @@ export async function advance(row, { db, exec = realExec, runsDir = join(REPO, "
         return;
       } else if (ns === "exports") {
         await note(ns, "running");
+        await py("validate_stage.py", join(dir, "04-design.md"));
         await py("exports.py", dir);
         writeFileSync(exportsMark, now());
       } else {
         await note(ns, "running");
+        const blindMap = join(stateDir, "blind-map.json");
+        if (ns === "judge") await py("blind_ideas.py", dir, "--map", blindMap);
         if (await orchestrate(ns)) return;
+        if (ns === "judge" && existsSync(blindMap)) await py("blind_ideas.py", "--unblind", dir, "--map", blindMap);
         const file = join(dir, PIPELINES[await pipe()].files[ns]);
         if ((await pipe()) === "outcome" && ns === "impact") { if (await scoreAndValidate(ns, file)) return; scored = true; }
         else if (await validateFile(ns, file)) return;
-        if (ns === "judge") await py("score.py", dir);
+        if (ns === "judge") { await py("score.py", dir); scored = true; }
       }
       await write({ data: await partial() });
       await postSummary(ns);
@@ -838,16 +906,27 @@ export const MAX_POLL_FAILURES = 3;
 export async function tick({ db, deps, advanceFn = advance, log = console.log }) {
   let claimed = null;
   try {
-    if (await db.isPaused?.()) return false;
-    const row = await db.nextJob();
-    if (!row) return false;
-    claimed = await db.claim(row.id, row.status);
-    if (!claimed) return false;
+    let preStatus, reply;
+    if (typeof db.claimNext === "function") {
+      const hit = await db.claimNext();
+      if (!hit || !hit.run) return false;
+      claimed = hit.run;
+      preStatus = hit.preStatus || claimed.status;
+      reply = hit.reply ?? null;
+    } else {
+      if (await db.isPaused?.()) return false;
+      const row = await db.nextJob();
+      if (!row) return false;
+      claimed = await db.claim(row.id, row.status);
+      if (!claimed) return false;
+      preStatus = row.status;
+      reply = row._reply ?? null;
+    }
     // advance needs the pre-claim status ("answered" rows carry a gate answer); a row that was
     // re-queued after a restart but still holds an answer is treated as answered too. A
     // waiting_reply row comes with the answered question message as _reply.
-    const status = row.status === "queued" && (claimed.answer?.ids || claimed.answer?.targets) ? "answered" : row.status;
-    await advanceFn({ ...claimed, status, ...(row._reply ? { _reply: row._reply } : {}) }, deps);
+    const status = preStatus === "queued" && (claimed.answer?.ids || claimed.answer?.targets) ? "answered" : preStatus;
+    await advanceFn({ ...claimed, status, ...(reply ? { _reply: reply } : {}) }, deps);
     failures.delete(claimed.id);
     return true;
   } catch (e) {
@@ -868,20 +947,48 @@ export async function tick({ db, deps, advanceFn = advance, log = console.log })
   }
 }
 
+function acquireLock(runsDir) {
+  const stateRoot = join(runsDir, ".state");
+  mkdirSync(stateRoot, { recursive: true });
+  const lockFile = join(stateRoot, "worker.lock");
+  if (existsSync(lockFile)) {
+    const pid = Number.parseInt(readFileSync(lockFile, "utf8").trim(), 10);
+    if (Number.isInteger(pid) && pid > 0 && pid !== process.pid) {
+      try {
+        process.kill(pid, 0);
+        throw new Error(`another idea worker (pid ${pid}) is already running`);
+      } catch (e) {
+        if (e.code !== "ESRCH") throw e;
+      }
+    }
+  }
+  writeFileSync(lockFile, String(process.pid));
+  return () => { try { if (readFileSync(lockFile, "utf8").trim() === String(process.pid)) rmSync(lockFile, { force: true }); } catch {} };
+}
+
 // The worker loop. The heartbeat runs on its own timer so a long stage never looks like "offline".
 // Aborting `signal` stops the current child, re-queues the run, then returns.
 export async function runWorker({ db, deps, log = console.log, pollMs = 5000, heartbeatMs = 5000, signal, advanceFn = advance }) {
+  const releaseLock = acquireLock(deps?.runsDir || join(REPO, "runs"));
   try {
-    const n = await db.requeueRunning();
-    if (n) log(`re-queued ${n} interrupted run(s)`);
-  } catch (e) { log(`requeue failed: ${e.message}`); }
-  const beat = async () => { try { await db.heartbeat(); } catch (e) { log(`heartbeat failed: ${e.message}`); } };
-  await beat();
-  const timer = setInterval(beat, heartbeatMs);
-  try {
-    while (!signal?.aborted) {
-      const did = await tick({ db, deps: { ...deps, log, signal }, advanceFn, log });
-      if (!did) await sleep(pollMs, signal);
-    }
-  } finally { clearInterval(timer); }
+    try {
+      const n = await db.requeueRunning();
+      if (n) log(`re-queued ${n} interrupted run(s)`);
+    } catch (e) { log(`requeue failed: ${e.message}`); }
+    let beating = false;
+    const beat = async () => {
+      if (beating) return;
+      beating = true;
+      try { await db.heartbeat(); } catch (e) { log(`heartbeat failed: ${e.message}`); }
+      finally { beating = false; }
+    };
+    await beat();
+    const timer = setInterval(beat, heartbeatMs);
+    try {
+      while (!signal?.aborted) {
+        const did = await tick({ db, deps: { ...deps, log, signal }, advanceFn, log });
+        if (!did) await sleep(pollMs, signal);
+      }
+    } finally { clearInterval(timer); }
+  } finally { releaseLock(); }
 }

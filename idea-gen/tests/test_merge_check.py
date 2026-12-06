@@ -105,3 +105,14 @@ def test_default_merge_is_unchanged_by_the_new_parameters(tmp_path):
         + "---\n\n# Research — Pet care\n\n"
         + "".join(f"- **S{n}** ({a}): finding {a} 1 — https://ex.com/{a}/1\n"
                   for n, a in enumerate(("market", "players", "complaints"), 1)))
+
+
+def test_merge_includes_supplemental_angle_files(tmp_path):
+    _intake(tmp_path)
+    for a in ("market", "players", "complaints"):
+        (tmp_path / f"check-{a}.yaml").write_text(_f(1, a))
+    (tmp_path / "check-complaints-add.yaml").write_text(_f(2, "complaints"))
+    n, _ = merge(tmp_path)
+    assert n == 4
+    assert (tmp_path / "raw" / "check-complaints-add.yaml").exists()
+    assert not (tmp_path / "check-complaints-add.yaml").exists()

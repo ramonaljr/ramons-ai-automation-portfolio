@@ -40,13 +40,26 @@ def test_propose_uses_proposed_targets(tmp_path):
     assert got["booked jobs per week"]["unit"] == "jobs_week"
 
 
-def test_propose_fallback_is_baseline_times_1_5_capped_for_pct(tmp_path):
+def test_propose_fallback_closes_pct_gap_without_100_collapse(tmp_path):
     run = _run_dir(tmp_path, drop=("targets", "proposed_targets"))
     code, out = _cli("propose", run)
     assert code == 0
     got = {e["kpi"]: e for e in json.loads(out)}
-    assert got["answered leads %"]["target"] == {"low": 100, "high": 100}   # 100.5 and 105 capped
+    assert got["answered leads %"]["target"] == {"low": 83.5, "high": 90.1}
     assert got["booked jobs per week"]["target"] == {"low": 16.5, "high": 22.5}
+
+
+def test_build_rejects_wrong_direction():
+    meta = {"baseline": [
+        {"kpi": "answered leads %", "direction": "increase", "value": {"low": 67, "high": 70, "unit": "pct"}},
+        {"kpi": "response time", "direction": "decrease", "value": {"low": 20, "high": 30, "unit": "minutes"}},
+    ]}
+    with pytest.raises(ValueError, match="increase target"):
+        build(meta, [{"kpi": "answered leads %", "target": {"low": 50, "high": 60}},
+                     {"kpi": "response time", "target": {"low": 5, "high": 10}}])
+    with pytest.raises(ValueError, match="decrease target"):
+        build(meta, [{"kpi": "answered leads %", "target": {"low": 80, "high": 90}},
+                     {"kpi": "response time", "target": {"low": 30, "high": 40}}])
 
 
 def test_lower_is_better_targets_keep_their_direction():
@@ -72,7 +85,8 @@ def test_apply_writes_targets_and_passes_gate(tmp_path):
     assert {k: v for k, v in meta.items() if k != "targets"} == before_meta
     t = {e["kpi"]: e for e in meta["targets"]}
     assert t["answered leads %"] == {"kpi": "answered leads %", "unit": "pct",
-                                     "baseline": {"low": 67, "high": 70}, "target": {"low": 85, "high": 92}}
+                                     "baseline": {"low": 67, "high": 70}, "direction": "increase",
+                                     "target": {"low": 85, "high": 92}}
     assert next_stage(run) == "design"
 
 

@@ -22,8 +22,8 @@ items:
     low: 3410
     high: 7505
   payback_weeks:
-    low: 0.18
-    high: 1.07
+    low: 0.58
+    high: 2.67
   outcome_per_hour: 496.14
   rank_basis: net
   rank: 1
@@ -48,8 +48,8 @@ items:
     low: 191
     high: 687
   payback_weeks:
-    low: 4.03
-    high: 38.09
+    low: 12.61
+    high: 95.21
   outcome_per_hour: 19.95
   rank_basis: net
   rank: 3
@@ -74,8 +74,8 @@ items:
     low: 420
     high: 1285
   payback_weeks:
-    low: 1.35
-    high: 9.9
+    low: 4.21
+    high: 24.74
   outcome_per_hour: 65.58
   rank_basis: net
   rank: 2
@@ -90,6 +90,6 @@ A1 recovers the calls that ring out while the owner is on a job, and is worth th
 <!-- ranking -->
 | Rank | Automation | Gross $/month | Run cost $/month | Net $/month | Build hours | Payback weeks | Net $/month per build hour |
 |---|---|---|---|---|---|---|---|
-| 1 | A1 | 3440 to 7525 | 20 to 30 | 3410 to 7505 | 8 to 14 | 0.18 to 1.07 | 496.14 |
-| 2 | A3 | 430 to 1290 | 5 to 10 | 420 to 1285 | 10 to 16 | 1.35 to 9.9 | 65.58 |
-| 3 | A2 | 206 to 697 | 10 to 15 | 191 to 687 | 16 to 28 | 4.03 to 38.09 | 19.95 |
+| 1 | A1 | 3440 to 7525 | 20 to 30 | 3410 to 7505 | 8 to 14 | 0.58 to 2.67 | 496.14 |
+| 2 | A3 | 430 to 1290 | 5 to 10 | 420 to 1285 | 10 to 16 | 4.21 to 24.74 | 65.58 |
+| 3 | A2 | 206 to 697 | 10 to 15 | 191 to 687 | 16 to 28 | 12.61 to 95.21 | 19.95 |

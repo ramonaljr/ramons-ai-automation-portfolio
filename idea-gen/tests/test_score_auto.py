@@ -11,18 +11,18 @@ import score_auto
 
 COMPUTED = score_auto.COMPUTED
 
-# Hand-computed from the fixture numbers. Build price = effort_hours x owner_hour_usd ($40-$60 in 02-map.md);
+# Hand-computed from the fixture numbers. Build price = effort_hours x builder_hour_usd (default $125-$150/hr);
 # net per month = usd_month - run_cost; payback weeks = price / (net / 4.33).
-#   A1: price 8x40=320 .. 14x60=840;  net 3440-30=3410 .. 7525-20=7505
-#       worst 840 x 4.33 / 3410 = 1.0666 -> 1.07; best 320 x 4.33 / 7505 = 0.1846 -> 0.18; value/hr 5457.5 / 11 = 496.14
-#   A2: price 16x40=640 .. 28x60=1680; net 206-15=191 .. 697-10=687
-#       worst 1680 x 4.33 / 191 = 38.0859 -> 38.09; best 640 x 4.33 / 687 = 4.0338 -> 4.03; value/hr 439 / 22 = 19.95
-#   A3: price 10x40=400 .. 16x60=960; net 430-10=420 .. 1290-5=1285
-#       worst 960 x 4.33 / 420 = 9.8971 -> 9.9; best 400 x 4.33 / 1285 = 1.3479 -> 1.35; value/hr 852.5 / 13 = 65.58
+#   A1: price 8x125=1000 .. 14x150=2100; net 3440-30=3410 .. 7525-20=7505
+#       worst 2100 x 4.33 / 3410 = 2.6666 -> 2.67; best 1000 x 4.33 / 7505 = 0.5769 -> 0.58; value/hr 5457.5 / 11 = 496.14
+#   A2: price 16x125=2000 .. 28x150=4200; net 206-15=191 .. 697-10=687
+#       worst 4200 x 4.33 / 191 = 95.2147 -> 95.21; best 2000 x 4.33 / 687 = 12.6055 -> 12.61; value/hr 439 / 22 = 19.95
+#   A3: price 10x125=1250 .. 16x150=2400; net 430-10=420 .. 1290-5=1285
+#       worst 2400 x 4.33 / 420 = 24.7429 -> 24.74; best 1250 x 4.33 / 1285 = 4.2121 -> 4.21; value/hr 852.5 / 13 = 65.58
 EXPECTED = {
-    "A1": {"payback_weeks": {"low": 0.18, "high": 1.07}, "outcome_per_hour": 496.14, "net_usd_month": {"low": 3410, "high": 7505}, "rank": 1},
-    "A2": {"payback_weeks": {"low": 4.03, "high": 38.09}, "outcome_per_hour": 19.95, "net_usd_month": {"low": 191, "high": 687}, "rank": 3},
-    "A3": {"payback_weeks": {"low": 1.35, "high": 9.9}, "outcome_per_hour": 65.58, "net_usd_month": {"low": 420, "high": 1285}, "rank": 2},
+    "A1": {"payback_weeks": {"low": 0.58, "high": 2.67}, "outcome_per_hour": 496.14, "net_usd_month": {"low": 3410, "high": 7505}, "rank": 1},
+    "A2": {"payback_weeks": {"low": 12.61, "high": 95.21}, "outcome_per_hour": 19.95, "net_usd_month": {"low": 191, "high": 687}, "rank": 3},
+    "A3": {"payback_weeks": {"low": 4.21, "high": 24.74}, "outcome_per_hour": 65.58, "net_usd_month": {"low": 420, "high": 1285}, "rank": 2},
 }
 
 
@@ -165,15 +165,30 @@ def test_rank_ties_break_on_id(tmp_path):
     assert got["A1"]["rank"] == 1 and got["A3"]["rank"] == 2 and got["A2"]["rank"] == 3
 
 
-def test_missing_owner_hour_gives_null_payback_not_a_guess(tmp_path):
+def test_builder_rate_defaults_to_agency_rate_and_respects_override(tmp_path):
     run = _run(tmp_path)
     meta, body = load_stage(run / "02-map.md")
     del meta["economics"]["owner_hour_usd"]
     (run / "02-map.md").write_text("---\n" + yaml.safe_dump(meta, sort_keys=False) + "---\n" + body)
     assert _cli(run)[0] == 0
     got = _items(run)
-    assert all(it["payback_weeks"] is None and "owner_hour_usd" in it["payback_note"] for it in got.values())
-    assert got["A1"]["outcome_per_hour"] == 496.14 and got["A1"]["rank"] == 1      # value per hour needs no hourly rate
+    assert got["A1"]["payback_weeks"] == EXPECTED["A1"]["payback_weeks"]
+    meta["economics"]["builder_hour_usd"] = {"low": 100, "high": 100}
+    (run / "02-map.md").write_text("---\n" + yaml.safe_dump(meta, sort_keys=False) + "---\n" + body)
+    assert _cli(run)[0] == 0
+    assert _items(run)["A1"]["payback_weeks"] == {"low": 0.46, "high": 1.78}
+
+
+def test_negative_expected_value_ranks_below_unknown_returns(tmp_path):
+    run = _run(tmp_path)
+    meta, _ = load_stage(run / "05-impact.md")
+    map_meta, _ = load_stage(run / "02-map.md")
+    meta["items"][1]["usd_month"] = {"low": 10, "high": 200, "calc": "10-200", "basis": "intake: test"}
+    meta["items"][1]["run_cost_usd_month"] = {"low": 190, "high": 500}  # best_net=+10, worst_net=-490, mid=-240 <= 0
+    meta["items"][2]["usd_month"] = None
+    meta["items"][2]["value_unavailable_reason"] = "Unknown job value."
+    ranked = score_auto.score(meta, map_meta["economics"])
+    assert [it["id"] for it in ranked] == ["A1", "A3", "A2"]
 
 
 @pytest.mark.parametrize("edit,frag", [

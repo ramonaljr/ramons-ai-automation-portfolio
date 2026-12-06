@@ -147,9 +147,10 @@ def test_diagnose_evidence_unknown_id(tmp_path):
     assert cross_check(diag("S1", "S9"), tmp_path / "02-diagnose.md") == [
         "diagnose P1: evidence S9 is not a finding in 01-check.md"]
 
-def test_diagnose_evidence_urls_accepted(tmp_path):
+def test_diagnose_evidence_urls_rejected(tmp_path):
     write(tmp_path / "01-check.md", CHECK)
-    assert cross_check(diag("https://x.example/a", "http://y.example"), tmp_path / "02-diagnose.md") == []
+    errs = cross_check(diag("https://x.example/a", "http://y.example"), tmp_path / "02-diagnose.md")
+    assert len(errs) == 2 and all("is not a finding in 01-check.md" in e for e in errs)
 
 def test_diagnose_no_check_file_is_skipped(tmp_path):
     assert cross_check(diag("S9"), tmp_path / "02-diagnose.md") == []

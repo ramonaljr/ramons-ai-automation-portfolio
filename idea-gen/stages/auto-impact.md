@@ -18,7 +18,7 @@ Input: `00-intake.md`, `01-research.md` (findings S1..Sn), `02-map.md` (baseline
 - `challenge`: **required**, exactly one of `changes` (a non-empty list of strings: what the challenger changed) or `no_change_reason` (one sentence: why nothing needed changing).
 
 ## What the script computes
-Build price is `effort_hours` times `owner_hour_usd`; net per month is `usd_month` minus `run_cost_usd_month`; payback weeks is price divided by (net / 4.33), worst case with the high price and low net, best case the reverse. When the net is zero or negative, `payback_weeks` is null with a `payback_note`. Rank orders automations by net dollars per month per build hour. Show unavailable net estimates separately and place automations with no positive net even in the best case at the end.
+Build price is `effort_hours` times `builder_hour_usd` (default $125-$150/hr); net per month is `usd_month` minus `run_cost_usd_month`; payback weeks is price divided by (net / 4.33), worst case with the high price and low net, best case the reverse. When the net is zero or negative, `payback_weeks` is null with a `payback_note`. Rank orders automations by net dollars per month per build hour. Show unavailable net estimates separately and place automations with no positive net even in the best case at the end.
 
 ## Output
 Write `05-impact.md` starting at column 0 with `---`. After the front matter, add `# Impact` and one short paragraph in plain words: the main numbers, what they rest on, and what the challenger changed. The example is trimmed (one automation) and indented only for display.
@@ -27,7 +27,7 @@ Write `05-impact.md` starting at column 0 with `---`. After the front matter, ad
     stage: impact
     items:
       - id: A1
-        usd_month: {low: 3440, high: 7525, calc: "low: 8 recovered leads/wk x 4.3 wk x 0.25 close x $400 ticket = $3,440; high: 10 x 4.3 x 0.35 x $500 = $7,525", basis: "S1, S4"}
+        usd_month: {low: 3440, high: 7525, calc: "low: 8 recovered leads/wk x 4.33 wk x 0.25 close x $400 ticket = $3,464; high: 10 x 4.33 x 0.35 x $500 = $7,577", basis: "S1, S4"}
         effort_hours: {low: 8, high: 14}
         run_cost_usd_month: {low: 20, high: 30}
         challenge:

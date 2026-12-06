@@ -64,12 +64,14 @@ edges:
   - M7
 baseline:
 - kpi: answered leads %
+  direction: increase
   value:
     low: 67
     high: 70
     unit: pct
   basis: S1, S4
 - kpi: booked jobs per week
+  direction: increase
   value:
     low: 11
     high: 15

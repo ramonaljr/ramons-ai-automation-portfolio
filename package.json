@@ -15,6 +15,8 @@
     "ideas:worker:uninstall": "node scripts/idea-worker/launchd.mjs uninstall",
     "test:mission-control": "node --test integrations/hermes/mission-control/*.test.mjs integrations/n8n/mission-control/*.test.mjs tests/mission-control*.test.mjs && bash integrations/hermes/mission-control/test-bootstrap.sh",
     "test:mission-control:db": "bash integrations/hermes/mission-control/test-database.sh",
+    "test:ideas": "node --test tests/ideas-*.test.mjs",
+    "test:ideas:db": "bash scripts/idea-worker/test-database.sh",
     "test:worker": "node --test scripts/idea-worker/*.test.mjs scripts/seal-dashboard.test.mjs"
   },
   "dependencies": {

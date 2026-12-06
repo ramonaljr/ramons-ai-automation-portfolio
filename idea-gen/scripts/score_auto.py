@@ -1,7 +1,7 @@
 # idea-gen/scripts/score_auto.py
 """Score and rank outcome-run automations. Usage: score_auto.py <run-folder>  (rewrites 05-impact.md in place)
 Adds net_usd_month, payback_weeks (or null plus payback_note), outcome_per_hour, rank_basis and rank.
-  build price     = effort_hours x owner_hour_usd (02-map.md economics); worst = high x high, best = low x low
+  build price     = effort_hours x builder_hour_usd (02-map.md economics, or default $125-$150/hr agency rate)
   net per month   = usd_month - run_cost_usd_month; worst = usd low - run high, best = usd high - run low
   payback weeks   = build price / (net / 4.33); worst = worst price / worst net, best = best price / best net
   outcome_per_hour = net per month mid / effort_hours mid
@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from common import load_stage
 
 WEEKS_PER_MONTH = 4.33
+DEFAULT_BUILDER_RATE = (125, 150)
 COMPUTED = ("net_usd_month", "payback_weeks", "payback_note", "outcome_per_hour", "rank_basis", "rank")
 
 def _num(v): return isinstance(v, (int, float)) and not isinstance(v, bool) and v == v and abs(v) != float("inf")
@@ -31,7 +32,7 @@ def _money_range(it, key, reason_key):
         return None
     return _range(it, key)
 
-def _score_one(it, owner):
+def _score_one(it, builder):
     value = _money_range(it, "usd_month", "value_unavailable_reason")
     elo, ehi = _range(it, "effort_hours", positive=True)
     cost = _money_range(it, "run_cost_usd_month", "cost_unavailable_reason")
@@ -47,30 +48,28 @@ def _score_one(it, owner):
            "rank_basis": "net"}
     if best_net <= 0:
         out["payback_weeks"], out["payback_note"] = None, "never pays back: the run cost is at or above the monthly value even in the best case"
-    elif owner is None:
-        out["payback_weeks"], out["payback_note"] = None, "no owner_hour_usd in 02-map.md economics, so the build price is unknown"
     elif worst_net <= 0:
         out["payback_weeks"], out["payback_note"] = None, "the worst case never pays back: the run cost can reach the monthly value"
     else:
-        price_lo, price_hi = elo * owner[0], ehi * owner[1]
+        price_lo, price_hi = elo * builder[0], ehi * builder[1]
         out["payback_weeks"] = {"low": round(price_lo * WEEKS_PER_MONTH / best_net, 2),
                                 "high": round(price_hi * WEEKS_PER_MONTH / worst_net, 2)}
-    out["_rank_group"] = 2 if best_net <= 0 else 0
+    out["_rank_group"] = 2 if (best_net <= 0 or out["outcome_per_hour"] <= 0) else 0
     return out
 
 def score(meta, economics):
     items = meta.get("items")
     if not isinstance(items, list) or not items or not all(isinstance(i, dict) for i in items):
         raise ValueError("05-impact.md: 'items' must be a non-empty list")
-    oh = economics.get("owner_hour_usd") if isinstance(economics, dict) else None
-    owner = (oh["low"], oh["high"]) if isinstance(oh, dict) and _num(oh.get("low")) and _num(oh.get("high")) else None
+    bh = economics.get("builder_hour_usd") if isinstance(economics, dict) else None
+    builder = (bh["low"], bh["high"]) if isinstance(bh, dict) and _num(bh.get("low")) and _num(bh.get("high")) and 0 < bh["low"] <= bh["high"] else DEFAULT_BUILDER_RATE
     scored = {}
     for it in items:
         if not isinstance(it.get("id"), str):
             raise ValueError(f"05-impact.md: every item needs a string id, got {it.get('id')!r}")
         if it["id"] in scored:
             raise ValueError(f"05-impact.md: duplicate id {it['id']}")
-        scored[it["id"]] = _score_one(it, owner)
+        scored[it["id"]] = _score_one(it, builder)
     def aid(i): return (int(re.sub(r"\D", "", i)) if re.search(r"\d", i) else 0, i)
     order = sorted(scored, key=lambda i: (scored[i]["_rank_group"], -(scored[i]["outcome_per_hour"] or 0), aid(i)))
     for n, i in enumerate(order, 1):

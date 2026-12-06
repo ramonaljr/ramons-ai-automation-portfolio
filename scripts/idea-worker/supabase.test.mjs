@@ -202,3 +202,37 @@ test("4xx is not retried; persistent failure throws without the key", async () =
   await assert.rejects(b.db.get("a"), (e) => { assert.ok(!e.message.includes(KEY)); return /network error/.test(e.message); });
   assert.equal(b.calls.length, 4);
 });
+
+test("RPC workerKey mode routes through idea_worker_* RPCs and scrubs workerKey", async () => {
+  const WK = "b".repeat(64);
+  const calls = [];
+  const resps = [
+    { status: 200, body: { run: { id: "r1", status: "running" }, pre_status: "queued", reply_message: null } },
+    { status: 200, body: [{ id: "r1", stage: "research" }] },
+    { status: 200, body: [{ id: "m1", body: "hi" }] },
+    { status: 200, body: { owner: OWNER, paused: false } },
+    { status: 401, body: { message: "bad " + WK } },
+  ];
+  const fetch = async (url, opts) => {
+    calls.push({ url, ...opts });
+    const next = resps.shift() || { status: 200, body: [] };
+    return { ok: next.status < 300, status: next.status, text: async () => JSON.stringify(next.body) };
+  };
+  const db = makeDb({ url: URL_, key: KEY, workerKey: WK, workerId: "w-test", fetch, backoffMs: 1 });
+  const hit = await db.claimNext();
+  assert.equal(hit.preStatus, "queued");
+  assert.equal(hit.run.id, "r1");
+  assert.match(calls[0].url, /rpc\/idea_worker_claim_next$/);
+  await db.updateIf("r1", "eq.running", { stage: "research" });
+  assert.match(calls[1].url, /rpc\/idea_worker_update_run$/);
+  assert.deepEqual(JSON.parse(calls[1].body).p_expected_statuses, ["running"]);
+  await db.postMessage("r1", { role: "system", kind: "status", body: "hi" });
+  assert.match(calls[2].url, /rpc\/idea_worker_post_message$/);
+  await db.heartbeat();
+  assert.match(calls[3].url, /rpc\/idea_worker_heartbeat$/);
+  await assert.rejects(db.heartbeat(), (e) => {
+    assert.ok(!e.message.includes(WK), "workerKey must be scrubbed");
+    assert.ok(!e.message.includes(KEY), "anon key must be scrubbed");
+    return /401/.test(e.message);
+  });
+});

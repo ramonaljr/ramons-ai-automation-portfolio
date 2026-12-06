@@ -123,7 +123,7 @@
           "mode": "name",
           "value": "FILL_IN"
         },
-        "text": "=Approval needed: Quote request with approval. Approve here: {{$execution.resumeUrl}}",
+        "text": "=Approval needed: Quote request with approval. Approve here: {{$execution.resumeUrl}} (subject: {{ $('Parse Draft quote').item.json.subject }}, body: {{ $('Parse Draft quote').item.json.body }})",
         "otherOptions": {}
       },
       "notes": "Fill in before activating: channel (approval channel)\nCredential: attach Slack API (slackApi).",
@@ -139,10 +139,30 @@
         0
       ],
       "parameters": {
-        "resume": "webhook",
+        "resume": "form",
+        "formTitle": "Approval required",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Decision",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Approve"
+                  },
+                  {
+                    "option": "Reject"
+                  }
+                ]
+              },
+              "requiredField": true
+            }
+          ]
+        },
         "options": {}
       },
-      "notes": "Resumes when the approver opens the resume URL sent by the node before this one.",
+      "notes": "Resumes when the approver submits the approval form link sent by 'Send approval link'.",
       "notesInFlow": true
     },
     {
@@ -157,9 +177,9 @@
       "parameters": {
         "resource": "message",
         "operation": "send",
-        "sendTo": "={{ $json.Email }}",
-        "subject": "={{ $json.subject }}",
-        "message": "={{ $json.body }}",
+        "sendTo": "={{ $('Quote form').item.json.Email }}",
+        "subject": "={{ $('Parse Draft quote').item.json.subject }}",
+        "message": "={{ $('Parse Draft quote').item.json.body }}",
         "options": {}
       },
       "notes": "Credential: attach Gmail OAuth2 (gmailOAuth2).",
@@ -217,7 +237,7 @@
           "valueInputMode": "USER_ENTERED"
         }
       },
-      "notes": "Fill in before activating: documentId (Google spreadsheet to append to)\nMake sure the sheet has a header row matching the incoming fields.\nCredential: attach Google Sheets OAuth2 (googleSheetsOAuth2Api).",
+      "notes": "Fill in before activating: documentId (Google spreadsheet to append to)\nMake sure the sheet has a header row matching the incoming fields.\nPreceded by a notification/approval step; map columns from the trigger or Parse node instead of $json.\nCredential: attach Google Sheets OAuth2 (googleSheetsOAuth2Api).",
       "notesInFlow": true
     }
   ],

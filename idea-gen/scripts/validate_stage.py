@@ -45,6 +45,14 @@ ITEM_RULES = {
 UUID_RE = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 ENGAGEMENT_MAX = 2000
 
+_BAD_PREFIX_RE = re.compile(r"^\s*(?:none\s*:|unknown\s*\()", re.I)
+
+
+def _check_no_bad_prefix(errs, key, val):
+    if isinstance(val, str) and _BAD_PREFIX_RE.match(val):
+        errs.append(f"intake: '{key}' must not start with 'none:' or 'unknown ('")
+
+
 def _validate_outcome_intake(meta):
     """Intake for `pipeline: automation` + `flow: outcome` runs."""
     errs = []
@@ -57,6 +65,8 @@ def _validate_outcome_intake(meta):
             errs.append(f"intake: '{k}' is required for the outcome flow")
         elif not _nonempty_str(meta[k]):
             errs.append(f"intake: '{k}' must be a non-empty string")
+        else:
+            _check_no_bad_prefix(errs, k, meta[k])
     proc = meta.get("process")
     if not isinstance(proc, dict) or not all(_nonempty_str(proc.get(k)) for k in ("start", "end")):
         errs.append("intake: 'process' must be a mapping with non-empty start and end")
@@ -90,6 +100,8 @@ def _validate_intake(meta):
     for k in ("industry", "region", "constraints"):
         if not _nonempty_str(meta.get(k)):
             errs.append(f"intake: '{k}' is required")
+        else:
+            _check_no_bad_prefix(errs, k, meta.get(k))
     if not isinstance(meta.get("idea_type"), str) or meta["idea_type"] not in IDEA_TYPES:
         errs.append(f"intake: idea_type must be one of {sorted(IDEA_TYPES)}")
     if meta.get("mode", "industry") not in ("industry", "idea"):
@@ -120,6 +132,8 @@ def _validate_judge_item(i, item):
         question = item["validation_question"]
         if not _nonempty_str(question) or len(question) > 300 or not question.rstrip().endswith("?"):
             errs.append(f"judge item {i}: 'validation_question' must be a question of up to 300 characters")
+    if "recommendation" in item and item["recommendation"] not in ("build", "narrow", "skip"):
+        errs.append(f"judge item {i}: 'recommendation' must be build, narrow, or skip")
     return errs
 
 # ---- outcome flow: research stage (quoted evidence) ----
@@ -404,7 +418,7 @@ def _outcome_map_errs(meta, step_ids):
             if not isinstance(b, dict):
                 errs.append(f"{w}: must be a mapping"); continue
             if not _nonempty_str(b.get("kpi")): errs.append(f"{w}: 'kpi' missing or invalid")
-            if "direction" in b and b["direction"] not in ("increase", "decrease"):
+            if b.get("direction") not in ("increase", "decrease"):
                 errs.append(f"{w}: direction must be increase or decrease")
             _oc_range_errs(f"{w}: value", b.get("value"), errs, unit=True)
             _basis_err(w, b.get("basis"), errs)
@@ -493,6 +507,14 @@ def _outcome_map_errs(meta, step_ids):
                 elif t["unit"].strip().lower() in PCT_UNITS and isinstance(t.get("target"), dict) \
                         and _num(t["target"].get("high")) and t["target"]["high"] > 100:
                     errs.append(f"{w}: target is a pct and cannot be above 100")
+                b_dir = next((b.get("direction") for b in (base or []) if isinstance(b, dict) and b.get("kpi") == t.get("kpi")), t.get("direction"))
+                if isinstance(t.get("target"), dict) and isinstance(t.get("baseline"), dict) \
+                        and _num(t["target"].get("low")) and _num(t["target"].get("high")) \
+                        and _num(t["baseline"].get("low")) and _num(t["baseline"].get("high")):
+                    if b_dir == "increase" and t["target"]["high"] <= t["baseline"]["low"]:
+                        errs.append(f"{w}: increase target must move above baseline low ({t['baseline']['low']})")
+                    elif b_dir == "decrease" and t["target"]["low"] >= t["baseline"]["high"]:
+                        errs.append(f"{w}: decrease target must move below baseline high ({t['baseline']['high']})")
     return errs
 
 def _unit_key(u):
@@ -845,6 +867,10 @@ def validate(meta, path=None):
                 errs.append(f"{stage} item {i} ({item.get('id', '?')}): '{field}' missing or invalid")
         if stage == "ideas" and "buyer" in item and not _nonempty_str(item["buyer"]):
             errs.append(f"ideas item {i} ({item.get('id', '?')}): 'buyer' must be non-empty text")
+        if stage == "briefs" and "economics" in item:
+            eco = item["economics"]
+            if not isinstance(eco, dict) or any(not _nonempty_str(eco.get(k)) for k in ("pricing_model", "target_wtp_evidence", "estimated_build_cost", "path_to_first_10k_mrr")):
+                errs.append(f"briefs item {i} ({item.get('id', '?')}): 'economics' must include pricing_model, target_wtp_evidence, estimated_build_cost, and path_to_first_10k_mrr")
         if stage == "judge":
             errs += _validate_judge_item(i, item)
         iid = item.get("id")
@@ -852,6 +878,16 @@ def validate(meta, path=None):
             if iid in seen:
                 errs.append(f"{stage}: duplicate id {iid}")
             seen.add(iid)
+    if stage == "check":
+        by_dom = {}
+        for item in items:
+            if isinstance(item, dict) and isinstance(item.get("angle"), str):
+                d = _domain(item.get("source"))
+                if d:
+                    by_dom.setdefault((item["angle"], d), []).append(item.get("id", "?"))
+        for (angle, d), ids in by_dom.items():
+            if len(ids) > PER_DOMAIN:
+                errs.append(f"check: {d} has {len(ids)} {angle} items ({', '.join(map(str, ids))}); at most {PER_DOMAIN} per domain in one angle")
     return errs
 
 def _load_sibling(run, name, errs):
@@ -973,6 +1009,21 @@ def _outcome_impact_cross_check(meta, run):
     mp = _load_sibling(run, "02-map.md", errs)
     if mp is not None and not (isinstance(mp.get("economics"), dict) and isinstance(mp["economics"].get("owner_hour_usd"), dict)):
         errs.append("02-map.md has no economics.owner_hour_usd (not your file)")
+    if design is not None and mp is not None:
+        leak_usd = {lk.get("id"): lk.get("usd_month") for lk in (mp.get("leaks") or []) if isinstance(lk, dict)}
+        fixes_map = {a.get("id"): (a.get("fixes") or []) for a in (design.get("automations") or []) if isinstance(a, dict)}
+        for it in items:
+            u = it.get("usd_month")
+            if not isinstance(u, dict) or not _num(u.get("high")):
+                continue
+            fixed = fixes_map.get(it.get("id")) or []
+            if not fixed:
+                continue
+            vals = [leak_usd.get(lid) for lid in fixed]
+            if all(isinstance(v, dict) and _num(v.get("high")) for v in vals):
+                cap = sum(v["high"] for v in vals)
+                if u["high"] > cap + 1:
+                    errs.append(f"impact item {it.get('id', '?')}: usd_month.high ({u['high']}) exceeds fixed leaks total ({cap})")
     return errs
 
 def _fill_labels(v, out):
@@ -1124,8 +1175,6 @@ def cross_check(meta, path):
             for item in _dict_items(meta):
                 evidence = item.get("evidence")
                 for x in evidence if isinstance(evidence, list) else []:
-                    if isinstance(x, str) and x.startswith("http"):
-                        continue
                     if not isinstance(x, str) or x not in found:
                         errs.append(f"diagnose {item.get('id')}: evidence {x} is not a finding in 01-check.md")
     if meta.get("stage") == "briefs" and (run / "04-judge.md").exists():

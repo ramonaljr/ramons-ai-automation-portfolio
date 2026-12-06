@@ -2,7 +2,7 @@
 
 **In v2:** The orchestrator delegates this to a subagent; the subagent writes only the file named in its task. It must be a fresh `thinker` that did not write the ideas.
 
-You did NOT write these ideas. Be a skeptical investor/operator. Input: `00-intake.md`, `01-check.md`, `02-diagnose.md`, and **`judge-input.yaml`** (the ideas, blinded: no `seed` or `stretch` flags, pitches trimmed to 1-2 lines, order shuffled; written by `scripts/blind_ideas.py`). Do not read `03-ideas.md`. Output: `04-judge.md`.
+You did NOT write these ideas. Be a skeptical investor/operator. Input: `judge-intake.yaml` (if present, else `00-intake.md`), `01-check.md`, `02-diagnose.md`, and **`judge-input.yaml`** (the ideas, blinded: no `seed` or `stretch` flags, pitches trimmed to 1-2 lines, order shuffled; written by `scripts/blind_ideas.py`). Do not read `03-ideas.md`. Output: `04-judge.md`.
 
 ## Criteria (score each 1–5, integers only)
 | key | meaning | 5 means |
@@ -22,6 +22,7 @@ You did NOT write these ideas. Be a skeptical investor/operator. Input: `00-inta
 - Write each reason as a double-quoted one-liner; never use a double quote or backslash inside it (use single quotes).
 - Do not pad or spread scores artificially; equal scores are fine when the ideas are equal.
 - Judge each idea on its pitch and the evidence alone.
+- Give each idea a `recommendation`: `build` (strong evidence & fit), `narrow` (viable if narrowed/pivoted), or `skip` (structural blocker or weak evidence).
 - Do NOT compute totals or rank — `score.py` does that.
 - Do NOT add a `selected` field; the orchestrator adds it after ranking.
 
@@ -31,6 +32,7 @@ You did NOT write these ideas. Be a skeptical investor/operator. Input: `00-inta
     stage: judge
     items:
       - id: I1
+        recommendation: build   # build | narrow | skip
         reasons:
           demand: "<why, citing P#/S#>"
           competition: "<why>"

@@ -250,3 +250,34 @@ def test_checklist_covers_fills_credentials_and_wiring():
     d = n8n_checklist(load("D"))
     assert "Twilio API (twilioApi)" in d and "`Inbound text`, field `number`" in d
     assert "webhook/missed-call" in n8n_checklist(load("A"))
+
+
+def test_make_succeeds_on_all_fixtures_and_if_branches_have_distinct_filters():
+    for name in ("A", "B", "C", "D", "E", "F"):
+        mk = to_make(load(name))
+        assert validate_make(mk) == [], name
+        assert mk["metadata"]["blueprint_status"] == "manual_guide_beta"
+    mk_a = to_make(load("A"))
+    router = next(m for m in mk_a["flow"] if m.get("module") == "builtin:BasicRouter")
+    ops = [r["flow"][0]["filter"]["conditions"][0][0]["o"] for r in router["routes"] if r.get("flow")]
+    assert ops == ["exist", "notexist"]
+
+
+def test_zapier_marks_manual_guide_non_importable():
+    z = to_zapier(load("E"))
+    assert validate_zapier(z) == []
+    assert z["blueprint_status"] == "manual_guide" and z["importable"] is False
+
+
+def test_wait_approval_honors_via_email_even_when_slack_exists_and_rewrites_downstream_json():
+    spec = load("E")
+    spec["steps"][2]["config"]["via"] = "email"
+    wf = to_n8n(spec)
+    notify = node(wf, "Send approval link")
+    assert notify["type"] == "n8n-nodes-base.gmail"
+    assert "Parse Draft quote" in notify["parameters"]["message"]
+    assert node(wf, "Owner approves")["parameters"]["resume"] == "form"
+    send_quote = node(wf, "Send quote")["parameters"]
+    assert send_quote["sendTo"] == "={{ $('Quote form').item.json.Email }}"
+    assert send_quote["subject"] == "={{ $('Parse Draft quote').item.json.subject }}"
+    assert send_quote["message"] == "={{ $('Parse Draft quote').item.json.body }}"

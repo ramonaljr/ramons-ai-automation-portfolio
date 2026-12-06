@@ -38,15 +38,18 @@ def merge(run, angles=None, stage="check", out=None, name_key="industry"):
     angles = ANGLES if angles is None else list(angles)
     out = out or f"01-{stage}.md"
     industry = load_stage(run / "00-intake.md")[0][name_key]
-    items, warns = [], []
+    items, warns, merged_files = [], [], []
     for angle in angles:
         path = run / f"{stage}-{angle}.yaml"
         if not path.exists():
             raise ValueError(f"missing {path.name} (the {angle} researcher did not write its file)")
-        got, warn = _read(path, angle)
-        items += got
-        if warn:
-            warns.append(warn)
+        files = [path] + sorted(run.glob(f"{stage}-{angle}-*.yaml"))
+        for f in files:
+            got, warn = _read(f, angle)
+            items += got
+            if warn:
+                warns.append(warn)
+            merged_files.append(f)
     for n, it in enumerate(items, 1):
         if isinstance(it, dict):
             it["id"] = f"S{n}"
@@ -60,8 +63,8 @@ def merge(run, angles=None, stage="check", out=None, name_key="industry"):
         "---\n" + yaml.safe_dump(meta, sort_keys=False, allow_unicode=True) + "---\n\n" + body, encoding="utf-8")
     raw = run / "raw"
     raw.mkdir(exist_ok=True)
-    for angle in angles:
-        (run / f"{stage}-{angle}.yaml").replace(raw / f"{stage}-{angle}.yaml")
+    for f in merged_files:
+        f.replace(raw / f.name)
     return len(items), warns
 
 USAGE = "usage: merge_check.py <run> [--stage S] [--angles a,b,c] [--out FILE] [--name-key K]"

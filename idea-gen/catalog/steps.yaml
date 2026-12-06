@@ -73,8 +73,8 @@ slack_post:
   config: [channel, text]
 wait_approval:
   n8n: {type: n8n-nodes-base.wait, v: 1.1, required: [resume]}
-  make: {module: "builtin:BasicFeeder", note: approve manually, verified: false}
-  zapier: {app: Delay by Zapier, event: Delay Until}
+  make: {module: "builtin:BasicFeeder", version: 1, note: "Manual build step: Make has no native approval pause; replace with a webhook/Data Store approval split", verified: false}
+  zapier: {app: Delay by Zapier, event: Delay Until, note: "Manual build step: Zapier Delay Until is a timer; replace with Zapier Interfaces/Approval step"}
   config: [via]
 crm_upsert:
   n8n: {type: n8n-nodes-base.hubspot, v: 2.2, required: [resource, operation, email], credential: "HubSpot App Token (hubspotAppToken)"}

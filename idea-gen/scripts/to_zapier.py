@@ -63,7 +63,9 @@ def to_zapier(spec):
             nxt = branches(s.get("next") or {})
             paths.append({"after": num[sid], "condition": (s.get("config") or {}).get("condition", ""),
                           "branches": {k: [num[t] for t in nxt.get(k) or [] if t in num] for k in ("true", "false")}})
-    res = {"format": "zapier-steps@1", "title": spec["name"], "steps": out}
+    res = {"format": "zapier-steps@1", "blueprint_status": "manual_guide", "importable": False,
+           "note": "Manual build guide for Zapier (Zapier does not support importing custom JSON blueprints).",
+           "title": spec["name"], "steps": out}
     if paths:
         res["paths"] = paths
     return res

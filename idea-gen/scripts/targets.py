@@ -40,9 +40,16 @@ def propose(meta):
         if t and _num(t.get("low")) and _num(t.get("high")):
             tl, th = t["low"], t["high"]
         else:
-            factor = 2 / 3 if direction == "decrease" else 1.5
-            tl, th = lo * factor, hi * factor
-            if _is_pct(unit): tl, th = min(tl, 100), min(th, 100)
+            if direction == "decrease":
+                tl, th = lo * (2 / 3), hi * (2 / 3)
+            elif _is_pct(unit):
+                tl = lo + 0.5 * (100 - lo)
+                th = hi + 0.67 * (100 - hi)
+                tl, th = min(max(tl, 0), 100), min(max(th, 0), 100)
+                if tl > th:
+                    tl = th
+            else:
+                tl, th = lo * 1.5, hi * 1.5
         res.append({"kpi": kpi, "unit": unit, "baseline": {"low": lo, "high": hi},
                     **({"direction": direction} if direction else {}),
                     "target": {"low": _clean(tl), "high": _clean(th)}})
@@ -70,6 +77,11 @@ def build(meta, payload):
             raise ValueError(f"{kpi}: target low must be <= high")
         if _is_pct(base[kpi][0]) and t["high"] > 100:
             raise ValueError(f"{kpi}: a pct target cannot be above 100")
+        direction = base[kpi][3]
+        if direction == "increase" and t["high"] <= base[kpi][1]:
+            raise ValueError(f"{kpi}: an increase target must move above baseline low ({base[kpi][1]})")
+        if direction == "decrease" and t["low"] >= base[kpi][2]:
+            raise ValueError(f"{kpi}: a decrease target must move below baseline high ({base[kpi][2]})")
         chosen[kpi] = t
     missing = [k for k in base if k not in chosen]
     if missing:

@@ -29,7 +29,7 @@ Map how the process in intake `process` runs TODAY, from `process.start` to `pro
 `leaks` is a list of **2 to 6** items, ids `L1`, `L2`, ...
 - `steps`: existing `M#` ids. **Every step with `pain: true` must appear in at least one leak.**
 - `what`: one plain sentence. `outcome_loss` `{low, high, unit}` in the unit the leak is counted in (leads_week, hours_week, no_shows_week). `usd_month` `{low, high}` in dollars a month.
-- `calc`: show the arithmetic as a line a person can check, with numbers for low and high (it must contain a number). Use weeks x 4.3 for a month, and the `economics` inputs. Required for a numeric cost whenever `basis` cites an S# finding. If a needed input is unavailable, use `usd_month: null` with `value_unavailable_reason` and keep the non-financial loss estimate with its basis.
+- `calc`: show the arithmetic as a line a person can check, with numbers for low and high (it must contain a number). Use weeks x 4.33 for a month, and the `economics` inputs. Required for a numeric cost whenever `basis` cites an S# finding. If a needed input is unavailable, use `usd_month: null` with `value_unavailable_reason` and keep the non-financial loss estimate with its basis.
 - `basis`: the S# findings the numbers rest on (`"S1, S4"`), or `"assumption: ..."` / `"intake: ..."` saying where the numbers come from. Every cited S# must exist in `01-research.md` and that finding must contain a digit (qualitative findings go in `what`, not in `basis`).
 - `kpi` (optional): the intake KPI string this leak mainly drags down. Set it when a leak clearly hurts one KPI; the design stage must fix every leak whose KPI gets a target. Leave it out for a pure effort leak (re-typing, admin time).
 - Never count one lost job in two leaks.
@@ -62,9 +62,11 @@ Write `02-map.md` starting at column 0 with `---`. After the front matter, add `
     edges: [[M1, M2], [M2, M3], [M3, M4], [M4, M5]]
     baseline:
       - kpi: answered leads %
+        direction: increase
         value: {low: 67, high: 70, unit: pct}
         basis: "S1, S4"
       - kpi: booked jobs per week
+        direction: increase
         value: {low: 11, high: 15, unit: jobs_week}
         basis: "assumption: about 70 leads a week, 67-70% answered, 25-30% of answered leads booked"
     leaks:

@@ -23,7 +23,7 @@ def to_make(spec):
         mapper = dict(obj.get("config") or {})
         if obj["kind"] == "ai" and mapper.get("json_keys"):
             mapper["prompt"] = ai_prompt(mapper)
-        return {"id": nid(), "module": m["module"], "version": m["version"], "parameters": {},
+        return {"id": nid(), "module": m["module"], "version": m.get("version", 1), "parameters": {},
                 "mapper": mapper, "metadata": {"designer": {"x": x, "y": y}}}
 
     def parse_module(ai_obj, x, y):
@@ -39,27 +39,31 @@ def to_make(spec):
         return {"id": nid(), "module": "builtin:BasicRouter", "version": 1, "routes": routes,
                 "metadata": {"designer": {"x": x, "y": y}}}
 
-    def fan(targets, x, y):
+    def fan(targets, x, y, path_seen=None):
         """Flow for a list of branch targets: one target is a chain, several become a router."""
-        targets = [t for t in targets if t in steps and t not in seen]
+        path_seen = set(path_seen or ())
+        targets = [t for t in targets if t in steps and t not in path_seen]
         if len(targets) == 1:
-            return chain(targets[0], x, y)
+            return chain(targets[0], x, y, path_seen)
         if targets:
-            return [router([{"flow": chain(t, x + STEP_X, y + 160 * i)} for i, t in enumerate(targets)], x, y)]
+            return [router([{"flow": chain(t, x + STEP_X, y + 160 * i, path_seen)} for i, t in enumerate(targets)], x, y)]
         return []
 
-    def chain(sid, x, y):
+    def chain(sid, x, y, path_seen=None):
         out = []
-        while sid is not None and sid in steps and sid not in seen:
+        path_seen = set(path_seen or ())
+        while sid is not None and sid in steps and sid not in path_seen:
+            path_seen.add(sid)
             seen.add(sid)
             s = steps[sid]
             if s["kind"] == "if":
                 nxt = branches(s.get("next") or {})
                 routes = []
                 for i, lab in enumerate(("true", "false")):
-                    r = fan(nxt.get(lab) or [], x + STEP_X * 2, y + 160 * i)
+                    op = "exist" if lab == "true" else "notexist"
+                    r = fan(nxt.get(lab) or [], x + STEP_X * 2, y + 160 * i, path_seen)
                     if r:
-                        r[0]["filter"] = {"name": lab, "conditions": [[{"a": s["config"].get("condition", ""), "o": "exist"}]]}
+                        r[0]["filter"] = {"name": lab, "conditions": [[{"a": s["config"].get("condition", ""), "o": op}]]}
                     routes.append({"flow": r})
                 out.append(router(routes, x, y))
                 return out
@@ -67,9 +71,9 @@ def to_make(spec):
             if s["kind"] == "ai" and (s.get("config") or {}).get("json_keys"):
                 x += STEP_X
                 out.append(parse_module(s, x, y))
-            nxt = [t for t in (s.get("next") or []) if t in steps and t not in seen]
+            nxt = [t for t in (s.get("next") or []) if t in steps and t not in path_seen]
             if len(nxt) > 1:
-                out += fan(nxt, x + STEP_X, y)
+                out += fan(nxt, x + STEP_X, y, path_seen)
                 return out
             sid = nxt[0] if nxt else None
             x += STEP_X
@@ -85,6 +89,8 @@ def to_make(spec):
         "metadata": {
             "instant": trig["kind"] == "webhook",
             "version": 1,
+            "blueprint_status": "manual_guide_beta",
+            "note": "Make blueprint guide (modules unverified; verify module schemas and mappings in Make before running).",
             "scenario": {"roundtrips": 1, "maxErrors": 3, "autoCommit": True, "autoCommitTriggerLast": True,
                          "sequential": False, "confidential": False, "dataloss": False, "dlq": False},
             "designer": {"orphans": []},

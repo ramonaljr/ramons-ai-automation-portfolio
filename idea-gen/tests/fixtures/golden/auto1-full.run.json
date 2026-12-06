@@ -759,7 +759,7 @@
             [
              {
               "a": "{{ $json.urgent }}",
-              "o": "exist"
+              "o": "notexist"
              }
             ]
            ]
@@ -779,6 +779,8 @@
     "metadata": {
      "instant": true,
      "version": 1,
+     "blueprint_status": "manual_guide_beta",
+     "note": "Make blueprint guide (modules unverified; verify module schemas and mappings in Make before running).",
      "scenario": {
       "roundtrips": 1,
       "maxErrors": 3,
@@ -796,6 +798,9 @@
    },
    "zapier": {
     "format": "zapier-steps@1",
+    "blueprint_status": "manual_guide",
+    "importable": false,
+    "note": "Manual build guide for Zapier (Zapier does not support importing custom JSON blueprints).",
     "title": "Instant lead triage",
     "steps": [
      {
