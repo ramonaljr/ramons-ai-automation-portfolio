@@ -122,6 +122,23 @@ test('reads the wrapped toolset list from Hermes 0.23 and still blocks an enable
   }
 })
 
+test('scopes the assignment prompt to the current step and asks for the receipt only at handoff', async () => {
+  const instructionsFor = async stepKey => {
+    const { worker, calls } = fixture({ requestedLease: { ...lease, stepKey } })
+
+    await worker.tick()
+
+    return calls.find(({ path }) => path === '/p/nash/v1/runs').payload.instructions
+  }
+
+  const scope = await instructionsFor('scope')
+
+  assert.match(scope, /Complete only the current step/)
+  assert.match(scope, /their absence is expected/)
+  assert.doesNotMatch(scope, /ClickUp receipt/)
+  assert.match(await instructionsFor('handoff'), /exact verified ClickUp receipt URL/)
+})
+
 test('runs the named Hermes profile and submits only observed output and usage', async () => {
   const { worker, calls } = fixture({ versionMissing: true })
 
