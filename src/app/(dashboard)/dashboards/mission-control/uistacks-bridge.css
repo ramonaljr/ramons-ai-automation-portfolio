@@ -1,0 +1,76 @@
+/* UI Stacks token bridge scoped to Mission Control (.mc).
+   Maps UI Stacks CSS variables onto Mission Control's --mc-* palette across
+   light, prefers-color-scheme: dark, wallpaper glass, and obsidian themes. */
+
+.mc {
+  --bg: var(--mc-bg);
+  --surface: var(--mc-surface);
+  --subtle: var(--mc-raised);
+  --raised: var(--mc-raised);
+
+  --fg: var(--mc-ink);
+  --fg-muted: var(--mc-secondary);
+  --fg-subtle: var(--mc-muted);
+  --border: var(--mc-line);
+  --border-soft: color-mix(in srgb, var(--mc-line) 72%, transparent);
+  --muted: var(--mc-raised);
+  --track: color-mix(in srgb, var(--mc-ink) 10%, transparent);
+  --track-strong: color-mix(in srgb, var(--mc-ink) 24%, transparent);
+
+  --select: var(--mc-accent);
+  --select-soft: var(--mc-accent-soft);
+  --select-text: var(--mc-accent);
+  --series-1: var(--mc-accent);
+
+  --success: var(--mc-ok);
+  --success-soft: var(--mc-ok-soft);
+  --success-text: var(--mc-ok);
+
+  --warning: var(--mc-warn);
+  --warning-soft: var(--mc-warn-soft);
+  --warning-text: var(--mc-warn);
+
+  --danger: #c4362c;
+  --danger-soft: rgb(196 54 44 / 12%);
+  --danger-text: #a52a21;
+
+  --inverse: var(--mc-ink);
+  --inverse-fg: var(--mc-accent-ink);
+  --grad-primary: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--mc-accent) 92%, #ffffff) 0%,
+    var(--mc-accent) 100%
+  );
+
+  --shadow-card: 0 0 0 1px var(--mc-line), var(--mc-shadow);
+  --shadow-btn-primary: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 1px 2px rgb(40 20 10 / 0.16);
+  --shadow-btn-secondary: 0 0 0 1px var(--mc-line), 0 1px 2px rgb(40 20 10 / 0.06);
+  --shadow-overlay: 0 0 0 1px var(--mc-line), var(--mc-shadow);
+}
+
+@media (prefers-color-scheme: dark) {
+  .mc {
+    --danger: #f06b64;
+    --danger-soft: rgb(240 107 100 / 16%);
+    --danger-text: #f58a84;
+
+    --shadow-btn-primary: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 2px 6px rgb(0 0 0 / 0.35);
+    --shadow-btn-secondary: 0 0 0 1px var(--mc-line), 0 1px 3px rgb(0 0 0 / 0.3);
+  }
+}
+
+.mc:not([data-wallpaper='paper']) {
+  --surface: var(--mc-glass, var(--mc-surface));
+  --shadow-card: 0 0 0 1px var(--mc-line), var(--mc-glass-shadow, var(--mc-shadow));
+}
+
+.mc[data-wallpaper='obsidian'] {
+  --surface: var(--mc-glass, var(--mc-surface));
+  --danger: #f4726a;
+  --danger-soft: rgb(244 114 106 / 16%);
+  --danger-text: #f9918a;
+
+  --shadow-card: 0 0 0 1px var(--mc-line), var(--mc-glass-shadow, var(--mc-shadow));
+  --shadow-btn-primary: inset 0 1px 0 rgb(255 255 255 / 0.28), 0 2px 8px rgb(0 0 0 / 0.45);
+  --shadow-btn-secondary: 0 0 0 1px var(--mc-line), 0 1px 4px rgb(0 0 0 / 0.4);
+}

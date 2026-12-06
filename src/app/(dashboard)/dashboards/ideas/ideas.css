@@ -1,3 +1,64 @@
+/* UI Stacks token bridge scoped to the Ideas workspace (.ideas-shell). */
+.ideas-shell {
+  --bg: var(--ideas-bg);
+  --surface: var(--ideas-surface);
+  --subtle: var(--ideas-surface-2);
+  --raised: var(--ideas-surface-2);
+
+  --fg: var(--ideas-ink);
+  --fg-muted: var(--ideas-ink-2);
+  --fg-subtle: var(--ideas-ink-3);
+  --border: var(--ideas-border);
+  --border-soft: color-mix(in srgb, var(--ideas-border) 75%, transparent);
+  --muted: var(--ideas-surface-2);
+  --track: color-mix(in srgb, var(--ideas-ink) 10%, transparent);
+  --track-strong: color-mix(in srgb, var(--ideas-ink) 24%, transparent);
+
+  --select: var(--ideas-accent);
+  --select-soft: color-mix(in srgb, var(--ideas-accent) 12%, transparent);
+  --select-text: var(--ideas-accent);
+  --series-1: var(--ideas-accent);
+
+  --success: var(--ideas-ok);
+  --success-soft: color-mix(in srgb, var(--ideas-ok) 14%, transparent);
+  --success-text: var(--ideas-ok);
+
+  --warning: var(--ideas-warn);
+  --warning-soft: color-mix(in srgb, var(--ideas-warn) 14%, transparent);
+  --warning-text: var(--ideas-warn);
+
+  --danger: var(--ideas-err);
+  --danger-soft: color-mix(in srgb, var(--ideas-err) 14%, transparent);
+  --danger-text: var(--ideas-err);
+
+  --inverse: var(--ideas-ink);
+  --inverse-fg: var(--ideas-accent-ink);
+  --grad-primary: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--ideas-accent) 92%, #ffffff) 0%,
+    var(--ideas-accent) 100%
+  );
+
+  --shadow-card: 0 0 0 1px var(--ideas-border), 0 1px 2px rgb(36 27 20 / 0.05), 0 8px 20px -12px rgb(36 27 20 / 0.14);
+  --shadow-btn-primary: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 1px 2px rgb(36 27 20 / 0.16);
+  --shadow-btn-secondary: 0 0 0 1px var(--ideas-border), 0 1px 2px rgb(36 27 20 / 0.06);
+  --shadow-overlay: 0 0 0 1px var(--ideas-border), 0 12px 28px -8px rgb(36 27 20 / 0.22);
+}
+
+@media (prefers-color-scheme: dark) {
+  .ideas-shell {
+    --select-soft: color-mix(in srgb, var(--ideas-accent) 18%, transparent);
+    --success-soft: color-mix(in srgb, var(--ideas-ok) 18%, transparent);
+    --warning-soft: color-mix(in srgb, var(--ideas-warn) 18%, transparent);
+    --danger-soft: color-mix(in srgb, var(--ideas-err) 18%, transparent);
+
+    --shadow-card: 0 0 0 1px var(--ideas-border), 0 1px 3px rgb(0 0 0 / 0.35), 0 12px 28px -14px rgb(0 0 0 / 0.6);
+    --shadow-btn-primary: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 2px 6px rgb(0 0 0 / 0.38);
+    --shadow-btn-secondary: 0 0 0 1px var(--ideas-border), 0 1px 3px rgb(0 0 0 / 0.3);
+    --shadow-overlay: 0 0 0 1px var(--ideas-border), 0 16px 36px -8px rgb(0 0 0 / 0.6);
+  }
+}
+
 .ideas-shell {
   --ideas-bg: #f6f2ec;
   --ideas-surface: #fffcf7;

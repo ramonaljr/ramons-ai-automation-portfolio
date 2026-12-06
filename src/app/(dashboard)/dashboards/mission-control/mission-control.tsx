@@ -40,6 +40,7 @@ import { ContentView } from './views/content-view'
 import { OverviewView } from './views/overview-view'
 import { ScheduleView } from './views/schedule-view'
 import { TasksView } from './views/tasks-view'
+import './uistacks-bridge.css'
 
 type Task = AgentBoardTask
 type Overview = MissionControlOverview
