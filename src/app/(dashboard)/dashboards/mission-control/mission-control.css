@@ -105,15 +105,27 @@
   padding-block: 14px;
 }
 
+.mc-brand-menu {
+  position: relative;
+  min-width: 0;
+}
+
 .mc-brand {
   display: flex;
   align-items: center;
   gap: 11px;
   min-width: 0;
+  padding: 4px 8px 4px 4px;
   border: 0;
+  border-radius: 14px;
   background: none;
   color: var(--mc-ink);
   text-align: left;
+  transition: background 140ms ease;
+}
+
+.mc-brand:hover {
+  background: var(--mc-surface-2);
 }
 
 .mc-logo,
@@ -143,9 +155,79 @@
   font-weight: 650;
 }
 
-.mc-brand small {
+.mc-brand small,
+.mc-brand-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   color: var(--mc-muted);
   font-size: 0.813rem;
+}
+
+.mc-chev {
+  transition: transform 160ms ease;
+}
+
+.mc-chev.open {
+  transform: rotate(180deg);
+}
+
+.mc-brand-drop {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 60;
+  display: flex;
+  min-width: 250px;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid var(--mc-line);
+  border-radius: 16px;
+  background: var(--mc-surface);
+  box-shadow: var(--mc-shadow);
+}
+
+.mc-brand-drop a,
+.mc-brand-drop button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--mc-ink);
+  text-align: left;
+  text-decoration: none;
+}
+
+.mc-brand-drop a:hover,
+.mc-brand-drop button:hover {
+  background: var(--mc-surface-2);
+}
+
+.mc-brand-drop .active {
+  background: color-mix(in srgb, var(--mc-accent) 14%, var(--mc-surface));
+}
+
+.mc-brand-drop strong {
+  display: block;
+  font-size: 0.844rem;
+  font-weight: 600;
+}
+
+.mc-brand-drop small {
+  display: block;
+  color: var(--mc-muted);
+  font-size: 0.75rem;
+}
+
+.mc-brand-drop svg {
+  flex: none;
+  color: var(--mc-accent);
 }
 
 .mc-nav-wrap {

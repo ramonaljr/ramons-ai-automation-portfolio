@@ -5,6 +5,8 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import Link from 'next/link'
 import {
   Bot,
+  Check,
+  ChevronDown,
   Compass,
   LayoutGrid,
   LockKeyhole,
@@ -97,10 +99,35 @@ function MissionShellInner({
   const [search, setSearch] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
   const [connectorsOpen, setConnectorsOpen] = useState(false)
+  const [brandMenuOpen, setBrandMenuOpen] = useState(false)
+  const brandMenuRef = useRef<HTMLDivElement>(null)
   const description = viewDescriptions[view]
+
+  useEffect(() => {
+    if (!brandMenuOpen) return
+
+    const onPointerDown = (event: MouseEvent) => {
+      if (brandMenuRef.current && !brandMenuRef.current.contains(event.target as Node)) {
+        setBrandMenuOpen(false)
+      }
+    }
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setBrandMenuOpen(false)
+    }
+
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [brandMenuOpen])
 
   const openMissionsCount =
     missionsData?.missions.filter(m => !['completed', 'canceled'].includes(m.status)).length ?? 0
+
   const readyProfilesCount = runtime?.profiles.filter(p => p.lastCheck === 'ready').length ?? 0
   const enabledConnectorsCount = actionsInbox?.connectors?.filter(c => c.enabled).length ?? 0
 
@@ -113,6 +140,7 @@ function MissionShellInner({
   }
 
   const trimmed = search.trim().toLowerCase()
+
   const searchHits = trimmed
     ? (missionsData?.missions ?? [])
         .filter(
@@ -137,15 +165,52 @@ function MissionShellInner({
 
       <header className='mc-topbar'>
         <div className='mc-wrap mc-header-grid'>
-          <button type='button' className='mc-brand' onClick={() => setView('today')}>
-            <span className='mc-logo' aria-hidden='true'>
-              <Compass size={23} />
-            </span>
-            <span>
-              <strong>Ramon Vallejera Jr.</strong>
-              <small>Mission Control</small>
-            </span>
-          </button>
+          <div className='mc-brand-menu' ref={brandMenuRef}>
+            <button
+              type='button'
+              className='mc-brand'
+              aria-haspopup='menu'
+              aria-expanded={brandMenuOpen}
+              onClick={() => setBrandMenuOpen(open => !open)}
+            >
+              <span className='mc-logo' aria-hidden='true'>
+                <Compass size={23} />
+              </span>
+              <span>
+                <strong>Ramon Vallejera Jr.</strong>
+                <small className='mc-brand-sub'>
+                  Mission Control{' '}
+                  <ChevronDown size={13} className={brandMenuOpen ? 'mc-chev open' : 'mc-chev'} aria-hidden='true' />
+                </small>
+              </span>
+            </button>
+            {brandMenuOpen ? (
+              <div className='mc-brand-drop' role='menu' aria-label='Switch dashboard'>
+                <a role='menuitemradio' aria-checked='false' href='/dashboard' onClick={() => setBrandMenuOpen(false)}>
+                  <span>
+                    <strong>Client desk</strong>
+                    <small>Projects, Playbook, ROI &amp; Ideas</small>
+                  </span>
+                </a>
+                <button
+                  type='button'
+                  role='menuitemradio'
+                  aria-checked='true'
+                  className='active'
+                  onClick={() => {
+                    setView('today')
+                    setBrandMenuOpen(false)
+                  }}
+                >
+                  <span>
+                    <strong>Mission Control</strong>
+                    <small>AI organization &amp; operations</small>
+                  </span>
+                  <Check size={15} aria-hidden='true' />
+                </button>
+              </div>
+            ) : null}
+          </div>
 
           <div className='mc-nav-wrap'>
             <nav aria-label='Mission Control navigation' className='mc-nav'>

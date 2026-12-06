@@ -7,6 +7,7 @@ import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { readFileSync, writeFileSync, mkdirSync, existsSync, renameSync, realpathSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join } from "node:path";
+import { Script } from "node:vm";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PAGE = join(ROOT, "public/dashboard/index.html");
@@ -76,6 +77,7 @@ function cli(cmd) {
   } else if (cmd === "seal") {
     const html = readFileSync(PAGE, "utf8");
     const src = readFileSync(SRC, "utf8");
+    new Script(src, { filename: "dashboard-src/app.js" });
     const out = writePayload(html, seal(src, key));
     if (unseal(readPayload(out), key) !== src) throw new Error("seal check failed");
     writeFileSync(PAGE + ".tmp", out);

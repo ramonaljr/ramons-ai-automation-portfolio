@@ -91,21 +91,21 @@ export function DashboardChooser() {
             aria-label='Dashboards'
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))',
               gap: 18
             }}
           >
-            <Link href='/dashboards/ideas' style={cardStyle}>
+            <a href='/dashboard' style={cardStyle}>
               <div>
-                <span style={{ display: 'block', marginBottom: 8, fontSize: 22, fontWeight: 650 }}>Ideas</span>
+                <span style={{ display: 'block', marginBottom: 8, fontSize: 22, fontWeight: 650 }}>Client Desk</span>
                 <span style={{ color: 'var(--chooser-muted)', fontSize: 14 }}>
-                  Automation outcome audits, business idea stress-tests, and exports
+                  Client engagements, Playbook, ROI calculator, and Ideas
                 </span>
               </div>
               <span style={{ display: 'block', marginTop: 22, color: 'var(--chooser-accent)', fontWeight: 600 }}>
-                Open Ideas →
+                Open Client Desk →
               </span>
-            </Link>
+            </a>
 
             <Link href='/dashboards/mission-control' style={cardStyle}>
               <div>
@@ -118,18 +118,6 @@ export function DashboardChooser() {
                 Open Mission Control →
               </span>
             </Link>
-
-            <a href='/dashboard' style={cardStyle}>
-              <div>
-                <span style={{ display: 'block', marginBottom: 8, fontSize: 22, fontWeight: 650 }}>Client Desk</span>
-                <span style={{ color: 'var(--chooser-muted)', fontSize: 14 }}>
-                  Client engagements, Opportunity Matrix, and ROI calculator
-                </span>
-              </div>
-              <span style={{ display: 'block', marginTop: 22, color: 'var(--chooser-accent)', fontWeight: 600 }}>
-                Open Client Desk →
-              </span>
-            </a>
           </nav>
         </div>
       </main>
