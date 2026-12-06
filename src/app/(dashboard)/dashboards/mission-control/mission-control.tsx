@@ -5,17 +5,20 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import Link from 'next/link'
 import {
   Bot,
+  CalendarClock,
   Check,
   ChevronDown,
   Compass,
+  FileText,
   LayoutGrid,
+  ListTodo,
   LockKeyhole,
   Plug,
   Plus,
   RefreshCw,
   Search,
-  SlidersHorizontal,
   Sun,
+  Terminal,
   X
 } from 'lucide-react'
 
@@ -30,10 +33,13 @@ import { getSpringCurve, riseElement, runSweep } from './motion'
 import { CommandDrawer } from './command-drawer'
 import { ConnectorsModal } from './connectors-modal'
 import { MissionControlProvider, useMissionControl } from './mission-control-context'
+import { RuntimeLimits } from './runtime-limits'
 import { AgentsView } from './views/agents-view'
-import { MissionsView } from './views/missions-view'
-import { SettingsView } from './views/settings-view'
-import { TodayView } from './views/today-view'
+import { ConsoleView } from './views/console-view'
+import { ContentView } from './views/content-view'
+import { OverviewView } from './views/overview-view'
+import { ScheduleView } from './views/schedule-view'
+import { TasksView } from './views/tasks-view'
 
 type Task = AgentBoardTask
 type Overview = MissionControlOverview
@@ -49,25 +55,13 @@ const tasks: Task[] = missionControlSample.tasks.map(task => ({
 
 
 const nav: { id: View; label: string; shortLabel: string; icon: typeof Sun }[] = [
-  { id: 'today', label: 'Overview', shortLabel: 'Overview', icon: Sun },
-  { id: 'missions', label: 'Missions', shortLabel: 'Missions', icon: Compass },
+  { id: 'overview', label: 'Overview', shortLabel: 'Home', icon: Sun },
   { id: 'agents', label: 'Agents', shortLabel: 'Agents', icon: Bot },
-  { id: 'settings', label: 'Settings', shortLabel: 'Settings', icon: SlidersHorizontal }
+  { id: 'tasks', label: 'Tasks', shortLabel: 'Tasks', icon: ListTodo },
+  { id: 'schedule', label: 'Schedule', shortLabel: 'Cron', icon: CalendarClock },
+  { id: 'content', label: 'Content', shortLabel: 'Docs', icon: FileText },
+  { id: 'console', label: 'Console', shortLabel: 'CLI', icon: Terminal }
 ]
-
-const titles: Record<View, string> = {
-  today: 'Command Overview',
-  missions: 'Missions',
-  agents: 'Agents',
-  settings: 'Settings'
-}
-
-const viewDescriptions: Record<View, string> = {
-  today: 'Live department telemetry, active agent runs, and pending owner decisions.',
-  missions: 'Objectives, tasks, approvals and their timeline.',
-  agents: 'Who is working, the board, and how the company performs.',
-  settings: 'Limits, rhythms, knowledge library and connected apps.'
-}
 
 function MissionShellInner({
   view,
@@ -96,10 +90,12 @@ function MissionShellInner({
   motionEnabled: boolean
   taskDialog: React.RefObject<HTMLDialogElement | null>
 }) {
-  const { missionsData, runtime, actionsInbox, busy, refreshAll, selectMission } = useMissionControl()
+  const { missionsData, runtime, runtimeUnavailable, actionsInbox, busy, refreshAll, selectMission } = useMissionControl()
   const [search, setSearch] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
   const [connectorsOpen, setConnectorsOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [clock, setClock] = useState('')
   const [brandMenuOpen, setBrandMenuOpen] = useState(false)
   const brandMenuRef = useRef<HTMLDivElement>(null)
   const shellRef = useRef<HTMLDivElement>(null)
@@ -107,7 +103,6 @@ function MissionShellInner({
   const navPillRef = useRef<HTMLSpanElement>(null)
   const sweepRef = useRef<HTMLDivElement>(null)
   const mainRef = useRef<HTMLElement>(null)
-  const description = viewDescriptions[view]
 
   const openMissionsCount =
     missionsData?.missions.filter(m => !['completed', 'canceled'].includes(m.status)).length ?? 0
@@ -119,6 +114,24 @@ function MissionShellInner({
     if (shellRef.current) {
       shellRef.current.style.setProperty('--mc-spring', getSpringCurve())
     }
+  }, [])
+
+  useEffect(() => {
+    const tick = () => {
+      setClock(
+        new Date().toLocaleTimeString([], {
+          hour12: false,
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit'
+        })
+      )
+    }
+
+    tick()
+    const timer = setInterval(tick, 1000)
+
+    return () => clearInterval(timer)
   }, [])
 
   useLayoutEffect(() => {
@@ -149,7 +162,7 @@ function MissionShellInner({
 
     const targets = Array.from(
       root.querySelectorAll<HTMLElement>(
-        '.mc-workspace, .mc-cmdbar, .mc-page-heading, .mc-deck-section, .mc-panel, .mc-stats > button, .mc-department, .mc-mission-full, .mc-section-title, .agent-board-lane'
+        '.mc-workspace, .mc-cmdbar, .mc-page-heading, .mc-deck-section, .mc-panel, .mc-stats > button, .mc-department, .mc-mission-full, .mc-section-title, .agent-board-lane, [class*="aos-hero"], [class*="aos-kpi"], [class*="aos-card"], [class*="aos-panel"], .mc-ops-header, .mc-ops-kpi, .mc-ops-card, .mc-cron-timeline, .mc-studio-head, .mc-studio-kpi, .mc-studio-pane, .mc-terminal-shell, .mc-swarm-card, .mc-wizard-shell'
       )
     )
 
@@ -206,12 +219,17 @@ function MissionShellInner({
   }, [brandMenuOpen])
 
   const badgeFor = (id: View): string | null => {
-    if (id === 'missions' && openMissionsCount > 0) return String(openMissionsCount)
+    if (id === 'tasks' && openMissionsCount > 0) return String(openMissionsCount)
     if (id === 'agents' && runtime) return `${readyProfilesCount}/${runtime.profiles.length}`
-    if (id === 'settings' && enabledConnectorsCount > 0) return String(enabledConnectorsCount)
 
     return null
   }
+
+  const isDegraded =
+    runtimeUnavailable ||
+    Boolean(overview?.stale) ||
+    overview?.status === 'error' ||
+    overview?.status === 'disconnected'
 
   const trimmed = search.trim().toLowerCase()
 
@@ -273,7 +291,7 @@ function MissionShellInner({
                   aria-checked='true'
                   className='active'
                   onClick={() => {
-                    setView('today')
+                    setView('overview')
                     setBrandMenuOpen(false)
                   }}
                 >
@@ -317,6 +335,19 @@ function MissionShellInner({
           </div>
 
           <div className='mc-top-right'>
+            <span
+              className='mc-op-pill'
+              data-degraded={isDegraded ? 'true' : 'false'}
+              role='status'
+              title={isDegraded ? 'Runtime or telemetry degraded' : 'All systems operational'}
+            >
+              <span className='mc-op-dot' aria-hidden='true' />
+              <span className='mc-op-label'>
+                {isDegraded ? 'DEGRADED' : 'ALL SYSTEMS OPERATIONAL'}
+                {clock ? ' ·' : ''}
+              </span>
+              {clock ? <span className='mc-op-clock'>{clock}</span> : null}
+            </span>
             <button
               type='button'
               className='mc-cmd-apps-btn'
@@ -331,7 +362,15 @@ function MissionShellInner({
                   : ''}
               </span>
             </button>
-            <AppearanceSettings appearance={appearance} reducedMotion={reducedMotion} />
+            <AppearanceSettings
+              appearance={appearance}
+              reducedMotion={reducedMotion}
+              open={settingsOpen}
+              onOpenChange={setSettingsOpen}
+              title='Settings'
+            >
+              <RuntimeLimits />
+            </AppearanceSettings>
             <Link href='/dashboards' className='mc-switch' aria-label='Switch dashboard' title='Switch dashboard'>
               <LayoutGrid size={18} aria-hidden='true' />
             </Link>
@@ -381,7 +420,7 @@ function MissionShellInner({
                       onMouseDown={e => e.preventDefault()}
                       onClick={() => {
                         selectMission(hit.id)
-                        setView('missions')
+                        setView('tasks')
                         setSearch('')
                         setSearchOpen(false)
                       }}
@@ -402,7 +441,7 @@ function MissionShellInner({
               type='button'
               className='mc-cmd-new-btn'
               onClick={() => {
-                setView('missions')
+                setView('tasks')
                 setTimeout(() => window.dispatchEvent(new Event('mc-open-create-mission')), 50)
               }}
             >
@@ -423,19 +462,14 @@ function MissionShellInner({
         </div>
 
         <div key={view} className='mc-view'>
-          <div className='mc-page-heading'>
-            <div>
-              {view === 'today' && <p className='mc-eyebrow'>Overview</p>}
-              <h1>{titles[view]}</h1>
-              {description && <p>{description}</p>}
-            </div>
-          </div>
-          {view === 'today' && <TodayView overview={overview} connection={connection} />}
-          {view === 'missions' && <MissionsView />}
-          {view === 'agents' && (
-            <AgentsView overview={overview} sampleTasks={tasks} liveTasks={liveTasks} onOpenTask={openTask} />
+          {view === 'overview' && <OverviewView overview={overview} connection={connection} onNavigate={setView} />}
+          {view === 'agents' && <AgentsView overview={overview} onNavigate={setView} />}
+          {view === 'tasks' && (
+            <TasksView overview={overview} sampleTasks={tasks} liveTasks={liveTasks} onOpenTask={openTask} />
           )}
-          {view === 'settings' && <SettingsView overview={overview} connection={connection} />}
+          {view === 'schedule' && <ScheduleView />}
+          {view === 'content' && <ContentView />}
+          {view === 'console' && <ConsoleView onNavigate={setView} />}
         </div>
         <footer className='mc-footer'>Ramon AI Automation</footer>
       </main>
@@ -443,9 +477,9 @@ function MissionShellInner({
       <ConnectorsModal
         open={connectorsOpen}
         onClose={() => setConnectorsOpen(false)}
-        onOpenSettings={() => setView('settings')}
+        onOpenSettings={() => setSettingsOpen(true)}
       />
-      <CommandDrawer onNavigateMissions={() => setView('missions')} />
+      <CommandDrawer onNavigateMissions={() => setView('tasks')} />
 
       {selectedTask && (
         <dialog
@@ -537,7 +571,7 @@ function MissionShellInner({
 }
 
 export function MissionControl() {
-  const [view, setView] = useState<View>('today')
+  const [view, setView] = useState<View>('overview')
   const [locationVersion, setLocationVersion] = useState(0)
 
   useEffect(() => {
@@ -673,13 +707,13 @@ export function MissionControl() {
       const url = new URL(window.location.href)
 
       url.searchParams.set('task', task.id)
-      url.hash = 'agents'
+      url.hash = 'tasks'
       window.history.pushState(null, '', url)
     }
   }
 
   useEffect(() => {
-    if (view !== 'agents' || overview?.source !== 'hermes') return
+    if (view !== 'tasks' || overview?.source !== 'hermes') return
     const id = new URLSearchParams(window.location.search).get('task')
     const task = liveTasks.find(item => item.id === id)
 

@@ -6,6 +6,9 @@ import { MissionControl } from './mission-control'
 import './mission-control.css'
 import './live-missions.css'
 import './command-deck.css'
+import './agentos-overview.css'
+import './agentos-ops.css'
+import './agentos-studio.css'
 import './appearance.css'
 
 export const metadata: Metadata = { title: 'Mission Control' }

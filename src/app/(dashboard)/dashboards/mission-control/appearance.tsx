@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react'
 
 import { Settings2, X } from 'lucide-react'
 
@@ -8,6 +8,7 @@ const wallpapers = [
   { id: 'blossom', label: 'Blossom' },
   { id: 'tokyo', label: 'Tokyo' },
   { id: 'maple', label: 'Maple' },
+  { id: 'obsidian', label: 'Obsidian' },
   { id: 'paper', label: 'Plain' }
 ] as const
 
@@ -97,11 +98,39 @@ export function useMissionAppearance() {
   return { appearance, reducedMotion, motionEnabled: appearance.motion && !reducedMotion }
 }
 
-export function AppearanceSettings({ appearance, reducedMotion }: { appearance: Appearance; reducedMotion: boolean }) {
+export function AppearanceSettings({
+  appearance,
+  reducedMotion,
+  open,
+  onOpenChange,
+  title = 'Wallpaper & motion',
+  children
+}: {
+  appearance: Appearance
+  reducedMotion: boolean
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+  title?: string
+  children?: ReactNode
+}) {
   const settings = useRef<HTMLDialogElement>(null)
+
+  useEffect(() => {
+    const dialog = settings.current
+
+    if (!dialog || open === undefined) return
+    if (open && !dialog.open) dialog.showModal()
+    else if (!open && dialog.open) dialog.close()
+  }, [open])
+
+  function openSettings() {
+    settings.current?.showModal()
+    onOpenChange?.(true)
+  }
 
   function closeSettings() {
     settings.current?.close()
+    onOpenChange?.(false)
   }
 
   return (
@@ -109,10 +138,10 @@ export function AppearanceSettings({ appearance, reducedMotion }: { appearance: 
       <button
         type='button'
         className='mc-switch'
-        aria-label='Appearance settings'
-        title='Appearance settings'
+        aria-label='Settings'
+        title='Settings'
         aria-haspopup='dialog'
-        onClick={() => settings.current?.showModal()}
+        onClick={openSettings}
       >
         <Settings2 size={18} aria-hidden='true' />
       </button>
@@ -120,6 +149,7 @@ export function AppearanceSettings({ appearance, reducedMotion }: { appearance: 
         ref={settings}
         className='mc-modal mc-appearance'
         aria-labelledby='mc-appearance-title'
+        onClose={() => onOpenChange?.(false)}
         onClick={event => {
           if (event.target === event.currentTarget) closeSettings()
         }}
@@ -128,12 +158,12 @@ export function AppearanceSettings({ appearance, reducedMotion }: { appearance: 
           <button
             type='button'
             className='mc-modal-close'
-            aria-label='Close appearance settings'
+            aria-label='Close settings'
             onClick={closeSettings}
           >
             <X size={19} aria-hidden='true' />
           </button>
-          <h2 id='mc-appearance-title'>Wallpaper &amp; motion</h2>
+          <h2 id='mc-appearance-title'>{title}</h2>
           <fieldset className='mc-wallpaper-picker'>
             <legend>Wallpaper</legend>
             <div className='mc-wallpaper-options'>
@@ -174,6 +204,7 @@ export function AppearanceSettings({ appearance, reducedMotion }: { appearance: 
             <span>Play the blossom film and animate view changes</span>
           </label>
           {reducedMotion && <p className='mc-note'>Your device’s reduced-motion setting takes precedence.</p>}
+          {children && <div className='mc-settings-extra'>{children}</div>}
           <div className='mc-actions'>
             <button type='button' onClick={closeSettings}>
               Done

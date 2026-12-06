@@ -1,14 +1,21 @@
-export const VIEWS = ['today', 'missions', 'agents', 'settings'] as const
+export const VIEWS = ['overview', 'agents', 'tasks', 'schedule', 'content', 'console'] as const
 export type View = (typeof VIEWS)[number]
 
-// Links and events written before the Command deck still name the old seven views.
+// Links and events written before the AgentOS layout still name the old views.
 const legacy: Record<string, View> = {
-  brief: 'today',
-  activity: 'today',
+  today: 'overview',
+  brief: 'overview',
+  activity: 'overview',
+  missions: 'tasks',
+  timeline: 'tasks',
+  approvals: 'tasks',
+  board: 'tasks',
   map: 'agents',
-  board: 'agents',
-  timeline: 'missions',
-  approvals: 'missions'
+  settings: 'schedule',
+  rhythms: 'schedule',
+  library: 'content',
+  terminal: 'console',
+  swarms: 'console'
 }
 
 export function parseView(value: string | null | undefined): View {
@@ -16,5 +23,5 @@ export function parseView(value: string | null | undefined): View {
 
   if ((VIEWS as readonly string[]).includes(name)) return name as View
 
-  return Object.hasOwn(legacy, name) ? legacy[name] : 'today'
+  return Object.hasOwn(legacy, name) ? legacy[name] : 'overview'
 }

@@ -11,30 +11,37 @@ const moduleExports = {}
 new Function('exports', javascript)(moduleExports)
 const { parseView, VIEWS } = moduleExports
 
-test('lists the four views in nav order', () => {
-  assert.deepEqual([...VIEWS], ['today', 'missions', 'agents', 'settings'])
+test('lists the six views in nav order', () => {
+  assert.deepEqual([...VIEWS], ['overview', 'agents', 'tasks', 'schedule', 'content', 'console'])
 })
 
 test('reads new view names from the hash', () => {
   for (const view of VIEWS) assert.equal(parseView('#' + view), view)
-  assert.equal(parseView('missions'), 'missions')
+  assert.equal(parseView('tasks'), 'tasks')
 })
 
 test('maps old view names', () => {
   const cases = {
-    brief: 'today',
-    activity: 'today',
+    today: 'overview',
+    brief: 'overview',
+    activity: 'overview',
+    missions: 'tasks',
+    timeline: 'tasks',
+    approvals: 'tasks',
+    board: 'tasks',
     map: 'agents',
-    board: 'agents',
-    timeline: 'missions',
-    approvals: 'missions'
+    settings: 'schedule',
+    rhythms: 'schedule',
+    library: 'content',
+    terminal: 'console',
+    swarms: 'console'
   }
 
   for (const [old, next] of Object.entries(cases)) assert.equal(parseView('#' + old), next)
 })
 
-test('falls back to today', () => {
+test('falls back to overview', () => {
   for (const value of ['', '#', '#nope', '#__proto__', '#constructor', undefined, null]) {
-    assert.equal(parseView(value), 'today')
+    assert.equal(parseView(value), 'overview')
   }
 })

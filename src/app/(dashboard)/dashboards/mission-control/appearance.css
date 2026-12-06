@@ -22,6 +22,31 @@
   --mc-wall-thumb: url('/dashboard/media/thumb-maple.jpg');
 }
 
+.mc [data-wallpaper='obsidian'],
+.mc[data-wallpaper='obsidian'] {
+  --mc-wall-image: none;
+  --mc-wall-thumb: radial-gradient(circle at 1px 1px, rgb(148 163 199 / 28%) 1px, transparent 0);
+}
+
+.mc[data-wallpaper='obsidian'] {
+  --mc-bg: #0a0b12;
+  --mc-surface: #121420;
+  --mc-raised: #191c2c;
+  --mc-ink: #f3f5fc;
+  --mc-secondary: #c5cbe0;
+  --mc-muted: #8a92ad;
+  --mc-line: rgb(148 163 199 / 16%);
+  --mc-accent: #f28a3d;
+  --mc-accent-ink: #120c07;
+  --mc-accent-soft: rgb(242 138 61 / 16%);
+  --mc-ok: #3cd096;
+  --mc-ok-soft: rgb(60 208 150 / 16%);
+  --mc-warn: #f5b84c;
+  --mc-warn-soft: rgb(245 184 76 / 16%);
+  --mc-shadow: 0 1px 2px rgb(0 0 0 / 42%), 0 16px 36px -16px rgb(0 0 0 / 74%);
+  color-scheme: dark;
+}
+
 .mc [data-wallpaper='paper'],
 .mc[data-wallpaper='paper'] {
   --mc-wall-thumb: none;
@@ -45,11 +70,29 @@
   display: none;
 }
 
+.mc[data-wallpaper='obsidian'] .mc-wallpaper {
+  background-color: var(--mc-bg);
+  background-image:
+    linear-gradient(rgb(6 7 12 / var(--mc-wall-dim)), rgb(6 7 12 / var(--mc-wall-dim))),
+    radial-gradient(circle at 18% 12%, rgb(242 138 61 / 8%), transparent 42%),
+    radial-gradient(circle at 84% 18%, rgb(60 208 150 / 6%), transparent 38%),
+    radial-gradient(circle at 1px 1px, rgb(148 163 199 / 14%) 1px, transparent 0);
+  background-position: 0 0, 0 0, 0 0, 0 0;
+  background-size: 100% 100%, 100% 100%, 100% 100%, 24px 24px;
+  background-repeat: no-repeat, no-repeat, no-repeat, repeat;
+}
+
 .mc:not([data-wallpaper='paper']) {
   background: transparent;
   --mc-glass: color-mix(in oklab, var(--mc-surface) 74%, transparent);
   --mc-glass-strong: color-mix(in oklab, var(--mc-surface) 88%, transparent);
   --mc-glass-shadow: 0 1px 0 rgb(255 255 255 / 31%) inset, 0 15px 32px -20px rgb(15 7 7 / 64%);
+}
+
+.mc[data-wallpaper='obsidian'] {
+  --mc-glass: color-mix(in oklab, var(--mc-surface) 84%, transparent);
+  --mc-glass-strong: color-mix(in oklab, var(--mc-surface) 92%, transparent);
+  --mc-glass-shadow: 0 1px 0 rgb(255 255 255 / 6%) inset, 0 16px 36px -18px rgb(0 0 0 / 76%);
 }
 
 .mc:not([data-wallpaper='paper'])
@@ -67,7 +110,12 @@
     .mc-footer,
     .agent-board-lane,
     .agent-board-empty,
-    .agent-board-toolbar
+    .agent-board-toolbar,
+    .mc-ops-header,
+    .mc-ops-kpi,
+    .mc-ops-card,
+    .mc-cron-timeline,
+    .mc-ops-group
   ) {
   background: var(--mc-glass);
   backdrop-filter: blur(24px) saturate(1.4);
@@ -155,7 +203,7 @@
 
 .mc-wallpaper-options {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -196,6 +244,27 @@
   aspect-ratio: 4 / 3;
   border-radius: 8px;
   background: var(--mc-raised) var(--mc-wall-thumb) center / cover no-repeat;
+}
+
+.mc-wallpaper-thumb[data-wallpaper='obsidian'] {
+  background-color: #0a0b12;
+  background-position: 0 0;
+  background-size: 8px 8px;
+  background-repeat: repeat;
+}
+
+.mc-settings-extra {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--mc-line);
+}
+
+.mc-settings-extra .mc-panel {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .mc-appearance-control {
@@ -279,8 +348,8 @@
   }
 }
 
-@media (max-width: 400px) {
+@media (max-width: 480px) {
   .mc-wallpaper-options {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }

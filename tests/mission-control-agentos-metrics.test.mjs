@@ -1,0 +1,301 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+
+import ts from 'typescript'
+
+const require = createRequire(import.meta.url)
+
+function loadTs(relativePath) {
+  const fileUrl = new URL(relativePath, import.meta.url)
+  const source = readFileSync(fileUrl, 'utf8')
+  const javascript = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText
+  const moduleExports = {}
+
+  const localRequire = specifier => {
+    if (specifier.startsWith('./') || specifier.startsWith('../')) {
+      return loadTs(new URL(specifier + '.ts', fileUrl).href)
+    }
+
+    return require(specifier)
+  }
+
+  new Function('require', 'exports', javascript)(localRequire, moduleExports)
+
+  return moduleExports
+}
+
+const { computeAgentOsSummary, formatCompactNumber, formatCountdown, relativeTimeShort } = loadTs(
+  '../src/lib/mission-control/agentos-metrics.ts'
+)
+
+test('formatCompactNumber formats small, K, M, and B values', () => {
+  assert.equal(formatCompactNumber(0), '0')
+  assert.equal(formatCompactNumber(842), '842')
+  assert.equal(formatCompactNumber(2290), '2.29K')
+  assert.equal(formatCompactNumber(2_930_000), '2.93M')
+  assert.equal(formatCompactNumber(1_500_000_000), '1.5B')
+  assert.equal(formatCompactNumber(Number.NaN), '0')
+})
+
+test('formatCountdown formats future targets and due-now states', () => {
+  const now = Date.UTC(2026, 11, 6, 12, 0, 0)
+
+  assert.equal(formatCountdown(new Date(now + 45_000).toISOString(), now), 'in 45s')
+  assert.equal(formatCountdown(new Date(now + 12 * 60_000).toISOString(), now), 'in 12m')
+  assert.equal(formatCountdown(new Date(now + 3 * 3_600_000).toISOString(), now), 'in 3h')
+  assert.equal(formatCountdown(new Date(now + 2 * 86_400_000).toISOString(), now), 'in 2d')
+  assert.equal(formatCountdown(new Date(now - 5_000).toISOString(), now), 'due now')
+  assert.equal(formatCountdown(null, now), '—')
+  assert.equal(formatCountdown('not-a-date', now), '—')
+})
+
+test('relativeTimeShort formats elapsed seconds, minutes, hours, and days', () => {
+  const now = Date.UTC(2026, 11, 6, 12, 0, 0)
+
+  assert.equal(relativeTimeShort(new Date(now - 37_000).toISOString(), now), '37s ago')
+  assert.equal(relativeTimeShort(new Date(now - 14 * 60_000).toISOString(), now), '14m ago')
+  assert.equal(relativeTimeShort(new Date(now - 2 * 3_600_000).toISOString(), now), '2h ago')
+  assert.equal(relativeTimeShort(new Date(now - 86_400_000).toISOString(), now), '1d ago')
+  assert.equal(relativeTimeShort(new Date(now + 10_000).toISOString(), now), '0s ago')
+  assert.equal(relativeTimeShort(undefined, now), '—')
+})
+
+test('computeAgentOsSummary handles empty inputs gracefully', () => {
+  const now = Date.UTC(2026, 11, 6, 12, 0, 0) // Sun
+  const summary = computeAgentOsSummary({ now })
+
+  assert.equal(summary.activeAgents, 0)
+  assert.equal(summary.idleAgents, 0)
+  assert.equal(summary.dormantAgents, 10)
+  assert.equal(summary.integrityPct, 100)
+  assert.equal(summary.totalRuns, 0)
+  assert.equal(summary.totalEvents, 0)
+  assert.equal(summary.tokensIn, 0)
+  assert.equal(summary.cacheHits, 0)
+  assert.equal(summary.queueCount, 0)
+  assert.equal(summary.activeRunsCount, 0)
+  assert.equal(summary.errorCount, 0)
+  assert.equal(summary.todayCount, 0)
+  assert.equal(summary.uptimeLabel, 'standby')
+  assert.deepEqual(summary.throughput.dayLabels, ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])
+  assert.deepEqual(summary.throughput.counts, [0, 0, 0, 0, 0, 0, 0])
+  assert.equal(summary.throughput.mostActiveDay, 'Sun')
+  assert.equal(summary.throughput.mostActiveCount, 0)
+  assert.equal(summary.collectives.length, 10)
+  assert.deepEqual(summary.distribution, [])
+  assert.deepEqual(summary.recentActivity, [])
+})
+
+test('computeAgentOsSummary aggregates missions, runtime telemetry, and overview metrics', () => {
+  const now = Date.UTC(2026, 11, 6, 12, 0, 0) // Sun
+  const dayAgo = new Date(now - 86_400_000).toISOString() // Sat
+  const twoDaysAgo = new Date(now - 2 * 86_400_000).toISOString() // Fri
+  const todayIso = new Date(now - 37_000).toISOString() // Sun
+
+  const missionsData = {
+    engagements: [],
+    missions: [
+      {
+        id: 'm1',
+        engagementId: null,
+        template: 'client_kickoff',
+        title: 'Kickoff Alpha',
+        objective: 'Launch client',
+        definitionOfDone: 'Signed off',
+        sourceContext: null,
+        priority: 'high',
+        status: 'in_progress',
+        lifecycle: 'active',
+        version: 1,
+        dueAt: null,
+        createdAt: twoDaysAgo,
+        updatedAt: todayIso,
+        assignments: [
+          {
+            id: 'a1',
+            key: 'k1',
+            department: 'Chief of Staff',
+            assignee: 'nash',
+            title: 'Coordinate kickoff',
+            instructions: 'Run brief',
+            executionMode: 'worker',
+            status: 'in_progress',
+            version: 1,
+            dependsOn: [],
+            dueAt: null,
+            artifact: null,
+            handoffTo: ['qa']
+          },
+          {
+            id: 'a2',
+            key: 'k2',
+            department: 'Quality Assurance',
+            assignee: 'qa',
+            title: 'Verify checklist',
+            instructions: 'Check items',
+            executionMode: 'worker',
+            status: 'accepted',
+            version: 1,
+            dependsOn: [],
+            dueAt: null,
+            artifact: null,
+            handoffTo: []
+          },
+          {
+            id: 'a3',
+            key: 'k3',
+            department: 'Quality Assurance',
+            assignee: 'qa',
+            title: 'Audit handoff',
+            instructions: 'Check logs',
+            executionMode: 'worker',
+            status: 'blocked',
+            version: 1,
+            dependsOn: [],
+            dueAt: null,
+            artifact: null,
+            handoffTo: []
+          },
+          {
+            id: 'a4',
+            key: 'k4',
+            department: 'Marketing',
+            assignee: 'marketing',
+            title: 'Draft announcement',
+            instructions: 'Write post',
+            executionMode: 'worker',
+            status: 'ready',
+            version: 1,
+            dependsOn: [],
+            dueAt: null,
+            artifact: null,
+            handoffTo: []
+          }
+        ],
+        audit: [
+          { id: 'e1', assignmentId: 'a2', action: 'accept', actor: 'qa', note: 'Passed', artifact: null, createdAt: twoDaysAgo },
+          { id: 'e2', assignmentId: 'a2', action: 'submit', actor: 'qa', note: 'Ready', artifact: null, createdAt: twoDaysAgo },
+          { id: 'e3', assignmentId: 'a1', action: 'start', actor: 'nash', note: 'Started', artifact: null, createdAt: dayAgo },
+          { id: 'e4', assignmentId: 'a1', action: 'note', actor: 'nash', note: 'Synced', artifact: null, createdAt: todayIso }
+        ]
+      }
+    ]
+  }
+
+  const runtime = {
+    status: 'current',
+    lastPollAt: todayIso,
+    maxConcurrent: 4,
+    profiles: [
+      {
+        profile: 'nash',
+        lastCheck: 'tools_enabled',
+        active: [
+          {
+            missionId: 'm1',
+            assignmentId: 'a1',
+            purpose: 'assignment',
+            startedAt: todayIso,
+            leaseUntil: new Date(now + 600_000).toISOString(),
+            runId: 'run-1',
+            modelServed: 'claude-3-7-sonnet',
+            usage: { input_tokens: 1500, cache_read_tokens: 400 },
+            status: 'running'
+          }
+        ],
+        latest: {
+          missionId: 'm1',
+          assignmentId: 'a1',
+          purpose: 'assignment',
+          startedAt: todayIso,
+          leaseUntil: new Date(now + 600_000).toISOString(),
+          runId: 'run-1',
+          modelServed: 'claude-3-7-sonnet',
+          usage: { input_tokens: 1500, cache_read_tokens: 400 },
+          status: 'running'
+        }
+      },
+      {
+        profile: 'qa',
+        lastCheck: 'ready',
+        active: [],
+        latest: {
+          missionId: 'm1',
+          assignmentId: 'a3',
+          purpose: 'review',
+          startedAt: dayAgo,
+          leaseUntil: dayAgo,
+          runId: 'run-2',
+          modelServed: 'gpt-4o-mini',
+          usage: { input_tokens: 790, cache_read_tokens: 100 },
+          errorCode: 'ERR_TIMEOUT',
+          status: 'blocked'
+        }
+      }
+    ]
+  }
+
+  const overview = {
+    status: 'connected',
+    source: 'hermes',
+    board: { slug: 'ops', name: 'Ops' },
+    fetchedAt: todayIso,
+    stale: false,
+    tasks: [
+      {
+        id: 't1',
+        title: 'Monitor queue',
+        status: 'todo',
+        assignee: 'operations',
+        parents: [],
+        children: [],
+        blockers: [],
+        reviewRequested: false
+      }
+    ],
+    events: [{ id: 'oe1', taskId: 't1', kind: 'queued', at: todayIso, summary: 'Task queued' }]
+  }
+
+  const summary = computeAgentOsSummary({ missionsData, runtime, overview, now })
+
+  assert.equal(summary.activeAgents, 1) // nash
+  assert.equal(summary.idleAgents, 3) // qa, marketing, operations
+  assert.equal(summary.dormantAgents, 6)
+  assert.equal(summary.totalRuns, 5) // nash(1) + qa(2) + marketing(1) + operations(1)
+  assert.equal(summary.totalEvents, 5) // 4 audit + 1 overview event
+  assert.equal(summary.tokensIn, 2290) // deduped run-1 (1500) + run-2 (790)
+  assert.equal(summary.cacheHits, 500) // 400 + 100
+  assert.equal(summary.queueCount, 2) // a4 ready + t1 todo
+  assert.equal(summary.activeRunsCount, 1) // runtime run-1
+  assert.equal(summary.errorCount, 2) // a3 blocked + run-2 blocked/errorCode
+  assert.equal(summary.integrityPct, 60) // (5 - 2) / 5 = 60%
+  assert.equal(summary.todayCount, 2) // e4 + oe1
+  assert.equal(summary.uptimeLabel, 'live · 37s ago')
+
+  assert.deepEqual(summary.throughput.counts, [0, 0, 0, 0, 2, 1, 2])
+  assert.equal(summary.throughput.mostActiveDay, 'Sun')
+  assert.equal(summary.throughput.mostActiveCount, 2)
+
+  const nash = summary.collectives.find(c => c.id === 'nash')
+
+  assert.equal(nash.status, 'active')
+  assert.equal(nash.modelServed, 'claude-3-7-sonnet')
+  assert.equal(nash.latestAction, 'note: Synced')
+  assert.deepEqual(nash.daily7, [0, 0, 0, 0, 0, 1, 1])
+
+  const qa = summary.collectives.find(c => c.id === 'qa')
+
+  assert.equal(qa.status, 'idle')
+  assert.equal(qa.totalRuns, 2)
+  assert.equal(qa.successPct, 50)
+  assert.equal(qa.modelServed, 'gpt-4o-mini')
+
+  assert.equal(summary.distribution[0].id, 'qa')
+  assert.equal(summary.distribution[0].count, 2)
+  assert.equal(summary.distribution[0].pct, 40)
+
+  assert.equal(summary.recentActivity.length, 5)
+  assert.equal(summary.recentActivity[0].at, todayIso)
+})
