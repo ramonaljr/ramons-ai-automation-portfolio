@@ -42,6 +42,7 @@ const ownerBaseUrl = 'https://example.invalid'
 function loadWorkflow(file) {
   const raw = readFileSync(new URL(file, import.meta.url), 'utf8')
   const def = JSON.parse(raw)
+
   return { raw, def, nodes: Object.fromEntries(def.nodes.map(n => [n.name, n])) }
 }
 
@@ -52,6 +53,7 @@ function evalExpr(expr, json, lookup, env = {}) {
 async function executeGraph(def, startNode, initialInput, httpHandler, env = {}) {
   const nodes = Object.fromEntries(def.nodes.map(n => [n.name, n]))
   const state = {}
+
   const lookup = name => ({
     first: () => ({ json: state[name][0] }),
     all: () => state[name].map(json => ({ json }))
@@ -66,6 +68,7 @@ async function executeGraph(def, startNode, initialInput, httpHandler, env = {})
 
     if (node.type.endsWith('.code')) {
       const items = values.map(json => ({ json }))
+
       values = new Function('$input', '$', '$runIndex', '$env', node.parameters.jsCode)(
         { first: () => items[0], all: () => items },
         lookup,
@@ -74,20 +77,25 @@ async function executeGraph(def, startNode, initialInput, httpHandler, env = {})
       ).map(x => x.json)
     } else if (node.type.endsWith('.if')) {
       const expr = node.parameters.conditions.conditions[0].leftValue
+
       branch = evalExpr(expr, values[0], lookup, env) ? 0 : 1
     } else if (node.type.endsWith('.httpRequest')) {
       const urlExpr = node.parameters.url
       const url = urlExpr.startsWith('={{') ? evalExpr(urlExpr, values[0], lookup, env) : urlExpr
       let reqBody = null
+
       if (typeof node.parameters.jsonBody === 'string') {
         const rawBody = node.parameters.jsonBody.startsWith('={{')
           ? evalExpr(node.parameters.jsonBody, values[0], lookup, env)
           : node.parameters.jsonBody
+
         reqBody = typeof rawBody === 'string' ? JSON.parse(rawBody) : rawBody
       }
+
       values = [await httpHandler(current, url, values[0], state, reqBody)]
     } else if (node.type.endsWith('.respondToWebhook')) {
       const expr = node.parameters.responseBody.slice(3, -2)
+
       return JSON.parse(new Function('$json', '$execution', 'return (' + expr + ')')(values[0], { id: 'exec-wave1' }))
     }
 
@@ -128,11 +136,13 @@ test('all 5 Wave 1 workflows meet portable Mission Control security and config c
     assert.equal(def.settings.saveDataSuccessExecution, 'none', `${spec.file} saveDataSuccessExecution`)
 
     const webhook = nodes['Mission action']
+
     assert.ok(webhook, `${spec.file} missing Mission action webhook`)
     assert.equal(webhook.parameters.authentication, 'headerAuth', `${spec.file} must require headerAuth`)
     assert.equal(webhook.parameters.path, spec.path, `${spec.file} webhook path`)
 
     const authorizeNode = nodes['Authorize action']
+
     assert.ok(authorizeNode, `${spec.file} missing Authorize action node`)
     assert.ok(
       authorizeNode.parameters.url.includes('/api/mission-control/actions/authorize'),
@@ -157,11 +167,12 @@ test('all 5 Wave 1 workflows meet portable Mission Control security and config c
     }
 
     assert.throws(
-      () => new Function('$input', '$', '$runIndex', nodes['Require claim'].parameters.jsCode)(
-        { first: () => ({ json: { allowed: false } }) },
-        () => ({ first: () => ({ json: {} }) }),
-        0
-      ),
+      () =>
+        new Function('$input', '$', '$runIndex', nodes['Require claim'].parameters.jsCode)(
+          { first: () => ({ json: { allowed: false } }) },
+          () => ({ first: () => ({ json: {} }) }),
+          0
+        ),
       /Authorization denied/
     )
   }
@@ -196,26 +207,37 @@ test('gmail-draft-v1 handles canonical email_draft dispatch envelope, $env base 
     },
     async (node, url, _input, _state, reqBody) => {
       calls.push({ node, url, reqBody })
+
       if (node === 'Authorize action') {
         assert.equal(url, `${ownerBaseUrl}/api/mission-control/actions/authorize`)
         assert.deepEqual(reqBody, { operationId, claimToken, actionType: 'email_draft' })
+
         return { allowed: true }
       }
+
       if (node === 'Create Gmail draft') {
         assert.equal(reqBody.message.threadId, 'thr_123')
+
         const decoded = Buffer.from(reqBody.message.raw, 'base64url').toString('utf8')
+
         assert.ok(decoded.includes('To: client@example.com'))
         assert.ok(decoded.includes('Cc: ops@example.com'))
         assert.ok(decoded.includes('Subject: Kickoff follow-up'))
+
         return { id: 'draft-123', message: { id: 'msg-456' } }
       }
+
       if (node === 'Read back Gmail draft') return { id: 'draft-123', message: { id: 'msg-456' } }
+
       assert.fail(`Unexpected HTTP node ${node}`)
     },
     { MISSION_CONTROL_BASE_URL: ownerBaseUrl }
   )
 
-  assert.equal(calls.some(c => c.url.includes('/messages/send')), false)
+  assert.equal(
+    calls.some(c => c.url.includes('/messages/send')),
+    false
+  )
   assertCanonicalReceipt(res, 'email_draft', 'gmail')
   assert.equal(res.receipt.externalId, 'draft-123')
   assert.ok(res.receipt.url.includes('msg-456'))
@@ -237,10 +259,13 @@ test('gmail-draft-v1 handles canonical email_draft dispatch envelope, $env base 
     async (node, _url, _input, _state, reqBody) => {
       if (node === 'Authorize action') {
         assert.deepEqual(reqBody, { operationId, claimToken, actionType: 'email_draft' })
+
         return { allowed: true }
       }
+
       if (node === 'Create Gmail draft') return { id: 'draft-124', message: { id: 'msg-457' } }
       if (node === 'Read back Gmail draft') return { id: 'draft-124', message: { id: 'msg-457' } }
+
       assert.fail(`Unexpected HTTP node ${node}`)
     }
   )
@@ -277,16 +302,21 @@ test('qbo-stripe-invoice-v1 handles canonical invoice_draft dispatch (client/amo
       if (node === 'Authorize action') {
         assert.equal(url, `${ownerBaseUrl}/api/mission-control/actions/authorize`)
         assert.deepEqual(reqBody, { operationId, claimToken, actionType: 'invoice_draft' })
+
         return { allowed: true }
       }
+
       if (node === 'Create QBO draft invoice') {
         assert.deepEqual(reqBody.CustomerRef, { name: 'Acme Corp' })
         assert.equal(reqBody.Line[0].Amount, 2500)
         assert.equal(reqBody.Line[0].Description, 'Phase 1 Retainer')
+
         return { Invoice: { Id: 'inv-77' } }
       }
+
       if (node === 'Read back QBO invoice') return { Invoice: { Id: 'inv-77' } }
       if (node === 'Create Stripe payment link') return { id: 'plink_1', url: 'https://buy.stripe.com/test_123' }
+
       assert.fail(`Unexpected HTTP node ${node}`)
     },
     { QBO_REALM_ID: '9130350000' }
@@ -315,11 +345,14 @@ test('qbo-stripe-invoice-v1 handles canonical invoice_draft dispatch (client/amo
     async (node, _url, _input, _state, reqBody) => {
       if (node === 'Authorize action') {
         assert.deepEqual(reqBody, { operationId, claimToken, actionType: 'invoice_draft' })
+
         return { allowed: true }
       }
+
       if (node === 'Create QBO draft invoice') return { Invoice: { Id: 'inv-78' } }
       if (node === 'Read back QBO invoice') return { Invoice: { Id: 'inv-78' } }
       if (node === 'Create Stripe payment link') return { id: 'plink_2', url: 'https://buy.stripe.com/test_456' }
+
       assert.fail(`Unexpected HTTP node ${node}`)
     }
   )
@@ -331,6 +364,7 @@ test('qbo-stripe-invoice-v1 handles canonical invoice_draft dispatch (client/amo
     ['invoice.payment_failed', 'billing.payment_failed']
   ]) {
     let postedEvent = null
+
     const ack = await executeGraph(
       def,
       'Stripe webhook',
@@ -347,9 +381,11 @@ test('qbo-stripe-invoice-v1 handles canonical invoice_draft dispatch (client/amo
         assert.equal(node, 'Post billing event')
         assert.equal(url, `${ownerBaseUrl}/api/mission-control/events`)
         postedEvent = body.event
+
         return { ingested: true }
       }
     )
+
     assert.equal(ack.received, true)
     assert.equal(postedEvent.type, expectedType)
   }
@@ -383,13 +419,18 @@ test('airtable-apollo-crm-v1 handles canonical crm_update dispatch envelope and 
       if (node === 'Authorize action') {
         assert.equal(url, `${ownerBaseUrl}/api/mission-control/actions/authorize`)
         assert.deepEqual(reqBody, { operationId, claimToken, actionType: 'crm_update' })
+
         return { allowed: true }
       }
+
       if (node === 'Update Airtable record') {
         assert.deepEqual(reqBody, { fields: { Stage: 'Proposal Sent' } })
+
         return { id: 'rec1234567890abcd', fields: { Stage: 'Proposal Sent' } }
       }
+
       if (node === 'Read back Airtable record') return { id: 'rec1234567890abcd', fields: { Stage: 'Proposal Sent' } }
+
       assert.fail(`Unexpected HTTP node ${node}`)
     }
   )
@@ -402,6 +443,7 @@ test('airtable-apollo-crm-v1 handles canonical crm_update dispatch envelope and 
     [{ eventId: 'at-2', event: 'deal_won', recordId: 'rec1234567890abcd', company: 'Acme' }, 'crm.deal_won']
   ]) {
     let postedEvent = null
+
     const ack = await executeGraph(
       def,
       'CRM inbound webhook',
@@ -410,15 +452,17 @@ test('airtable-apollo-crm-v1 handles canonical crm_update dispatch envelope and 
         assert.equal(node, 'Post CRM event')
         assert.equal(url, `${ownerBaseUrl}/api/mission-control/events`)
         postedEvent = body.event
+
         return { ingested: true }
       }
     )
+
     assert.equal(ack.received, true)
     assert.equal(postedEvent.type, expectedType)
   }
 })
 
-test('google-drive-sheets-v1 routes canonical drive_artifact and sheet_row payloads with read-back verification', async () => {
+test('google-drive-sheets-v1 routes canonical drive_artifact and sheet_row payloads (array and string row) with read-back verification', async () => {
   const { def } = loadWorkflow('google-drive-sheets-v1.json')
 
   const driveRes = await executeGraph(
@@ -446,11 +490,14 @@ test('google-drive-sheets-v1 routes canonical drive_artifact and sheet_row paylo
       if (node === 'Authorize action') {
         assert.equal(url, `${ownerBaseUrl}/api/mission-control/actions/authorize`)
         assert.deepEqual(reqBody, { operationId, claimToken, actionType: 'drive_artifact' })
+
         return { allowed: true }
       }
+
       if (node === 'Create Drive artifact') {
         assert.equal(reqBody.name, 'Acme Kickoff Brief')
         assert.deepEqual(reqBody.parents, ['1A2B3C4D5E6F7G8H9I0J'])
+
         return {
           id: 'doc-99',
           name: 'Acme Kickoff Brief',
@@ -458,6 +505,7 @@ test('google-drive-sheets-v1 routes canonical drive_artifact and sheet_row paylo
           webViewLink: 'https://docs.google.com/document/d/doc-99'
         }
       }
+
       if (node === 'Read back Drive artifact') {
         return {
           id: 'doc-99',
@@ -466,6 +514,7 @@ test('google-drive-sheets-v1 routes canonical drive_artifact and sheet_row paylo
           webViewLink: 'https://docs.google.com/document/d/doc-99'
         }
       }
+
       assert.fail(`Unexpected HTTP node ${node}`)
     }
   )
@@ -497,20 +546,99 @@ test('google-drive-sheets-v1 routes canonical drive_artifact and sheet_row paylo
       if (node === 'Authorize action') {
         assert.equal(url, `${ownerBaseUrl}/api/mission-control/actions/authorize`)
         assert.deepEqual(reqBody, { operationId, claimToken, actionType: 'sheet_row' })
+
         return { allowed: true }
       }
+
       if (node === 'Append Sheet row') {
         assert.ok(url.includes(encodeURIComponent('Leads!A:Z')))
         assert.deepEqual(reqBody, { values: [['Acme', 'Qualified', 15000]] })
+
         return { updates: { updatedRange: 'Leads!A12:C12' } }
       }
+
       if (node === 'Read back Sheet range') return { values: [['Acme', 'Qualified', '15000']] }
+
       assert.fail(`Unexpected HTTP node ${node}`)
     }
   )
 
   assertCanonicalReceipt(sheetRes, 'sheet_row', 'google_sheets')
   assert.equal(sheetRes.receipt.externalId, 'Leads!A12:C12')
+
+  const csvRowRes = await executeGraph(
+    def,
+    'Mission action',
+    {
+      body: {
+        mode: 'dispatch',
+        operationId,
+        claimToken,
+        actionType: 'sheet_row',
+        ownerBaseUrl,
+        listId: 'external',
+        title: 'Log UI comma-separated row',
+        checklist: [],
+        payload: {
+          tab: 'Leads',
+          row: 'Acme, Qualified, 15000'
+        }
+      }
+    },
+    async (node, _url, _input, _state, reqBody) => {
+      if (node === 'Authorize action') return { allowed: true }
+
+      if (node === 'Append Sheet row') {
+        assert.deepEqual(reqBody, { values: [['Acme', 'Qualified', '15000']] })
+
+        return { updates: { updatedRange: 'Leads!A13:C13' } }
+      }
+
+      if (node === 'Read back Sheet range') return { values: [['Acme', 'Qualified', '15000']] }
+
+      assert.fail(`Unexpected HTTP node ${node}`)
+    },
+    { GOOGLE_SHEET_ID: '1SheetId1234567890' }
+  )
+
+  assertCanonicalReceipt(csvRowRes, 'sheet_row', 'google_sheets')
+
+  const jsonStringRowRes = await executeGraph(
+    def,
+    'Mission action',
+    {
+      body: {
+        mode: 'dispatch',
+        operationId,
+        claimToken,
+        actionType: 'sheet_row',
+        ownerBaseUrl,
+        listId: 'external',
+        title: 'Log UI JSON string row',
+        checklist: [],
+        payload: {
+          tab: 'Leads',
+          row: '["Acme", "Won", 25000]'
+        }
+      }
+    },
+    async (node, _url, _input, _state, reqBody) => {
+      if (node === 'Authorize action') return { allowed: true }
+
+      if (node === 'Append Sheet row') {
+        assert.deepEqual(reqBody, { values: [['Acme', 'Won', 25000]] })
+
+        return { updates: { updatedRange: 'Leads!A14:C14' } }
+      }
+
+      if (node === 'Read back Sheet range') return { values: [['Acme', 'Won', '25000']] }
+
+      assert.fail(`Unexpected HTTP node ${node}`)
+    },
+    { GOOGLE_SHEET_ID: '1SheetId1234567890' }
+  )
+
+  assertCanonicalReceipt(jsonStringRowRes, 'sheet_row', 'google_sheets')
 })
 
 test('slack-executive-alerts-v1 posts canonical slack_brief with Block Kit deep link and reads back message', async () => {
@@ -540,18 +668,23 @@ test('slack-executive-alerts-v1 posts canonical slack_brief with Block Kit deep 
       if (node === 'Authorize action') {
         assert.equal(url, `${ownerBaseUrl}/api/mission-control/actions/authorize`)
         assert.deepEqual(reqBody, { operationId, claimToken, actionType: 'slack_brief' })
+
         return { allowed: true }
       }
+
       if (node === 'Post Slack message') {
         assert.equal(reqBody.channel, 'C0123456789')
         assert.equal(reqBody.text, 'Daily executive brief: 2 deals closed.')
         assert.ok(Array.isArray(reqBody.blocks))
         assert.ok(JSON.stringify(reqBody.blocks).includes(`${ownerBaseUrl}/dashboards/mission-control#tasks`))
+
         return { ok: true, channel: 'C0123456789', ts: '1735689600.000100' }
       }
+
       if (node === 'Read back Slack message') {
         return { ok: true, messages: [{ ts: '1735689600.000100', text: 'Daily executive brief: 2 deals closed.' }] }
       }
+
       assert.fail(`Unexpected HTTP node ${node}`)
     }
   )

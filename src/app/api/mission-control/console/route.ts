@@ -17,6 +17,7 @@ const MAX_BODY_BYTES = 4096
 
 const assigneeIds = missionAssignees.map(a => a.id)
 const assigneeSet = new Set<string>(assigneeIds)
+
 type AssigneeId = (typeof missionAssignees)[number]['id']
 
 const consoleInputSchema = z
@@ -34,6 +35,7 @@ const consoleInputSchema = z
 
 const DIRECTIVE_COMMANDS: { cmd: string; template: MissionTemplate; label: string }[] = [
   { cmd: '/outbound', template: 'outbound_prospecting', label: 'Outbound prospecting' },
+  { cmd: '/precall', template: 'pre_call_brief', label: 'Pre-call brief' },
   { cmd: '/brief', template: 'founder_brief', label: 'Founder brief' },
   { cmd: '/kickoff', template: 'client_kickoff', label: 'Client kickoff' },
   { cmd: '/lead', template: 'lead_review', label: 'Lead review' },
@@ -84,7 +86,7 @@ async function loadActions(ctx: {
 
   if (error) return { actions: null, error: true }
 
-  return { actions: (data ?? []) as MissionAction[], error: false }
+  return { actions: (data ?? []) as unknown as MissionAction[], error: false }
 }
 
 function formatStatusReply(snapshot: MissionsResponse, stats: ConsoleStats): string {
@@ -129,6 +131,7 @@ function formatBlockersReply(snapshot: MissionsResponse): string {
 
 function formatApprovalsReply(actions: MissionAction[]): string {
   const now = Date.now()
+
   const actionable = actions.filter(
     a => (a.status === 'pending' && Date.parse(a.expires_at) > now) || a.status === 'needs_review'
   )
@@ -182,6 +185,7 @@ export async function POST(request: Request) {
 
   if (mentionMatch) {
     const mentioned = mentionMatch[1].toLowerCase()
+
     const found = missionAssignees.find(
       a => a.id.toLowerCase() === mentioned || a.department.toLowerCase().startsWith(mentioned)
     )
@@ -209,6 +213,7 @@ export async function POST(request: Request) {
 
     const snapshot = snapshotResult.data as MissionsResponse
     const stats = computeStats(snapshot, actionsResult.actions)
+
     const reply = isStatusQuery
       ? formatStatusReply(snapshot, stats)
       : isBlockersQuery
@@ -223,6 +228,7 @@ export async function POST(request: Request) {
   const rest = matched ? cleaned.slice(matched.cmd.length).trim() : cleaned
   const title = (rest || matched?.label || 'Console Directive').slice(0, 180)
   const objective = rest || `Execute ${matched?.label ?? 'directive'} via AI Console.`
+
   const targetLabel =
     effectiveTarget === 'all'
       ? 'All Agents'
@@ -256,12 +262,15 @@ export async function POST(request: Request) {
   if (missionError?.code === 'P0002') {
     return privateJson({ error: 'Mission, assignment, or engagement was not found.' }, 404)
   }
+
   if (missionError?.code === 'MC409') {
     return privateJson({ error: 'The current mission state or version does not allow that change.' }, 409)
   }
+
   if (missionError?.code === '22023') {
     return privateJson({ error: 'That command is invalid for this mission.' }, 400)
   }
+
   if (missionError || !snapshotData) {
     return privateJson({ error: 'Mission storage is unavailable.' }, 503)
   }
@@ -274,6 +283,7 @@ export async function POST(request: Request) {
   }
 
   const stats = computeStats(snapshot, actionsResult.actions)
+
   const createdMission =
     snapshot.missions.find(m => m.template === template && m.title === title) ?? snapshot.missions[0]
 
