@@ -74,4 +74,17 @@ done
 [[ "$(cat "$phome/profiles/nash/SOUL.md")" == 'live bot' ]]
 ! "$BOOTSTRAP" --home "$phome" --hermes "$mock" --prefix ../ --dry-run 2>/dev/null
 
+help_text="$("$BOOTSTRAP" --help)"
+[[ "$help_text" == *"--extended-roster"* ]]
+[[ "$help_text" == *"Full 10-role provisioning"* ]]
+[[ "$help_text" == *"MISSION_CONTROL_HERMES_TOOL_POLICY=read_only_tools"* ]]
+
+# Full 10-role dry run plans all 10 profiles in one pass without creating files.
+full_home="$tmp/full-home"
+full_dry="$("$BOOTSTRAP" --home "$full_home" --hermes "$mock" --extended-roster --dry-run)"
+[[ ! -e "$full_home/profiles" ]]
+for profile in nash miku sales-revenue-ops delivery-client-ops finance-back-office marketing qa engineering-data client-success operations; do
+  [[ "$full_dry" == *"CREATE profile $profile"* ]]
+done
+
 echo "Hermes bootstrap mock tests passed."

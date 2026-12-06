@@ -39,6 +39,7 @@ const lease = {
 
 function fixture({
   toolsets = [],
+  toolPolicy,
   status,
   output,
   requestedLease = lease,
@@ -50,6 +51,7 @@ function fixture({
 
   const config = readConfiguration({
     ...env,
+    ...(toolPolicy !== undefined && { MISSION_CONTROL_HERMES_TOOL_POLICY: toolPolicy }),
     MISSION_CONTROL_HERMES_AUTO_REVIEW_ENABLED: String(allowReviews)
   })
 
@@ -454,4 +456,269 @@ test('concurrent dispatcher runs multiple profiles in parallel, refills slots im
   await runDone
 
   assert.equal(finished.length, 3)
+})
+
+test('toolPolicy defaults to inference_only, accepts read_only_tools, and rejects unknown values', () => {
+  assert.equal(readConfiguration(env).toolPolicy, 'inference_only')
+  assert.equal(readConfiguration({ ...env, MISSION_CONTROL_HERMES_TOOL_POLICY: '' }).toolPolicy, 'inference_only')
+  assert.equal(
+    readConfiguration({ ...env, MISSION_CONTROL_HERMES_TOOL_POLICY: 'read_only_tools' }).toolPolicy,
+    'read_only_tools'
+  )
+
+  for (const bad of ['full_access', 'write_tools', 'read-only', 'admin']) {
+    assert.throws(() => readConfiguration({ ...env, MISSION_CONTROL_HERMES_TOOL_POLICY: bad }), /tool policy/i)
+  }
+})
+
+test('read_only_tools policy allows allowlisted read-only toolsets and blocks write/shell/delegate tools', async () => {
+  const readOnlyWrapped = {
+    object: 'list',
+    data: [
+      { name: 'web_search', enabled: true, tools: ['web_search'] },
+      { name: 'web_fetch', enabled: true, tools: ['web_fetch'] },
+      { name: 'search', enabled: true, tools: ['search'] },
+      { name: 'read_only_mcp', enabled: true, tools: ['read_only_mcp'] },
+      { name: 'memory_read', enabled: true, tools: ['memory_read'] },
+      { name: 'docs_read', enabled: true, tools: ['docs_read'] },
+      { name: 'terminal', enabled: false, tools: ['terminal'] }
+    ]
+  }
+
+  // inference_only still rejects allowlisted read-only tools
+  {
+    const { worker, calls } = fixture({ toolsets: readOnlyWrapped, requestedLease: null })
+
+    assert.equal(await worker.tick(), 'idle')
+    assert.deepEqual(calls.at(-1).payload.p_profile_status, { nash: 'tools_enabled' })
+  }
+
+  // read_only_tools accepts allowlisted read-only toolsets in wrapped or array form
+  for (const toolsets of [
+    readOnlyWrapped,
+    [{ enabled: true, tools: ['web_search', 'docs_read'] }],
+    [{ name: 'memory_read', enabled: true }]
+  ]) {
+    const { worker, calls } = fixture({ toolsets, toolPolicy: 'read_only_tools', requestedLease: null })
+
+    assert.equal(await worker.tick(), 'idle')
+    assert.deepEqual(calls.at(-1).payload.p_profile_status, { nash: 'ready' })
+  }
+
+  // read_only_tools rejects any write/shell/terminal/filesystem/exec/messaging/delegate/browser_write toolset
+  const forbidden = [
+    [{ name: 'terminal', enabled: true, tools: ['terminal'] }],
+    [{ name: 'shell', enabled: true, tools: ['shell'] }],
+    [{ name: 'filesystem', enabled: true, tools: ['read_file'] }],
+    [{ name: 'exec', enabled: true, tools: ['exec'] }],
+    [{ name: 'messaging', enabled: true, tools: ['messaging'] }],
+    [{ name: 'delegate', enabled: true, tools: ['delegate'] }],
+    [{ name: 'browser_write', enabled: true, tools: ['browser_write'] }],
+    [{ name: 'web_search', enabled: true, tools: ['web_search', 'browser_write'] }],
+    [{ name: 'write', enabled: true, tools: ['web_search'] }],
+    [{ enabled: true }]
+  ]
+
+  for (const toolsets of forbidden) {
+    const { worker, calls } = fixture({ toolsets, toolPolicy: 'read_only_tools', requestedLease: null })
+
+    assert.equal(await worker.tick(), 'idle')
+    assert.deepEqual(calls.at(-1).payload.p_profile_status, { nash: 'tools_enabled' })
+  }
+})
+
+test('supports 16k-char drafts, 24k execute output cap, and 256k HTTP body limit', async () => {
+  const exact16k = 'x'.repeat(16_000)
+
+  {
+    const { worker, calls } = fixture({
+      output: JSON.stringify({ status: 'submitted', text: exact16k })
+    })
+
+    assert.equal(await worker.tick(), 'submitted')
+    const finish = calls.at(-1)
+
+    assert.equal(finish.payload.p_output, exact16k)
+    assert.equal(finish.payload.p_proposed_actions, null)
+    assert.equal(finish.payload.p_library_entry, null)
+  }
+
+  // 16,001 chars in draft.text is rejected
+  {
+    const { worker, calls } = fixture({
+      output: JSON.stringify({ status: 'submitted', text: 'x'.repeat(16_001) })
+    })
+
+    assert.equal(await worker.tick(), 'blocked')
+    assert.equal(calls.at(-1).payload.p_output, null)
+    assert.equal(calls.at(-1).payload.p_block_reason, 'output')
+  }
+
+  // >24,000 chars raw execute output is rejected
+  {
+    const { worker, calls } = fixture({
+      output: JSON.stringify({
+        status: 'submitted',
+        text: 'ok',
+        libraryEntry: { title: 'Big', kind: 'artifact', content: 'y'.repeat(24_001) }
+      })
+    })
+
+    assert.equal(await worker.tick(), 'blocked')
+    assert.equal(calls.at(-1).payload.p_block_reason, 'output')
+  }
+
+  // HTTP body between 128k and 256k bytes succeeds; >256k fails
+  const runWithin256k = async bytePadding => {
+    const config = readConfiguration(env)
+    const calls = []
+    let clock = 0
+    const worker = createWorker(config, {
+      now: () => clock,
+      wait: async ms => {
+        clock += ms
+      },
+      fetcher: async (url, options) => {
+        const path = new URL(url).pathname
+        const payload = options.body ? JSON.parse(options.body) : undefined
+
+        calls.push({ path, payload })
+        if (path.endsWith('/v1/capabilities'))
+          return Response.json({
+            object: 'hermes.api_server.capabilities',
+            auth: { required: true },
+            features: { run_submission: true, run_status: true }
+          })
+        if (path.endsWith('/v1/toolsets')) return Response.json([])
+        if (path.endsWith('/health/detailed')) return Response.json({ status: 'healthy' })
+        if (path.endsWith('_tick_schedules')) return Response.json(null)
+        if (path.endsWith('_lease')) return Response.json(lease)
+        if (path.endsWith('/v1/runs')) return Response.json({ run_id: 'run_hermes123' }, { status: 202 })
+        if (path.endsWith('_record_run')) return Response.json(true)
+        if (path.endsWith('_finish')) return Response.json(true)
+        if (path.endsWith('/v1/runs/run_hermes123'))
+          return Response.json({
+            run_id: 'run_hermes123',
+            session_id: `mc-${attemptId}`,
+            status: 'completed',
+            output: JSON.stringify({ status: 'submitted', text: 'Within 256k response.' }),
+            debug_pad: 'p'.repeat(bytePadding)
+          })
+        throw new Error('Unexpected fixture request')
+      }
+    })
+
+    const outcome = await worker.tick()
+
+    return { outcome, calls }
+  }
+
+  const ok150k = await runWithin256k(150_000)
+
+  assert.equal(ok150k.outcome, 'submitted')
+
+  const over256k = await runWithin256k(260_000)
+
+  assert.equal(over256k.outcome, 'blocked')
+  assert.equal(over256k.calls.at(-1).payload.p_block_reason, 'timeout')
+})
+
+test('parses valid proposedActions and libraryEntry and rejects malformed staging payloads', async () => {
+  const proposedActions = [
+    {
+      actionType: 'crm_update',
+      title: 'Move Acme Corp to Proposal Sent',
+      destination: 'Acme Corp',
+      payload: { record: 'Acme Corp', stage: 'Proposal Sent' }
+    },
+    {
+      actionType: 'clickup_kickoff',
+      title: 'Create Acme kickoff list',
+      checklist: ['Confirm scope', 'Assign delivery lead']
+    }
+  ]
+  const libraryEntry = {
+    title: 'Acme Qualification Summary',
+    kind: 'artifact',
+    content: '# Qualification\n\nBudget confirmed at $25k.'
+  }
+
+  {
+    const { worker, calls } = fixture({
+      output: JSON.stringify({
+        status: 'submitted',
+        text: 'Prepared CRM update, kickoff checklist, and final summary.',
+        proposedActions,
+        libraryEntry
+      })
+    })
+
+    assert.equal(await worker.tick(), 'submitted')
+    const finish = calls.at(-1)
+
+    assert.deepEqual(finish.payload.p_proposed_actions, proposedActions)
+    assert.deepEqual(finish.payload.p_library_entry, libraryEntry)
+  }
+
+  // execute() instructions explain 16k limit, proposedActions, and libraryEntry
+  {
+    const { worker, calls } = fixture()
+
+    await worker.tick()
+    const instructions = calls.find(({ path }) => path === '/p/nash/v1/runs').payload.instructions
+
+    assert.match(instructions, /16000 characters/)
+    assert.match(instructions, /proposedActions/)
+    assert.match(instructions, /never claim an external write already happened/i)
+    assert.match(instructions, /libraryEntry/)
+  }
+
+  const invalidDrafts = [
+    { status: 'submitted', text: 'Valid text', proposedActions: [] },
+    {
+      status: 'submitted',
+      text: 'Valid text',
+      proposedActions: Array.from({ length: 6 }, (_, i) => ({
+        actionType: 'slack_brief',
+        title: `Action ${i}`
+      }))
+    },
+    {
+      status: 'submitted',
+      text: 'Valid text',
+      proposedActions: [{ actionType: 'shell_exec', title: 'Bad type' }]
+    },
+    {
+      status: 'submitted',
+      text: 'Valid text',
+      proposedActions: [{ actionType: 'email_draft', title: 'Valid', payload: { big: 'z'.repeat(8_200) } }]
+    },
+    {
+      status: 'submitted',
+      text: 'Valid text',
+      libraryEntry: { title: 'Bad kind', kind: 'wiki', content: 'Some content' }
+    },
+    {
+      status: 'submitted',
+      text: 'Valid text',
+      libraryEntry: { title: 'Too long', kind: 'sop', content: 'c'.repeat(16_001) }
+    },
+    {
+      status: 'blocked',
+      text: 'Missing signed scope.',
+      proposedActions: [{ actionType: 'slack_brief', title: 'Should not stage on blocked' }]
+    }
+  ]
+
+  for (const draft of invalidDrafts) {
+    const { worker, calls } = fixture({ output: JSON.stringify(draft) })
+
+    assert.equal(await worker.tick(), 'blocked')
+    const finish = calls.at(-1)
+
+    assert.equal(finish.payload.p_output, null)
+    assert.equal(finish.payload.p_block_reason, 'output')
+    assert.equal(finish.payload.p_proposed_actions, null)
+    assert.equal(finish.payload.p_library_entry, null)
+  }
 })

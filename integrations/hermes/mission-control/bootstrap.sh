@@ -5,7 +5,7 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
 usage() {
   cat <<'EOF'
-Provision the private Mission Control starter profiles and dedicated Hermes Kanban board.
+Provision the private Mission Control profiles (starter 5 or full 10-role roster) and dedicated Hermes Kanban board.
 
 Usage:
   bootstrap.sh [--dry-run | --apply] [--extended-roster] [--prefix PREFIX] [--hermes PATH] [--home PATH]
@@ -14,12 +14,16 @@ By default this is a dry run. --apply creates only missing profiles and the
 mission-control board. Existing profiles and boards are skipped and reported.
 For new profiles, the generated SOUL.md is backed up before the role is applied.
 The script does not install Hermes, enable tools, configure credentials, start
-services, or switch the active board.
+services, or switch the active board. Worker tool access defaults to
+MISSION_CONTROL_HERMES_TOOL_POLICY=inference_only (all tools disabled), or
+MISSION_CONTROL_HERMES_TOOL_POLICY=read_only_tools when strictly allowlisted
+read-only research tools are enabled on the Hermes host.
 
 Options:
   --dry-run       Show planned actions (default)
   --apply         Create missing profiles and board using Hermes CLI
-  --extended-roster  Include Marketing, QA, Engineering & Data, Client Success, and Operations
+  --extended-roster  Full 10-role provisioning: add Marketing, QA, Engineering & Data,
+                     Client Success, and Operations alongside the starter 5 profiles
   --prefix PREFIX Name profiles PREFIX<role>, e.g. mc- for mc-nash on a host with other profiles.
                   Set the worker's MISSION_CONTROL_HERMES_PROFILE_PREFIX to the same value.
   --hermes PATH   Hermes executable (default: hermes from PATH)
@@ -150,4 +154,5 @@ if [[ "$mode" == dry-run ]]; then
   echo "Dry run complete. Review the plan, then rerun with --apply to provision."
 else
   echo "Provisioning complete. No tools, credentials, services, or active-board setting were changed."
+  echo "Worker defaults to MISSION_CONTROL_HERMES_TOOL_POLICY=inference_only; set MISSION_CONTROL_HERMES_TOOL_POLICY=read_only_tools only if read-only research tools are configured."
 fi
