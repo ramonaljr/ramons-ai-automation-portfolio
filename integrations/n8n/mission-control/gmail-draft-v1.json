@@ -1,0 +1,180 @@
+{
+  "name": "Mission Control · Gmail draft v1",
+  "nodes": [
+    {
+      "name": "Mission action",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "id": "a1100001-0001-4000-8000-000000000001",
+      "position": [0, 100],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "mission-control-gmail-draft-v1",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE_WEBHOOK_HEADER_AUTH_ID",
+          "name": "CONFIGURE_MISSION_CONTROL_WEBHOOK_AUTH"
+        }
+      }
+    },
+    {
+      "name": "Validate action",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "a1100001-0001-4000-8000-000000000002",
+      "position": [220, 100],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const b = $input.first().json.body;\nconst ownerBaseUrl = (b && typeof b.ownerBaseUrl === 'string' && b.ownerBaseUrl) ? b.ownerBaseUrl : 'CONFIGURE_MISSION_CONTROL_BASE_URL';\nconst uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;\nconst emailRe = /^[^\\s@\\r\\n]+@[^\\s@\\r\\n]+\\.[^\\s@\\r\\n]+$/;\nif (!/^https:\\/\\/[a-zA-Z0-9.-]+(?::\\d+)?$/.test(ownerBaseUrl)) throw new Error('Configure Mission Control owner base URL');\nif (!b || !uuid.test(b.operationId) || !uuid.test(b.claimToken) || b.actionType !== 'gmail_draft') throw new Error('Invalid action');\nif (typeof b.to !== 'string' || !emailRe.test(b.to) || typeof b.subject !== 'string' || !b.subject.trim() || b.subject.length > 200 || /[\\r\\n]/.test(b.subject)) throw new Error('Invalid email header');\nif (typeof b.bodyText !== 'string' || !b.bodyText.trim() || b.bodyText.length > 20000) throw new Error('Invalid email body');\nif (b.cc !== undefined && (typeof b.cc !== 'string' || !emailRe.test(b.cc))) throw new Error('Invalid cc');\nconst headers = ['To: ' + b.to, ...(b.cc ? ['Cc: ' + b.cc] : []), 'Subject: ' + b.subject.trim(), 'Content-Type: text/plain; charset=UTF-8', '', b.bodyText];\nconst rawMessage = Buffer.from(headers.join('\\r\\n'), 'utf8').toString('base64url');\nreturn [{ json: { ...b, ownerBaseUrl, subject: b.subject.trim(), rawMessage } }];"
+      }
+    },
+    {
+      "name": "Authorize action",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "a1100001-0001-4000-8000-000000000003",
+      "position": [440, 100],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.ownerBaseUrl + '/api/mission-control/actions/authorize' }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ operationId: $json.operationId, actionType: $json.actionType, claimToken: $json.claimToken, to: $json.to, subject: $json.subject }) }}"
+      }
+    },
+    {
+      "name": "Require claim",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "a1100001-0001-4000-8000-000000000004",
+      "position": [660, 100],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "if ($input.first().json.allowed !== true) throw new Error('Authorization denied');\nreturn [{ json: $('Validate action').first().json }];"
+      }
+    },
+    {
+      "name": "Create Gmail draft",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "a1100001-0001-4000-8000-000000000005",
+      "position": [880, 100],
+      "parameters": {
+        "method": "POST",
+        "url": "https://gmail.googleapis.com/gmail/v1/users/me/drafts",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "gmailOAuth2",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ message: $json.threadId ? { raw: $json.rawMessage, threadId: $json.threadId } : { raw: $json.rawMessage } }) }}"
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "CONFIGURE_GMAIL_CREDENTIAL_ID",
+          "name": "CONFIGURE_GMAIL_OAUTH2"
+        }
+      }
+    },
+    {
+      "name": "Read back Gmail draft",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "a1100001-0001-4000-8000-000000000006",
+      "position": [1100, 100],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://gmail.googleapis.com/gmail/v1/users/me/drafts/' + encodeURIComponent($json.id) }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "gmailOAuth2"
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "CONFIGURE_GMAIL_CREDENTIAL_ID",
+          "name": "CONFIGURE_GMAIL_OAUTH2"
+        }
+      }
+    },
+    {
+      "name": "Verify receipt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "a1100001-0001-4000-8000-000000000007",
+      "position": [1320, 100],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const a = $('Validate action').first().json;\nconst created = $('Create Gmail draft').first().json;\nconst draft = $input.first().json;\nif (!draft || typeof draft.id !== 'string' || draft.id !== created.id || typeof draft.message?.id !== 'string') throw new Error('Gmail draft verification failed');\nreturn [{ json: { status: 'verified', operationId: a.operationId, actionType: a.actionType, receipt: { provider: 'gmail', externalId: draft.id, url: 'https://mail.google.com/mail/#drafts?compose=' + draft.message.id, summary: 'Gmail draft created for ' + a.to + ': ' + a.subject } } }];"
+      }
+    },
+    {
+      "name": "Return receipt",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "id": "a1100001-0001-4000-8000-000000000008",
+      "position": [1540, 100],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ...$json, executionId: $execution.id }) }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Mission action": {
+      "main": [[{ "node": "Validate action", "type": "main", "index": 0 }]]
+    },
+    "Validate action": {
+      "main": [[{ "node": "Authorize action", "type": "main", "index": 0 }]]
+    },
+    "Authorize action": {
+      "main": [[{ "node": "Require claim", "type": "main", "index": 0 }]]
+    },
+    "Require claim": {
+      "main": [[{ "node": "Create Gmail draft", "type": "main", "index": 0 }]]
+    },
+    "Create Gmail draft": {
+      "main": [[{ "node": "Read back Gmail draft", "type": "main", "index": 0 }]]
+    },
+    "Read back Gmail draft": {
+      "main": [[{ "node": "Verify receipt", "type": "main", "index": 0 }]]
+    },
+    "Verify receipt": {
+      "main": [[{ "node": "Return receipt", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  }
+}

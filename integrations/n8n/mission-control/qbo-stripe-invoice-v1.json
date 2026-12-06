@@ -1,0 +1,359 @@
+{
+  "name": "Mission Control · QBO & Stripe invoice v1",
+  "nodes": [
+    {
+      "name": "Mission action",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "id": "a1100002-0001-4000-8000-000000000001",
+      "position": [0, 100],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "mission-control-qbo-stripe-invoice-v1",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE_WEBHOOK_HEADER_AUTH_ID",
+          "name": "CONFIGURE_MISSION_CONTROL_WEBHOOK_AUTH"
+        }
+      }
+    },
+    {
+      "name": "Validate action",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "a1100002-0001-4000-8000-000000000002",
+      "position": [220, 100],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const b = $input.first().json.body;\nconst ownerBaseUrl = (b && typeof b.ownerBaseUrl === 'string' && b.ownerBaseUrl) ? b.ownerBaseUrl : 'CONFIGURE_MISSION_CONTROL_BASE_URL';\nconst realmId = (b && typeof b.realmId === 'string' && b.realmId) ? b.realmId : 'CONFIGURE_QBO_REALM_ID';\nconst uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;\nif (!/^https:\\/\\/[a-zA-Z0-9.-]+(?::\\d+)?$/.test(ownerBaseUrl)) throw new Error('Configure Mission Control owner base URL');\nif (!/^\\d{1,32}$/.test(realmId)) throw new Error('Configure QBO realm ID');\nif (!b || !uuid.test(b.operationId) || !uuid.test(b.claimToken) || !['qbo_draft_invoice', 'qbo_stripe_invoice'].includes(b.actionType)) throw new Error('Invalid action');\nif (typeof b.customerId !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(b.customerId)) throw new Error('Invalid customerId');\nif (!Array.isArray(b.lineItems) || !b.lineItems.length || b.lineItems.length > 50 || b.lineItems.some(i => !i || typeof i.description !== 'string' || !i.description.trim() || typeof i.amountCents !== 'number' || !Number.isInteger(i.amountCents) || i.amountCents <= 0)) throw new Error('Invalid lineItems');\nconst currency = typeof b.currency === 'string' && /^[A-Z]{3}$/.test(b.currency) ? b.currency : 'USD';\nconst totalCents = b.lineItems.reduce((sum, i) => sum + i.amountCents, 0);\nconst createStripePaymentLink = Boolean(b.createStripePaymentLink || b.actionType === 'qbo_stripe_invoice');\nconst qboLines = b.lineItems.map(i => ({ Amount: Number((i.amountCents / 100).toFixed(2)), DetailType: 'SalesItemLineDetail', Description: i.description.trim(), SalesItemLineDetail: { ItemRef: { value: b.itemId || '1' } } }));\nreturn [{ json: { ...b, ownerBaseUrl, realmId, currency, totalCents, createStripePaymentLink, qboLines } }];"
+      }
+    },
+    {
+      "name": "Authorize action",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "a1100002-0001-4000-8000-000000000003",
+      "position": [440, 100],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.ownerBaseUrl + '/api/mission-control/actions/authorize' }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ operationId: $json.operationId, actionType: $json.actionType, claimToken: $json.claimToken, customerId: $json.customerId, totalCents: $json.totalCents, currency: $json.currency }) }}"
+      }
+    },
+    {
+      "name": "Require claim",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "a1100002-0001-4000-8000-000000000004",
+      "position": [660, 100],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "if ($input.first().json.allowed !== true) throw new Error('Authorization denied');\nreturn [{ json: $('Validate action').first().json }];"
+      }
+    },
+    {
+      "name": "Create QBO draft invoice",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "a1100002-0001-4000-8000-000000000005",
+      "position": [880, 100],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://quickbooks.api.intuit.com/v3/company/' + encodeURIComponent($json.realmId) + '/invoice?minorversion=73' }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "quickBooksOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ CustomerRef: { value: $json.customerId }, EmailStatus: 'NotSet', PrivateNote: '[mission-control-action:' + $json.operationId + ']', CurrencyRef: { value: $json.currency }, Line: $json.qboLines }) }}"
+      },
+      "credentials": {
+        "quickBooksOAuth2Api": {
+          "id": "CONFIGURE_QBO_CREDENTIAL_ID",
+          "name": "CONFIGURE_QBO_OAUTH2"
+        }
+      }
+    },
+    {
+      "name": "Read back QBO invoice",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "a1100002-0001-4000-8000-000000000006",
+      "position": [1100, 100],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://quickbooks.api.intuit.com/v3/company/' + encodeURIComponent($('Validate action').first().json.realmId) + '/invoice/' + encodeURIComponent($json.Invoice.Id) + '?minorversion=73' }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "quickBooksOAuth2Api"
+      },
+      "credentials": {
+        "quickBooksOAuth2Api": {
+          "id": "CONFIGURE_QBO_CREDENTIAL_ID",
+          "name": "CONFIGURE_QBO_OAUTH2"
+        }
+      }
+    },
+    {
+      "name": "Stripe payment link requested?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "id": "a1100002-0001-4000-8000-000000000007",
+      "position": [1320, 100],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a1100002-cond-0001",
+              "leftValue": "={{ Boolean($('Validate action').first().json.createStripePaymentLink) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Create Stripe payment link",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "a1100002-0001-4000-8000-000000000008",
+      "position": [1540, 20],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.stripe.com/v1/payment_links",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "stripeApi",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "line_items[0][price_data][currency]",
+              "value": "={{ $('Validate action').first().json.currency.toLowerCase() }}"
+            },
+            {
+              "name": "line_items[0][price_data][product_data][name]",
+              "value": "={{ 'Invoice ' + $json.Invoice.Id }}"
+            },
+            {
+              "name": "line_items[0][price_data][unit_amount]",
+              "value": "={{ String($('Validate action').first().json.totalCents) }}"
+            },
+            {
+              "name": "line_items[0][quantity]",
+              "value": "1"
+            },
+            {
+              "name": "metadata[operationId]",
+              "value": "={{ $('Validate action').first().json.operationId }}"
+            },
+            {
+              "name": "metadata[qboInvoiceId]",
+              "value": "={{ $json.Invoice.Id }}"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "stripeApi": {
+          "id": "CONFIGURE_STRIPE_CREDENTIAL_ID",
+          "name": "CONFIGURE_STRIPE_API"
+        }
+      }
+    },
+    {
+      "name": "Verify receipt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "a1100002-0001-4000-8000-000000000009",
+      "position": [1760, 100],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const a = $('Validate action').first().json;\nconst created = $('Create QBO draft invoice').first().json?.Invoice;\nconst readBack = $('Read back QBO invoice').first().json?.Invoice;\nif (!created?.Id || !readBack?.Id || readBack.Id !== created.Id) throw new Error('QBO draft invoice verification failed');\nconst current = $input.first().json;\nconst stripeUrl = (a.createStripePaymentLink && typeof current?.url === 'string' && current.url.startsWith('https://')) ? current.url : null;\nif (a.createStripePaymentLink && !stripeUrl) throw new Error('Stripe payment link verification failed');\nconst qboUrl = 'https://app.qbo.intuit.com/app/invoice?txnId=' + readBack.Id;\nreturn [{ json: { status: 'verified', operationId: a.operationId, actionType: a.actionType, receipt: { provider: stripeUrl ? 'qbo+stripe' : 'qbo', externalId: readBack.Id, url: stripeUrl || qboUrl, summary: 'QBO draft invoice ' + readBack.Id + ' created (' + (a.totalCents / 100).toFixed(2) + ' ' + a.currency + ')' + (stripeUrl ? ' with Stripe payment link' : '') } } }];"
+      }
+    },
+    {
+      "name": "Return receipt",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "id": "a1100002-0001-4000-8000-000000000010",
+      "position": [1980, 100],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ...$json, executionId: $execution.id }) }}",
+        "options": {}
+      }
+    },
+    {
+      "name": "Stripe webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "id": "a1100002-0001-4000-8000-000000000011",
+      "position": [0, 360],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "mission-control-stripe-webhook-v1",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE_STRIPE_WEBHOOK_AUTH_ID",
+          "name": "CONFIGURE_STRIPE_WEBHOOK_AUTH"
+        }
+      }
+    },
+    {
+      "name": "Normalize Stripe event",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "a1100002-0001-4000-8000-000000000012",
+      "position": [220, 360],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const raw = $input.first().json;\nconst evt = raw.body || raw;\nconst ownerBaseUrl = (typeof evt.ownerBaseUrl === 'string' && evt.ownerBaseUrl) ? evt.ownerBaseUrl : 'CONFIGURE_MISSION_CONTROL_BASE_URL';\nif (!/^https:\\/\\/[a-zA-Z0-9.-]+(?::\\d+)?$/.test(ownerBaseUrl)) throw new Error('Configure Mission Control owner base URL');\nconst map = {\n  'payment_intent.succeeded': 'billing.payment_received',\n  'invoice.paid': 'billing.payment_received',\n  'payment_intent.payment_failed': 'billing.payment_failed',\n  'invoice.payment_failed': 'billing.payment_failed'\n};\nconst mappedType = map[evt?.type];\nif (!mappedType || typeof evt.id !== 'string' || !evt.id) throw new Error('Unsupported Stripe event');\nconst obj = evt.data?.object || {};\nconst amount = typeof obj.amount_received === 'number' ? obj.amount_received : (typeof obj.amount_paid === 'number' ? obj.amount_paid : obj.amount);\nconst currency = typeof obj.currency === 'string' ? obj.currency.toUpperCase() : 'USD';\nconst occurredAt = typeof evt.created === 'number' ? new Date(evt.created * 1000).toISOString() : new Date().toISOString();\nconst refs = [evt.id, ...(typeof obj.id === 'string' ? [obj.id] : []), ...(typeof obj.metadata?.qboInvoiceId === 'string' ? ['qbo:' + obj.metadata.qboInvoiceId] : [])].slice(0, 5);\nconst summary = mappedType === 'billing.payment_received'\n  ? 'Stripe payment received' + (typeof amount === 'number' ? ' (' + (amount / 100).toFixed(2) + ' ' + currency + ')' : '')\n  : 'Stripe payment failed' + (obj.last_payment_error?.message ? ': ' + obj.last_payment_error.message : '');\nreturn [{ json: { ownerBaseUrl, event: { type: mappedType, eventId: evt.id, occurredAt, summary: summary.slice(0, 1200), references: refs } } }];"
+      }
+    },
+    {
+      "name": "Post billing event",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "a1100002-0001-4000-8000-000000000013",
+      "position": [440, 360],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.ownerBaseUrl + '/api/mission-control/events' }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.event) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE_MISSION_CONTROL_EVENTS_CREDENTIAL_ID",
+          "name": "CONFIGURE_MISSION_CONTROL_EVENTS_AUTH"
+        }
+      }
+    },
+    {
+      "name": "Return Stripe ack",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "id": "a1100002-0001-4000-8000-000000000014",
+      "position": [660, 360],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ received: true, executionId: $execution.id }) }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Mission action": {
+      "main": [[{ "node": "Validate action", "type": "main", "index": 0 }]]
+    },
+    "Validate action": {
+      "main": [[{ "node": "Authorize action", "type": "main", "index": 0 }]]
+    },
+    "Authorize action": {
+      "main": [[{ "node": "Require claim", "type": "main", "index": 0 }]]
+    },
+    "Require claim": {
+      "main": [[{ "node": "Create QBO draft invoice", "type": "main", "index": 0 }]]
+    },
+    "Create QBO draft invoice": {
+      "main": [[{ "node": "Read back QBO invoice", "type": "main", "index": 0 }]]
+    },
+    "Read back QBO invoice": {
+      "main": [[{ "node": "Stripe payment link requested?", "type": "main", "index": 0 }]]
+    },
+    "Stripe payment link requested?": {
+      "main": [
+        [{ "node": "Create Stripe payment link", "type": "main", "index": 0 }],
+        [{ "node": "Verify receipt", "type": "main", "index": 0 }]
+      ]
+    },
+    "Create Stripe payment link": {
+      "main": [[{ "node": "Verify receipt", "type": "main", "index": 0 }]]
+    },
+    "Verify receipt": {
+      "main": [[{ "node": "Return receipt", "type": "main", "index": 0 }]]
+    },
+    "Stripe webhook": {
+      "main": [[{ "node": "Normalize Stripe event", "type": "main", "index": 0 }]]
+    },
+    "Normalize Stripe event": {
+      "main": [[{ "node": "Post billing event", "type": "main", "index": 0 }]]
+    },
+    "Post billing event": {
+      "main": [[{ "node": "Return Stripe ack", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  }
+}

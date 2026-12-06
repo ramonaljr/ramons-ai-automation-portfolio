@@ -1,0 +1,380 @@
+{
+  "name": "Mission Control · PandaDoc eSign v1",
+  "nodes": [
+    {
+      "name": "Mission action",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "id": "a1100001-0001-4000-8000-000000000001",
+      "position": [
+        0,
+        100
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "mission-control-pandadoc-esign-v1",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE_N8N_WEBHOOK_HEADER_AUTH_CREDENTIAL_ID",
+          "name": "Mission Control Webhook Header Auth"
+        }
+      }
+    },
+    {
+      "name": "Validate action",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "a1100001-0001-4000-8000-000000000002",
+      "position": [
+        240,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const b = $input.first().json.body;\nconst uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;\nconst emailRe = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;\nif (!b || typeof b !== 'object' || Array.isArray(b)) throw new Error('Invalid request body');\nif (!uuid.test(b.operationId) || !uuid.test(b.claimToken)) throw new Error('Invalid operationId or claimToken');\nif (b.actionType !== 'contract_send') throw new Error('Invalid actionType for pandadoc-esign-v1');\nif (typeof b.title !== 'string' || !b.title.trim() || b.title.length > 180) throw new Error('Invalid title');\nconst p = b.payload && typeof b.payload === 'object' && !Array.isArray(b.payload) ? b.payload : {};\nconst signerEmail = typeof p.signerEmail === 'string' ? p.signerEmail.trim() : '';\nif (!emailRe.test(signerEmail)) throw new Error('Invalid signerEmail');\nconst signerName = typeof p.signerName === 'string' && p.signerName.trim() ? p.signerName.trim() : signerEmail.split('@')[0];\nconst parts = signerName.split(/\\s+/);\nconst firstName = typeof p.firstName === 'string' && p.firstName.trim() ? p.firstName.trim() : parts[0];\nconst lastName = typeof p.lastName === 'string' && p.lastName.trim() ? p.lastName.trim() : (parts.slice(1).join(' ') || 'Client');\nconst templateId = typeof p.templateId === 'string' && p.templateId.trim() ? p.templateId.trim() : 'CONFIGURE_PANDADOC_SOW_TEMPLATE_ID';\nconst message = typeof p.message === 'string' && p.message.trim() ? p.message.trim().slice(0, 1000) : 'Please review and sign the Statement of Work.';\nreturn [{ json: { operationId: b.operationId, claimToken: b.claimToken, actionType: 'contract_send', title: b.title.trim(), checklist: Array.isArray(b.checklist) ? b.checklist : [], listId: typeof b.listId === 'string' ? b.listId : 'CONFIGURE_CLICKUP_LIST_ID', destination: typeof b.destination === 'string' ? b.destination : null, payload: p, signerEmail, signerName, firstName, lastName, templateId, message } }];"
+      }
+    },
+    {
+      "name": "Authorize action",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "a1100001-0001-4000-8000-000000000003",
+      "position": [
+        480,
+        100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.MISSION_CONTROL_BASE_URL || 'https://CONFIGURE_OWNER_BASE_URL') + '/api/mission-control/actions/authorize' }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ operationId: $json.operationId, claimToken: $json.claimToken, actionType: $json.actionType, title: $json.title, checklist: $json.checklist, listId: $json.listId }) }}"
+      }
+    },
+    {
+      "name": "Require claim",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "a1100001-0001-4000-8000-000000000004",
+      "position": [
+        720,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "if ($input.first().json.allowed !== true) throw new Error('Authorization denied');\nreturn [{ json: $('Validate action').first().json }];"
+      }
+    },
+    {
+      "name": "Create PandaDoc SOW",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "a1100001-0001-4000-8000-000000000005",
+      "position": [
+        960,
+        100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.pandadoc.com/public/v1/documents",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 15000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: $json.title, template_uuid: $json.templateId, recipients: [{ email: $json.signerEmail, first_name: $json.firstName, last_name: $json.lastName, role: 'Client' }], metadata: { mission_control_operation_id: $json.operationId } }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE_PANDADOC_API_CREDENTIAL_ID",
+          "name": "PandaDoc API Key"
+        }
+      }
+    },
+    {
+      "name": "Check document created",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "a1100001-0001-4000-8000-000000000006",
+      "position": [
+        1200,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const doc = $input.first().json;\nconst action = $('Validate action').first().json;\nif (!doc || typeof doc.id !== 'string' || !doc.id.trim()) throw new Error('PandaDoc document creation failed');\nreturn [{ json: { ...action, documentId: doc.id.trim(), documentName: typeof doc.name === 'string' && doc.name.trim() ? doc.name.trim() : action.title } }];"
+      }
+    },
+    {
+      "name": "Send PandaDoc SOW",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "a1100001-0001-4000-8000-000000000007",
+      "position": [
+        1440,
+        100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://api.pandadoc.com/public/v1/documents/' + $json.documentId + '/send' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 15000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ message: $json.message, silent: false }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE_PANDADOC_API_CREDENTIAL_ID",
+          "name": "PandaDoc API Key"
+        }
+      }
+    },
+    {
+      "name": "Build verified receipt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "a1100001-0001-4000-8000-000000000008",
+      "position": [
+        1680,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const doc = $('Check document created').first().json;\nreturn [{ json: { status: 'verified', operationId: doc.operationId, actionType: 'contract_send', receipt: { provider: 'pandadoc', externalId: doc.documentId, url: 'https://app.pandadoc.com/a/#/documents/' + doc.documentId, summary: 'Sent PandaDoc SOW \"' + doc.documentName + '\" to ' + doc.signerEmail } } }];"
+      }
+    },
+    {
+      "name": "Return receipt",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "id": "a1100001-0001-4000-8000-000000000009",
+      "position": [
+        1920,
+        100
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ...$json, executionId: $execution.id }) }}",
+        "options": {}
+      }
+    },
+    {
+      "name": "PandaDoc webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "id": "a1100001-0001-4000-8000-000000000010",
+      "position": [
+        0,
+        380
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "mission-control-pandadoc-events-v1",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE_PANDADOC_WEBHOOK_AUTH_CREDENTIAL_ID",
+          "name": "PandaDoc Webhook Auth"
+        }
+      }
+    },
+    {
+      "name": "Normalize PandaDoc event",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "a1100001-0001-4000-8000-000000000011",
+      "position": [
+        240,
+        380
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const raw = $input.first().json.body;\nconst events = Array.isArray(raw) ? raw : [raw];\nconst cleanRef = v => String(v || '').replace(/[^A-Za-z0-9_.:@/-]/g, '_').replace(/^[^A-Za-z0-9]+/, '').slice(0, 190);\nconst cleanText = v => String(v || '').replace(/[\\u0000-\\u001f\\u007f]+/g, ' ').replace(/\\s+/g, ' ').trim();\nconst out = [];\nfor (const ev of events) {\n  if (!ev || typeof ev !== 'object') continue;\n  const eventName = ev.event || ev.type;\n  const data = ev.data && typeof ev.data === 'object' ? ev.data : ev;\n  const status = data.status || '';\n  const isCompleted = eventName === 'document.completed' || (eventName === 'document_state_changed' && status === 'document.completed');\n  if (!isCompleted) continue;\n  const docId = cleanRef(data.id || data.document_id || 'unknown');\n  const docName = cleanText(data.name || 'Signed Agreement').slice(0, 180);\n  const recipients = Array.isArray(data.recipients) ? data.recipients : [];\n  const signer = recipients.find(r => r && r.has_completed) || recipients[0];\n  const signerLabel = signer ? cleanText(signer.email || signer.first_name || '') : '';\n  const occurredAt = typeof data.date_completed === 'string' && !Number.isNaN(Date.parse(data.date_completed)) ? new Date(data.date_completed).toISOString() : new Date().toISOString();\n  const refs = ['pandadoc:' + docId];\n  const opId = data.metadata && typeof data.metadata.mission_control_operation_id === 'string' ? cleanRef(data.metadata.mission_control_operation_id) : '';\n  if (opId) refs.push('op:' + opId);\n  out.push({ json: { type: 'contract.signed', eventId: 'pandadoc:' + docId, occurredAt, summary: cleanText('PandaDoc contract signed: ' + docName + (signerLabel ? ' (' + signerLabel + ')' : '')).slice(0, 1200), references: refs.slice(0, 5) } });\n}\nreturn out;"
+      }
+    },
+    {
+      "name": "Emit contract.signed",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "a1100001-0001-4000-8000-000000000012",
+      "position": [
+        480,
+        380
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.MISSION_CONTROL_BASE_URL || 'https://CONFIGURE_OWNER_BASE_URL') + '/api/mission-control/events' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}"
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "CONFIGURE_MISSION_CONTROL_EVENT_BEARER_CREDENTIAL_ID",
+          "name": "Mission Control Event Intake Bearer"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Mission action": {
+      "main": [
+        [
+          {
+            "node": "Validate action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate action": {
+      "main": [
+        [
+          {
+            "node": "Authorize action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Authorize action": {
+      "main": [
+        [
+          {
+            "node": "Require claim",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Require claim": {
+      "main": [
+        [
+          {
+            "node": "Create PandaDoc SOW",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create PandaDoc SOW": {
+      "main": [
+        [
+          {
+            "node": "Check document created",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check document created": {
+      "main": [
+        [
+          {
+            "node": "Send PandaDoc SOW",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send PandaDoc SOW": {
+      "main": [
+        [
+          {
+            "node": "Build verified receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build verified receipt": {
+      "main": [
+        [
+          {
+            "node": "Return receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PandaDoc webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize PandaDoc event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize PandaDoc event": {
+      "main": [
+        [
+          {
+            "node": "Emit contract.signed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  }
+}

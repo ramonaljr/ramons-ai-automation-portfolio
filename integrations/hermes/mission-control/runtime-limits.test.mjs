@@ -40,6 +40,8 @@ test('dispatch limits reject malformed or excessive values and forged owner fiel
   for (const invalid of [
     { ...defaults, revision: 0 },
     { ...defaults, dispatchPaused: 'false' },
+    { ...defaults, maxConcurrent: 0 },
+    { ...defaults, maxConcurrent: -1 },
     { ...defaults, maxConcurrent: 6 },
     { ...defaults, maxConcurrent: 1.5 },
     { ...defaults, dailyTokenBudget: 0 },
@@ -51,4 +53,6 @@ test('dispatch limits reject malformed or excessive values and forged owner fiel
     null
   ])
     assert.equal(parseRuntimeLimits(invalid), null)
+
+  assert.deepEqual(parseRuntimeLimits({ ...defaults, maxConcurrent: 1 }), { ...defaults, maxConcurrent: 1 })
 })

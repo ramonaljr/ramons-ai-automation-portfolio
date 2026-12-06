@@ -1,0 +1,107 @@
+{
+  "name": "Mission Control · Tally Onboarding Intake v1",
+  "nodes": [
+    {
+      "name": "Tally webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "id": "b2200001-0001-4000-8000-000000000001",
+      "position": [
+        0,
+        100
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "mission-control-tally-onboarding-v1",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE_TALLY_WEBHOOK_AUTH_CREDENTIAL_ID",
+          "name": "Tally Webhook Auth"
+        }
+      }
+    },
+    {
+      "name": "Normalize Tally submission",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "b2200001-0001-4000-8000-000000000002",
+      "position": [
+        240,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const b = $input.first().json.body;\nif (!b || typeof b !== 'object' || Array.isArray(b)) throw new Error('Invalid Tally payload');\nconst cleanRef = v => String(v || '').replace(/[^A-Za-z0-9_.:@/-]/g, '_').replace(/^[^A-Za-z0-9]+/, '').slice(0, 190);\nconst cleanText = v => String(v || '').replace(/[\\u0000-\\u001f\\u007f]+/g, ' ').replace(/\\s+/g, ' ').trim();\nconst data = b.data && typeof b.data === 'object' ? b.data : b;\nconst submissionId = cleanRef(data.submissionId || data.responseId || b.eventId || ('sub_' + Date.now()));\nconst formId = cleanRef(data.formId || '');\nconst formName = cleanText(data.formName || 'Client Onboarding');\nconst fields = Array.isArray(data.fields) ? data.fields : [];\nconst pick = (patterns) => {\n  for (const f of fields) {\n    if (!f || typeof f.label !== 'string') continue;\n    if (patterns.some(re => re.test(f.label))) {\n      const val = Array.isArray(f.value) ? f.value.map(x => typeof x === 'object' && x?.url ? x.url : String(x)).join(', ') : (typeof f.value === 'object' && f.value?.url ? f.value.url : f.value);\n      if (val !== undefined && val !== null && String(val).trim()) return cleanText(String(val));\n    }\n  }\n  return '';\n};\nconst client = pick([/company|client|business|organization/i, /name/i]) || cleanText(data.clientName || data.name || 'Client');\nconst email = pick([/email/i]) || cleanText(data.email || '');\nconst goals = pick([/goal|objective|outcome|project|scope/i]) || cleanText(data.goals || '');\nconst assets = pick([/asset|drive|brand|logo|url|link|repo|access/i]) || cleanText(data.assets || '');\nconst parts = [`Onboarding form submitted (${formName}) for ${client}`];\nif (email) parts.push(`contact: ${email}`);\nif (goals) parts.push(`goals: ${goals.slice(0, 400)}`);\nif (assets) parts.push(`assets: ${assets.slice(0, 400)}`);\nconst occurredAtRaw = b.createdAt || data.createdAt;\nconst occurredAt = typeof occurredAtRaw === 'string' && !Number.isNaN(Date.parse(occurredAtRaw)) ? new Date(occurredAtRaw).toISOString() : new Date().toISOString();\nconst refs = ['tally:' + submissionId];\nif (formId) refs.push('tally-form:' + formId);\nreturn [{ json: { type: 'onboarding.form_submitted', eventId: 'tally:' + submissionId, occurredAt, summary: cleanText(parts.join(' | ')).slice(0, 1200), references: refs.slice(0, 5) } }];"
+      }
+    },
+    {
+      "name": "Emit onboarding.form_submitted",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "b2200001-0001-4000-8000-000000000003",
+      "position": [
+        480,
+        100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.MISSION_CONTROL_BASE_URL || 'https://CONFIGURE_OWNER_BASE_URL') + '/api/mission-control/events' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}"
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "CONFIGURE_MISSION_CONTROL_EVENT_BEARER_CREDENTIAL_ID",
+          "name": "Mission Control Event Intake Bearer"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Tally webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize Tally submission",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Tally submission": {
+      "main": [
+        [
+          {
+            "node": "Emit onboarding.form_submitted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  }
+}

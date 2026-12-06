@@ -1,0 +1,262 @@
+{
+  "name": "Mission Control · Airtable & Apollo CRM v1",
+  "nodes": [
+    {
+      "name": "Mission action",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "id": "a1100003-0001-4000-8000-000000000001",
+      "position": [0, 100],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "mission-control-airtable-apollo-crm-v1",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE_WEBHOOK_HEADER_AUTH_ID",
+          "name": "CONFIGURE_MISSION_CONTROL_WEBHOOK_AUTH"
+        }
+      }
+    },
+    {
+      "name": "Validate action",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "a1100003-0001-4000-8000-000000000002",
+      "position": [220, 100],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const b = $input.first().json.body;\nconst ownerBaseUrl = (b && typeof b.ownerBaseUrl === 'string' && b.ownerBaseUrl) ? b.ownerBaseUrl : 'CONFIGURE_MISSION_CONTROL_BASE_URL';\nconst baseId = (b && typeof b.baseId === 'string' && b.baseId) ? b.baseId : 'CONFIGURE_AIRTABLE_BASE_ID';\nconst tableId = (b && typeof b.tableId === 'string' && b.tableId) ? b.tableId : 'CONFIGURE_AIRTABLE_TABLE_ID';\nconst uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;\nif (!/^https:\\/\\/[a-zA-Z0-9.-]+(?::\\d+)?$/.test(ownerBaseUrl)) throw new Error('Configure Mission Control owner base URL');\nif (!/^app[A-Za-z0-9]{10,20}$/.test(baseId) || !/^tbl[A-Za-z0-9]{10,20}$/.test(tableId)) throw new Error('Configure Airtable base and table ID');\nif (!b || !uuid.test(b.operationId) || !uuid.test(b.claimToken) || !['airtable_update_deal', 'airtable_update_lead'].includes(b.actionType)) throw new Error('Invalid action');\nif (typeof b.recordId !== 'string' || !/^rec[A-Za-z0-9]{10,20}$/.test(b.recordId)) throw new Error('Invalid Airtable recordId');\nif (!b.fields || typeof b.fields !== 'object' || Array.isArray(b.fields) || !Object.keys(b.fields).length) throw new Error('Invalid Airtable fields');\nreturn [{ json: { ...b, ownerBaseUrl, baseId, tableId } }];"
+      }
+    },
+    {
+      "name": "Authorize action",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "a1100003-0001-4000-8000-000000000003",
+      "position": [440, 100],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.ownerBaseUrl + '/api/mission-control/actions/authorize' }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ operationId: $json.operationId, actionType: $json.actionType, claimToken: $json.claimToken, baseId: $json.baseId, tableId: $json.tableId, recordId: $json.recordId }) }}"
+      }
+    },
+    {
+      "name": "Require claim",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "a1100003-0001-4000-8000-000000000004",
+      "position": [660, 100],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "if ($input.first().json.allowed !== true) throw new Error('Authorization denied');\nreturn [{ json: $('Validate action').first().json }];"
+      }
+    },
+    {
+      "name": "Update Airtable record",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "a1100003-0001-4000-8000-000000000005",
+      "position": [880, 100],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ 'https://api.airtable.com/v0/' + encodeURIComponent($json.baseId) + '/' + encodeURIComponent($json.tableId) + '/' + encodeURIComponent($json.recordId) }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "airtableTokenApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ fields: $json.fields }) }}"
+      },
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "CONFIGURE_AIRTABLE_CREDENTIAL_ID",
+          "name": "CONFIGURE_AIRTABLE_TOKEN"
+        }
+      }
+    },
+    {
+      "name": "Read back Airtable record",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "a1100003-0001-4000-8000-000000000006",
+      "position": [1100, 100],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://api.airtable.com/v0/' + encodeURIComponent($('Validate action').first().json.baseId) + '/' + encodeURIComponent($('Validate action').first().json.tableId) + '/' + encodeURIComponent($json.id) }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "airtableTokenApi"
+      },
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "CONFIGURE_AIRTABLE_CREDENTIAL_ID",
+          "name": "CONFIGURE_AIRTABLE_TOKEN"
+        }
+      }
+    },
+    {
+      "name": "Verify receipt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "a1100003-0001-4000-8000-000000000007",
+      "position": [1320, 100],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const a = $('Validate action').first().json;\nconst rec = $input.first().json;\nif (!rec || rec.id !== a.recordId || !rec.fields) throw new Error('Airtable record verification failed');\nfor (const [k, v] of Object.entries(a.fields)) {\n  if (JSON.stringify(rec.fields[k]) !== JSON.stringify(v)) throw new Error('Airtable field mismatch: ' + k);\n}\nreturn [{ json: { status: 'verified', operationId: a.operationId, actionType: a.actionType, receipt: { provider: 'airtable', externalId: rec.id, url: 'https://airtable.com/' + a.baseId + '/' + a.tableId + '/' + rec.id, summary: 'Updated Airtable record ' + rec.id + ' (' + Object.keys(a.fields).join(', ') + ')' } } }];"
+      }
+    },
+    {
+      "name": "Return receipt",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "id": "a1100003-0001-4000-8000-000000000008",
+      "position": [1540, 100],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ...$json, executionId: $execution.id }) }}",
+        "options": {}
+      }
+    },
+    {
+      "name": "CRM inbound webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "id": "a1100003-0001-4000-8000-000000000009",
+      "position": [0, 360],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "mission-control-crm-inbound-v1",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE_CRM_WEBHOOK_AUTH_ID",
+          "name": "CONFIGURE_CRM_WEBHOOK_AUTH"
+        }
+      }
+    },
+    {
+      "name": "Normalize CRM event",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "a1100003-0001-4000-8000-000000000010",
+      "position": [220, 360],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const raw = $input.first().json;\nconst payload = raw.body || raw;\nconst ownerBaseUrl = (typeof payload.ownerBaseUrl === 'string' && payload.ownerBaseUrl) ? payload.ownerBaseUrl : 'CONFIGURE_MISSION_CONTROL_BASE_URL';\nif (!/^https:\\/\\/[a-zA-Z0-9.-]+(?::\\d+)?$/.test(ownerBaseUrl)) throw new Error('Configure Mission Control owner base URL');\nconst isWon = payload.event === 'deal_won' || payload.stage === 'Closed Won' || payload.status === 'Won';\nconst type = isWon ? 'crm.deal_won' : (payload.event === 'lead_received' || payload.source === 'apollo' || payload.email ? 'crm.lead_received' : null);\nif (!type) throw new Error('Unsupported CRM event');\nconst eventId = String(payload.eventId || payload.id || payload.recordId || '');\nif (!/^[A-Za-z0-9][A-Za-z0-9_.:@/-]{0,199}$/.test(eventId)) throw new Error('Invalid CRM eventId');\nconst occurredAt = typeof payload.occurredAt === 'string' ? payload.occurredAt : new Date().toISOString();\nconst label = payload.company || payload.name || payload.email || eventId;\nconst summary = (type === 'crm.deal_won' ? 'CRM deal won: ' : 'CRM lead received: ') + String(label).slice(0, 200);\nconst refs = [eventId, ...(payload.recordId ? [String(payload.recordId)] : []), ...(payload.email ? [String(payload.email)] : [])].filter((v, i, a) => a.indexOf(v) === i).slice(0, 5);\nreturn [{ json: { ownerBaseUrl, event: { type, eventId, occurredAt, summary, references: refs } } }];"
+      }
+    },
+    {
+      "name": "Post CRM event",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "a1100003-0001-4000-8000-000000000011",
+      "position": [440, 360],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.ownerBaseUrl + '/api/mission-control/events' }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.event) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE_MISSION_CONTROL_EVENTS_CREDENTIAL_ID",
+          "name": "CONFIGURE_MISSION_CONTROL_EVENTS_AUTH"
+        }
+      }
+    },
+    {
+      "name": "Return CRM ack",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "id": "a1100003-0001-4000-8000-000000000012",
+      "position": [660, 360],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ received: true, executionId: $execution.id }) }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Mission action": {
+      "main": [[{ "node": "Validate action", "type": "main", "index": 0 }]]
+    },
+    "Validate action": {
+      "main": [[{ "node": "Authorize action", "type": "main", "index": 0 }]]
+    },
+    "Authorize action": {
+      "main": [[{ "node": "Require claim", "type": "main", "index": 0 }]]
+    },
+    "Require claim": {
+      "main": [[{ "node": "Update Airtable record", "type": "main", "index": 0 }]]
+    },
+    "Update Airtable record": {
+      "main": [[{ "node": "Read back Airtable record", "type": "main", "index": 0 }]]
+    },
+    "Read back Airtable record": {
+      "main": [[{ "node": "Verify receipt", "type": "main", "index": 0 }]]
+    },
+    "Verify receipt": {
+      "main": [[{ "node": "Return receipt", "type": "main", "index": 0 }]]
+    },
+    "CRM inbound webhook": {
+      "main": [[{ "node": "Normalize CRM event", "type": "main", "index": 0 }]]
+    },
+    "Normalize CRM event": {
+      "main": [[{ "node": "Post CRM event", "type": "main", "index": 0 }]]
+    },
+    "Post CRM event": {
+      "main": [[{ "node": "Return CRM ack", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  }
+}

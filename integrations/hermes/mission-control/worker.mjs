@@ -16,7 +16,11 @@ const profiles = {
 
 const runIdPattern = /^run_[a-zA-Z0-9_-]{1,100}$/
 const attemptIdPattern = /^[a-f0-9-]{36}$/
+const modelPattern = /^[A-Za-z0-9_.:/-]{1,120}$/
 const pollWindow = 210_000
+const idleDelayMs = 15_000
+const defaultMaxConcurrent = 2
+const maxConcurrentCap = 5
 
 export function readConfiguration(env) {
   if (env.MISSION_CONTROL_HERMES_WORKER_ENABLED !== 'true') return null
@@ -79,6 +83,58 @@ export function readConfiguration(env) {
   }
 }
 
+function extractErrorType(payload) {
+  if (!payload || typeof payload !== 'object') return ''
+  const candidate =
+    (typeof payload.error === 'string' ? payload.error : null) ??
+    payload.error?.type ??
+    payload.error?.code ??
+    payload.code ??
+    payload.type
+
+  return typeof candidate === 'string' ? candidate : ''
+}
+
+function classifyHttpError(status, rawType = '') {
+  if (status === 429 || /rate_?limit|too_many_requests|quota/i.test(rawType)) return 'rate_limited'
+  if (status === 401 || status === 403 || /auth|unauthori[sz]ed|forbidden|invalid_api_key/i.test(rawType)) {
+    return 'auth_error'
+  }
+  if ((status >= 500 && status < 600) || /provider|upstream|server_error|bad_gateway|unavailable/i.test(rawType)) {
+    return 'provider_error'
+  }
+  if (status === 408 || /timeout|timed_out/i.test(rawType)) return 'timeout'
+
+  return null
+}
+
+function classifyError(error, fallback) {
+  if (error?.category) return error.category
+  const statusCategory = classifyHttpError(error?.status)
+
+  if (statusCategory) return statusCategory
+  if (error?.name === 'TimeoutError' || error?.name === 'AbortError') return 'timeout'
+
+  return fallback
+}
+
+function classifyResultError(result) {
+  const status = result?.error?.status ?? result?.status_code
+  const rawType =
+    (typeof result?.error_code === 'string' ? result.error_code : '') ||
+    extractErrorType(result)
+
+  return classifyHttpError(status, rawType) ?? 'execution'
+}
+
+function readMaxConcurrent(value) {
+  const candidate = value?.maxConcurrent ?? value?.max_concurrent ?? value
+
+  if (!Number.isSafeInteger(candidate) || candidate < 1) return null
+
+  return Math.min(maxConcurrentCap, candidate)
+}
+
 async function requestJson(fetcher, url, options = {}) {
   const response = await fetcher(url, {
     ...options,
@@ -86,7 +142,16 @@ async function requestJson(fetcher, url, options = {}) {
     signal: AbortSignal.timeout(7_500)
   })
 
-  if (!response.body) throw new Error('Unexpected HTTP response')
+  if (!response.body) {
+    const error = new Error('Unexpected HTTP response')
+
+    if (!response.ok) {
+      error.status = response.status
+      error.category = classifyHttpError(response.status)
+    }
+    throw error
+  }
+
   const reader = response.body.getReader()
   const decoder = new TextDecoder('utf-8', { fatal: true })
   let length = 0
@@ -97,12 +162,21 @@ async function requestJson(fetcher, url, options = {}) {
       const { done, value } = await reader.read()
 
       if (done) {
-        const payload = JSON.parse(body + decoder.decode())
+        const raw = body + decoder.decode()
+        let payload = null
+
+        try {
+          payload = JSON.parse(raw)
+        } catch {
+          if (response.ok) throw new Error('Unexpected HTTP response')
+        }
 
         if (response.ok) return payload
         const error = new Error('Unexpected HTTP response')
 
+        error.status = response.status
         if (response.status === 404 && ['PGRST202', '42883'].includes(payload?.code)) error.code = 'missing_rpc'
+        error.category = classifyHttpError(response.status, extractErrorType(payload))
         throw error
       }
 
@@ -176,6 +250,17 @@ export function createWorker(config, { fetcher = fetch, wait = delay, now = Date
     }
 
     return Object.keys(metrics).length ? metrics : null
+  }
+
+  function runModel(result) {
+    const candidate =
+      typeof result?.model === 'string'
+        ? result.model.trim()
+        : typeof result?.usage?.model === 'string'
+          ? result.usage.model.trim()
+          : ''
+
+    return modelPattern.test(candidate) ? candidate : null
   }
 
   async function inspect(target) {
@@ -269,19 +354,19 @@ export function createWorker(config, { fetcher = fetch, wait = delay, now = Date
           input
         }
       })
-    } catch {
-      return { blockReason: 'admission' }
+    } catch (error) {
+      return { blockReason: 'admission', errorCode: classifyError(error, 'admission') }
     }
 
-    if (!runIdPattern.test(admitted?.run_id ?? '')) return { blockReason: 'admission' }
+    if (!runIdPattern.test(admitted?.run_id ?? '')) return { blockReason: 'admission', errorCode: 'admission' }
     const runId = admitted.run_id
 
     try {
-      if (!(await rpc('record_run', { p_attempt: lease.attemptId, p_run_id: runId }))) {
-        return { blockReason: 'reporting' }
+      if (!(await rpc('record_run', { p_attempt: lease.attemptId, p_run_id: runId, p_model: runModel(admitted) }))) {
+        return { blockReason: 'reporting', errorCode: 'reporting' }
       }
     } catch {
-      return { blockReason: 'reporting' }
+      return { blockReason: 'reporting', errorCode: 'reporting' }
     }
 
     while (now() < deadline) {
@@ -294,44 +379,107 @@ export function createWorker(config, { fetcher = fetch, wait = delay, now = Date
         continue
       }
 
-      if (result?.run_id !== runId || result.session_id !== sessionId) return { blockReason: 'reporting' }
+      if (result?.run_id !== runId || result.session_id !== sessionId) {
+        return { blockReason: 'reporting', errorCode: 'reporting' }
+      }
 
       if (result.status === 'completed') {
         try {
           if (
-            !(await rpc('record_run', { p_attempt: lease.attemptId, p_run_id: runId, p_usage: runUsage(result.usage) }))
+            !(await rpc('record_run', {
+              p_attempt: lease.attemptId,
+              p_run_id: runId,
+              p_usage: runUsage(result.usage),
+              p_model: runModel(result)
+            }))
           ) {
-            return { blockReason: 'reporting' }
+            return { blockReason: 'reporting', errorCode: 'reporting' }
           }
         } catch {
-          return { blockReason: 'reporting' }
+          return { blockReason: 'reporting', errorCode: 'reporting' }
         }
 
         const output = typeof result.output === 'string' ? result.output.trim() : ''
 
-        if (!output || [...output].length > 6500 || output.includes('\u0000')) return { blockReason: 'output' }
+        if (!output || [...output].length > 6500 || output.includes('\u0000')) {
+          return { blockReason: 'output', errorCode: 'output' }
+        }
 
         return { output }
       }
 
-      if (!['started', 'queued', 'running'].includes(result.status)) return { blockReason: 'execution' }
+      if (!['started', 'queued', 'running'].includes(result.status)) {
+        return { blockReason: 'execution', errorCode: classifyResultError(result) }
+      }
 
       try {
-        if (!(await rpc('record_run', { p_attempt: lease.attemptId, p_run_id: runId }))) {
-          return { blockReason: 'reporting' }
+        if (!(await rpc('record_run', { p_attempt: lease.attemptId, p_run_id: runId, p_model: runModel(result) }))) {
+          return { blockReason: 'reporting', errorCode: 'reporting' }
         }
       } catch {
-        return { blockReason: 'reporting' }
+        return { blockReason: 'reporting', errorCode: 'reporting' }
       }
 
       await wait(3_000)
     }
 
-    return { blockReason: 'timeout' }
+    return { blockReason: 'timeout', errorCode: 'timeout' }
   }
 
   function inspectAll() {
     return Promise.all(config.targets.map(async target => [target.assignee, await inspect(target)]))
+  }
+
+  async function runLeased(target, lease) {
+    const result = await execute(target, lease)
+
+    if (lease.purpose === 'review') {
+      let review = null
+
+      try {
+        review = JSON.parse(result.output ?? 'null')
+      } catch {
+        // An unstructured review stays in the owner's inbox.
+      }
+
+      const saved = await rpc('review_finish', { p_attempt: lease.attemptId, p_review: review })
+
+      return saved ? 'review_reported' : 'superseded'
+    }
+
+    const draft = readDraft(result.output)
+    const reason = result.blockReason ?? (draft?.status === 'blocked' ? 'missing_evidence' : draft ? null : 'output')
+    const errorCode = result.errorCode ?? reason
+
+    const saved = await rpc('finish', {
+      p_attempt: lease.attemptId,
+      p_output: draft?.status === 'submitted' ? draft.text : null,
+      p_block_reason: reason,
+      p_missing_evidence: draft?.status === 'blocked' ? draft.text : null,
+      p_error_code: errorCode
+    })
+
+    return saved ? (draft?.status === 'submitted' ? 'submitted' : 'blocked') : 'superseded'
+  }
+
+  function resolveLeaseTarget(lease, status) {
+    if (!attemptIdPattern.test(lease.attemptId ?? '')) throw new Error('Invalid assignment lease')
+
+    const target = config.targets.find(({ assignee }) => assignee === lease.profile)
+
+    if (!target || status[target.assignee] !== 'ready') throw new Error('Unexpected leased profile')
+
+    return target
+  }
+
+  async function readDispatchMaxConcurrent(current) {
+    try {
+      const settings = await rpc('dispatch_settings', {})
+
+      return readMaxConcurrent(settings) ?? current
+    } catch {
+      return current
+    }
   }
 
   return {
@@ -351,38 +499,97 @@ export function createWorker(config, { fetcher = fetch, wait = delay, now = Date
       })
 
       if (!lease) return 'idle'
-      if (!attemptIdPattern.test(lease.attemptId ?? '')) throw new Error('Invalid assignment lease')
+      const target = resolveLeaseTarget(lease, status)
 
-      const target = config.targets.find(({ assignee }) => assignee === lease.profile)
+      return runLeased(target, lease)
+    },
+    async run({ signal, onResult, onError } = {}) {
+      const inFlight = new Set()
+      const activeProfiles = new Set()
+      let maxConcurrent = defaultMaxConcurrent
 
-      if (!target || status[target.assignee] !== 'ready') throw new Error('Unexpected leased profile')
-      const result = await execute(target, lease)
+      const abortPromise = signal
+        ? new Promise(resolve => {
+            if (signal.aborted) resolve()
+            else signal.addEventListener('abort', () => resolve(), { once: true })
+          })
+        : null
 
-      if (lease.purpose === 'review') {
-        let review = null
+      const waitNext = promises => {
+        const racers = abortPromise ? [...promises, abortPromise] : promises
 
-        try {
-          review = JSON.parse(result.output ?? 'null')
-        } catch {
-          // An unstructured review stays in the owner's inbox.
-        }
-
-        const saved = await rpc('review_finish', { p_attempt: lease.attemptId, p_review: review })
-
-        return saved ? 'review_reported' : 'superseded'
+        return Promise.race(racers)
       }
 
-      const draft = readDraft(result.output)
-      const reason = result.blockReason ?? (draft?.status === 'blocked' ? 'missing_evidence' : draft ? null : 'output')
+      while (!signal?.aborted) {
+        let leasedAny = false
+        let cycleError = null
 
-      const saved = await rpc('finish', {
-        p_attempt: lease.attemptId,
-        p_output: draft?.status === 'submitted' ? draft.text : null,
-        p_block_reason: reason,
-        p_missing_evidence: draft?.status === 'blocked' ? draft.text : null
-      })
+        try {
+          if (inFlight.size < maxConcurrent) {
+            const status = Object.fromEntries(await inspectAll())
 
-      return saved ? (draft?.status === 'submitted' ? 'submitted' : 'blocked') : 'superseded'
+            maxConcurrent = await readDispatchMaxConcurrent(maxConcurrent)
+
+            try {
+              await rpc('tick_schedules', {})
+            } catch (error) {
+              if (error.code !== 'missing_rpc') throw error
+            }
+
+            while (!signal?.aborted && inFlight.size < maxConcurrent) {
+              const lease = await rpc('lease', {
+                p_profile_status: status,
+                p_allow_reviews: config.allowReviews === true
+              })
+
+              if (!lease) break
+
+              const leaseCap = readMaxConcurrent(lease)
+
+              if (leaseCap !== null) maxConcurrent = leaseCap
+
+              const target = resolveLeaseTarget(lease, status)
+
+              if (activeProfiles.has(target.assignee)) break
+
+              leasedAny = true
+              activeProfiles.add(target.assignee)
+
+              const runPromise = runLeased(target, lease)
+                .then(
+                  outcome => {
+                    onResult?.(outcome, lease)
+                  },
+                  error => {
+                    onError?.(error, lease)
+                  }
+                )
+                .finally(() => {
+                  activeProfiles.delete(target.assignee)
+                  inFlight.delete(runPromise)
+                })
+
+              inFlight.add(runPromise)
+            }
+          }
+        } catch (error) {
+          cycleError = error
+          onError?.(error)
+        }
+
+        if (signal?.aborted) break
+
+        if (inFlight.size === 0) {
+          await waitNext([wait(idleDelayMs)])
+        } else if (inFlight.size >= maxConcurrent) {
+          await waitNext([...inFlight])
+        } else if (cycleError || !leasedAny) {
+          await waitNext([...inFlight, wait(idleDelayMs)])
+        }
+      }
+
+      await Promise.allSettled(inFlight)
     }
   }
 }
@@ -404,28 +611,36 @@ async function main() {
     return
   }
 
-  const once = process.argv.includes('--once')
-  let stop = false
-
-  process.on('SIGTERM', () => {
-    stop = true
-  })
-  process.on('SIGINT', () => {
-    stop = true
-  })
-
-  do {
+  if (process.argv.includes('--once')) {
     try {
       const result = await worker.tick()
 
-      if (once || result !== 'idle') console.log(`Hermes assignment: ${result}`)
+      console.log(`Hermes assignment: ${result}`)
     } catch {
       console.error('Could not complete the worker cycle. Any unresolved lease will expire for owner review.')
-      if (once) process.exitCode = 1
+      process.exitCode = 1
     }
 
-    if (!once && !stop) await delay(15_000)
-  } while (!once && !stop)
+    return
+  }
+
+  const controller = new AbortController()
+  const stop = () => {
+    controller.abort()
+  }
+
+  process.on('SIGTERM', stop)
+  process.on('SIGINT', stop)
+
+  await worker.run({
+    signal: controller.signal,
+    onResult(result) {
+      if (result !== 'idle') console.log(`Hermes assignment: ${result}`)
+    },
+    onError() {
+      console.error('Could not complete the worker cycle. Any unresolved lease will expire for owner review.')
+    }
+  })
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

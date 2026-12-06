@@ -1,28 +1,100 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
-import { getSupabase } from '@/lib/supabase'
+import {
+  AlertTriangle,
+  Check,
+  Clock,
+  Cpu,
+  History,
+  Layers,
+  Plus,
+  RotateCcw,
+  Search,
+  Sparkles,
+  UserCheck,
+  X
+} from 'lucide-react'
 
-import { missionAssignees, missionTemplates, type MissionsResponse } from '@/lib/mission-control/missions'
-import type { HermesWorkerDiagnostics } from '@/lib/mission-control/types'
+import {
+  missionAssignees,
+  missionTemplates,
+  type Mission,
+  type MissionAssignment,
+  type MissionEngagement
+} from '@/lib/mission-control/missions'
+
+import { useMissionControl } from './mission-control-context'
 import { MissionApprovals } from './mission-approvals'
+import { MissionDag } from './mission-dag'
 import { PlanReview } from './plan-review'
+import { TodayTriageCard, formatErrorCode, getLatestBlockReason } from './today-triage-card'
 
 type ArtifactKind = 'note' | 'document' | 'record' | 'link'
-type Data = MissionsResponse
-type LiveView = 'today' | 'missions' | 'agents' | 'timeline'
+type LiveView = 'today' | 'missions' | 'agents'
+type StatusFilter = 'all' | 'needs_review' | 'blocked' | 'in_progress' | 'completed'
 
 const display = (value: string) => value.replaceAll('_', ' ')
-const date = (value: string | null) => (value ? new Date(value).toLocaleString() : 'Not set')
+const formatDate = (value: string | null) => (value ? new Date(value).toLocaleString() : 'Not set')
 
-export function LiveMissions({ view }: { view: LiveView }) {
-  const [runtime, setRuntime] = useState<HermesWorkerDiagnostics | null>(null)
-  const [pendingActions, setPendingActions] = useState<number | null>(null)
-  const [data, setData] = useState<Data | null>(null)
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [selected, setSelected] = useState('')
+const allTemplates = Array.from(new Set([...missionTemplates, 'content_campaign', 'ops_audit']))
+
+const statusFilters: { id: StatusFilter; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'needs_review', label: 'Needs Review' },
+  { id: 'blocked', label: 'Blocked' },
+  { id: 'in_progress', label: 'In Progress' },
+  { id: 'completed', label: 'Completed' }
+]
+
+function resolveAssignmentRefs(ids: string[], assignments: MissionAssignment[]): string {
+  if (!ids.length) return 'None'
+
+  return ids
+    .map(id => {
+      const target = assignments.find(a => a.id === id)
+
+      return target ? `${target.title} (${target.department})` : id
+    })
+    .join(', ')
+}
+
+function formatTokens(usage?: Record<string, number> | null): string | null {
+  if (!usage) return null
+
+  const total =
+    usage.total_tokens ??
+    ((usage.input_tokens ?? 0) + (usage.output_tokens ?? 0) || undefined)
+
+  if (typeof total !== 'number' || total <= 0) return null
+
+  return `${total.toLocaleString()} tok`
+}
+
+function formatCost(usage?: Record<string, number> | null): string | null {
+  if (!usage || typeof usage.cost_usd !== 'number') return null
+
+  return new Intl.NumberFormat(undefined, {
+    style: 'currency',
+    currency: 'USD',
+    maximumFractionDigits: 4
+  }).format(usage.cost_usd)
+}
+
+function CreateMissionModal({
+  open,
+  engagements,
+  onClose
+}: {
+  open: boolean
+  engagements: MissionEngagement[]
+  onClose: () => void
+}) {
+  const { busy, submitMissionCommand, selectMission } = useMissionControl()
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  const requestIdRef = useRef<string | null>(null)
+
   const [template, setTemplate] = useState('client_kickoff')
   const [engagementId, setEngagementId] = useState('')
   const [title, setTitle] = useState('')
@@ -30,201 +102,874 @@ export function LiveMissions({ view }: { view: LiveView }) {
   const [definitionOfDone, setDefinitionOfDone] = useState('')
   const [sourceContext, setSourceContext] = useState('')
   const [due, setDue] = useState('')
-  const [note, setNote] = useState('')
-  const [reference, setReference] = useState('')
   const [priority, setPriority] = useState('normal')
+  const [localError, setLocalError] = useState('')
+
+  useEffect(() => {
+    const dialog = dialogRef.current
+
+    if (!dialog) return
+    if (open && !dialog.open) dialog.showModal()
+    else if (!open && dialog.open) dialog.close()
+  }, [open])
+
+  if (!open) return null
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className='mc-modal mc-create-modal'
+      aria-labelledby='mc-create-mission-title'
+      onClose={onClose}
+      onClick={e => {
+        if (e.target === e.currentTarget) onClose()
+      }}
+    >
+      <div className='mc-modal-body'>
+        <button type='button' className='mc-modal-close' aria-label='Close create mission dialog' onClick={onClose}>
+          <X size={19} />
+        </button>
+        <span className='mc-eyebrow'>NEW MISSION</span>
+        <h2 id='mc-create-mission-title'>Start a mission</h2>
+        {localError && (
+          <p className='mc-live-alert' role='alert'>
+            {localError}
+          </p>
+        )}
+        <form
+          className='mc-live-form mc-create-form'
+          onSubmit={async e => {
+            e.preventDefault()
+            setLocalError('')
+
+            const res = await submitMissionCommand({
+              action: 'create',
+              requestId: requestIdRef.current || (requestIdRef.current = crypto.randomUUID()),
+              template,
+              ...(engagementId ? { engagementId } : {}),
+              ...(title.trim() ? { title: title.trim() } : {}),
+              ...(objective.trim() ? { objective: objective.trim() } : {}),
+              ...(definitionOfDone.trim() ? { definitionOfDone: definitionOfDone.trim() } : {}),
+              ...(sourceContext.trim() ? { sourceContext: sourceContext.trim() } : {}),
+              ...(due ? { dueAt: new Date(due).toISOString() } : {}),
+              priority
+            })
+
+            if (res.ok) {
+              requestIdRef.current = null
+              setTitle('')
+              setObjective('')
+              setDefinitionOfDone('')
+              setSourceContext('')
+              setDue('')
+              setPriority('normal')
+
+              if (res.data?.missions[0]?.id) {
+                selectMission(res.data.missions[0].id)
+              }
+
+              onClose()
+            } else if (res.error) {
+              setLocalError(res.error)
+            }
+          }}
+        >
+          <label>
+            Template
+            <select value={template} onChange={e => setTemplate(e.target.value)}>
+              {allTemplates.map(item => (
+                <option key={item} value={item}>
+                  {display(item)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Client / project
+            <select value={engagementId} onChange={e => setEngagementId(e.target.value)}>
+              <option value=''>None selected</option>
+              {engagements.map(eng => (
+                <option key={eng.id} value={eng.id}>
+                  {eng.client} · {eng.project}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Title (optional)
+            <input value={title} onChange={e => setTitle(e.target.value)} maxLength={200} />
+          </label>
+          <label>
+            Priority
+            <select value={priority} onChange={e => setPriority(e.target.value)}>
+              {['low', 'normal', 'high', 'urgent'].map(p => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className='mc-form-span-full'>
+            Objective {template === 'custom_mission' ? '(required)' : '(optional)'}
+            <textarea
+              required={template === 'custom_mission'}
+              value={objective}
+              onChange={e => setObjective(e.target.value)}
+              maxLength={3000}
+              rows={3}
+            />
+          </label>
+          <label className='mc-form-span-full'>
+            Definition of done (optional)
+            <textarea
+              value={definitionOfDone}
+              onChange={e => setDefinitionOfDone(e.target.value)}
+              maxLength={3000}
+              rows={2}
+            />
+          </label>
+          <label className='mc-form-span-full'>
+            Source context (optional)
+            <textarea
+              value={sourceContext}
+              onChange={e => setSourceContext(e.target.value)}
+              maxLength={3000}
+              rows={2}
+            />
+          </label>
+          <label>
+            Due (optional)
+            <input type='datetime-local' value={due} onChange={e => setDue(e.target.value)} />
+          </label>
+          <div className='mc-live-actions mc-form-span-full'>
+            <button disabled={busy} type='submit' className='mc-btn-primary'>
+              Create mission
+            </button>
+            <button type='button' className='mc-btn-ghost' onClick={onClose}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      </div>
+    </dialog>
+  )
+}
+
+function AssignmentRow({
+  assignment,
+  mission,
+  highlighted
+}: {
+  assignment: MissionAssignment
+  mission: Mission
+  highlighted: boolean
+}) {
+  const { busy, submitMissionCommand, findLatestAttempt } = useMissionControl()
+
+  const [note, setNote] = useState('')
+  const [kind, setKind] = useState<ArtifactKind>('note')
+  const [reference, setReference] = useState('')
   const [reassignTo, setReassignTo] = useState('')
+  const [showReassign, setShowReassign] = useState(false)
+
+  const attempt = findLatestAttempt(assignment.id)
+  const errorLabel = formatErrorCode(attempt?.errorCode)
+  const blockReason = assignment.status === 'blocked' ? getLatestBlockReason(mission, assignment.id) : null
+  const tokenBadge = formatTokens(attempt?.usage as Record<string, number> | null | undefined)
+  const costBadge = formatCost(attempt?.usage as Record<string, number> | null | undefined)
+  const dependsOnText = resolveAssignmentRefs(assignment.dependsOn, mission.assignments)
+  const handoffToText = resolveAssignmentRefs(assignment.handoffTo, mission.assignments)
+
+  const canReassign =
+    mission.lifecycle === 'active' &&
+    assignment.executionMode !== 'external_receipt' &&
+    ['waiting', 'ready', 'returned', 'blocked'].includes(assignment.status)
+
+  const needsInlineNote =
+    assignment.status === 'in_progress' ||
+    assignment.status === 'submitted' ||
+    canReassign
+
+  return (
+    <article
+      id={`assignment-${assignment.id}`}
+      className='mc-live-assignment'
+      data-status={assignment.status}
+      data-highlighted={highlighted ? 'true' : undefined}
+    >
+      <div className='mc-assignment-header'>
+        <div>
+          <div className='mc-assignment-title-row'>
+            <strong>{assignment.title}</strong>
+            <span className='mc-pill' data-status={assignment.status}>
+              {display(assignment.status)}
+            </span>
+            <span className='mc-pill mc-pill-subtle'>{display(assignment.executionMode)}</span>
+            {errorLabel && (
+              <span className='mc-pill mc-pill-error' title={`Error code: ${attempt?.errorCode}`}>
+                <AlertTriangle size={12} aria-hidden='true' /> {errorLabel}
+              </span>
+            )}
+          </div>
+          <p className='mc-assignment-meta'>
+            {assignment.department} · {assignment.assignee || 'Unassigned'} · Due {formatDate(assignment.dueAt)}
+          </p>
+        </div>
+        {canReassign && (
+          <button
+            type='button'
+            className='mc-btn-ghost'
+            onClick={() => setShowReassign(v => !v)}
+            aria-expanded={showReassign}
+          >
+            <UserCheck size={14} aria-hidden='true' /> Reassign
+          </button>
+        )}
+      </div>
+
+      <p className='mc-assignment-instructions'>{assignment.instructions}</p>
+
+      <div className='mc-assignment-links'>
+        <span>
+          <b>Depends on:</b> {dependsOnText}
+        </span>
+        <span>
+          <b>Handoff to:</b> {handoffToText}
+        </span>
+      </div>
+
+      {assignment.artifact && (
+        <div className='mc-artifact-card'>
+          <div className='mc-artifact-card-head'>
+            <span className='mc-pill'>{assignment.artifact.kind}</span>
+            {attempt?.modelServed && (
+              <span className='mc-telemetry-badge'>
+                <Cpu size={12} aria-hidden='true' /> {attempt.modelServed}
+              </span>
+            )}
+            {tokenBadge && <span className='mc-telemetry-badge'>{tokenBadge}</span>}
+            {costBadge && <span className='mc-telemetry-badge'>{costBadge}</span>}
+          </div>
+          <p className='mc-artifact-summary'>{assignment.artifact.summary}</p>
+          {assignment.artifact.reference && (
+            <p className='mc-artifact-ref'>
+              <b>Reference:</b> <code>{assignment.artifact.reference}</code>
+            </p>
+          )}
+        </div>
+      )}
+
+      {!assignment.artifact && (attempt?.modelServed || tokenBadge || costBadge) && (
+        <div className='mc-artifact-card-head'>
+          {attempt?.modelServed && (
+            <span className='mc-telemetry-badge'>
+              <Cpu size={12} aria-hidden='true' /> {attempt.modelServed}
+            </span>
+          )}
+          {tokenBadge && <span className='mc-telemetry-badge'>{tokenBadge}</span>}
+          {costBadge && <span className='mc-telemetry-badge'>{costBadge}</span>}
+        </div>
+      )}
+
+      {assignment.executionMode === 'external_receipt' && (
+        <p className='mc-note'>
+          Execution: {display(assignment.executionMode)}. Evidence is recorded by the connected process.
+        </p>
+      )}
+
+      {assignment.status === 'blocked' && (
+        <div className='mc-block-banner' role='status'>
+          <AlertTriangle size={15} aria-hidden='true' />
+          <div>
+            <strong>Blocked:</strong> {blockReason || 'No reason recorded'}
+          </div>
+        </div>
+      )}
+
+      {showReassign && canReassign && (
+        <div className='mc-assignment-inline-box'>
+          <div className='mc-live-form'>
+            <label>
+              Reassign to
+              <select value={reassignTo} onChange={e => setReassignTo(e.target.value)}>
+                <option value=''>Select profile</option>
+                {missionAssignees.map(profile => (
+                  <option key={profile.id} value={profile.id}>
+                    {profile.department} · {profile.id}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Reason (required)
+              <input
+                value={note}
+                onChange={e => setNote(e.target.value)}
+                placeholder='Why are you reassigning?'
+                maxLength={3000}
+              />
+            </label>
+            <button
+              type='button'
+              className='mc-btn-secondary'
+              disabled={busy || !reassignTo || !note.trim() || reassignTo === assignment.assignee}
+              onClick={async () => {
+                const res = await submitMissionCommand({
+                  action: 'reassign',
+                  missionId: mission.id,
+                  assignmentId: assignment.id,
+                  expectedVersion: assignment.version,
+                  assignee: reassignTo,
+                  note: note.trim()
+                })
+
+                if (res.ok) {
+                  setNote('')
+                  setReassignTo('')
+                  setShowReassign(false)
+                }
+              }}
+            >
+              Confirm reassign
+            </button>
+          </div>
+        </div>
+      )}
+
+      {assignment.status === 'in_progress' && assignment.executionMode !== 'external_receipt' && (
+        <div className='mc-assignment-inline-box'>
+          <div className='mc-live-form'>
+            <label className='mc-form-span-full'>
+              Handoff summary / block reason
+              <textarea
+                value={note}
+                onChange={e => setNote(e.target.value)}
+                placeholder='Enter summary to submit, or reason to mark blocked…'
+                rows={2}
+                maxLength={3000}
+              />
+            </label>
+            <label>
+              Evidence type
+              <select value={kind} onChange={e => setKind(e.target.value as ArtifactKind)}>
+                <option value='note'>Note</option>
+                <option value='document'>Document</option>
+                <option value='record'>Record</option>
+                <option value='link'>Link</option>
+              </select>
+            </label>
+            <label>
+              Evidence reference
+              <input
+                value={reference}
+                onChange={e => setReference(e.target.value)}
+                placeholder='URL, doc ID, or record ref'
+                maxLength={500}
+              />
+            </label>
+          </div>
+        </div>
+      )}
+
+      {assignment.status === 'submitted' && assignment.executionMode !== 'external_receipt' && (
+        <div className='mc-assignment-inline-box'>
+          <label className='mc-inline-note-label'>
+            Review note (optional for accept, required for return)
+            <input
+              value={note}
+              onChange={e => setNote(e.target.value)}
+              placeholder='Feedback or return reason…'
+              maxLength={3000}
+            />
+          </label>
+        </div>
+      )}
+
+      {needsInlineNote && assignment.status !== 'in_progress' && assignment.status !== 'submitted' && !showReassign && null}
+
+      <div className='mc-live-actions'>
+        {assignment.status === 'blocked' && assignment.executionMode === 'worker' && (
+          <button
+            type='button'
+            className='mc-btn-primary'
+            disabled={busy}
+            onClick={() =>
+              void submitMissionCommand({
+                action: 'retry',
+                missionId: mission.id,
+                assignmentId: assignment.id,
+                expectedVersion: assignment.version
+              })
+            }
+          >
+            <RotateCcw size={14} aria-hidden='true' /> Retry with agent
+          </button>
+        )}
+
+        {assignment.executionMode !== 'external_receipt' &&
+          ['ready', 'returned', 'blocked'].includes(assignment.status) && (
+            <button
+              type='button'
+              className='mc-btn-secondary'
+              disabled={busy}
+              onClick={() =>
+                void submitMissionCommand({
+                  action: 'start',
+                  missionId: mission.id,
+                  assignmentId: assignment.id,
+                  expectedVersion: assignment.version
+                })
+              }
+            >
+              Start
+            </button>
+          )}
+
+        {assignment.status === 'in_progress' && assignment.executionMode !== 'external_receipt' && (
+          <>
+            <button
+              type='button'
+              className='mc-btn-primary'
+              disabled={busy || !note.trim() || !reference.trim()}
+              onClick={async () => {
+                const res = await submitMissionCommand({
+                  action: 'submit',
+                  missionId: mission.id,
+                  assignmentId: assignment.id,
+                  expectedVersion: assignment.version,
+                  artifact: { kind, reference: reference.trim(), summary: note.trim() }
+                })
+
+                if (res.ok) {
+                  setNote('')
+                  setReference('')
+                }
+              }}
+            >
+              Submit handoff
+            </button>
+            <button
+              type='button'
+              className='mc-btn-secondary'
+              disabled={busy || !note.trim()}
+              onClick={async () => {
+                const res = await submitMissionCommand({
+                  action: 'block',
+                  missionId: mission.id,
+                  assignmentId: assignment.id,
+                  expectedVersion: assignment.version,
+                  note: note.trim()
+                })
+
+                if (res.ok) setNote('')
+              }}
+            >
+              Mark blocked
+            </button>
+          </>
+        )}
+
+        {assignment.status === 'submitted' && (
+          <>
+            {mission.template === 'custom_mission' && assignment.key === 'route_plan' ? (
+              <PlanReview
+                summary={assignment.artifact?.summary || ''}
+                busy={busy}
+                onAccept={() =>
+                  void submitMissionCommand({
+                    action: 'accept',
+                    missionId: mission.id,
+                    assignmentId: assignment.id,
+                    expectedVersion: assignment.version
+                  })
+                }
+              />
+            ) : (
+              <button
+                type='button'
+                className='mc-btn-primary'
+                disabled={busy}
+                onClick={async () => {
+                  const res = await submitMissionCommand({
+                    action: 'accept',
+                    missionId: mission.id,
+                    assignmentId: assignment.id,
+                    expectedVersion: assignment.version,
+                    ...(note.trim() ? { note: note.trim() } : {})
+                  })
+
+                  if (res.ok) setNote('')
+                }}
+              >
+                <Check size={14} aria-hidden='true' /> Accept
+              </button>
+            )}
+            {assignment.executionMode !== 'external_receipt' && (
+              <button
+                type='button'
+                className='mc-btn-secondary'
+                disabled={busy || !note.trim()}
+                onClick={async () => {
+                  const res = await submitMissionCommand({
+                    action: 'return',
+                    missionId: mission.id,
+                    assignmentId: assignment.id,
+                    expectedVersion: assignment.version,
+                    note: note.trim()
+                  })
+
+                  if (res.ok) setNote('')
+                }}
+              >
+                Return
+              </button>
+            )}
+          </>
+        )}
+      </div>
+    </article>
+  )
+}
+
+function MissionDetail({ mission }: { mission: Mission }) {
+  const { busy, submitMissionCommand } = useMissionControl()
+
+  const [detailDue, setDetailDue] = useState('')
+  const [detailPriority, setDetailPriority] = useState<string>(mission.priority)
+  const [lifecycleNote, setLifecycleNote] = useState('')
+  const [detailTab, setDetailTab] = useState<'steps' | 'timeline'>('steps')
+  const [highlightedId, setHighlightedId] = useState<string | null>(null)
+
+  const events = mission.audit || []
+
+  return (
+    <section className='mc-panel mc-live-section mc-mission-detail'>
+      <div className='mc-panel-heading'>
+        <div>
+          <span>MISSION DETAIL</span>
+          <h3>{mission.title}</h3>
+        </div>
+        <div className='mc-detail-badges'>
+          <span className='mc-pill' data-status={mission.status}>
+            {display(mission.status)}
+          </span>
+          <span className='mc-pill mc-pill-subtle'>{mission.priority}</span>
+          <span className='mc-pill mc-pill-subtle'>{mission.lifecycle}</span>
+        </div>
+      </div>
+
+      <p className='mc-detail-objective'>{mission.objective}</p>
+      <div className='mc-detail-meta-grid'>
+        <div>
+          <b>Definition of done</b>
+          <p>{mission.definitionOfDone}</p>
+        </div>
+        {mission.sourceContext && (
+          <div>
+            <b>Source context</b>
+            <p>{mission.sourceContext}</p>
+          </div>
+        )}
+        <div>
+          <b>Due</b>
+          <p>{formatDate(mission.dueAt)}</p>
+        </div>
+      </div>
+
+      <MissionDag
+        assignments={mission.assignments}
+        activeAssignmentId={highlightedId}
+        onSelectAssignment={id => {
+          setDetailTab('steps')
+          setHighlightedId(id)
+        }}
+      />
+
+      <details className='mc-mission-controls-disclosure'>
+        <summary>Mission schedule, priority &amp; lifecycle controls</summary>
+        <div className='mc-mission-controls-body'>
+          <div className='mc-live-form'>
+            <label>
+              Update due date
+              <input type='datetime-local' value={detailDue} onChange={e => setDetailDue(e.target.value)} />
+            </label>
+            <button
+              type='button'
+              className='mc-btn-secondary'
+              disabled={busy}
+              onClick={() =>
+                void submitMissionCommand({
+                  action: 'set_mission_due',
+                  missionId: mission.id,
+                  expectedVersion: mission.version,
+                  dueAt: detailDue ? new Date(detailDue).toISOString() : null
+                })
+              }
+            >
+              Save due date
+            </button>
+            <label>
+              Update priority
+              <select value={detailPriority} onChange={e => setDetailPriority(e.target.value)}>
+                {['low', 'normal', 'high', 'urgent'].map(p => (
+                  <option key={p} value={p}>
+                    {p}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              type='button'
+              className='mc-btn-secondary'
+              disabled={busy}
+              onClick={() =>
+                void submitMissionCommand({
+                  action: 'set_priority',
+                  missionId: mission.id,
+                  expectedVersion: mission.version,
+                  priority: detailPriority
+                })
+              }
+            >
+              Save priority
+            </button>
+          </div>
+
+          <div className='mc-live-form mc-lifecycle-row'>
+            <label>
+              Reason (required to cancel or reopen)
+              <input
+                value={lifecycleNote}
+                onChange={e => setLifecycleNote(e.target.value)}
+                placeholder='Enter reason…'
+                maxLength={3000}
+              />
+            </label>
+            <div className='mc-live-actions'>
+              {mission.lifecycle === 'active' && (
+                <button
+                  type='button'
+                  className='mc-btn-secondary'
+                  disabled={busy}
+                  onClick={() =>
+                    void submitMissionCommand({
+                      action: 'pause',
+                      missionId: mission.id,
+                      expectedVersion: mission.version
+                    })
+                  }
+                >
+                  Pause mission
+                </button>
+              )}
+              {mission.lifecycle === 'paused' && (
+                <button
+                  type='button'
+                  className='mc-btn-secondary'
+                  disabled={busy}
+                  onClick={() =>
+                    void submitMissionCommand({
+                      action: 'resume',
+                      missionId: mission.id,
+                      expectedVersion: mission.version
+                    })
+                  }
+                >
+                  Resume mission
+                </button>
+              )}
+              {mission.lifecycle !== 'canceled' && (
+                <button
+                  type='button'
+                  className='mc-btn-secondary'
+                  disabled={busy || !lifecycleNote.trim()}
+                  onClick={async () => {
+                    const res = await submitMissionCommand({
+                      action: 'cancel',
+                      missionId: mission.id,
+                      expectedVersion: mission.version,
+                      note: lifecycleNote.trim()
+                    })
+
+                    if (res.ok) setLifecycleNote('')
+                  }}
+                >
+                  Cancel mission
+                </button>
+              )}
+              {mission.lifecycle === 'canceled' && (
+                <button
+                  type='button'
+                  className='mc-btn-secondary'
+                  disabled={busy || !lifecycleNote.trim()}
+                  onClick={async () => {
+                    const res = await submitMissionCommand({
+                      action: 'reopen',
+                      missionId: mission.id,
+                      expectedVersion: mission.version,
+                      note: lifecycleNote.trim()
+                    })
+
+                    if (res.ok) setLifecycleNote('')
+                  }}
+                >
+                  Reopen mission
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <div className='mc-detail-tabs' role='tablist' aria-label='Mission detail sections'>
+        <button
+          type='button'
+          role='tab'
+          aria-selected={detailTab === 'steps'}
+          className='mc-tab-btn'
+          onClick={() => setDetailTab('steps')}
+        >
+          <Layers size={15} aria-hidden='true' /> Steps ({mission.assignments.length})
+        </button>
+        <button
+          type='button'
+          role='tab'
+          aria-selected={detailTab === 'timeline'}
+          className='mc-tab-btn'
+          onClick={() => setDetailTab('timeline')}
+        >
+          <History size={15} aria-hidden='true' /> Timeline ({events.length})
+        </button>
+      </div>
+
+      {detailTab === 'steps' ? (
+        <div className='mc-assignments-list'>
+          {mission.assignments.map(a => (
+            <AssignmentRow
+              key={a.id}
+              assignment={a}
+              mission={mission}
+              highlighted={highlightedId === a.id}
+            />
+          ))}
+          {mission.template === 'client_kickoff' && <MissionApprovals missionId={mission.id} mission={mission} />}
+        </div>
+      ) : (
+        <div className='mc-timeline-panel'>
+          {events.length ? (
+            events.map(e => {
+              const targetAssignment = e.assignmentId
+                ? mission.assignments.find(a => a.id === e.assignmentId)
+                : undefined
+
+              return (
+                <div className='mc-timeline-row' key={e.id}>
+                  <span className='mc-timeline-dot' aria-hidden='true'>
+                    <Clock size={13} />
+                  </span>
+                  <div>
+                    <div className='mc-timeline-head'>
+                      <b>{display(e.action)}</b>
+                      <span>
+                        {e.actor} · {formatDate(e.createdAt)}
+                        {targetAssignment ? ` · ${targetAssignment.title}` : ''}
+                      </span>
+                    </div>
+                    {e.note && <p>{e.note}</p>}
+                    {e.artifact && (
+                      <p className='mc-note'>
+                        {e.artifact.summary} · <code>{e.artifact.reference}</code>
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )
+            })
+          ) : (
+            <p className='mc-note'>No events recorded for this mission.</p>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}
+
+export function LiveMissions({ view }: { view: LiveView }) {
+  const {
+    missionsData: data,
+    missionsError: error,
+    runtime,
+    pendingActionsCount: pendingActions,
+    selectedMissionId: selected,
+    selectMission,
+    refreshAll
+  } = useMissionControl()
+
+  const [createOpen, setCreateOpen] = useState(false)
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
+  const [searchQuery, setSearchQuery] = useState('')
+  const [engagementFilter, setEngagementFilter] = useState('')
+  const [showAllAttention, setShowAllAttention] = useState(false)
+
+  useEffect(() => {
+    const openCreate = () => setCreateOpen(true)
+
+    window.addEventListener('mc-open-create-mission', openCreate)
+
+    return () => window.removeEventListener('mc-open-create-mission', openCreate)
+  }, [])
+
   const [boardMission, setBoardMission] = useState('')
   const [boardEngagement, setBoardEngagement] = useState('')
   const [boardDepartment, setBoardDepartment] = useState('')
-  const busyRef = useRef(false)
-  const requestSequence = useRef(0)
-  const requestId = useRef<string | null>(null)
-  const pendingCreate = useRef<object | null>(null)
-  const [kind, setKind] = useState<ArtifactKind>('note')
-
-  const request = useCallback(async (body?: object) => {
-    const sequence = ++requestSequence.current
-    const session = await getSupabase()?.auth.getSession()
-    const token = session?.data.session?.access_token
-
-    const response = await fetch('/api/mission-control/missions', {
-      method: body ? 'POST' : 'GET',
-      cache: 'no-store',
-      headers: {
-        ...(body ? { 'Content-Type': 'application/json' } : {}),
-        ...(token ? { Authorization: `Bearer ${token}` } : {})
-      },
-      ...(body ? { body: JSON.stringify(body) } : {})
-    })
-
-    const result = await response.json().catch(() => ({}))
-
-    if (!response.ok) {
-      const error = new Error(
-        result.error ||
-          result.message ||
-          (response.status === 401 ? 'Sign in to access live missions.' : 'Live missions are unavailable.')
-      ) as Error & { status?: number }
-
-      error.status = response.status
-      throw error
-    }
-
-    if (sequence === requestSequence.current) {
-      setData(result)
-      setError('')
-    }
-
-    return result as Data
-  }, [])
-
-  useEffect(() => {
-    setSelected(new URLSearchParams(window.location.search).get('mission') || '')
-    void request().catch(e => setError(e.message))
-    const refresh = () => void request().catch(e => setError(e.message))
-
-    const loadActions = async () => {
-      try {
-        const session = await getSupabase()?.auth.getSession()
-        const token = session?.data.session?.access_token
-
-        const response = await fetch('/api/mission-control/actions', {
-          cache: 'no-store',
-          headers: token ? { Authorization: `Bearer ${token}` } : {}
-        })
-
-        if (!response.ok) throw new Error('Unavailable')
-        const result = await response.json()
-
-        setPendingActions(
-          result.enabled
-            ? result.actions.filter(
-                (a: { status: string; expires_at: string }) =>
-                  a.status === 'pending' && new Date(a.expires_at).getTime() > Date.now()
-              ).length
-            : null
-        )
-      } catch {
-        setPendingActions(null)
-      }
-    }
-
-    const loadRuntime = async () => {
-      try {
-        const session = await getSupabase()?.auth.getSession()
-        const token = session?.data.session?.access_token
-
-        const response = await fetch('/api/mission-control/runtime', {
-          cache: 'no-store',
-          headers: token ? { Authorization: `Bearer ${token}` } : {}
-        })
-
-        if (!response.ok) throw new Error('Unavailable')
-        setRuntime(await response.json())
-      } catch {
-        setRuntime(null)
-      }
-    }
-
-    const refreshAll = () => {
-      if (busyRef.current) return
-      refresh()
-      void loadActions()
-      void loadRuntime()
-    }
-
-    void loadActions()
-    void loadRuntime()
-    const timer = window.setInterval(refreshAll, 30_000)
-
-    window.addEventListener('mc-actions-changed', refreshAll)
-    window.addEventListener('mc-missions-changed', refreshAll)
-    const follow = (event: Event) => setSelected(String((event as CustomEvent<unknown>).detail ?? ''))
-
-    window.addEventListener('mc-mission-selected', follow)
-
-    return () => {
-      window.clearInterval(timer)
-      window.removeEventListener('mc-actions-changed', refreshAll)
-      window.removeEventListener('mc-missions-changed', refreshAll)
-      window.removeEventListener('mc-mission-selected', follow)
-    }
-  }, [request])
-
-  function selectMission(id: string) {
-    setSelected(id)
-    const url = new URL(window.location.href)
-
-    if (id) url.searchParams.set('mission', id)
-    else url.searchParams.delete('mission')
-    window.history.replaceState(null, '', url)
-
-    // Missions renders a second instance for the timeline; keep both on the same mission.
-    window.dispatchEvent(new CustomEvent('mc-mission-selected', { detail: id }))
-  }
-
-  async function submit(body: object) {
-    if (busyRef.current) return
-    busyRef.current = true
-    setBusy(true)
-    const submittedNote = note
-    const submittedReference = reference
-
-    try {
-      const creating = 'action' in body && body.action === 'create'
-      const command = creating ? (pendingCreate.current ||= body) : body
-
-      await request(command)
-
-      if (creating) {
-        requestId.current = null
-        pendingCreate.current = null
-      }
-
-      window.dispatchEvent(new Event('mc-missions-changed'))
-      if ('note' in body || 'artifact' in body) setNote(current => (current === submittedNote ? '' : current))
-      if ('artifact' in body) setReference(current => (current === submittedReference ? '' : current))
-    } catch (e) {
-      if (
-        'action' in body &&
-        body.action === 'create' &&
-        e instanceof Error &&
-        'status' in e &&
-        typeof e.status === 'number' &&
-        e.status >= 400 &&
-        e.status < 500
-      ) {
-        pendingCreate.current = null
-        requestId.current = null
-      }
-
-      setError(
-        (e instanceof Error ? e.message : 'Action failed.') +
-          (pendingCreate.current ? ' Retrying creation will use the original request and values.' : '')
-      )
-    } finally {
-      busyRef.current = false
-      setBusy(false)
-    }
-  }
 
   const mission = data?.missions.find(item => item.id === selected)
-  const assignments = data?.missions.flatMap(m => m.assignments.map(a => ({ ...a, mission: m }))) || []
-  const open = data?.missions.filter(m => !['completed', 'canceled'].includes(m.status)) || []
 
-  const attention = assignments.filter(
-    a => a.mission.lifecycle === 'active' && ['blocked', 'returned', 'submitted'].includes(a.status)
+  const assignments = useMemo(
+    () => data?.missions.flatMap(m => m.assignments.map(a => ({ ...a, mission: m }))) || [],
+    [data]
   )
 
-  const events = mission?.audit || []
+  const open = useMemo(
+    () => data?.missions.filter(m => !['completed', 'canceled'].includes(m.status)) || [],
+    [data]
+  )
+
+  const attention = useMemo(
+    () =>
+      assignments.filter(
+        a => a.mission.lifecycle === 'active' && ['blocked', 'returned', 'submitted'].includes(a.status)
+      ),
+    [assignments]
+  )
+
+  const filteredMissions = useMemo(() => {
+    if (!data) return []
+    const q = searchQuery.trim().toLowerCase()
+
+    return data.missions.filter(m => {
+      if (statusFilter !== 'all' && m.status !== statusFilter) return false
+      if (engagementFilter && m.engagementId !== engagementFilter) return false
+
+      if (q) {
+        const eng = data.engagements.find(e => e.id === m.engagementId)
+        const haystack = `${m.title} ${m.objective} ${eng?.client ?? ''} ${eng?.project ?? ''}`.toLowerCase()
+
+        if (!haystack.includes(q)) return false
+      }
+
+      return true
+    })
+  }, [data, engagementFilter, searchQuery, statusFilter])
+
+  const visibleAttention = showAllAttention ? attention : attention.slice(0, 6)
 
   return (
     <div className='mc-live'>
       {error && (
         <p className='mc-live-alert' role='alert'>
           {error}{' '}
-          <button type='button' onClick={() => void request().catch(e => setError(e.message))}>
+          <button type='button' onClick={() => void refreshAll()}>
             Retry
           </button>
         </p>
@@ -232,14 +977,6 @@ export function LiveMissions({ view }: { view: LiveView }) {
       {!data && !error && <p className='mc-note'>Loading live missions…</p>}
       {data && (
         <>
-          <button
-            type='button'
-            className='mc-live-refresh'
-            disabled={busy}
-            onClick={() => void request().catch(e => setError(e.message))}
-          >
-            Refresh live work
-          </button>
           {view === 'today' && (
             <>
               <section className='mc-panel mc-needs'>
@@ -255,11 +992,12 @@ export function LiveMissions({ view }: { view: LiveView }) {
                     <span className='mc-dot' data-tone='accent' />
                     <div>
                       <strong>
-                        {pendingActions} ClickUp decision{pendingActions === 1 ? '' : 's'} waiting
+                        {pendingActions} external decision{pendingActions === 1 ? '' : 's'} waiting
                       </strong>
                     </div>
                     <button
                       type='button'
+                      className='mc-btn-primary'
                       onClick={() => {
                         window.dispatchEvent(new CustomEvent('mc-navigate', { detail: 'missions' }))
                         window.location.hash = 'missions'
@@ -269,27 +1007,33 @@ export function LiveMissions({ view }: { view: LiveView }) {
                     </button>
                   </div>
                 ) : null}
-                {attention.slice(0, 6).map(a => (
-                  <div className='mc-needs-row' data-status={a.status} key={a.id}>
-                    <span className='mc-dot' data-tone={a.status === 'submitted' ? 'accent' : 'warn'} />
-                    <div>
-                      <strong>{a.mission.title}</strong>
-                      <span>{a.title}</span>
-                    </div>
-                    <button
-                      type='button'
-                      onClick={() => {
-                        selectMission(a.mission.id)
-                        window.dispatchEvent(new CustomEvent('mc-navigate', { detail: 'missions' }))
-                      }}
-                    >
-                      {a.status === 'submitted' ? 'Accept or return' : 'Unblock'}
-                    </button>
-                  </div>
+                {visibleAttention.map(a => (
+                  <TodayTriageCard
+                    key={a.id}
+                    assignment={a}
+                    mission={a.mission}
+                    onOpenMission={missionId => {
+                      selectMission(missionId)
+                      window.dispatchEvent(new CustomEvent('mc-navigate', { detail: 'missions' }))
+                    }}
+                  />
                 ))}
-                {attention.length > 6 && <p className='mc-note'>and {attention.length - 6} more</p>}
-                {!attention.length && !pendingActions && <p className='mc-note'>Nothing needs you right now.</p>}
+                {attention.length > 6 && (
+                  <button
+                    type='button'
+                    className='mc-btn-ghost mc-show-more-btn'
+                    onClick={() => setShowAllAttention(v => !v)}
+                  >
+                    {showAllAttention ? 'Show fewer' : `Show all (${attention.length})`}
+                  </button>
+                )}
+                {!attention.length && !pendingActions && (
+                  <p className='mc-note'>
+                    <Sparkles size={14} aria-hidden='true' /> Nothing needs you right now.
+                  </p>
+                )}
               </section>
+
               <section className='mc-panel mc-live-section'>
                 <div className='mc-panel-heading'>
                   <div>
@@ -315,11 +1059,11 @@ export function LiveMissions({ view }: { view: LiveView }) {
                         }}
                       >
                         <strong>{m.title}</strong>
-                        <span>{lead ? `${lead.assignee} · ${lead.department}` : 'Unassigned'}</span>
+                        <span>{lead ? `${lead.department} · ${display(m.status)}` : 'Unassigned'}</span>
                         <span className='mc-progress' aria-label={`${done} of ${total} accepted`}>
                           <i style={{ width: pct + '%' }} />
                         </span>
-                        <span>{m.dueAt ? `Due ${date(m.dueAt)}` : 'No due date'}</span>
+                        <span>{m.dueAt ? `Due ${formatDate(m.dueAt)}` : 'No due date'}</span>
                       </button>
                     )
                   })
@@ -329,6 +1073,7 @@ export function LiveMissions({ view }: { view: LiveView }) {
               </section>
             </>
           )}
+
           {view === 'agents' && (
             <>
               <section className='mc-panel mc-live-section'>
@@ -340,17 +1085,22 @@ export function LiveMissions({ view }: { view: LiveView }) {
                 </div>
                 <p className='mc-note'>
                   Worker diagnostics: {runtime ? display(runtime.status) : 'unavailable'}
-                  {runtime?.lastPollAt ? ` · Last poll ${date(runtime.lastPollAt)}` : ''}. Assignment readiness is
+                  {runtime?.lastPollAt ? ` · Last poll ${formatDate(runtime.lastPollAt)}` : ''}. Assignment readiness is
                   separate from worker health.
                 </p>
-                {runtime?.profiles.map(profile => (
-                  <div className='mc-live-row' key={profile.profile}>
-                    <strong>{profile.profile}</strong>
-                    <span>
-                      Last check: {profile.lastCheck || 'unknown'} · Active runs: {profile.active.length}
-                    </span>
-                  </div>
-                ))}
+                {runtime?.profiles.map(profile => {
+                  const dept = missionAssignees.find(a => a.id === profile.profile)?.department || profile.profile
+
+                  return (
+                    <div className='mc-live-row' key={profile.profile}>
+                      <strong>{dept}</strong>
+                      <span>
+                        Health: {profile.lastCheck ? display(profile.lastCheck) : 'unknown'} · Active runs:{' '}
+                        {profile.active.length}
+                      </span>
+                    </div>
+                  )
+                })}
                 {assignments.length ? (
                   Object.entries(Object.groupBy(assignments, a => a.department)).map(([name, queue]) => (
                     <div className='mc-live-row' key={name}>
@@ -369,6 +1119,7 @@ export function LiveMissions({ view }: { view: LiveView }) {
                   </p>
                 )}
               </section>
+
               <section className='mc-panel mc-live-section'>
                 <div className='mc-panel-heading'>
                   <div>
@@ -430,7 +1181,7 @@ export function LiveMissions({ view }: { view: LiveView }) {
                     >
                       <strong>{a.title}</strong>
                       <span>
-                        {a.mission.title} · {a.department} · {display(a.status)} · Due {date(a.dueAt)}
+                        {a.mission.title} · {a.department} · {display(a.status)} · Due {formatDate(a.dueAt)}
                       </span>
                     </button>
                   ))}
@@ -438,480 +1189,126 @@ export function LiveMissions({ view }: { view: LiveView }) {
               </section>
             </>
           )}
+
           {view === 'missions' && (
-            <div className='mc-missions-split'>
-              <section className='mc-panel mc-live-section'>
-                <div className='mc-panel-heading'>
-                  <div>
-                    <span>LIVE WORK</span>
-                    <h3>Start a mission</h3>
+            <>
+              <CreateMissionModal
+                open={createOpen}
+                engagements={data.engagements}
+                onClose={() => setCreateOpen(false)}
+              />
+              <div className='mc-missions-split'>
+                <section className='mc-panel mc-live-section mc-missions-list-panel'>
+                  <div className='mc-panel-heading'>
+                    <div>
+                      <span>LIVE WORK</span>
+                      <h3>Missions</h3>
+                    </div>
+                    <button
+                      type='button'
+                      className='mc-btn-primary'
+                      onClick={() => setCreateOpen(true)}
+                    >
+                      <Plus size={15} aria-hidden='true' /> New mission
+                    </button>
                   </div>
-                </div>
-                <form
-                  className='mc-live-form'
-                  onSubmit={e => {
-                    e.preventDefault()
-                    void submit({
-                      action: 'create',
-                      requestId: requestId.current || (requestId.current = crypto.randomUUID()),
-                      template,
-                      ...(engagementId ? { engagementId } : {}),
-                      ...(title.trim() ? { title: title.trim() } : {}),
-                      ...(objective.trim() ? { objective: objective.trim() } : {}),
-                      ...(definitionOfDone.trim() ? { definitionOfDone: definitionOfDone.trim() } : {}),
-                      ...(sourceContext.trim() ? { sourceContext: sourceContext.trim() } : {}),
-                      ...(due ? { dueAt: new Date(due).toISOString() } : {}),
-                      priority
-                    })
-                  }}
-                >
-                  <label>
-                    Template
-                    <select value={template} onChange={e => setTemplate(e.target.value)}>
-                      {missionTemplates.map(item => (
-                        <option key={item} value={item}>
-                          {display(item)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    Client / project
-                    <select value={engagementId} onChange={e => setEngagementId(e.target.value)}>
-                      <option value=''>None selected</option>
+
+                  <div className='mc-filter-pills' role='group' aria-label='Filter missions by status'>
+                    {statusFilters.map(f => (
+                      <button
+                        key={f.id}
+                        type='button'
+                        className='mc-filter-pill'
+                        aria-pressed={statusFilter === f.id}
+                        onClick={() => setStatusFilter(f.id)}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className='mc-missions-search-bar'>
+                    <label className='mc-search-field'>
+                      <Search size={14} aria-hidden='true' />
+                      <input
+                        type='search'
+                        placeholder='Search missions…'
+                        value={searchQuery}
+                        onChange={e => setSearchQuery(e.target.value)}
+                      />
+                    </label>
+                    <select
+                      aria-label='Filter by engagement'
+                      value={engagementFilter}
+                      onChange={e => setEngagementFilter(e.target.value)}
+                    >
+                      <option value=''>All engagements</option>
                       {data.engagements.map(e => (
                         <option key={e.id} value={e.id}>
                           {e.client} · {e.project}
                         </option>
                       ))}
                     </select>
-                  </label>
-                  <label>
-                    Title (optional)
-                    <input value={title} onChange={e => setTitle(e.target.value)} />
-                  </label>
-                  <label>
-                    Objective (optional)
-                    <textarea
-                      required={template === 'custom_mission'}
-                      value={objective}
-                      onChange={e => setObjective(e.target.value)}
-                      maxLength={3000}
-                    />
-                  </label>
-                  <label>
-                    Definition of done (optional)
-                    <textarea
-                      value={definitionOfDone}
-                      onChange={e => setDefinitionOfDone(e.target.value)}
-                      maxLength={3000}
-                    />
-                  </label>
-                  <label>
-                    Source context (optional)
-                    <textarea value={sourceContext} onChange={e => setSourceContext(e.target.value)} maxLength={3000} />
-                  </label>
-                  <label>
-                    Due (optional)
-                    <input type='datetime-local' value={due} onChange={e => setDue(e.target.value)} />
-                  </label>
-                  <label>
-                    Priority
-                    <select value={priority} onChange={e => setPriority(e.target.value)}>
-                      {['low', 'normal', 'high', 'urgent'].map(p => (
-                        <option key={p}>{p}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <button disabled={busy} type='submit'>
-                    Create mission
-                  </button>
-                </form>
-              </section>
-              <section className='mc-panel mc-live-section'>
-                <div className='mc-panel-heading'>
-                  <div>
-                    <span>LIVE WORK</span>
-                    <h3>Missions</h3>
                   </div>
-                </div>
-                {data.missions.length ? (
-                  data.missions.map(m => (
-                    <button
-                      type='button'
-                      className='mc-live-choice'
-                      key={m.id}
-                      onClick={() => selectMission(m.id)}
-                      aria-pressed={selected === m.id}
-                    >
-                      <strong>{m.title}</strong>
-                      <span>
-                        {display(m.status)} · Due {date(m.dueAt)}
-                      </span>
-                    </button>
-                  ))
-                ) : (
-                  <p className='mc-note'>No live missions yet. Start one with the form.</p>
-                )}
-              </section>
-              {mission && (
-                <section className='mc-panel mc-live-section'>
-                  <div className='mc-panel-heading'>
-                    <div>
-                      <span>MISSION DETAIL</span>
-                      <h3>{mission.title}</h3>
-                    </div>
-                  </div>
-                  <p>{mission.objective}</p>
-                  <p>
-                    <strong>Definition of done:</strong> {mission.definitionOfDone}
-                  </p>
-                  {mission.sourceContext && (
-                    <p>
-                      <strong>Source context:</strong> {mission.sourceContext}
-                    </p>
-                  )}
-                  <p className='mc-note'>
-                    Status: {display(mission.status)} · Due: {date(mission.dueAt)} · Priority: {mission.priority} ·
-                    Lifecycle: {mission.lifecycle}
-                  </p>
-                  <div className='mc-live-form'>
-                    <label>
-                      Update due date
-                      <input type='datetime-local' value={due} onChange={e => setDue(e.target.value)} />
-                    </label>
-                    <button
-                      type='button'
-                      disabled={busy}
-                      onClick={() =>
-                        void submit({
-                          action: 'set_mission_due',
-                          missionId: mission.id,
-                          expectedVersion: mission.version,
-                          dueAt: due ? new Date(due).toISOString() : null
-                        })
-                      }
-                    >
-                      Save mission due date
-                    </button>
-                    <label>
-                      Update priority
-                      <select value={priority} onChange={e => setPriority(e.target.value)}>
-                        {['low', 'normal', 'high', 'urgent'].map(p => (
-                          <option key={p}>{p}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <button
-                      type='button'
-                      disabled={busy}
-                      onClick={() =>
-                        void submit({
-                          action: 'set_priority',
-                          missionId: mission.id,
-                          expectedVersion: mission.version,
-                          priority
-                        })
-                      }
-                    >
-                      Save priority
-                    </button>
-                  </div>
-                  <div className='mc-live-actions'>
-                    {mission.lifecycle === 'active' && (
-                      <button
-                        disabled={busy}
-                        onClick={() =>
-                          void submit({ action: 'pause', missionId: mission.id, expectedVersion: mission.version })
-                        }
-                      >
-                        Pause mission
-                      </button>
-                    )}
-                    {mission.lifecycle === 'paused' && (
-                      <button
-                        disabled={busy}
-                        onClick={() =>
-                          void submit({ action: 'resume', missionId: mission.id, expectedVersion: mission.version })
-                        }
-                      >
-                        Resume mission
-                      </button>
-                    )}
-                    {mission.lifecycle !== 'canceled' && (
-                      <button
-                        disabled={busy || !note.trim()}
-                        onClick={() =>
-                          void submit({
-                            action: 'cancel',
-                            missionId: mission.id,
-                            expectedVersion: mission.version,
-                            note: note.trim()
-                          })
-                        }
-                      >
-                        Cancel mission
-                      </button>
-                    )}
-                    {mission.lifecycle === 'canceled' && (
-                      <button
-                        disabled={busy || !note.trim()}
-                        onClick={() =>
-                          void submit({
-                            action: 'reopen',
-                            missionId: mission.id,
-                            expectedVersion: mission.version,
-                            note: note.trim()
-                          })
-                        }
-                      >
-                        Reopen mission
-                      </button>
-                    )}
-                  </div>
-                  <p className='mc-note'>
-                    Enter a reason below to cancel or reopen. Clearing the due date and saving removes it.
-                  </p>
-                  {mission.assignments.map(a => (
-                    <div className='mc-live-assignment' key={a.id}>
-                      <strong>{a.title}</strong>
-                      {mission.lifecycle === 'active' &&
-                        a.executionMode !== 'external_receipt' &&
-                        ['waiting', 'ready', 'returned', 'blocked'].includes(a.status) && (
-                          <div className='mc-live-form'>
-                            <label>
-                              Reassign {a.title}
-                              <select value={reassignTo} onChange={e => setReassignTo(e.target.value)}>
-                                <option value=''>Select profile</option>
-                                {missionAssignees.map(profile => (
-                                  <option key={profile.id} value={profile.id}>
-                                    {profile.department} · {profile.id}
-                                  </option>
-                                ))}
-                              </select>
-                            </label>
-                            <button
-                              type='button'
-                              disabled={busy || !reassignTo || !note.trim() || reassignTo === a.assignee}
-                              onClick={() =>
-                                void submit({
-                                  action: 'reassign',
-                                  missionId: mission.id,
-                                  assignmentId: a.id,
-                                  expectedVersion: a.version,
-                                  assignee: reassignTo,
-                                  note: note.trim()
-                                })
-                              }
-                            >
-                              Reassign
-                            </button>
-                          </div>
-                        )}
-                      <p>
-                        {a.department} · {a.assignee || 'Unassigned'} · {display(a.status)} · Due {date(a.dueAt)}
-                      </p>
-                      <p>{a.instructions}</p>
+
+                  <div className='mc-missions-list'>
+                    {filteredMissions.length ? (
+                      filteredMissions.map(m => {
+                        const total = m.assignments.length
+                        const done = m.assignments.filter(a => a.status === 'accepted').length
+                        const pct = total ? Math.round((done / total) * 100) : 0
+
+                        return (
+                          <button
+                            type='button'
+                            className='mc-live-choice mc-mission-list-item'
+                            key={m.id}
+                            onClick={() => selectMission(m.id)}
+                            aria-pressed={selected === m.id}
+                          >
+                            <div className='mc-mission-list-top'>
+                              <strong>{m.title}</strong>
+                              <span className='mc-pill' data-status={m.status}>
+                                {display(m.status)}
+                              </span>
+                            </div>
+                            <span className='mc-mission-list-meta'>
+                              {done}/{total} steps · {m.priority} · {m.dueAt ? `Due ${formatDate(m.dueAt)}` : 'No due date'}
+                            </span>
+                            <span className='mc-progress' aria-hidden='true'>
+                              <i style={{ width: `${pct}%` }} />
+                            </span>
+                          </button>
+                        )
+                      })
+                    ) : (
                       <p className='mc-note'>
-                        Depends on: {a.dependsOn.length ? a.dependsOn.join(', ') : 'None'} · Handoff to:{' '}
-                        {a.handoffTo.length ? a.handoffTo.join(', ') : 'None listed'}
+                        {data.missions.length
+                          ? 'No missions match these filters.'
+                          : 'No live missions yet. Click "+ New mission" to start one.'}
                       </p>
-                      {a.artifact && (
-                        <p>
-                          Outcome / evidence: {a.artifact.summary} · {a.artifact.kind}: {a.artifact.reference}
-                        </p>
-                      )}
-                      {a.executionMode === 'external_receipt' && (
-                        <p className='mc-note'>
-                          Execution: {display(a.executionMode)}. Evidence is recorded by the connected process.
-                        </p>
-                      )}
-                      {a.status === 'blocked' && (
-                        <p>
-                          Blocked:{' '}
-                          {mission.audit.filter(e => e.assignmentId === a.id && e.action === 'block').at(-1)?.note ||
-                            'No reason recorded'}
-                        </p>
-                      )}
-                      <div className='mc-live-actions'>
-                        {a.executionMode !== 'external_receipt' &&
-                          ['ready', 'returned', 'blocked'].includes(a.status) && (
-                            <button
-                              disabled={busy}
-                              onClick={() =>
-                                void submit({
-                                  action: 'start',
-                                  missionId: mission.id,
-                                  assignmentId: a.id,
-                                  expectedVersion: a.version
-                                })
-                              }
-                            >
-                              Start
-                            </button>
-                          )}
-                        {a.status === 'in_progress' && a.executionMode !== 'external_receipt' && (
-                          <>
-                            <button
-                              disabled={busy || !note.trim() || !reference.trim()}
-                              onClick={() =>
-                                void submit({
-                                  action: 'submit',
-                                  missionId: mission.id,
-                                  assignmentId: a.id,
-                                  expectedVersion: a.version,
-                                  artifact: { kind, reference: reference.trim(), summary: note.trim() }
-                                })
-                              }
-                            >
-                              Submit handoff
-                            </button>
-                            <button
-                              disabled={busy || !note.trim()}
-                              onClick={() =>
-                                void submit({
-                                  action: 'block',
-                                  missionId: mission.id,
-                                  assignmentId: a.id,
-                                  expectedVersion: a.version,
-                                  note: note.trim()
-                                })
-                              }
-                            >
-                              Mark blocked
-                            </button>
-                          </>
-                        )}
-                        {a.status === 'submitted' && (
-                          <>
-                            {mission.template === 'custom_mission' && a.key === 'route_plan' ? (
-                              <PlanReview
-                                summary={a.artifact?.summary || ''}
-                                busy={busy}
-                                onAccept={() =>
-                                  void submit({
-                                    action: 'accept',
-                                    missionId: mission.id,
-                                    assignmentId: a.id,
-                                    expectedVersion: a.version
-                                  })
-                                }
-                              />
-                            ) : (
-                              <button
-                                disabled={busy}
-                                onClick={() =>
-                                  void submit({
-                                    action: 'accept',
-                                    missionId: mission.id,
-                                    assignmentId: a.id,
-                                    expectedVersion: a.version,
-                                    ...(note.trim() ? { note: note.trim() } : {})
-                                  })
-                                }
-                              >
-                                Accept
-                              </button>
-                            )}
-                            {a.executionMode !== 'external_receipt' && (
-                              <button
-                                disabled={busy || !note.trim()}
-                                onClick={() =>
-                                  void submit({
-                                    action: 'return',
-                                    missionId: mission.id,
-                                    assignmentId: a.id,
-                                    expectedVersion: a.version,
-                                    note: note.trim()
-                                  })
-                                }
-                              >
-                                Return
-                              </button>
-                            )}
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                  <div className='mc-live-form'>
-                    <label>
-                      Handoff summary / reason
-                      <textarea value={note} onChange={e => setNote(e.target.value)} />
-                    </label>
-                    <label>
-                      Evidence type
-                      <select value={kind} onChange={e => setKind(e.target.value as ArtifactKind)}>
-                        <option value='note'>Note</option>
-                        <option value='document'>Document</option>
-                        <option value='record'>Record</option>
-                        <option value='link'>Link</option>
-                      </select>
-                    </label>
-                    <label>
-                      Evidence reference
-                      <input value={reference} onChange={e => setReference(e.target.value)} />
-                    </label>
+                    )}
                   </div>
-                  {mission.template === 'client_kickoff' && (
-                    <MissionApprovals missionId={mission.id} mission={mission} />
-                  )}
-                  <p className='mc-note'>
-                    Enter a summary and evidence reference before submitting a handoff. A reason is required to block or
-                    return work.
-                  </p>
                 </section>
-              )}
-            </div>
-          )}
-          {view === 'timeline' && (
-            <section className='mc-panel mc-live-section'>
-              <div className='mc-panel-heading'>
-                <div>
-                  <span>LIVE WORK</span>
-                  <h3>Mission timeline</h3>
-                </div>
-              </div>
-              <label className='mc-live-select'>
-                Mission
-                <select value={selected} onChange={e => selectMission(e.target.value)}>
-                  <option value=''>Select a mission</option>
-                  {data.missions.map(m => (
-                    <option key={m.id} value={m.id}>
-                      {m.title}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {mission ? (
-                events.length ? (
-                  events.map(e => (
-                    <div className='mc-timeline-row' key={e.id}>
-                      <span>•</span>
+
+                {mission ? (
+                  <MissionDetail key={mission.id} mission={mission} />
+                ) : (
+                  <section className='mc-panel mc-live-section mc-mission-empty'>
+                    <div className='mc-panel-heading'>
                       <div>
-                        <b>{display(e.action)}</b>
-                        <p>
-                          {e.actor} · {date(e.createdAt)}
-                          {e.assignmentId
-                            ? ` · ${mission.assignments.find(a => a.id === e.assignmentId)?.title || e.assignmentId}`
-                            : ''}
-                        </p>
-                        {e.note && <p>{e.note}</p>}
-                        {e.artifact && (
-                          <p>
-                            {e.artifact.summary} · {e.artifact.reference}
-                          </p>
-                        )}
+                        <span>MISSION DETAIL</span>
+                        <h3>Select a mission</h3>
                       </div>
                     </div>
-                  ))
-                ) : (
-                  <p className='mc-note'>No events recorded for this mission.</p>
-                )
-              ) : (
-                <p className='mc-note'>Select a mission to see its recorded events.</p>
-              )}
-            </section>
+                    <p className='mc-note'>
+                      Choose a mission from the list to inspect its step pipeline, agent outputs, and timeline, or click
+                      &ldquo;+ New mission&rdquo; to launch a new one.
+                    </p>
+                  </section>
+                )}
+              </div>
+            </>
           )}
         </>
       )}

@@ -70,7 +70,19 @@ test('reconciliation cannot create, workflow is unconfigured and imported inacti
   assert.equal(paths['Create requested?'].main[1][0].node, 'Absent receipt')
   assert.equal(paths['Require claim'].main[0][0].node, 'Create approved task')
   assert.equal(definition.active, false)
+  assert.equal(definition.settings.saveDataErrorExecution, 'all')
+  assert.equal(definition.settings.saveDataSuccessExecution, 'none')
   assert.equal(definition.settings.saveExecutionProgress, false)
+  const responseBody = nodes['Return receipt'].parameters.responseBody
+  assert.ok(responseBody.includes('executionId') && responseBody.includes('$execution.id'))
+  const receipt = JSON.parse(
+    new Function('$json', '$execution', 'return (' + responseBody.slice(3, -2) + ')')(
+      { status: 'verified', operationId, listId: '123', taskId: 'A123' },
+      { id: 'exec-99' }
+    )
+  )
+  assert.equal(receipt.executionId, 'exec-99')
+  assert.equal(receipt.status, 'verified')
   assert.ok(nodes['Validate action'].parameters.jsCode.includes('CONFIGURE_CLICKUP_LIST_ID'))
   for (const node of definition.nodes) assert.equal(node.credentials, undefined)
 })

@@ -52,7 +52,7 @@ begin
     or v_lease ->> 'purpose' <> 'assignment' then
     raise exception 'Invalid worker lease';
   end if;
-  if jsonb_array_length(v_lease #> '{operatingContext,library}') is distinct from 2
+  if jsonb_array_length(v_lease #> '{operatingContext,library}') is distinct from 3
     or not exists (
       select 1 from jsonb_array_elements(v_lease #> '{operatingContext,library}') as document
       where document ->> 'content' = 'Confirm the stated budget before scoring.'

@@ -2,8 +2,15 @@
 
 import { useCallback, useEffect, useState } from 'react'
 
-import { getSupabase } from '@/lib/supabase'
+import { missionAssignees } from '@/lib/mission-control/missions'
 import type { LibraryItem, LibrarySnapshot, LibraryVersion } from '@/lib/mission-control/library'
+import { getSupabase } from '@/lib/supabase'
+
+type LibraryItemWithDepartments = LibraryItem & { departments?: string[] }
+
+function deptLabel(id: string) {
+  return missionAssignees.find(a => a.id === id)?.department || id
+}
 
 export function KnowledgeLibrary() {
   const [snapshot, setSnapshot] = useState<LibrarySnapshot | null>(null)
@@ -11,11 +18,13 @@ export function KnowledgeLibrary() {
   const [busy, setBusy] = useState(false)
   const [query, setQuery] = useState('')
   const [scope, setScope] = useState('all')
-  const [selected, setSelected] = useState<LibraryItem | null>(null)
+  const [deptFilter, setDeptFilter] = useState('all')
+  const [selected, setSelected] = useState<LibraryItemWithDepartments | null>(null)
   const [title, setTitle] = useState('')
   const [kind, setKind] = useState<'sop' | 'artifact'>('sop')
   const [content, setContent] = useState('')
   const [engagementId, setEngagementId] = useState('')
+  const [departments, setDepartments] = useState<string[]>([])
 
   const request = useCallback(async (command?: object) => {
     const session = await getSupabase()?.auth.getSession()
@@ -44,7 +53,7 @@ export function KnowledgeLibrary() {
     void request().catch(e => setError(e.message))
   }, [request])
 
-  function edit(item: LibraryItem | null, version?: LibraryVersion) {
+  function edit(item: LibraryItemWithDepartments | null, version?: LibraryVersion) {
     setSelected(item)
     const value = version || item?.versions.find(v => v.version === item.currentVersion)
 
@@ -52,6 +61,11 @@ export function KnowledgeLibrary() {
     setKind(value?.kind || 'sop')
     setContent(value?.content || '')
     setEngagementId(item?.engagementId || '')
+    setDepartments(item?.departments ?? [])
+  }
+
+  function toggleDepartment(id: string) {
+    setDepartments(prev => (prev.includes(id) ? prev.filter(item => item !== id) : [...prev, id]))
   }
 
   async function save(command: object) {
@@ -61,7 +75,7 @@ export function KnowledgeLibrary() {
       const data = await request(command)
 
       if (selected) {
-        const updated = data.items.find(item => item.id === selected.id)
+        const updated = data.items.find(item => item.id === selected.id) as LibraryItemWithDepartments | undefined
 
         if (updated) edit(updated)
       } else edit(null)
@@ -73,10 +87,16 @@ export function KnowledgeLibrary() {
   }
 
   const items =
-    snapshot?.items.filter(item => {
+    (snapshot?.items as LibraryItemWithDepartments[] | undefined)?.filter(item => {
       const current = item.versions.find(v => v.version === item.currentVersion)
+      const itemDepts = item.departments ?? []
+
+      const matchesDept =
+        deptFilter === 'all' ||
+        (deptFilter === 'unscoped' ? itemDepts.length === 0 : itemDepts.includes(deptFilter))
 
       return (
+        matchesDept &&
         (scope === 'all' || (scope === 'global' ? !item.engagementId : item.engagementId === scope)) &&
         (!query.trim() || `${current?.title} ${current?.content}`.toLowerCase().includes(query.toLowerCase().trim()))
       )
@@ -91,8 +111,8 @@ export function KnowledgeLibrary() {
         </div>
       </div>
       <p className='mc-note'>
-        Save approved reference material for all engagements or a single client project. Each save creates a new
-        version; restoring copies an earlier version into a new revision.
+        Save approved reference material for all engagements or a single client project. Tag departments to scope
+        continuity memory, or leave untagged for all departments.
       </p>
       {error && (
         <p className='mc-live-alert' role='alert'>
@@ -108,7 +128,7 @@ export function KnowledgeLibrary() {
           <div className='mc-live-form'>
             <label>
               Search
-              <input value={query} onChange={e => setQuery(e.target.value)} />
+              <input value={query} onChange={e => setQuery(e.target.value)} placeholder='Filter by title or content…' />
             </label>
             <label>
               Scope
@@ -122,46 +142,87 @@ export function KnowledgeLibrary() {
                 ))}
               </select>
             </label>
-            <button type='button' onClick={() => edit(null)}>
+            <label>
+              Department
+              <select value={deptFilter} onChange={e => setDeptFilter(e.target.value)}>
+                <option value='all'>All departments</option>
+                <option value='unscoped'>Unscoped (all)</option>
+                {missionAssignees.map(a => (
+                  <option key={a.id} value={a.id}>
+                    {a.department}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button type='button' className='mc-btn-secondary' onClick={() => edit(null)}>
               New item
             </button>
           </div>
           {items.length ? (
-            items.map(item => {
-              const current = item.versions.find(v => v.version === item.currentVersion)
-              const engagement = snapshot.engagements.find(e => e.id === item.engagementId)
+            <div className='mc-library-list'>
+              {items.map(item => {
+                const current = item.versions.find(v => v.version === item.currentVersion)
+                const engagement = snapshot.engagements.find(e => e.id === item.engagementId)
+                const itemDepts = item.departments ?? []
 
-              return (
-                <button
-                  type='button'
-                  className='mc-live-choice'
-                  key={item.id}
-                  onClick={() => edit(item)}
-                  aria-pressed={selected?.id === item.id}
-                >
-                  <strong>{current?.title}</strong>
-                  <span>
-                    {current?.kind.toUpperCase()} · v{item.currentVersion} ·{' '}
-                    {item.engagementId
-                      ? engagement
-                        ? `${engagement.client} · ${engagement.project}`
-                        : 'Unavailable engagement'
-                      : 'All engagements'}
-                  </span>
-                </button>
-              )
-            })
+                return (
+                  <button
+                    type='button'
+                    className='mc-live-choice mc-library-item'
+                    key={item.id}
+                    onClick={() => edit(item)}
+                    aria-pressed={selected?.id === item.id}
+                  >
+                    <div>
+                      <strong>{current?.title}</strong>
+                      <span>
+                        {current?.kind.toUpperCase()} · v{item.currentVersion} ·{' '}
+                        {item.engagementId
+                          ? engagement
+                            ? `${engagement.client} · ${engagement.project}`
+                            : 'Unavailable engagement'
+                          : 'All engagements'}
+                      </span>
+                    </div>
+                    {itemDepts.length > 0 && (
+                      <div className='mc-dept-tags'>
+                        {itemDepts.map(d => (
+                          <span key={d} className='mc-pill mc-pill-subtle'>
+                            {deptLabel(d)}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </button>
+                )
+              })}
+            </div>
           ) : (
-            <p className='mc-note'>No items match this scope and search.</p>
+            <p className='mc-note'>No items match this scope, department, and search.</p>
           )}
           <form
-            className='mc-live-form'
+            className='mc-live-form mc-library-editor'
             onSubmit={e => {
               e.preventDefault()
               void save(
                 selected
-                  ? { action: 'save', id: selected.id, expectedVersion: selected.currentVersion, title, kind, content }
-                  : { action: 'create', engagementId: engagementId || null, title, kind, content }
+                  ? {
+                      action: 'save',
+                      id: selected.id,
+                      expectedVersion: selected.currentVersion,
+                      title,
+                      kind,
+                      content,
+                      departments
+                    }
+                  : {
+                      action: 'create',
+                      engagementId: engagementId || null,
+                      title,
+                      kind,
+                      content,
+                      departments
+                    }
               )
             }}
           >
@@ -187,7 +248,27 @@ export function KnowledgeLibrary() {
                 ))}
               </select>
             </label>
-            <label>
+            <div className='mc-form-span-full mc-dept-selector'>
+              <span className='mc-field-label'>Departments (optional — leave empty for all)</span>
+              <div className='mc-dept-chips' role='group' aria-label='Select departments'>
+                {missionAssignees.map(a => {
+                  const active = departments.includes(a.id)
+
+                  return (
+                    <button
+                      key={a.id}
+                      type='button'
+                      className='mc-filter-pill'
+                      aria-pressed={active}
+                      onClick={() => toggleDepartment(a.id)}
+                    >
+                      {a.department}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+            <label className='mc-form-span-full'>
               Approved content
               <textarea
                 required
@@ -197,12 +278,12 @@ export function KnowledgeLibrary() {
                 onChange={e => setContent(e.target.value)}
               />
             </label>
-            <button type='submit' disabled={busy}>
+            <button type='submit' className='mc-btn-primary' disabled={busy}>
               {selected ? 'Save new version' : 'Create approved item'}
             </button>
           </form>
           {selected && (
-            <div>
+            <div className='mc-library-history'>
               <h4>Version history</h4>
               {selected.versions.map(v => (
                 <div className='mc-live-row' key={v.version}>
@@ -210,13 +291,14 @@ export function KnowledgeLibrary() {
                     v{v.version} · {v.title} · {new Date(v.createdAt).toLocaleString()}
                     {v.version === selected.currentVersion ? ' · Current' : ''}
                   </span>
-                  <span>
-                    <button type='button' onClick={() => edit(selected, v)}>
+                  <span className='mc-live-actions'>
+                    <button type='button' className='mc-btn-ghost' onClick={() => edit(selected, v)}>
                       View in editor
                     </button>
                     {v.version !== selected.currentVersion && (
                       <button
                         type='button'
+                        className='mc-btn-secondary'
                         disabled={busy}
                         onClick={() =>
                           void save({
@@ -227,7 +309,6 @@ export function KnowledgeLibrary() {
                           })
                         }
                       >
-                        {' '}
                         Restore
                       </button>
                     )}

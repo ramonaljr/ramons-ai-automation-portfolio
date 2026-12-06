@@ -1,0 +1,128 @@
+'use client'
+
+import { useMemo } from 'react'
+
+import { AlertTriangle, CheckCircle2, Clock, CircleDot, Loader2, RotateCcw, ArrowRight } from 'lucide-react'
+
+import type { AssignmentStatus, MissionAssignment } from '@/lib/mission-control/missions'
+
+function StatusIcon({ status }: { status: AssignmentStatus }) {
+  switch (status) {
+    case 'accepted':
+      return <CheckCircle2 size={15} aria-hidden='true' />
+    case 'in_progress':
+      return <Loader2 size={15} className='mc-spin' aria-hidden='true' />
+    case 'blocked':
+      return <AlertTriangle size={15} aria-hidden='true' />
+    case 'submitted':
+      return <CircleDot size={15} aria-hidden='true' />
+    case 'returned':
+      return <RotateCcw size={15} aria-hidden='true' />
+    case 'ready':
+    case 'waiting':
+    default:
+      return <Clock size={15} aria-hidden='true' />
+  }
+}
+
+export function MissionDag({
+  assignments,
+  activeAssignmentId,
+  onSelectAssignment
+}: {
+  assignments: MissionAssignment[]
+  activeAssignmentId?: string | null
+  onSelectAssignment?: (assignmentId: string) => void
+}) {
+  const layers = useMemo(() => {
+    const byId = new Map(assignments.map(a => [a.id, a]))
+    const memo = new Map<string, number>()
+
+    function getLayer(id: string, visiting = new Set<string>()): number {
+      if (memo.has(id)) return memo.get(id)!
+      if (visiting.has(id)) return 0
+
+      visiting.add(id)
+      const node = byId.get(id)
+
+      if (!node || !node.dependsOn.length) {
+        memo.set(id, 0)
+
+        return 0
+      }
+
+      let maxParent = -1
+
+      for (const depId of node.dependsOn) {
+        if (byId.has(depId)) {
+          maxParent = Math.max(maxParent, getLayer(depId, visiting))
+        }
+      }
+
+      const layer = maxParent + 1
+
+      memo.set(id, layer)
+
+      return layer
+    }
+
+    const grouped = new Map<number, MissionAssignment[]>()
+
+    for (const a of assignments) {
+      const layer = getLayer(a.id)
+      const list = grouped.get(layer) || []
+
+      list.push(a)
+      grouped.set(layer, list)
+    }
+
+    return Array.from(grouped.entries())
+      .sort(([a], [b]) => a - b)
+      .map(([, items]) => items)
+  }, [assignments])
+
+  if (!assignments.length) return null
+
+  return (
+    <div className='mc-dag' role='region' aria-label='Mission step pipeline'>
+      <div className='mc-dag-track'>
+        {layers.map((layer, layerIndex) => (
+          <div className='mc-dag-stage' key={layerIndex}>
+            <div className='mc-dag-column'>
+              {layer.map(a => (
+                <button
+                  key={a.id}
+                  type='button'
+                  className='mc-dag-node'
+                  data-status={a.status}
+                  data-active={activeAssignmentId === a.id ? 'true' : undefined}
+                  onClick={() => {
+                    onSelectAssignment?.(a.id)
+                    const el = document.getElementById(`assignment-${a.id}`)
+
+                    el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                  }}
+                  title={`${a.title} (${a.department}) · ${a.status.replaceAll('_', ' ')}`}
+                >
+                  <span className='mc-dag-node-head'>
+                    <span className='mc-dag-icon' data-status={a.status}>
+                      <StatusIcon status={a.status} />
+                    </span>
+                    <span className='mc-dag-dept'>{a.department}</span>
+                  </span>
+                  <strong className='mc-dag-title'>{a.title}</strong>
+                  <span className='mc-dag-status'>{a.status.replaceAll('_', ' ')}</span>
+                </button>
+              ))}
+            </div>
+            {layerIndex < layers.length - 1 && (
+              <div className='mc-dag-connector' aria-hidden='true'>
+                <ArrowRight size={16} />
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}

@@ -1,9 +1,17 @@
 import { z } from 'zod'
 
+import { missionAssignees } from './missions'
+
+const departmentIds = missionAssignees.map(assignee => assignee.id) as [
+  (typeof missionAssignees)[number]['id'],
+  ...(typeof missionAssignees)[number]['id'][]
+]
+
 const text = {
   title: z.string().trim().min(1).max(200),
   kind: z.enum(['sop', 'artifact']),
-  content: z.string().trim().min(1).max(12000)
+  content: z.string().trim().min(1).max(12000),
+  departments: z.array(z.enum(departmentIds)).max(10).optional()
 }
 
 export const libraryCommandSchema = z.discriminatedUnion('action', [
@@ -28,6 +36,7 @@ export type LibraryVersion = {
 export type LibraryItem = {
   id: string
   engagementId: string | null
+  departments: string[]
   currentVersion: number
   updatedAt: string
   versions: LibraryVersion[]

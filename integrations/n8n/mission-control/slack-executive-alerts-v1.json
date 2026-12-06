@@ -1,0 +1,194 @@
+{
+  "name": "Mission Control · Slack executive alerts v1",
+  "nodes": [
+    {
+      "name": "Mission action",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "id": "a1100005-0001-4000-8000-000000000001",
+      "position": [0, 100],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "mission-control-slack-executive-v1",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE_WEBHOOK_HEADER_AUTH_ID",
+          "name": "CONFIGURE_MISSION_CONTROL_WEBHOOK_AUTH"
+        }
+      }
+    },
+    {
+      "name": "Validate action",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "a1100005-0001-4000-8000-000000000002",
+      "position": [220, 100],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const b = $input.first().json.body;\nconst ownerBaseUrl = (b && typeof b.ownerBaseUrl === 'string' && b.ownerBaseUrl) ? b.ownerBaseUrl : 'CONFIGURE_MISSION_CONTROL_BASE_URL';\nconst channel = (b && typeof b.channel === 'string' && b.channel) ? b.channel : 'CONFIGURE_SLACK_CHANNEL_ID';\nconst uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;\nif (!/^https:\\/\\/[a-zA-Z0-9.-]+(?::\\d+)?$/.test(ownerBaseUrl)) throw new Error('Configure Mission Control owner base URL');\nif (!/^[CGD][A-Z0-9]{6,20}$/.test(channel)) throw new Error('Configure Slack channel ID');\nif (!b || !uuid.test(b.operationId) || !uuid.test(b.claimToken) || !['founder_brief', 'executive_alert'].includes(b.actionType)) throw new Error('Invalid action');\nif (typeof b.text !== 'string' || !b.text.trim() || b.text.length > 4000) throw new Error('Invalid Slack message');\nif (b.blocks !== undefined && !Array.isArray(b.blocks)) throw new Error('Invalid Slack blocks');\nreturn [{ json: { ...b, ownerBaseUrl, channel, text: b.text.trim() } }];"
+      }
+    },
+    {
+      "name": "Authorize action",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "a1100005-0001-4000-8000-000000000003",
+      "position": [440, 100],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.ownerBaseUrl + '/api/mission-control/actions/authorize' }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ operationId: $json.operationId, actionType: $json.actionType, claimToken: $json.claimToken, channel: $json.channel }) }}"
+      }
+    },
+    {
+      "name": "Require claim",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "a1100005-0001-4000-8000-000000000004",
+      "position": [660, 100],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "if ($input.first().json.allowed !== true) throw new Error('Authorization denied');\nreturn [{ json: $('Validate action').first().json }];"
+      }
+    },
+    {
+      "name": "Post Slack message",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "a1100005-0001-4000-8000-000000000005",
+      "position": [880, 100],
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/chat.postMessage",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "slackApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.blocks ? { channel: $json.channel, text: $json.text, blocks: $json.blocks } : { channel: $json.channel, text: $json.text }) }}"
+      },
+      "credentials": {
+        "slackApi": {
+          "id": "CONFIGURE_SLACK_CREDENTIAL_ID",
+          "name": "CONFIGURE_SLACK_API"
+        }
+      }
+    },
+    {
+      "name": "Check Slack post",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "a1100005-0001-4000-8000-000000000006",
+      "position": [1100, 100],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const r = $input.first().json;\nif (!r || r.ok !== true || typeof r.ts !== 'string' || typeof r.channel !== 'string') throw new Error('Slack post failed');\nreturn [{ json: { channel: r.channel, ts: r.ts } }];"
+      }
+    },
+    {
+      "name": "Read back Slack message",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "a1100005-0001-4000-8000-000000000007",
+      "position": [1320, 100],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://slack.com/api/conversations.history?channel=' + encodeURIComponent($json.channel) + '&latest=' + encodeURIComponent($json.ts) + '&inclusive=true&limit=1' }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "slackApi"
+      },
+      "credentials": {
+        "slackApi": {
+          "id": "CONFIGURE_SLACK_CREDENTIAL_ID",
+          "name": "CONFIGURE_SLACK_API"
+        }
+      }
+    },
+    {
+      "name": "Verify receipt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "a1100005-0001-4000-8000-000000000008",
+      "position": [1540, 100],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const a = $('Validate action').first().json;\nconst posted = $('Check Slack post').first().json;\nconst history = $input.first().json;\nconst msg = Array.isArray(history?.messages) ? history.messages.find(m => m.ts === posted.ts) : null;\nif (!history || history.ok !== true || !msg) throw new Error('Slack message verification failed');\nreturn [{ json: { status: 'verified', operationId: a.operationId, actionType: a.actionType, receipt: { provider: 'slack', externalId: posted.ts, url: 'https://slack.com/archives/' + posted.channel + '/p' + posted.ts.replace('.', ''), summary: 'Posted ' + a.actionType + ' to Slack channel ' + posted.channel } } }];"
+      }
+    },
+    {
+      "name": "Return receipt",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "id": "a1100005-0001-4000-8000-000000000009",
+      "position": [1760, 100],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ...$json, executionId: $execution.id }) }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Mission action": {
+      "main": [[{ "node": "Validate action", "type": "main", "index": 0 }]]
+    },
+    "Validate action": {
+      "main": [[{ "node": "Authorize action", "type": "main", "index": 0 }]]
+    },
+    "Authorize action": {
+      "main": [[{ "node": "Require claim", "type": "main", "index": 0 }]]
+    },
+    "Require claim": {
+      "main": [[{ "node": "Post Slack message", "type": "main", "index": 0 }]]
+    },
+    "Post Slack message": {
+      "main": [[{ "node": "Check Slack post", "type": "main", "index": 0 }]]
+    },
+    "Check Slack post": {
+      "main": [[{ "node": "Read back Slack message", "type": "main", "index": 0 }]]
+    },
+    "Read back Slack message": {
+      "main": [[{ "node": "Verify receipt", "type": "main", "index": 0 }]]
+    },
+    "Verify receipt": {
+      "main": [[{ "node": "Return receipt", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  }
+}

@@ -1,0 +1,95 @@
+{
+  "name": "Mission Control · n8n Error to Incident v1",
+  "nodes": [
+    {
+      "name": "Workflow error",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "id": "d4400001-0001-4000-8000-000000000001",
+      "position": [
+        0,
+        100
+      ],
+      "parameters": {}
+    },
+    {
+      "name": "Sanitize workflow error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "d4400001-0001-4000-8000-000000000002",
+      "position": [
+        240,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const raw = $input.first().json || {};\nconst cleanRef = v => String(v || '').replace(/[^A-Za-z0-9_.:@/-]/g, '_').replace(/^[^A-Za-z0-9]+/, '').slice(0, 190);\nconst cleanText = v => String(v || '').replace(/[\\u0000-\\u001f\\u007f]+/g, ' ').replace(/\\s+/g, ' ').trim();\nconst redactSecrets = v => cleanText(v)\n  .replace(/Bearer\\s+[A-Za-z0-9._-]+/gi, 'Bearer [REDACTED]')\n  .replace(/(api[_-]?key|token|secret|password|authorization)\\s*[:=]\\s*\\S+/gi, '$1=[REDACTED]')\n  .replace(/\\b(sk_(live|test)_[A-Za-z0-9]+|xox[baprs]-[A-Za-z0-9-]+|ghp_[A-Za-z0-9]+)\\b/g, '[REDACTED]')\n  .replace(/\\b[a-f0-9]{32,}\\b/gi, '[REDACTED_HEX]');\nconst wf = raw.workflow && typeof raw.workflow === 'object' ? raw.workflow : {};\nconst ex = raw.execution && typeof raw.execution === 'object' ? raw.execution : {};\nconst err = ex.error && typeof ex.error === 'object' ? ex.error : {};\nconst wfId = cleanRef(wf.id || 'unknown_wf');\nconst wfName = redactSecrets(wf.name || 'Unnamed Workflow').slice(0, 140);\nconst execId = cleanRef(ex.id || ('exec_' + Date.now()));\nconst nodeName = redactSecrets(err.node?.name || ex.lastNodeExecuted || '').slice(0, 100);\nconst errMsg = redactSecrets(err.message || 'Execution failed').slice(0, 400);\nconst summary = cleanText(`Workflow failed: ${wfName} (exec ${execId})${nodeName ? ' at ' + nodeName : ''}${errMsg ? ' — ' + errMsg : ''}`).slice(0, 1200);\nconst refs = ['n8n-exec:' + execId];\nif (wfId && wfId !== 'unknown_wf') refs.push('n8n-wf:' + wfId);\nreturn [{ json: { type: 'incident.workflow_failed', eventId: 'n8n-err:' + execId, occurredAt: new Date().toISOString(), summary, references: refs.slice(0, 5) } }];"
+      }
+    },
+    {
+      "name": "Emit incident.workflow_failed",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "d4400001-0001-4000-8000-000000000003",
+      "position": [
+        480,
+        100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.MISSION_CONTROL_BASE_URL || 'https://CONFIGURE_OWNER_BASE_URL') + '/api/mission-control/events' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}"
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "CONFIGURE_MISSION_CONTROL_EVENT_BEARER_CREDENTIAL_ID",
+          "name": "Mission Control Event Intake Bearer"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Workflow error": {
+      "main": [
+        [
+          {
+            "node": "Sanitize workflow error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sanitize workflow error": {
+      "main": [
+        [
+          {
+            "node": "Emit incident.workflow_failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  }
+}

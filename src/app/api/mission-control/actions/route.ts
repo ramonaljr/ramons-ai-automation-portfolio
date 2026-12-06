@@ -1,8 +1,13 @@
 import {
   actionConfiguration,
   actionFields,
-  actionWebhook,
+  getConnectorStatuses,
+  isActionType,
+  isPlainRecord,
+  legacyActionFields,
+  parseExecutionId,
   uuid,
+  verifiedConnectorReceipt,
   verifiedTask,
   type MissionAction
 } from '@/lib/mission-control/actions'
@@ -18,19 +23,37 @@ export async function GET(request: Request) {
   const missionId = new URL(request.url).searchParams.get('missionId')
 
   if (missionId && !uuid.test(missionId)) return privateJson({ error: 'Invalid mission ID.' }, 400)
-  let query = ctx.db
-    .from('mc_actions')
-    .select(actionFields)
-    .eq('owner', ctx.owner)
-    .order('updated_at', { ascending: false })
+  const runSelect = (fields: string) => {
+    let query = ctx.db
+      .from('mc_actions')
+      .select(fields)
+      .eq('owner', ctx.owner)
+      .order('updated_at', { ascending: false })
 
-  if (missionId) query = query.eq('mission_id', missionId)
-  const { data, error } = await query
+    if (missionId) query = query.eq('mission_id', missionId)
+
+    return query
+  }
+
+  let { data, error } = await runSelect(actionFields)
+
+  if (error?.code === '42703') {
+    const fallback = await runSelect(legacyActionFields)
+
+    data = fallback.data
+    error = fallback.error
+  }
+
   const config = actionConfiguration()
 
   if (error) return privateJson({ error: 'The mission action store is unavailable.' }, 503)
 
-  return privateJson({ actions: data, enabled: Boolean(config?.enabled), destination: config?.list ?? null })
+  return privateJson({
+    actions: data,
+    enabled: Boolean(config?.enabled),
+    destination: config?.list ?? null,
+    connectors: getConnectorStatuses()
+  })
 }
 
 export async function POST(request: Request) {
@@ -71,23 +94,55 @@ export async function POST(request: Request) {
   }
 
   if (command === 'propose') {
-    const { title, checklist } = input
+    const { title, checklist, actionType, payload, destination, executionId } = input
+    const resolvedActionType = actionType ?? 'clickup_kickoff'
+
+    if (!isActionType(resolvedActionType)) {
+      return privateJson({ error: 'Invalid action type.' }, 400)
+    }
+
+    const checklistItems =
+      resolvedActionType !== 'clickup_kickoff' && (checklist === undefined || checklist === null) ? [] : checklist
 
     if (
       typeof title !== 'string' ||
       !title.trim() ||
       title.length > 180 ||
-      !Array.isArray(checklist) ||
-      !checklist.length ||
-      checklist.length > 40 ||
-      checklist.some(x => typeof x !== 'string' || !x.trim() || x.length > 300)
+      !Array.isArray(checklistItems) ||
+      (resolvedActionType === 'clickup_kickoff' && !checklistItems.length) ||
+      checklistItems.length > 40 ||
+      checklistItems.some(x => typeof x !== 'string' || !x.trim() || x.length > 300)
     )
       return privateJson({ error: 'Supply a task title and 1–40 checklist items.' }, 400)
 
+    if (payload !== undefined && payload !== null && !isPlainRecord(payload)) {
+      return privateJson({ error: 'Action payload must be a JSON object.' }, 400)
+    }
+
+    if (
+      destination !== undefined &&
+      destination !== null &&
+      (typeof destination !== 'string' || !destination.trim() || destination.trim().length > 300)
+    ) {
+      return privateJson({ error: 'Action destination must be a non-empty string up to 300 characters.' }, 400)
+    }
+
+    const parsedExecutionId = executionId === undefined || executionId === null ? null : parseExecutionId(executionId)
+
+    if (executionId !== undefined && executionId !== null && !parsedExecutionId) {
+      return privateJson({ error: 'Action executionId must be a non-empty string up to 128 characters.' }, 400)
+    }
+
     const { data, error } = await decide('propose', {
       p_title: title.trim(),
-      p_items: checklist.map(x => x.trim()),
-      p_list: config.list
+      p_items: checklistItems.length ? checklistItems.map(x => x.trim()) : null,
+      p_list: config.list || 'external',
+      ...(actionType !== undefined ? { p_action_type: resolvedActionType } : {}),
+      ...(payload !== undefined ? { p_payload: payload } : {}),
+      ...(destination !== undefined
+        ? { p_destination: typeof destination === 'string' ? destination.trim() : null }
+        : {}),
+      ...(executionId !== undefined ? { p_execution_id: parsedExecutionId } : {})
     })
 
     return error ? dbError(error.code, error.message) : privateJson({ actionId: data.id }, 201)
@@ -98,9 +153,6 @@ export async function POST(request: Request) {
 
     return error ? dbError(error.code, error.message) : privateJson({ saved: true })
   }
-
-  if ((command === 'approve' && !config.enabled) || !process.env.N8N_WEBHOOK_KEY)
-    return privateJson({ error: 'Mission ClickUp dispatch is disabled.' }, 503)
 
   const { data, error } = await ctx.db
     .from('mc_actions')
@@ -113,11 +165,18 @@ export async function POST(request: Request) {
   if (error) return dbError(error.code, error.message)
   if (!data) return privateJson({ error: 'Action unavailable.' }, 404)
   const action: MissionAction = data
+  const actionType = action.action_type ?? 'clickup_kickoff'
+  const connector = getConnectorStatuses().find(c => c.actionType === actionType)
+
+  if (!connector || !connector.enabled) {
+    return privateJson({ error: `External dispatch for ${actionType} is not enabled.` }, 501)
+  }
+
   const write = command === 'approve'
   let claimToken: string | undefined
 
   if (write) {
-    if (action.list_id !== config.list)
+    if (actionType === 'clickup_kickoff' && action.list_id !== config.list)
       return privateJson({ error: 'The configured destination changed. Request a revised proposal.' }, 409)
     const claim = await decide('approve')
 
@@ -131,46 +190,67 @@ export async function POST(request: Request) {
   let partial: string | null = null
   let absent = false
   let refusal: number | undefined
+  let executionId: string | null = null
+  let receiptPayload: Record<string, unknown> | undefined
 
   try {
-    const reply = await callN8n(actionWebhook, {
+    const reply = await callN8n(connector.webhook, {
       method: 'POST',
       redirect: 'error',
       timeoutMs: 30_000,
       body: {
         mode: write ? 'dispatch' : 'reconcile',
         operationId: action.id,
+        actionType,
         listId: action.list_id,
         title: action.title,
         checklist: action.checklist,
+        ...(action.payload ? { payload: action.payload } : {}),
+        ...(action.destination ? { destination: action.destination } : {}),
         ...(claimToken ? { claimToken } : {})
       }
     })
 
     if (reply.status >= 200 && reply.status < 300) {
-      receipt = verifiedTask(reply.body, action)
-      partial = verifiedTask(reply.body, action, 'partial')
+      if (actionType === 'clickup_kickoff') {
+        receipt = verifiedTask(reply.body, action)
+        partial = verifiedTask(reply.body, action, 'partial')
+      } else {
+        receipt = verifiedConnectorReceipt(reply.body, action)
+      }
       const body = reply.body as Record<string, unknown> | null
+
+      executionId = parseExecutionId(body?.executionId)
+      if (isPlainRecord(body?.receipt)) receiptPayload = body.receipt
 
       if (
         write &&
         body?.status === 'refused' &&
         body.operationId === action.id &&
-        body.listId === action.list_id &&
+        (actionType !== 'clickup_kickoff' || body.listId === action.list_id) &&
         typeof body.httpStatus === 'number' &&
         [400, 401, 403, 404, 422].includes(body.httpStatus)
       )
         refusal = body.httpStatus
 
-      absent = body?.status === 'absent' && body.operationId === action.id && body.listId === action.list_id
+      absent =
+        body?.status === 'absent' &&
+        body.operationId === action.id &&
+        (actionType !== 'clickup_kickoff' || body.listId === action.list_id)
     }
   } catch {
     /* A timed-out write might have succeeded. Reconciliation is read-only. */
   }
 
+  const executionMeta = {
+    ...(executionId ? { p_execution_id: executionId } : {}),
+    ...(receiptPayload ? { p_receipt: receiptPayload } : {})
+  }
+
   if (refusal) {
     const result = await decide('refused', {
-      p_note: 'ClickUp declined the task with HTTP ' + refusal + '. A revised proposal can now be submitted.'
+      p_note: 'ClickUp declined the task with HTTP ' + refusal + '. A revised proposal can now be submitted.',
+      ...executionMeta
     })
 
     return result.error ? dbError(result.error.code, result.error.message) : privateJson({ status: 'failed' })
@@ -180,7 +260,8 @@ export async function POST(request: Request) {
     const result = await decide('partial', {
       p_task: partial,
       p_note:
-        'ClickUp task found. Complete or correct the native Kickoff checklist on the original task, then verify again.'
+        'ClickUp task found. Complete or correct the native Kickoff checklist on the original task, then verify again.',
+      ...executionMeta
     })
 
     return result.error
@@ -189,13 +270,13 @@ export async function POST(request: Request) {
   }
 
   if (receipt) {
-    const result = await decide('verify', { p_task: receipt })
+    const result = await decide('verify', { p_task: receipt, ...executionMeta })
 
     return result.error ? dbError(result.error.code, result.error.message) : privateJson({ status: 'verified' })
   }
 
   if (write) {
-    const result = await decide('uncertain', { p_note: 'Awaiting a verified external receipt.' })
+    const result = await decide('uncertain', { p_note: 'Awaiting a verified external receipt.', ...executionMeta })
 
     return result.error
       ? dbError(result.error.code, result.error.message)
@@ -204,7 +285,8 @@ export async function POST(request: Request) {
 
   if (absent) {
     const result = await decide('absent', {
-      p_note: 'ClickUp search found no task and the unused dispatch authorization expired.'
+      p_note: 'ClickUp search found no task and the unused dispatch authorization expired.',
+      ...executionMeta
     })
 
     if (!result.error) return privateJson({ status: 'failed' })

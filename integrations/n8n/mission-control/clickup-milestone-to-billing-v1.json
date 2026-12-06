@@ -1,0 +1,107 @@
+{
+  "name": "Mission Control · ClickUp Milestone to Billing v1",
+  "nodes": [
+    {
+      "name": "ClickUp webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "id": "e5500001-0001-4000-8000-000000000001",
+      "position": [
+        0,
+        100
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "mission-control-clickup-milestone-v1",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE_CLICKUP_WEBHOOK_AUTH_CREDENTIAL_ID",
+          "name": "ClickUp Webhook Auth"
+        }
+      }
+    },
+    {
+      "name": "Normalize ClickUp milestone",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "e5500001-0001-4000-8000-000000000002",
+      "position": [
+        240,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const b = $input.first().json.body;\nif (!b || typeof b !== 'object' || Array.isArray(b)) throw new Error('Invalid ClickUp webhook payload');\nconst cleanRef = v => String(v || '').replace(/[^A-Za-z0-9_.:@/-]/g, '_').replace(/^[^A-Za-z0-9]+/, '').slice(0, 190);\nconst cleanText = v => String(v || '').replace(/[\\u0000-\\u001f\\u007f]+/g, ' ').replace(/\\s+/g, ' ').trim();\nconst history = Array.isArray(b.history_items) ? b.history_items : [];\nconst statusItem = history.find(h => h && h.field === 'status') || history[0] || {};\nconst afterStatus = statusItem.after && typeof statusItem.after === 'object' ? statusItem.after : {};\nconst statusName = cleanText(afterStatus.status || b.task?.status?.status || b.status || '').toLowerCase();\nconst statusType = cleanText(afterStatus.type || b.task?.status?.type || '').toLowerCase();\nconst isCompleted = statusType === 'closed' || ['complete', 'completed', 'closed', 'done'].includes(statusName) || b.event === 'milestoneCompleted';\nif (!isCompleted) return [];\nconst taskId = cleanRef(b.task_id || b.task?.id || 'unknown_task');\nconst taskName = cleanText(b.task?.name || b.task_name || 'Delivery Milestone').slice(0, 180);\nconst histId = cleanRef(statusItem.id || b.webhook_id || Date.now());\nconst dateMs = Number(statusItem.date);\nconst occurredAt = Number.isFinite(dateMs) && dateMs > 0 ? new Date(dateMs).toISOString() : new Date().toISOString();\nconst refs = ['clickup:' + taskId];\nif (b.webhook_id) refs.push('clickup-wh:' + cleanRef(b.webhook_id));\nreturn [{ json: { type: 'clickup.milestone_completed', eventId: 'clickup:' + taskId + ':' + histId, occurredAt, summary: cleanText(`ClickUp milestone completed: ${taskName} (${taskId}) — ready for billing review`).slice(0, 1200), references: refs.slice(0, 5) } }];"
+      }
+    },
+    {
+      "name": "Emit clickup.milestone_completed",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "e5500001-0001-4000-8000-000000000003",
+      "position": [
+        480,
+        100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.MISSION_CONTROL_BASE_URL || 'https://CONFIGURE_OWNER_BASE_URL') + '/api/mission-control/events' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}"
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "CONFIGURE_MISSION_CONTROL_EVENT_BEARER_CREDENTIAL_ID",
+          "name": "Mission Control Event Intake Bearer"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "ClickUp webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize ClickUp milestone",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize ClickUp milestone": {
+      "main": [
+        [
+          {
+            "node": "Emit clickup.milestone_completed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  }
+}

@@ -3,7 +3,18 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 
 import Link from 'next/link'
-import { Bot, Compass, LayoutGrid, LockKeyhole, SlidersHorizontal, Sun, X } from 'lucide-react'
+import {
+  Bot,
+  Compass,
+  LayoutGrid,
+  LockKeyhole,
+  Plus,
+  RefreshCw,
+  Search,
+  SlidersHorizontal,
+  Sun,
+  X
+} from 'lucide-react'
 
 import { getSupabase } from '@/lib/supabase'
 import type { MissionControlOverview } from '@/lib/mission-control/types'
@@ -12,6 +23,7 @@ import { parseView, type View } from '@/lib/mission-control/views'
 
 import { type AgentBoardTask } from './agent-board'
 import { AppearanceSettings, useMissionAppearance } from './appearance'
+import { MissionControlProvider, useMissionControl } from './mission-control-context'
 import { AgentsView } from './views/agents-view'
 import { MissionsView } from './views/missions-view'
 import { SettingsView } from './views/settings-view'
@@ -30,25 +42,325 @@ const tasks: Task[] = missionControlSample.tasks.map(task => ({
 }))
 
 
-const nav: { id: View; label: string; icon: typeof Sun }[] = [
-  { id: 'today', label: 'Today', icon: Sun },
-  { id: 'missions', label: 'Missions', icon: Compass },
-  { id: 'agents', label: 'Agents', icon: Bot },
-  { id: 'settings', label: 'Settings', icon: SlidersHorizontal }
+const nav: { id: View; label: string; shortLabel: string; icon: typeof Sun }[] = [
+  { id: 'today', label: 'Overview', shortLabel: 'Overview', icon: Sun },
+  { id: 'missions', label: 'Missions', shortLabel: 'Missions', icon: Compass },
+  { id: 'agents', label: 'Agents', shortLabel: 'Agents', icon: Bot },
+  { id: 'settings', label: 'Settings', shortLabel: 'Settings', icon: SlidersHorizontal }
 ]
 
 const titles: Record<View, string> = {
-  today: 'Good to see you, Ramon.',
+  today: 'Command Overview',
   missions: 'Missions',
   agents: 'Agents',
   settings: 'Settings'
 }
 
 const viewDescriptions: Record<View, string> = {
-  today: 'What needs you, what is moving, and what it costs.',
+  today: 'Live department telemetry, active agent runs, and pending owner decisions.',
   missions: 'Objectives, tasks, approvals and their timeline.',
   agents: 'Who is working, the board, and how the company performs.',
-  settings: 'Limits, rhythms and the knowledge library.'
+  settings: 'Limits, rhythms, knowledge library and connected apps.'
+}
+
+function MissionShellInner({
+  view,
+  setView,
+  selectedTask,
+  setSelectedTask,
+  overview,
+  connection,
+  liveTasks,
+  openTask,
+  appearance,
+  reducedMotion,
+  motionEnabled,
+  taskDialog
+}: {
+  view: View
+  setView: (v: View) => void
+  selectedTask: Task | null
+  setSelectedTask: (t: Task | null) => void
+  overview: Overview | null
+  connection: string
+  liveTasks: Task[]
+  openTask: (task: Task) => void
+  appearance: ReturnType<typeof useMissionAppearance>['appearance']
+  reducedMotion: boolean
+  motionEnabled: boolean
+  taskDialog: React.RefObject<HTMLDialogElement | null>
+}) {
+  const { missionsData, runtime, actionsInbox, busy, refreshAll, selectMission } = useMissionControl()
+  const [search, setSearch] = useState('')
+  const [searchOpen, setSearchOpen] = useState(false)
+  const description = viewDescriptions[view]
+
+  const openMissionsCount =
+    missionsData?.missions.filter(m => !['completed', 'canceled'].includes(m.status)).length ?? 0
+  const readyProfilesCount = runtime?.profiles.filter(p => p.lastCheck === 'ready').length ?? 0
+  const enabledConnectorsCount = actionsInbox?.connectors?.filter(c => c.enabled).length ?? 0
+
+  const badgeFor = (id: View): string | null => {
+    if (id === 'missions' && openMissionsCount > 0) return String(openMissionsCount)
+    if (id === 'agents' && runtime) return `${readyProfilesCount}/${runtime.profiles.length}`
+    if (id === 'settings' && enabledConnectorsCount > 0) return String(enabledConnectorsCount)
+
+    return null
+  }
+
+  const trimmed = search.trim().toLowerCase()
+  const searchHits = trimmed
+    ? (missionsData?.missions ?? [])
+        .filter(
+          m =>
+            m.title.toLowerCase().includes(trimmed) ||
+            m.objective.toLowerCase().includes(trimmed) ||
+            m.assignments.some(
+              a => a.title.toLowerCase().includes(trimmed) || a.department.toLowerCase().includes(trimmed)
+            )
+        )
+        .slice(0, 6)
+    : []
+
+  return (
+    <div
+      className='mc mc-shell mc-app-shell'
+      data-wallpaper={appearance.wallpaper}
+      data-motion={motionEnabled ? 'on' : 'off'}
+      style={{ '--mc-wall-dim': appearance.dim / 100 } as CSSProperties}
+    >
+      <div className='mc-wallpaper' aria-hidden='true' />
+
+      <aside className='mc-sidebar' aria-label='Mission Control sidebar'>
+        <button type='button' className='mc-brand' onClick={() => setView('today')}>
+          <span className='mc-logo' aria-hidden='true'>
+            <Compass size={20} />
+          </span>
+          <span>
+            <strong>Mission Control</strong>
+            <small>Ramon AI Automation</small>
+          </span>
+        </button>
+
+        <nav aria-label='Mission Control navigation' className='mc-sidebar-nav'>
+          {nav.map(({ id, label, shortLabel, icon: Icon }) => {
+            const badge = badgeFor(id)
+
+            return (
+              <button
+                key={id}
+                type='button'
+                aria-label={label}
+                title={label}
+                onClick={() => {
+                  setView(id)
+                  setSelectedTask(null)
+                }}
+                aria-current={view === id ? 'page' : undefined}
+              >
+                <Icon size={17} aria-hidden='true' />
+                <span className='mc-nav-label'>{label}</span>
+                <span className='mc-nav-short'>{shortLabel}</span>
+                {badge && <span className='mc-nav-badge'>{badge}</span>}
+              </button>
+            )
+          })}
+        </nav>
+
+        <div className='mc-sidebar-foot'>
+          <Link href='/dashboards' className='mc-sidebar-link'>
+            <LayoutGrid size={16} aria-hidden='true' />
+            <span>Switch dashboard</span>
+          </Link>
+          <div className='mc-sidebar-private'>
+            <LockKeyhole size={14} aria-hidden='true' />
+            <span>Private workspace</span>
+          </div>
+        </div>
+      </aside>
+
+      <div className='mc-main-column'>
+        <header className='mc-cmdbar'>
+          <div className='mc-cmd-search-wrap'>
+            <Search size={15} className='mc-cmd-search-icon' aria-hidden='true' />
+            <input
+              type='search'
+              className='mc-cmd-search'
+              placeholder='Search missions, departments, or tasks…'
+              value={search}
+              onFocus={() => setSearchOpen(true)}
+              onBlur={() => setTimeout(() => setSearchOpen(false), 160)}
+              onChange={e => {
+                setSearch(e.target.value)
+                setSearchOpen(true)
+              }}
+              aria-label='Search missions, departments, or tasks'
+            />
+            {searchOpen && trimmed && (
+              <div className='mc-cmd-results' role='listbox'>
+                {searchHits.length > 0 ? (
+                  searchHits.map(hit => (
+                    <button
+                      key={hit.id}
+                      type='button'
+                      onMouseDown={e => e.preventDefault()}
+                      onClick={() => {
+                        selectMission(hit.id)
+                        setView('missions')
+                        setSearch('')
+                        setSearchOpen(false)
+                      }}
+                    >
+                      <strong>{hit.title}</strong>
+                      <span>{hit.status.replaceAll('_', ' ')}</span>
+                    </button>
+                  ))
+                ) : (
+                  <p className='mc-note'>No matching missions.</p>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className='mc-cmd-actions'>
+            <span className='mc-status' data-live={overview?.source === 'hermes' && !overview.stale} role='status'>
+              <span aria-hidden='true' /> {connection}
+            </span>
+            <button
+              type='button'
+              className='mc-cmd-new-btn'
+              onClick={() => {
+                setView('missions')
+                setTimeout(() => window.dispatchEvent(new Event('mc-open-create-mission')), 50)
+              }}
+            >
+              <Plus size={15} aria-hidden='true' />
+              <span>New mission</span>
+            </button>
+            <button
+              type='button'
+              className='mc-live-refresh'
+              disabled={busy}
+              onClick={() => void refreshAll()}
+              title='Refresh live data'
+            >
+              <RefreshCw size={14} className={busy ? 'mc-spin' : undefined} aria-hidden='true' />
+              <span className='mc-refresh-label'>Refresh</span>
+            </button>
+            <AppearanceSettings appearance={appearance} reducedMotion={reducedMotion} />
+            <span className='mc-avatar-owner' aria-hidden='true'>
+              RV
+            </span>
+          </div>
+        </header>
+
+        <main className='mc-wrap mc-content'>
+          <div key={view} className='mc-view'>
+            <div className='mc-page-heading'>
+              <div>
+                {view === 'today' && <p className='mc-eyebrow'>Overview</p>}
+                <h1>{titles[view]}</h1>
+                {description && <p>{description}</p>}
+              </div>
+            </div>
+            {view === 'today' && <TodayView overview={overview} connection={connection} />}
+            {view === 'missions' && <MissionsView />}
+            {view === 'agents' && (
+              <AgentsView overview={overview} sampleTasks={tasks} liveTasks={liveTasks} onOpenTask={openTask} />
+            )}
+            {view === 'settings' && <SettingsView overview={overview} connection={connection} />}
+          </div>
+          <footer className='mc-footer'>Ramon AI Automation</footer>
+        </main>
+      </div>
+
+      {selectedTask && (
+        <dialog
+          ref={taskDialog}
+          className='mc-modal'
+          aria-labelledby='mc-task-title'
+          onClose={() => {
+            setSelectedTask(null)
+            const url = new URL(window.location.href)
+
+            if (url.searchParams.has('task')) {
+              url.searchParams.delete('task')
+              window.history.pushState(null, '', url)
+            }
+          }}
+          onClick={event => {
+            if (event.target === event.currentTarget) taskDialog.current?.close()
+          }}
+        >
+          <div className='mc-modal-body'>
+            <button
+              className='mc-modal-close'
+              aria-label='Close task details'
+              onClick={() => taskDialog.current?.close()}
+            >
+              <X size={19} />
+            </button>
+            <span className='mc-eyebrow'>
+              {selectedTask.source === 'hermes' ? 'HERMES TASK DETAIL' : 'SAMPLE TASK DETAIL'}
+            </span>
+            <h2 id='mc-task-title'>{selectedTask.title}</h2>
+            <p>{selectedTask.description}</p>
+            <dl>
+              <div>
+                <dt>STATUS</dt>
+                <dd>{selectedTask.status}</dd>
+              </div>
+              <div>
+                <dt>ASSIGNED TO</dt>
+                <dd>{selectedTask.owner}</dd>
+              </div>
+              <div>
+                <dt>{selectedTask.source === 'hermes' ? 'BOARD DETAILS' : 'SAMPLE EVIDENCE'}</dt>
+                <dd>{selectedTask.evidence}</dd>
+              </div>
+              {selectedTask.source === 'hermes' && (
+                <>
+                  <div>
+                    <dt>DEPENDS ON</dt>
+                    <dd>
+                      {selectedTask.parents?.length
+                        ? selectedTask.parents
+                            .map(id => overview?.tasks.find(task => task.id === id)?.title || id)
+                            .join(', ')
+                        : 'None listed'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>DEPENDENTS</dt>
+                    <dd>
+                      {selectedTask.children?.length
+                        ? selectedTask.children
+                            .map(id => overview?.tasks.find(task => task.id === id)?.title || id)
+                            .join(', ')
+                        : 'None listed'}
+                    </dd>
+                  </div>
+                </>
+              )}
+              <div>
+                <dt>OUTPUT & NEXT OWNER</dt>
+                <dd>
+                  {selectedTask.source === 'hermes'
+                    ? 'Not available in this snapshot'
+                    : 'Not available in this preview'}
+                </dd>
+              </div>
+            </dl>
+            <p className='mc-note'>
+              {selectedTask.source === 'hermes'
+                ? 'Read-only Hermes snapshot. Comments and external actions are not connected.'
+                : 'This task is illustrative. Comments and external actions are not connected.'}
+            </p>
+          </div>
+        </dialog>
+      )}
+    </div>
+  )
 }
 
 export function MissionControl() {
@@ -205,173 +517,22 @@ export function MissionControl() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, overview, locationVersion])
 
-  const description = viewDescriptions[view]
-
   return (
-    <div
-      className='mc mc-shell'
-      data-wallpaper={appearance.wallpaper}
-      data-motion={motionEnabled ? 'on' : 'off'}
-      style={{ '--mc-wall-dim': appearance.dim / 100 } as CSSProperties}
-    >
-      <div className='mc-wallpaper' aria-hidden='true' />
-      <header className='mc-topbar'>
-        <div className='mc-wrap mc-header-grid'>
-          <button type='button' className='mc-brand' onClick={() => setView('today')}>
-            <span className='mc-logo' aria-hidden='true'>
-              <Compass size={23} />
-            </span>
-            <span>
-              <strong>Ramon Vallejera Jr.</strong>
-              <small>Mission Control</small>
-            </span>
-          </button>
-          <div className='mc-nav-wrap'>
-            <nav aria-label='Mission Control navigation' className='mc-nav'>
-              {nav.map(({ id, label, icon: Icon }) => (
-                <button
-                  key={id}
-                  type='button'
-                  aria-label={label}
-                  title={label}
-                  onClick={event => {
-                    setView(id)
-                    setSelectedTask(null)
-                    event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-                  }}
-                  aria-current={view === id ? 'page' : undefined}
-                >
-                  <Icon size={17} aria-hidden='true' />
-                  <span className='mc-nav-label'>{label}</span>
-                  <span className='mc-nav-short'>{label}</span>
-                </button>
-              ))}
-            </nav>
-          </div>
-          <div className='mc-top-right'>
-            <AppearanceSettings appearance={appearance} reducedMotion={reducedMotion} />
-            <Link href='/dashboards' className='mc-switch' aria-label='Switch dashboard' title='Switch dashboard'>
-              <LayoutGrid size={18} aria-hidden='true' />
-            </Link>
-            <span className='mc-avatar-owner' aria-hidden='true'>
-              RV
-            </span>
-          </div>
-        </div>
-      </header>
-      <main className='mc-wrap mc-content'>
-        <div className='mc-workspace'>
-          <span>
-            <LockKeyhole size={16} aria-hidden='true' />
-            <span className='mc-private-label'>Private workspace</span>
-            <span className='mc-private-short'>Private</span>
-          </span>
-          <span className='mc-status' data-live={overview?.source === 'hermes' && !overview.stale} role='status'>
-            <span aria-hidden='true' /> {connection}
-          </span>
-        </div>
-        <div key={view} className='mc-view'>
-          <div className='mc-page-heading'>
-            <div>
-              {view === 'today' && <p className='mc-eyebrow'>Today</p>}
-              <h1>{titles[view]}</h1>
-              {description && <p>{description}</p>}
-            </div>
-          </div>
-          {view === 'today' && <TodayView overview={overview} connection={connection} />}
-          {view === 'missions' && <MissionsView />}
-          {view === 'agents' && (
-            <AgentsView overview={overview} sampleTasks={tasks} liveTasks={liveTasks} onOpenTask={openTask} />
-          )}
-          {view === 'settings' && <SettingsView overview={overview} connection={connection} />}
-        </div>
-        <footer className='mc-footer'>Ramon AI Automation</footer>
-      </main>
-      {selectedTask && (
-        <dialog
-          ref={taskDialog}
-          className='mc-modal'
-          aria-labelledby='mc-task-title'
-          onClose={() => {
-            setSelectedTask(null)
-            const url = new URL(window.location.href)
-
-            if (url.searchParams.has('task')) {
-              url.searchParams.delete('task')
-              window.history.pushState(null, '', url)
-            }
-          }}
-          onClick={event => {
-            if (event.target === event.currentTarget) taskDialog.current?.close()
-          }}
-        >
-          <div className='mc-modal-body'>
-            <button
-              className='mc-modal-close'
-              aria-label='Close task details'
-              onClick={() => taskDialog.current?.close()}
-            >
-              <X size={19} />
-            </button>
-            <span className='mc-eyebrow'>
-              {selectedTask.source === 'hermes' ? 'HERMES TASK DETAIL' : 'SAMPLE TASK DETAIL'}
-            </span>
-            <h2 id='mc-task-title'>{selectedTask.title}</h2>
-            <p>{selectedTask.description}</p>
-            <dl>
-              <div>
-                <dt>STATUS</dt>
-                <dd>{selectedTask.status}</dd>
-              </div>
-              <div>
-                <dt>ASSIGNED TO</dt>
-                <dd>{selectedTask.owner}</dd>
-              </div>
-              <div>
-                <dt>{selectedTask.source === 'hermes' ? 'BOARD DETAILS' : 'SAMPLE EVIDENCE'}</dt>
-                <dd>{selectedTask.evidence}</dd>
-              </div>
-              {selectedTask.source === 'hermes' && (
-                <>
-                  <div>
-                    <dt>DEPENDS ON</dt>
-                    <dd>
-                      {selectedTask.parents?.length
-                        ? selectedTask.parents
-                            .map(id => overview?.tasks.find(task => task.id === id)?.title || id)
-                            .join(', ')
-                        : 'None listed'}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>DEPENDENTS</dt>
-                    <dd>
-                      {selectedTask.children?.length
-                        ? selectedTask.children
-                            .map(id => overview?.tasks.find(task => task.id === id)?.title || id)
-                            .join(', ')
-                        : 'None listed'}
-                    </dd>
-                  </div>
-                </>
-              )}
-              <div>
-                <dt>OUTPUT & NEXT OWNER</dt>
-                <dd>
-                  {selectedTask.source === 'hermes'
-                    ? 'Not available in this snapshot'
-                    : 'Not available in this preview'}
-                </dd>
-              </div>
-            </dl>
-            <p className='mc-note'>
-              {selectedTask.source === 'hermes'
-                ? 'Read-only Hermes snapshot. Comments and external actions are not connected.'
-                : 'This task is illustrative. Comments and external actions are not connected.'}
-            </p>
-          </div>
-        </dialog>
-      )}
-    </div>
+    <MissionControlProvider>
+      <MissionShellInner
+        view={view}
+        setView={setView}
+        selectedTask={selectedTask}
+        setSelectedTask={setSelectedTask}
+        overview={overview}
+        connection={connection}
+        liveTasks={liveTasks}
+        openTask={openTask}
+        appearance={appearance}
+        reducedMotion={reducedMotion}
+        motionEnabled={motionEnabled}
+        taskDialog={taskDialog}
+      />
+    </MissionControlProvider>
   )
 }
