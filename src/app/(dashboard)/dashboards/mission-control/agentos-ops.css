@@ -197,6 +197,8 @@
   position: relative;
   overflow: hidden;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 6px;
   padding: 16px 18px;
   border: 1px solid var(--mc-line);
@@ -350,6 +352,7 @@
 
 /* Generic Ops card */
 .mc-ops-card {
+  min-width: 0;
   padding: clamp(16px, 2.2vw, 22px);
   border: 1px solid var(--mc-line);
   border-radius: 20px;

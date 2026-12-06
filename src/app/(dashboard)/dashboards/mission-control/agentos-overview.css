@@ -3,6 +3,8 @@
 .aos-overview,
 .aos-agents {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 18px;
 }
 
@@ -329,6 +331,9 @@
 .aos-kpi-card {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  overflow: hidden;
   gap: 6px;
   padding: 14px 15px;
   border-top-width: 3px;
@@ -386,6 +391,8 @@
 
 .aos-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 14px;
   padding: clamp(15px, 2vw, 20px);
   align-content: start;
@@ -625,6 +632,10 @@
 
 .aos-agent-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
   gap: 12px;
   padding: 15px;
   text-align: left;
@@ -716,9 +727,14 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
+  min-width: 0;
   padding-block: 8px;
   border-top: 1px solid var(--mc-line);
   border-bottom: 1px solid var(--mc-line);
+}
+
+.aos-agent-metrics > div {
+  min-width: 0;
 }
 
 .aos-agent-metrics dt {
@@ -743,9 +759,13 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
+  width: 100%;
+  min-width: 0;
 }
 
 .aos-agent-latest p {
+  flex: 1;
+  min-width: 0;
   color: var(--mc-secondary);
   font-size: 0.78rem;
   white-space: nowrap;
@@ -775,6 +795,9 @@
 
 .aos-mini-stat {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  overflow: hidden;
   gap: 6px;
   padding: 15px;
   align-content: center;
