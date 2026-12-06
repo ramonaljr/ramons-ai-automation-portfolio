@@ -456,6 +456,7 @@ test('concurrent dispatcher runs multiple profiles in parallel, refills slots im
 
   // Complete nash -> qa should be leased immediately without a 15s idle sleep
   gates.get('nash').resolve()
+
   while (!gates.has('qa')) {
     await new Promise(r => setTimeout(r, 5))
   }
