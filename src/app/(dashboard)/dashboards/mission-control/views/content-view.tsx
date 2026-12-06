@@ -12,6 +12,53 @@ import { getSupabase } from '@/lib/supabase'
 import { MarkdownView } from '../components/markdown-view'
 import { useMissionControl } from '../mission-control-context'
 
+type LibraryItemWithMeta = LibraryItem & {
+  source?: string
+  publishedBy?: string
+  author?: string
+  agentId?: string
+  missionId?: string
+}
+
+const ASSIGNEE_IDS = new Set<string>(missionAssignees.map(a => a.id))
+
+export function getPublicationBadge(
+  item: LibraryItemWithMeta,
+  version?: LibraryVersion
+): { label: 'Agent-published' | 'Owner SOP'; tone: 'accent' | 'ok' } {
+  const hasOwnerMeta =
+    item.source === 'owner' || item.publishedBy === 'owner' || item.author === 'owner'
+
+  if (hasOwnerMeta) {
+    return { label: 'Owner SOP', tone: 'ok' }
+  }
+
+  const hasAgentMeta = Boolean(
+    item.source === 'agent' ||
+      item.source === 'worker' ||
+      item.agentId ||
+      item.missionId ||
+      (item.publishedBy && ASSIGNEE_IDS.has(item.publishedBy)) ||
+      (item.author && ASSIGNEE_IDS.has(item.author))
+  )
+
+  if (hasAgentMeta || (item.departments.length > 0 && version?.kind !== 'sop')) {
+    return { label: 'Agent-published', tone: 'accent' }
+  }
+
+  if (version?.kind === 'sop') {
+    return { label: 'Owner SOP', tone: 'ok' }
+  }
+
+  return item.departments.length > 0
+    ? { label: 'Agent-published', tone: 'accent' }
+    : { label: 'Owner SOP', tone: 'ok' }
+}
+
+function estimateReadMinutes(chars: number): number {
+  return Math.max(1, Math.ceil(chars / 1200))
+}
+
 function deptLabel(id: string) {
   return missionAssignees.find(a => a.id === id)?.department || id
 }
@@ -42,6 +89,7 @@ export function ContentView() {
   const [engagementId, setEngagementId] = useState('')
   const [departments, setDepartments] = useState<string[]>([])
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [expandedLongForm, setExpandedLongForm] = useState(false)
 
   const requestLibrary = useCallback(async (command?: object) => {
     const session = await getSupabase()?.auth.getSession()
@@ -385,6 +433,7 @@ export function ContentView() {
             )}
             {filteredItems.map(item => {
               const ver = getCurrentVersion(item)
+              const badge = getPublicationBadge(item, ver)
               const active = mode !== 'create' && selectedItem?.id === item.id
 
               return (
@@ -396,10 +445,14 @@ export function ContentView() {
                     setSelectedId(item.id)
                     setMode('view')
                     setConfirmDelete(false)
+                    setExpandedLongForm(false)
                   }}
                 >
                   <div className='mc-doc-card-head'>
                     <span className='mc-doc-kind'>{ver?.kind.toUpperCase() ?? 'DOC'}</span>
+                    <span className='mc-pill' data-tone={badge.tone}>
+                      {badge.label}
+                    </span>
                     <span className='mc-doc-ver'>v{item.currentVersion}</span>
                   </div>
                   <strong>{ver?.title ?? 'Untitled'}</strong>
@@ -418,104 +471,132 @@ export function ContentView() {
         </aside>
 
         <section className='mc-content-reader' aria-label='Document reader and editor'>
-          {mode === 'view' && selectedItem && selectedVersion && (
-            <>
-              <div className='mc-reader-head'>
-                <div>
-                  <div className='mc-reader-badges'>
-                    <span className='mc-doc-kind'>{selectedVersion.kind.toUpperCase()}</span>
-                    <span className='mc-doc-ver'>v{selectedItem.currentVersion}</span>
-                    {selectedItem.departments.map(d => (
-                      <span key={d} className='mc-pill mc-pill-subtle'>
-                        {deptLabel(d)}
-                      </span>
-                    ))}
-                  </div>
-                  <h3>{selectedVersion.title}</h3>
-                  <p className='mc-note'>
-                    Updated {relativeTimeShort(selectedItem.updatedAt)} ·{' '}
-                    {selectedItem.engagementId
-                      ? snapshot?.engagements.find(e => e.id === selectedItem.engagementId)?.client ?? 'Engagement'
-                      : 'Global continuity memory'}
-                  </p>
-                </div>
+          {mode === 'view' && selectedItem && selectedVersion && (() => {
+            const selectedBadge = getPublicationBadge(selectedItem, selectedVersion)
+            const charCount = selectedVersion.content.length
+            const isLongForm = charCount > 3000
 
-                <div className='mc-reader-actions'>
-                  <button type='button' className='mc-btn-secondary' onClick={() => startEdit(selectedItem)}>
-                    <Pencil size={14} aria-hidden='true' /> Edit
-                  </button>
-                  <button
-                    type='button'
-                    className='mc-btn-primary'
-                    onClick={() => startEdit(selectedItem, selectedVersion)}
-                  >
-                    <History size={14} aria-hidden='true' /> New Version
-                  </button>
-                  {!confirmDelete ? (
-                    <button
-                      type='button'
-                      className='mc-btn-ghost mc-btn-danger'
-                      onClick={() => setConfirmDelete(true)}
-                    >
-                      <Trash2 size={14} aria-hidden='true' /> Delete
-                    </button>
-                  ) : (
-                    <span className='mc-delete-confirm'>
+            return (
+              <>
+                <div className='mc-reader-head'>
+                  <div>
+                    <div className='mc-reader-badges'>
+                      <span className='mc-doc-kind'>{selectedVersion.kind.toUpperCase()}</span>
+                      <span className='mc-pill' data-tone={selectedBadge.tone}>
+                        {selectedBadge.label}
+                      </span>
+                      <span className='mc-doc-ver'>v{selectedItem.currentVersion}</span>
+                      {selectedItem.departments.map(d => (
+                        <span key={d} className='mc-pill mc-pill-subtle'>
+                          {deptLabel(d)}
+                        </span>
+                      ))}
+                    </div>
+                    <h3>{selectedVersion.title}</h3>
+                    <p className='mc-note'>
+                      Updated {relativeTimeShort(selectedItem.updatedAt)} ·{' '}
+                      {selectedItem.engagementId
+                        ? snapshot?.engagements.find(e => e.id === selectedItem.engagementId)?.client ?? 'Engagement'
+                        : 'Global continuity memory'}{' '}
+                      · {charCount.toLocaleString()} chars (~{estimateReadMinutes(charCount)} min read)
+                    </p>
+                  </div>
+
+                  <div className='mc-reader-actions'>
+                    {isLongForm && (
                       <button
                         type='button'
-                        className='mc-btn-primary mc-btn-danger-solid'
-                        onClick={() => handleDelete(selectedItem)}
+                        className='mc-btn-ghost'
+                        onClick={() => setExpandedLongForm(v => !v)}
                       >
-                        Confirm Delete
+                        {expandedLongForm ? 'Scrollable frame' : 'Expand full'}
                       </button>
-                      <button type='button' className='mc-btn-ghost' onClick={() => setConfirmDelete(false)}>
-                        Cancel
+                    )}
+                    <button type='button' className='mc-btn-secondary' onClick={() => startEdit(selectedItem)}>
+                      <Pencil size={14} aria-hidden='true' /> Edit
+                    </button>
+                    <button
+                      type='button'
+                      className='mc-btn-primary'
+                      onClick={() => startEdit(selectedItem, selectedVersion)}
+                    >
+                      <History size={14} aria-hidden='true' /> New Version
+                    </button>
+                    {!confirmDelete ? (
+                      <button
+                        type='button'
+                        className='mc-btn-ghost mc-btn-danger'
+                        onClick={() => setConfirmDelete(true)}
+                      >
+                        <Trash2 size={14} aria-hidden='true' /> Delete
                       </button>
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className='mc-reader-body'>
-                <MarkdownView content={selectedVersion.content} />
-              </div>
-
-              {selectedItem.versions.length > 1 && (
-                <div className='mc-reader-history'>
-                  <h4>Version history ({selectedItem.versions.length})</h4>
-                  <div className='mc-reader-history-list'>
-                    {selectedItem.versions.map(v => (
-                      <div key={v.version} className='mc-reader-history-row'>
-                        <span>
-                          <strong>v{v.version}</strong> · {v.title} · {relativeTimeShort(v.createdAt)}
-                          {v.version === selectedItem.currentVersion && ' (Current)'}
-                        </span>
-                        <div className='mc-reader-history-btns'>
-                          <button
-                            type='button'
-                            className='mc-btn-ghost'
-                            onClick={() => startEdit(selectedItem, v)}
-                          >
-                            Edit from v{v.version}
-                          </button>
-                          {v.version !== selectedItem.currentVersion && (
-                            <button
-                              type='button'
-                              className='mc-btn-secondary'
-                              disabled={busy}
-                              onClick={() => void handleRestore(selectedItem, v.version)}
-                            >
-                              Restore
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    ))}
+                    ) : (
+                      <span className='mc-delete-confirm'>
+                        <button
+                          type='button'
+                          className='mc-btn-primary mc-btn-danger-solid'
+                          onClick={() => handleDelete(selectedItem)}
+                        >
+                          Confirm Delete
+                        </button>
+                        <button type='button' className='mc-btn-ghost' onClick={() => setConfirmDelete(false)}>
+                          Cancel
+                        </button>
+                      </span>
+                    )}
                   </div>
                 </div>
-              )}
-            </>
-          )}
+
+                <div
+                  className='mc-reader-body'
+                  style={{
+                    overflowWrap: 'anywhere',
+                    wordBreak: 'break-word',
+                    ...(isLongForm && !expandedLongForm
+                      ? { maxHeight: '62vh', overflowY: 'auto', paddingRight: '8px' }
+                      : {})
+                  }}
+                >
+                  <MarkdownView content={selectedVersion.content} />
+                </div>
+
+                {selectedItem.versions.length > 1 && (
+                  <div className='mc-reader-history'>
+                    <h4>Version history ({selectedItem.versions.length})</h4>
+                    <div className='mc-reader-history-list'>
+                      {selectedItem.versions.map(v => (
+                        <div key={v.version} className='mc-reader-history-row'>
+                          <span>
+                            <strong>v{v.version}</strong> · {v.title} · {relativeTimeShort(v.createdAt)}
+                            {v.version === selectedItem.currentVersion && ' (Current)'}
+                          </span>
+                          <div className='mc-reader-history-btns'>
+                            <button
+                              type='button'
+                              className='mc-btn-ghost'
+                              onClick={() => startEdit(selectedItem, v)}
+                            >
+                              Edit from v{v.version}
+                            </button>
+                            {v.version !== selectedItem.currentVersion && (
+                              <button
+                                type='button'
+                                className='mc-btn-secondary'
+                                disabled={busy}
+                                onClick={() => void handleRestore(selectedItem, v.version)}
+                              >
+                                Restore
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </>
+            )
+          })()}
 
           {mode === 'view' && !selectedItem && (
             <div className='mc-reader-empty'>
@@ -611,11 +692,13 @@ export function ContentView() {
                 </div>
               ) : (
                 <label className='mc-editor-textarea-wrap'>
-                  Markdown Content
+                  <span>
+                    Markdown Content ({content.length.toLocaleString()} / 16,000 chars)
+                  </span>
                   <textarea
                     required
                     rows={14}
-                    maxLength={12000}
+                    maxLength={16000}
                     value={content}
                     onChange={e => setContent(e.target.value)}
                     placeholder='# Heading\n\nWrite **bold**, `inline code`, lists, or ```code blocks```...'

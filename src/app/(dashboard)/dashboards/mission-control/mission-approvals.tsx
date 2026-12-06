@@ -35,10 +35,12 @@ const actionTypeLabels: Record<string, { label: string; tone: string }> = Object
 function getHttpsUrl(value: unknown): string | null {
   if (typeof value !== 'string') return null
   const trimmed = value.trim()
+
   if (!trimmed.startsWith('https://')) return null
 
   try {
     const parsed = new URL(trimmed)
+
     return parsed.protocol === 'https:' ? parsed.toString() : null
   } catch {
     return null
@@ -51,15 +53,65 @@ function getAcceptedArtifactSummary(mission?: Mission, preferredDept?: string): 
 
   if (preferredDept) {
     const match = accepted.find(a => a.department.toLowerCase().includes(preferredDept.toLowerCase()))
+
     if (match?.artifact?.summary) return match.artifact.summary
   }
 
   return accepted[0]?.artifact?.summary ?? mission.objective ?? ''
 }
 
+function isAgentStagedAction(action: ExtendedMissionAction): boolean {
+  if (typeof action.reason === 'string' && action.reason.toLowerCase().includes('staged')) {
+    return true
+  }
+
+  if (action.status !== 'pending') return false
+
+  const hasPayload =
+    action.payload !== null &&
+    action.payload !== undefined &&
+    typeof action.payload === 'object' &&
+    !Array.isArray(action.payload) &&
+    Object.keys(action.payload).length > 0
+
+  return Boolean(action.reason || action.execution_id || hasPayload)
+}
+
+const PAYLOAD_FIELD_LABELS: Record<string, string> = {
+  recipient: 'Recipient',
+  cc: 'CC',
+  threadId: 'Thread ID',
+  subject: 'Subject',
+  body: 'Body',
+  client: 'Client',
+  amount: 'Amount',
+  description: 'Description',
+  record: 'CRM Record',
+  stage: 'Stage',
+  folder: 'Drive Folder',
+  docTitle: 'Document Title',
+  content: 'Content',
+  tab: 'Sheet Tab',
+  row: 'Row',
+  channel: 'Channel',
+  message: 'Message',
+  signerEmail: 'Signer Email',
+  sowTitle: 'SOW Title',
+  checklist: 'Checklist'
+}
+
+function formatPayloadValue(value: unknown): string {
+  if (typeof value === 'string') return value
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value)
+  if (Array.isArray(value)) return value.map(item => (typeof item === 'string' ? item : JSON.stringify(item))).join(', ')
+
+  return JSON.stringify(value)
+}
+
 function buildDefaultTitle(actionType: ActionType, mission?: Mission): string {
   if (!mission) return ''
   const meta = ACTION_TYPE_OPTIONS.find(o => o.value === actionType)
+
   return `${meta?.prefix ?? 'Action'} · ${mission.title}`
 }
 
@@ -84,6 +136,7 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
   const { actionsInbox, refreshAll } = useMissionControl()
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
+  const [busyIds, setBusyIds] = useState<Record<string, boolean>>({})
   const [reasons, setReasons] = useState<Record<string, string>>({})
 
   const [actionType, setActionType] = useState<ActionType>('clickup_kickoff')
@@ -93,6 +146,8 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
 
   // Tailored fields for the remaining 7 action types
   const [recipient, setRecipient] = useState('')
+  const [cc, setCc] = useState('')
+  const [threadId, setThreadId] = useState('')
   const [subject, setSubject] = useState('')
   const [body, setBody] = useState('')
   const [client, setClient] = useState('')
@@ -176,7 +231,13 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
         return {
           checklist: [],
           resolvedDestination: recipient.trim() || undefined,
-          payload: { recipient: recipient.trim(), subject: subject.trim(), body: body.trim() }
+          payload: {
+            recipient: recipient.trim(),
+            subject: subject.trim(),
+            body: body.trim(),
+            ...(cc.trim() ? { cc: cc.trim() } : {}),
+            ...(threadId.trim() ? { threadId: threadId.trim() } : {})
+          }
         }
       case 'invoice_draft':
         return {
@@ -219,11 +280,13 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
 
   async function decide(command: string, action?: ExtendedMissionAction) {
     setBusy(true)
+    if (action) setBusyIds(prev => ({ ...prev, [action.id]: true }))
     setMessage('')
 
     try {
       if (command === 'propose') {
         const { checklist, resolvedDestination, payload } = buildProposePayload()
+
         await exchange(undefined, {
           command: 'propose',
           missionId,
@@ -239,30 +302,65 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
           missionId: action?.mission_id ?? missionId,
           actionId: action?.id,
           reason: action ? reasons[action.id] : undefined,
-          title,
-          checklist: items
+          title: action?.title ?? title,
+          checklist: action?.checklist ?? items
             .split('\n')
             .map(x => x.trim())
             .filter(Boolean)
         })
       }
+
       await refreshAll()
     } catch (err) {
       setMessage(err instanceof Error ? err.message : 'Could not save the decision.')
     } finally {
       setBusy(false)
+      if (action) setBusyIds(prev => ({ ...prev, [action.id]: false }))
     }
   }
 
-  const latest = inbox?.actions[0]
+  const pendingNonExpired = (inbox?.actions ?? []).filter(
+    action => action.status === 'pending' && new Date(action.expires_at).getTime() > Date.now()
+  )
 
-  const propose =
+  async function approveAllPending() {
+    if (!pendingNonExpired.length || !inbox?.enabled) return
+    setBusy(true)
+    setMessage('')
+    const failures: string[] = []
+
+    for (const action of pendingNonExpired) {
+      setBusyIds(prev => ({ ...prev, [action.id]: true }))
+
+      try {
+        await exchange(undefined, {
+          command: 'approve',
+          missionId: action.mission_id,
+          actionId: action.id,
+          title: action.title,
+          checklist: action.checklist
+        })
+      } catch (err) {
+        failures.push(`${action.title}: ${err instanceof Error ? err.message : 'failed'}`)
+      } finally {
+        setBusyIds(prev => ({ ...prev, [action.id]: false }))
+      }
+    }
+
+    await refreshAll()
+
+    if (failures.length) {
+      setMessage(`Some staged approvals failed: ${failures.join('; ')}`)
+    }
+
+    setBusy(false)
+  }
+
+  const propose = Boolean(
     missionId &&
-    (inbox?.destination || inbox?.enabled) &&
-    (!mission ||
-      (mission.lifecycle === 'active' &&
-        mission.assignments.some(a => a.key === 'kickoff_receipt' && a.status === 'ready'))) &&
-    (!latest || ['expired', 'rejected', 'revision_requested', 'failed'].includes(latest.status))
+      (inbox?.destination || inbox?.enabled) &&
+      (!mission || mission.lifecycle === 'active')
+  )
 
   return (
     <section className='mc-panel mc-live-section' aria-label='Mission approvals'>
@@ -271,6 +369,23 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
           <span>APPROVAL QUEUE</span>
           <h3>{missionId ? 'Action approvals' : 'Mission approvals'}</h3>
         </div>
+        {pendingNonExpired.length > 0 && (
+          <div className='mc-live-actions' style={{ marginTop: 0 }}>
+            <span className='mc-pill' data-tone='accent'>
+              {pendingNonExpired.length} staged
+            </span>
+            {pendingNonExpired.length > 1 && (
+              <button
+                type='button'
+                className='mc-btn-primary'
+                disabled={busy || !inbox?.enabled}
+                onClick={() => void approveAllPending()}
+              >
+                Approve all staged ({pendingNonExpired.length})
+              </button>
+            )}
+          </div>
+        )}
       </div>
       {message && (
         <p className='mc-live-alert' role='alert'>
@@ -293,6 +408,7 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
         {inbox?.actions.map(action => {
           const expired = new Date(action.expires_at).getTime() <= Date.now()
           const currentActionType = action.action_type || 'clickup_kickoff'
+
           const typeMeta = actionTypeLabels[currentActionType] || {
             label: currentActionType.replaceAll('_', ' '),
             tone: 'neutral'
@@ -300,12 +416,22 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
 
           const receipt = action.receipt && typeof action.receipt === 'object' ? action.receipt : null
           const receiptUrl = getHttpsUrl(receipt?.url)
+
           const receiptExternalId =
             typeof receipt?.externalId === 'string' || typeof receipt?.externalId === 'number'
               ? String(receipt.externalId)
               : null
+
           const receiptProvider = typeof receipt?.provider === 'string' ? receipt.provider : null
           const hasReceiptDetails = Boolean(receiptUrl || receiptExternalId || receiptProvider || action.execution_id)
+          const agentStaged = isAgentStagedAction(action)
+
+          const payloadEntries =
+            action.payload && typeof action.payload === 'object' && !Array.isArray(action.payload)
+              ? Object.entries(action.payload).filter(([, v]) => v !== undefined && v !== null && v !== '')
+              : []
+
+          const cardBusy = busy || Boolean(busyIds[action.id])
 
           return (
             <article key={action.id} className='mc-approval-card'>
@@ -318,6 +444,11 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
                     <span className='mc-pill' data-status={action.status}>
                       {action.status.replaceAll('_', ' ')}
                     </span>
+                    {agentStaged && (
+                      <span className='mc-pill' data-tone='accent'>
+                        Agent-staged
+                      </span>
+                    )}
                     <span className='mc-pill mc-pill-subtle'>Rev {action.revision}</span>
                   </div>
                   <strong>{action.title}</strong>
@@ -362,6 +493,19 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
                 </div>
               )}
 
+              {payloadEntries.length > 0 && (
+                <div className='mc-receipt-box' aria-label='Staged action payload'>
+                  {payloadEntries.map(([key, val]) => (
+                    <div key={key} style={{ fontSize: '0.82rem', overflowWrap: 'anywhere' }}>
+                      <strong style={{ marginRight: '6px', color: 'var(--mc-muted)' }}>
+                        {PAYLOAD_FIELD_LABELS[key] ?? key}:
+                      </strong>
+                      <span style={{ whiteSpace: 'pre-wrap' }}>{formatPayloadValue(val)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               {action.checklist.length > 0 && (
                 <ul className='mc-approval-checklist'>
                   {action.checklist.map((item, i) => (
@@ -392,7 +536,7 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
                     <button
                       type='button'
                       className='mc-btn-secondary'
-                      disabled={busy}
+                      disabled={cardBusy}
                       onClick={() => void decide('expire', action)}
                     >
                       Close expired proposal
@@ -402,10 +546,14 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
                       <button
                         type='button'
                         className='mc-btn-primary'
-                        disabled={busy || !inbox.enabled}
+                        disabled={cardBusy || !inbox.enabled}
                         onClick={() => void decide('approve', action)}
                       >
-                        {currentActionType === 'clickup_kickoff' ? 'Approve and create task' : 'Approve & dispatch'}
+                        {busyIds[action.id]
+                          ? 'Dispatching…'
+                          : currentActionType === 'clickup_kickoff'
+                            ? 'Approve and create task'
+                            : 'Approve & dispatch'}
                       </button>
                       <label>
                         Reason for revision or rejection
@@ -421,7 +569,7 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
                             key={cmd}
                             type='button'
                             className='mc-btn-secondary'
-                            disabled={busy || !reasons[action.id]?.trim()}
+                            disabled={cardBusy || !reasons[action.id]?.trim()}
                             onClick={() => void decide(cmd, action)}
                           >
                             {cmd === 'revise' ? 'Request revision' : 'Reject'}
@@ -437,7 +585,7 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
                 <button
                   type='button'
                   className='mc-btn-secondary'
-                  disabled={busy}
+                  disabled={cardBusy}
                   onClick={() => void decide('reconcile', action)}
                 >
                   Verify existing action
@@ -508,6 +656,22 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
               <label>
                 Email subject
                 <input required maxLength={180} value={subject} onChange={e => setSubject(e.target.value)} />
+              </label>
+              <label>
+                CC (optional)
+                <input
+                  placeholder='partner@company.com'
+                  value={cc}
+                  onChange={e => setCc(e.target.value)}
+                />
+              </label>
+              <label>
+                Gmail Thread ID (optional)
+                <input
+                  placeholder='18c9f...'
+                  value={threadId}
+                  onChange={e => setThreadId(e.target.value)}
+                />
               </label>
               <label className='mc-form-span-full'>
                 Email body
