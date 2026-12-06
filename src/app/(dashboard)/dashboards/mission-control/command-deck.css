@@ -499,8 +499,8 @@
 }
 
 .mc-sidebar-nav button[aria-current='page'] {
-  border-color: color-mix(in srgb, var(--mc-accent) 28%, var(--mc-line));
-  background: var(--mc-accent-soft);
+  border-color: color-mix(in srgb, var(--mc-accent) 32%, var(--mc-line));
+  background: linear-gradient(90deg, color-mix(in srgb, var(--mc-accent) 16%, transparent), transparent);
   color: var(--mc-accent);
   font-weight: 600;
 }
@@ -1070,5 +1070,292 @@
 
   .mc-bento-gauges {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+
+/* ==========================================================================
+   ruOS-Inspired Sub-Tabs, Connectors Modal & Chief-of-Staff Command Drawer
+   ========================================================================== */
+
+.mc-tabbed-view {
+  display: grid;
+  gap: 16px;
+}
+
+.mc-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--mc-line);
+}
+
+.mc-subtabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--mc-secondary);
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.mc-subtabs button:hover {
+  background: var(--mc-raised);
+  color: var(--mc-ink);
+}
+
+.mc-subtabs button[aria-selected='true'] {
+  border-color: color-mix(in srgb, var(--mc-accent) 32%, var(--mc-line));
+  background: var(--mc-accent-soft);
+  color: var(--mc-accent);
+  font-weight: 600;
+}
+
+.mc-subtab-badge {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--mc-raised);
+  color: var(--mc-ink);
+  font-family: var(--mc-mono);
+  font-size: 0.72rem;
+}
+
+.mc-subtabs button[aria-selected='true'] .mc-subtab-badge {
+  background: var(--mc-accent);
+  color: var(--mc-accent-ink);
+}
+
+.mc-cmd-apps-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--mc-line);
+  border-radius: 10px;
+  background: var(--mc-surface);
+  color: var(--mc-ink);
+  font-size: 0.84rem;
+  font-weight: 500;
+}
+
+.mc-cmd-apps-btn:hover {
+  background: var(--mc-raised);
+}
+
+/* Connectors Modal */
+.mc-connectors-modal {
+  width: min(640px, calc(100vw - 24px));
+}
+
+.mc-connectors-modal h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mc-connectors-modal-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  max-height: 52vh;
+  overflow-y: auto;
+}
+
+.mc-connector-modal-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--mc-line);
+  border-radius: 12px;
+  background: var(--mc-raised);
+}
+
+.mc-connector-modal-info {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.mc-connector-modal-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mc-connector-modal-info small {
+  color: var(--mc-muted);
+  font-size: 0.78rem;
+}
+
+.mc-connector-modal-info code {
+  font-family: var(--mc-mono);
+  font-size: 0.74rem;
+  color: var(--mc-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mc-connectors-modal-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+/* Floating Chief-of-Staff FAB & Drawer */
+.mc-fab {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 35;
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border: 1px solid color-mix(in srgb, var(--mc-accent) 45%, transparent);
+  border-radius: 50%;
+  background: var(--mc-accent);
+  color: var(--mc-accent-ink);
+  box-shadow: 0 10px 28px -6px color-mix(in srgb, var(--mc-accent) 55%, transparent);
+  transition: transform 160ms ease, filter 160ms ease;
+}
+
+.mc-fab:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.06);
+}
+
+.mc-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  justify-content: flex-end;
+  background: rgb(0 0 0 / 45%);
+  backdrop-filter: blur(4px);
+}
+
+.mc-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(440px, 100vw);
+  height: 100%;
+  padding: 22px;
+  border-left: 1px solid var(--mc-line);
+  background: var(--mc-surface);
+  color: var(--mc-ink);
+  box-shadow: var(--mc-shadow);
+  overflow-y: auto;
+}
+
+.mc-drawer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mc-drawer-head span {
+  display: block;
+  font-family: var(--mc-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  color: var(--mc-accent);
+}
+
+.mc-drawer-head h3 {
+  margin-top: 4px;
+  font-size: 1.2rem;
+}
+
+.mc-drawer-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--mc-line);
+  border-radius: 14px;
+  background: var(--mc-raised);
+  font-size: 0.82rem;
+  color: var(--mc-secondary);
+}
+
+.mc-drawer-stats b {
+  color: var(--mc-ink);
+}
+
+.mc-drawer-stats button {
+  margin-left: auto;
+}
+
+.mc-drawer-chips {
+  display: grid;
+  gap: 10px;
+}
+
+.mc-drawer-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mc-drawer-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--mc-line);
+  border-radius: 10px;
+  background: var(--mc-raised);
+  color: var(--mc-ink);
+  font-size: 0.78rem;
+}
+
+.mc-drawer-chip:hover {
+  border-color: var(--mc-accent);
+}
+
+.mc-drawer-chip code {
+  font-family: var(--mc-mono);
+  color: var(--mc-accent);
+  font-weight: 600;
+}
+
+.mc-drawer-form {
+  margin-top: auto;
+  display: grid;
+  gap: 10px;
+}
+
+.mc-drawer-form textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--mc-line);
+  border-radius: 12px;
+  background: var(--mc-bg);
+  color: var(--mc-ink);
+  font: inherit;
+  font-size: 0.9rem;
+  resize: vertical;
+}
+
+@media (max-width: 860px) {
+  .mc-fab {
+    right: 16px;
+    bottom: 84px;
   }
 }

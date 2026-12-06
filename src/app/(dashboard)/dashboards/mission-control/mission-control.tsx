@@ -8,6 +8,7 @@ import {
   Compass,
   LayoutGrid,
   LockKeyhole,
+  Plug,
   Plus,
   RefreshCw,
   Search,
@@ -23,6 +24,8 @@ import { parseView, type View } from '@/lib/mission-control/views'
 
 import { type AgentBoardTask } from './agent-board'
 import { AppearanceSettings, useMissionAppearance } from './appearance'
+import { CommandDrawer } from './command-drawer'
+import { ConnectorsModal } from './connectors-modal'
 import { MissionControlProvider, useMissionControl } from './mission-control-context'
 import { AgentsView } from './views/agents-view'
 import { MissionsView } from './views/missions-view'
@@ -93,6 +96,7 @@ function MissionShellInner({
   const { missionsData, runtime, actionsInbox, busy, refreshAll, selectMission } = useMissionControl()
   const [search, setSearch] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
+  const [connectorsOpen, setConnectorsOpen] = useState(false)
   const description = viewDescriptions[view]
 
   const openMissionsCount =
@@ -228,6 +232,20 @@ function MissionShellInner({
             </span>
             <button
               type='button'
+              className='mc-cmd-apps-btn'
+              onClick={() => setConnectorsOpen(true)}
+              title='View connected n8n apps and webhooks'
+            >
+              <Plug size={14} aria-hidden='true' />
+              <span>
+                Apps{' '}
+                {actionsInbox?.connectors?.length
+                  ? `${enabledConnectorsCount}/${actionsInbox.connectors.length}`
+                  : ''}
+              </span>
+            </button>
+            <button
+              type='button'
               className='mc-cmd-new-btn'
               onClick={() => {
                 setView('missions')
@@ -273,6 +291,13 @@ function MissionShellInner({
           <footer className='mc-footer'>Ramon AI Automation</footer>
         </main>
       </div>
+
+      <ConnectorsModal
+        open={connectorsOpen}
+        onClose={() => setConnectorsOpen(false)}
+        onOpenSettings={() => setView('settings')}
+      />
+      <CommandDrawer onNavigateMissions={() => setView('missions')} />
 
       {selectedTask && (
         <dialog
