@@ -10,8 +10,13 @@ export type AgentBoardTask = {
   status: string
   description: string
   evidence: string
-  source?: 'hermes' | 'sample'
+  source?: 'mission' | 'hermes' | 'sample'
+  rawStatus?: string
   id?: string
+  missionId?: string
+  missionTitle?: string
+  priority?: string
+  outputSummary?: string
   parents?: string[]
   children?: string[]
 }
@@ -19,63 +24,121 @@ export type AgentBoardTask = {
 type AgentBoardProps = {
   tasks: AgentBoardTask[]
   liveTasks: AgentBoardTask[]
+  missionTasks?: AgentBoardTask[]
   live: { stale: boolean; fetchedAt: string | null } | null
-  initialSource?: 'sample'
+  initialSource?: 'missions' | 'live' | 'sample'
   onOpenTask: (task: AgentBoardTask) => void
 }
 
-const statusesByProgress = [
-  'triage',
-  'todo',
-  'to do',
-  'ready',
-  'running',
-  'in progress',
-  'blocked',
-  'review',
-  'needs review',
-  'done',
-  'archived'
-]
+export const KANBAN_LANES = [
+  { id: 'backlog', label: 'Backlog' },
+  { id: 'todo', label: 'To Do' },
+  { id: 'in_progress', label: 'In Progress' },
+  { id: 'blocked', label: 'Blocked' },
+  { id: 'review', label: 'Needs Review' },
+  { id: 'done', label: 'Done' }
+] as const
 
-function orderOf(status: string) {
-  const index = statusesByProgress.indexOf(status.toLowerCase())
+const CANONICAL_LANE_ORDER = new Map<string, number>(KANBAN_LANES.map((lane, index) => [lane.id, index]))
+const CANONICAL_LANE_LABELS = new Map<string, string>(KANBAN_LANES.map(lane => [lane.id, lane.label]))
 
-  return index < 0 ? statusesByProgress.length : index
+const STATUS_TO_LANE: Record<string, string> = {
+  triage: 'backlog',
+  waiting: 'backlog',
+  queued: 'backlog',
+  backlog: 'backlog',
+  planned: 'backlog',
+  todo: 'todo',
+  'to do': 'todo',
+  ready: 'todo',
+  open: 'todo',
+  in_progress: 'in_progress',
+  'in progress': 'in_progress',
+  running: 'in_progress',
+  active: 'in_progress',
+  blocked: 'blocked',
+  returned: 'blocked',
+  changes_requested: 'blocked',
+  failed: 'blocked',
+  review: 'review',
+  'needs review': 'review',
+  needs_review: 'review',
+  submitted: 'review',
+  awaiting_review: 'review',
+  done: 'done',
+  accepted: 'done',
+  completed: 'done',
+  archived: 'done'
 }
 
-function statusTitle(status: string) {
-  const names: Record<string, string> = { todo: 'To do', running: 'In progress', review: 'Needs review' }
+export function normalizeKanbanStatus(status: string): string {
+  const normalized = status.trim().toLowerCase()
 
-  return names[status] ?? status.replaceAll('_', ' ')
+  if (!normalized) return 'backlog'
+
+  return STATUS_TO_LANE[normalized] ?? normalized
 }
 
-export function AgentBoard({ tasks, liveTasks, live, initialSource, onOpenTask }: AgentBoardProps) {
-  const [selectedSource, setSource] = useState<'live' | 'sample' | null>(initialSource ?? null)
+export function kanbanLaneLabel(laneId: string): string {
+  return CANONICAL_LANE_LABELS.get(laneId) ?? laneId.replaceAll('_', ' ')
+}
+
+function orderOf(laneId: string) {
+  return CANONICAL_LANE_ORDER.get(laneId) ?? KANBAN_LANES.length
+}
+
+export function AgentBoard({
+  tasks,
+  liveTasks,
+  missionTasks = [],
+  live,
+  initialSource,
+  onOpenTask
+}: AgentBoardProps) {
+  const [selectedSource, setSource] = useState<'missions' | 'live' | 'sample' | null>(initialSource ?? null)
   const [query, setQuery] = useState('')
   const [owner, setOwner] = useState('')
   const [status, setStatus] = useState('')
   const [filtersOpen, setFiltersOpen] = useState(false)
-  const source = selectedSource ?? (live ? 'live' : 'sample')
-  const activeTasks = source === 'live' ? liveTasks : tasks
-  const owners = Array.from(new Set(activeTasks.map(task => task.owner))).sort((a, b) => a.localeCompare(b))
-  const statuses = Array.from(new Set(activeTasks.map(task => task.status))).sort((a, b) => orderOf(a) - orderOf(b))
-  const selectedOwner = owners.includes(owner) ? owner : ''
-  const selectedStatus = statuses.includes(status) ? status : ''
-  const normalizedQuery = query.trim().toLowerCase()
 
-  const filtered = activeTasks.filter(
-    task =>
-      (!selectedOwner || task.owner === selectedOwner) &&
-      (!selectedStatus || task.status === selectedStatus) &&
-      (!normalizedQuery ||
-        [task.title, task.owner, task.status, task.description].some(value =>
-          value.toLowerCase().includes(normalizedQuery)
-        ))
+  const defaultSource: 'missions' | 'live' | 'sample' =
+    missionTasks.length > 0 ? 'missions' : live && liveTasks.length > 0 ? 'live' : 'sample'
+
+  const source = selectedSource ?? defaultSource
+  const activeTasks = source === 'missions' ? missionTasks : source === 'live' ? liveTasks : tasks
+
+  const owners = Array.from(new Set(activeTasks.map(task => task.owner))).sort((a, b) => a.localeCompare(b))
+
+  const extraLanes = Array.from(
+    new Set(activeTasks.map(task => normalizeKanbanStatus(task.status)).filter(lane => !CANONICAL_LANE_ORDER.has(lane)))
   )
 
+  const allLanes = [...KANBAN_LANES.map(lane => lane.id), ...extraLanes].sort((a, b) => orderOf(a) - orderOf(b))
+
+  const selectedOwner = owners.includes(owner) ? owner : ''
+  const selectedStatus = allLanes.includes(status) ? status : ''
+  const normalizedQuery = query.trim().toLowerCase()
+
+  const filtered = activeTasks.filter(task => {
+    const taskLane = normalizeKanbanStatus(task.status)
+
+    return (
+      (!selectedOwner || task.owner === selectedOwner) &&
+      (!selectedStatus || taskLane === selectedStatus) &&
+      (!normalizedQuery ||
+        [task.title, task.owner, task.status, taskLane, task.description, task.missionTitle ?? ''].some(value =>
+          value.toLowerCase().includes(normalizedQuery)
+        ))
+    )
+  })
+
   const filtering = Boolean(normalizedQuery || selectedOwner || selectedStatus)
-  const visibleStatuses = filtering ? statuses.filter(lane => filtered.some(task => task.status === lane)) : statuses
+
+  const visibleLanes = selectedStatus
+    ? [selectedStatus]
+    : filtering
+      ? allLanes.filter(lane => filtered.some(task => normalizeKanbanStatus(task.status) === lane))
+      : allLanes
 
   function clearFilters() {
     setOwner('')
@@ -83,7 +146,7 @@ export function AgentBoard({ tasks, liveTasks, live, initialSource, onOpenTask }
     setQuery('')
   }
 
-  function changeSource(next: 'live' | 'sample') {
+  function changeSource(next: 'missions' | 'live' | 'sample') {
     if (source === next) return
     setSource(next)
     clearFilters()
@@ -94,6 +157,9 @@ export function AgentBoard({ tasks, liveTasks, live, initialSource, onOpenTask }
       <div className='agent-board-toolbar'>
         <div className='agent-board-top'>
           <div className='agent-board-sources' role='group' aria-label='Board data source'>
+            <button type='button' aria-pressed={source === 'missions'} onClick={() => changeSource('missions')}>
+              Live Missions
+            </button>
             <button type='button' aria-pressed={source === 'live'} onClick={() => changeSource('live')}>
               Live Hermes
             </button>
@@ -101,11 +167,13 @@ export function AgentBoard({ tasks, liveTasks, live, initialSource, onOpenTask }
               Sample board
             </button>
           </div>
-          <span className='agent-board-badge'>Read only</span>
+          <span className='agent-board-badge'>{source === 'missions' ? 'Live missions' : 'Read only'}</span>
         </div>
         <p className='agent-board-source-note'>
-          {source === 'sample' ? (
-            'Fictional, read-only kickoff tasks.'
+          {source === 'missions' ? (
+            'Active mission assignments mapped across all 6 workflow stages.'
+          ) : source === 'sample' ? (
+            'Fictional, read-only Agency OS sample tasks across all 6 workflow stages.'
           ) : live ? (
             <>
               {live.stale ? 'Showing the last successful read-only snapshot.' : 'Read-only Hermes snapshot.'}{' '}
@@ -127,7 +195,7 @@ export function AgentBoard({ tasks, liveTasks, live, initialSource, onOpenTask }
                 type='search'
                 value={query}
                 onChange={event => setQuery(event.target.value)}
-                placeholder='Title or keyword'
+                placeholder='Title, mission, or keyword'
               />
             </label>
             <label>
@@ -145,9 +213,9 @@ export function AgentBoard({ tasks, liveTasks, live, initialSource, onOpenTask }
               Status
               <select value={selectedStatus} onChange={event => setStatus(event.target.value)}>
                 <option value=''>All statuses</option>
-                {statuses.map(item => (
+                {allLanes.map(item => (
                   <option key={item} value={item}>
-                    {statusTitle(item)}
+                    {kanbanLaneLabel(item)}
                   </option>
                 ))}
               </select>
@@ -182,13 +250,21 @@ export function AgentBoard({ tasks, liveTasks, live, initialSource, onOpenTask }
 
       {activeTasks.length === 0 ? (
         <div className='agent-board-empty'>
-          <h3>{source === 'live' && !live ? 'Live Hermes is unavailable' : 'No tasks in this snapshot'}</h3>
+          <h3>
+            {source === 'missions'
+              ? 'No active mission assignments yet'
+              : source === 'live' && !live
+                ? 'Live Hermes is unavailable'
+                : 'No tasks in this snapshot'}
+          </h3>
           <p>
-            {source === 'live' && !live
-              ? 'Sample tasks are available to explore the board.'
-              : 'Tasks will appear here when assigned.'}
+            {source === 'missions'
+              ? 'Launch a mission with Add Task or explore the sample board.'
+              : source === 'live' && !live
+                ? 'Sample tasks are available to explore the board.'
+                : 'Tasks will appear here when assigned.'}
           </p>
-          {source === 'live' && (
+          {(source === 'live' || source === 'missions') && (
             <button type='button' onClick={() => changeSource('sample')}>
               Open sample board
             </button>
@@ -203,36 +279,52 @@ export function AgentBoard({ tasks, liveTasks, live, initialSource, onOpenTask }
             </div>
           ) : (
             <div className='agent-board-lanes'>
-              {visibleStatuses.map(lane => {
-                const laneTasks = filtered.filter(task => task.status === lane)
+              {visibleLanes.map(lane => {
+                const laneTasks = filtered.filter(task => normalizeKanbanStatus(task.status) === lane)
 
                 return (
                   <section
                     className='agent-board-lane'
                     key={lane}
-                    data-status={lane.toLowerCase()}
-                    aria-label={statusTitle(lane)}
+                    data-status={lane}
+                    aria-label={kanbanLaneLabel(lane)}
                   >
                     <h3>
-                      <span>{statusTitle(lane)}</span>
+                      <span>{kanbanLaneLabel(lane)}</span>
                       <span className='agent-board-count'>{laneTasks.length}</span>
                     </h3>
-                    {laneTasks.map((task, index) => (
-                      <button
-                        type='button'
-                        className='agent-board-card'
-                        key={task.id || `${task.title}-${index}`}
-                        aria-haspopup='dialog'
-                        onClick={() => onOpenTask(task)}
-                      >
-                        <strong>{task.title}</strong>
-                        <span className='agent-board-description'>{task.description}</span>
-                        <span className='agent-board-owner'>
-                          <span aria-hidden='true'>{task.owner.charAt(0).toUpperCase()}</span>
-                          {task.owner}
-                        </span>
-                      </button>
-                    ))}
+                    {laneTasks.length === 0 ? (
+                      <p className='agent-board-lane-empty'>No tasks</p>
+                    ) : (
+                      laneTasks.map((task, index) => (
+                        <button
+                          type='button'
+                          className='agent-board-card'
+                          key={task.id || `${task.title}-${index}`}
+                          aria-haspopup='dialog'
+                          onClick={() => onOpenTask(task)}
+                        >
+                          {(task.missionTitle || task.priority) && (
+                            <span className='agent-board-card-meta'>
+                              {task.missionTitle && (
+                                <span className='agent-board-mission-tag'>{task.missionTitle}</span>
+                              )}
+                              {task.priority && (
+                                <span className='agent-board-priority' data-priority={task.priority}>
+                                  {task.priority}
+                                </span>
+                              )}
+                            </span>
+                          )}
+                          <strong>{task.title}</strong>
+                          <span className='agent-board-description'>{task.description}</span>
+                          <span className='agent-board-owner'>
+                            <span aria-hidden='true'>{task.owner.charAt(0).toUpperCase()}</span>
+                            {task.owner}
+                          </span>
+                        </button>
+                      ))
+                    )}
                   </section>
                 )
               })}

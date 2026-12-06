@@ -513,32 +513,48 @@ function MissionShellInner({
               <X size={19} />
             </button>
             <span className='mc-eyebrow'>
-              {selectedTask.source === 'hermes' ? 'HERMES TASK DETAIL' : 'SAMPLE TASK DETAIL'}
+              {selectedTask.source === 'mission'
+                ? 'MISSION ASSIGNMENT DETAIL'
+                : selectedTask.source === 'hermes'
+                  ? 'HERMES TASK DETAIL'
+                  : 'SAMPLE TASK DETAIL'}
             </span>
             <h2 id='mc-task-title'>{selectedTask.title}</h2>
             <p>{selectedTask.description}</p>
             <dl>
               <div>
                 <dt>STATUS</dt>
-                <dd>{selectedTask.status}</dd>
+                <dd>
+                  {selectedTask.rawStatus
+                    ? selectedTask.rawStatus.replaceAll('_', ' ')
+                    : selectedTask.status.replaceAll('_', ' ')}
+                </dd>
               </div>
               <div>
                 <dt>ASSIGNED TO</dt>
                 <dd>{selectedTask.owner}</dd>
               </div>
               <div>
-                <dt>{selectedTask.source === 'hermes' ? 'BOARD DETAILS' : 'SAMPLE EVIDENCE'}</dt>
+                <dt>
+                  {selectedTask.source === 'mission'
+                    ? 'MISSION CONTEXT'
+                    : selectedTask.source === 'hermes'
+                      ? 'BOARD DETAILS'
+                      : 'SAMPLE EVIDENCE'}
+                </dt>
                 <dd>{selectedTask.evidence}</dd>
               </div>
-              {selectedTask.source === 'hermes' && (
+              {(selectedTask.source === 'hermes' || selectedTask.source === 'mission') && (
                 <>
                   <div>
                     <dt>DEPENDS ON</dt>
                     <dd>
                       {selectedTask.parents?.length
-                        ? selectedTask.parents
-                            .map(id => overview?.tasks.find(task => task.id === id)?.title || id)
-                            .join(', ')
+                        ? selectedTask.source === 'mission'
+                          ? selectedTask.parents.join(', ')
+                          : selectedTask.parents
+                              .map(id => overview?.tasks.find(task => task.id === id)?.title || id)
+                              .join(', ')
                         : 'None listed'}
                     </dd>
                   </div>
@@ -546,9 +562,11 @@ function MissionShellInner({
                     <dt>DEPENDENTS</dt>
                     <dd>
                       {selectedTask.children?.length
-                        ? selectedTask.children
-                            .map(id => overview?.tasks.find(task => task.id === id)?.title || id)
-                            .join(', ')
+                        ? selectedTask.source === 'mission'
+                          ? selectedTask.children.join(', ')
+                          : selectedTask.children
+                              .map(id => overview?.tasks.find(task => task.id === id)?.title || id)
+                              .join(', ')
                         : 'None listed'}
                     </dd>
                   </div>
@@ -557,17 +575,36 @@ function MissionShellInner({
               <div>
                 <dt>OUTPUT & NEXT OWNER</dt>
                 <dd>
-                  {selectedTask.source === 'hermes'
-                    ? 'Not available in this snapshot'
-                    : 'Not available in this preview'}
+                  {selectedTask.source === 'mission'
+                    ? selectedTask.outputSummary || 'No submitted artifact yet'
+                    : selectedTask.source === 'hermes'
+                      ? 'Not available in this snapshot'
+                      : 'Not available in this preview'}
                 </dd>
               </div>
             </dl>
-            <p className='mc-note'>
-              {selectedTask.source === 'hermes'
-                ? 'Read-only Hermes snapshot. Comments and external actions are not connected.'
-                : 'This task is illustrative. Comments and external actions are not connected.'}
-            </p>
+            {selectedTask.source === 'mission' && selectedTask.missionId ? (
+              <div className='mc-modal-actions'>
+                <button
+                  type='button'
+                  className='mc-ops-primary-btn'
+                  onClick={() => {
+                    selectMission(selectedTask.missionId!)
+                    taskDialog.current?.close()
+                    window.dispatchEvent(new Event('mc-open-missions-tab'))
+                  }}
+                >
+                  Open in Missions &amp; DAG
+                </button>
+                <p className='mc-note'>Live mission assignment synced from Mission Control.</p>
+              </div>
+            ) : (
+              <p className='mc-note'>
+                {selectedTask.source === 'hermes'
+                  ? 'Read-only Hermes snapshot. Comments and external actions are not connected.'
+                  : 'This task is illustrative. Comments and external actions are not connected.'}
+              </p>
+            )}
           </div>
         </dialog>
       )}

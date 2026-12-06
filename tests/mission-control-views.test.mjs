@@ -20,6 +20,29 @@ const missionsExports = {}
 
 new Function('require', 'exports', missionsJs)(require, missionsExports)
 
+const agentBoardSource = await readFile(
+  new URL('../src/app/(dashboard)/dashboards/mission-control/agent-board.tsx', import.meta.url),
+  'utf8'
+)
+
+const agentBoardJs = ts.transpileModule(agentBoardSource, {
+  compilerOptions: {
+    module: ts.ModuleKind.CommonJS,
+    jsx: ts.JsxEmit.ReactJSX,
+    target: ts.ScriptTarget.ES2022
+  }
+}).outputText
+
+const agentBoardExports = {}
+
+new Function('require', 'exports', agentBoardJs)(() => () => null, agentBoardExports)
+
+const sampleSource = await readFile(new URL('../src/lib/mission-control/sample.ts', import.meta.url), 'utf8')
+const sampleJs = ts.transpileModule(sampleSource, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText
+const sampleExports = {}
+
+new Function('require', 'exports', sampleJs)(require, sampleExports)
+
 async function loadPureTsxExports(relativePath) {
   const tsxSource = await readFile(new URL(relativePath, import.meta.url), 'utf8')
 
@@ -45,6 +68,7 @@ async function loadPureTsxExports(relativePath) {
   new Function('require', 'exports', js)(
     specifier => {
       if (specifier === '@/lib/mission-control/missions') return missionsExports
+      if (specifier === '../agent-board') return agentBoardExports
 
       return stub
     },
@@ -273,4 +297,138 @@ test('live-missions and command-drawer include the 4 new Agency OS templates', a
 
   assert.equal(liveMissionsSource.includes("mission.template === 'client_kickoff' && <MissionApprovals"), false)
   assert.equal(liveMissionsSource.includes('<MissionApprovals missionId={mission.id} mission={mission} />'), true)
+})
+
+test('Kanban board defines 6 canonical lanes, normalizes mission/Hermes statuses, and expands sample tasks', async () => {
+  const { KANBAN_LANES, normalizeKanbanStatus } = agentBoardExports
+
+  assert.deepEqual(
+    KANBAN_LANES.map(lane => lane.id),
+    ['backlog', 'todo', 'in_progress', 'blocked', 'review', 'done']
+  )
+
+  const expectedMappings = {
+    triage: 'backlog',
+    waiting: 'backlog',
+    todo: 'todo',
+    ready: 'todo',
+    running: 'in_progress',
+    in_progress: 'in_progress',
+    blocked: 'blocked',
+    returned: 'blocked',
+    review: 'review',
+    submitted: 'review',
+    done: 'done',
+    accepted: 'done'
+  }
+
+  for (const [raw, canonical] of Object.entries(expectedMappings)) {
+    assert.equal(normalizeKanbanStatus(raw), canonical, `Expected ${raw} -> ${canonical}`)
+  }
+
+  const { mapMissionsToBoardTasks } = await loadPureTsxExports(
+    '../src/app/(dashboard)/dashboards/mission-control/views/tasks-view.tsx'
+  )
+
+  const mapped = mapMissionsToBoardTasks([
+    {
+      id: 'm-active',
+      engagementId: null,
+      template: 'client_kickoff',
+      title: 'Acme Kickoff',
+      objective: 'Onboard Acme',
+      definitionOfDone: 'Signed',
+      sourceContext: null,
+      priority: 'high',
+      status: 'in_progress',
+      lifecycle: 'active',
+      version: 1,
+      dueAt: null,
+      createdAt: '',
+      updatedAt: '',
+      audit: [],
+      assignments: [
+        {
+          id: 'a-1',
+          key: 'scope',
+          department: 'Chief of Staff',
+          assignee: 'nash',
+          title: 'Confirm scope',
+          instructions: 'Verify SOW',
+          executionMode: 'worker',
+          status: 'accepted',
+          version: 1,
+          dependsOn: [],
+          dueAt: null,
+          artifact: { kind: 'note', reference: 'ref-1', summary: 'Scope confirmed' },
+          handoffTo: ['kickoff']
+        },
+        {
+          id: 'a-2',
+          key: 'kickoff',
+          department: 'Delivery & Client Operations',
+          assignee: 'delivery-client-ops',
+          title: 'Send kickoff',
+          instructions: 'Draft email',
+          executionMode: 'worker',
+          status: 'submitted',
+          version: 1,
+          dependsOn: ['scope'],
+          dueAt: null,
+          artifact: null,
+          handoffTo: []
+        }
+      ]
+    },
+    {
+      id: 'm-canceled',
+      engagementId: null,
+      template: 'custom_mission',
+      title: 'Canceled Mission',
+      objective: 'Ignore',
+      definitionOfDone: 'Done',
+      sourceContext: null,
+      priority: 'low',
+      status: 'canceled',
+      lifecycle: 'canceled',
+      version: 1,
+      dueAt: null,
+      createdAt: '',
+      updatedAt: '',
+      audit: [],
+      assignments: [
+        {
+          id: 'a-3',
+          key: 'skip',
+          department: 'Operations',
+          assignee: 'operations',
+          title: 'Should not appear',
+          instructions: 'Skip',
+          executionMode: 'worker',
+          status: 'ready',
+          version: 1,
+          dependsOn: [],
+          dueAt: null,
+          artifact: null,
+          handoffTo: []
+        }
+      ]
+    }
+  ])
+
+  assert.equal(mapped.length, 2)
+  assert.equal(mapped[0].status, 'done')
+  assert.equal(mapped[0].source, 'mission')
+  assert.equal(mapped[0].missionTitle, 'Acme Kickoff')
+  assert.deepEqual(mapped[0].children, ['Send kickoff'])
+  assert.equal(mapped[1].status, 'review')
+  assert.deepEqual(mapped[1].parents, ['Confirm scope'])
+
+  const sampleLanes = new Set(
+    sampleExports.missionControlSample.tasks.map(task => normalizeKanbanStatus(task.status))
+  )
+
+  for (const lane of KANBAN_LANES) {
+    assert.equal(sampleLanes.has(lane.id), true, `Sample tasks missing lane ${lane.id}`)
+  }
 })

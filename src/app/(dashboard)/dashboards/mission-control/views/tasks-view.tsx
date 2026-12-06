@@ -4,10 +4,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { GitBranch, Kanban, Plus, ShieldCheck, X } from 'lucide-react'
 
-import { missionTemplates, type MissionTemplate } from '@/lib/mission-control/missions'
+import { missionTemplates, type Mission, type MissionTemplate } from '@/lib/mission-control/missions'
 import type { MissionControlOverview } from '@/lib/mission-control/types'
 
-import { AgentBoard, type AgentBoardTask } from '../agent-board'
+import { AgentBoard, normalizeKanbanStatus, type AgentBoardTask } from '../agent-board'
 import { KickoffApproval } from '../kickoff-approval'
 import { LiveMissions } from '../live-missions'
 import { MissionApprovals } from '../mission-approvals'
@@ -16,9 +16,42 @@ import { useMissionControl } from '../mission-control-context'
 type TasksSubView = 'kanban' | 'missions' | 'approvals'
 type Priority = 'low' | 'normal' | 'high' | 'urgent'
 
-const PENDING_STATUSES = new Set(['triage', 'todo', 'to do', 'ready', 'blocked'])
-const IN_PROGRESS_STATUSES = new Set(['running', 'in progress', 'review', 'needs review'])
+const PENDING_STATUSES = new Set(['backlog', 'todo', 'blocked', 'triage', 'to do', 'ready'])
+const IN_PROGRESS_STATUSES = new Set(['in_progress', 'review', 'running', 'in progress', 'needs review'])
 const DONE_STATUSES = new Set(['done', 'archived', 'completed'])
+
+export function mapMissionsToBoardTasks(missions: Mission[]): AgentBoardTask[] {
+  const tasks: AgentBoardTask[] = []
+
+  for (const mission of missions) {
+    if (mission.status === 'canceled' || mission.lifecycle === 'canceled') continue
+
+    const titleByKey = new Map(mission.assignments.map(item => [item.key, item.title]))
+
+    for (const assignment of mission.assignments) {
+      tasks.push({
+        id: assignment.id,
+        missionId: mission.id,
+        missionTitle: mission.title,
+        priority: mission.priority,
+        title: assignment.title,
+        owner: assignment.department || assignment.assignee,
+        status: normalizeKanbanStatus(assignment.status),
+        rawStatus: assignment.status,
+        description: assignment.artifact?.summary || assignment.instructions || mission.objective,
+        evidence: `Mission: ${mission.title} · Priority: ${mission.priority} · Step: ${assignment.key} (${assignment.status.replaceAll('_', ' ')})`,
+        source: 'mission',
+        parents: assignment.dependsOn.map(key => titleByKey.get(key) ?? key),
+        children: assignment.handoffTo.map(key => titleByKey.get(key) ?? key),
+        outputSummary: assignment.artifact
+          ? `${assignment.artifact.kind}: ${assignment.artifact.reference} — ${assignment.artifact.summary}`
+          : undefined
+      })
+    }
+  }
+
+  return tasks
+}
 
 const CREATION_TEMPLATES: { value: MissionTemplate; label: string }[] = missionTemplates.map(template => ({
   value: template,
@@ -48,9 +81,19 @@ export function TasksView({
   const [launchSuccess, setLaunchSuccess] = useState('')
   const titleInputRef = useRef<HTMLInputElement>(null)
 
+  const missionBoardTasks = useMemo(
+    () => mapMissionsToBoardTasks(missionsData?.missions ?? []),
+    [missionsData]
+  )
+
   const activeBoardTasks = useMemo(
-    () => (overview?.status === 'connected' && liveTasks.length > 0 ? liveTasks : sampleTasks),
-    [overview?.status, liveTasks, sampleTasks]
+    () =>
+      missionBoardTasks.length > 0
+        ? missionBoardTasks
+        : overview?.status === 'connected' && liveTasks.length > 0
+          ? liveTasks
+          : sampleTasks,
+    [missionBoardTasks, overview?.status, liveTasks, sampleTasks]
   )
 
   const boardCounts = useMemo(() => {
@@ -97,10 +140,15 @@ export function TasksView({
 
   useEffect(() => {
     const onOpenCreate = () => setDialogOpen(true)
+    const onOpenMissionsTab = () => setSubView('missions')
 
     window.addEventListener('mc-open-create-mission', onOpenCreate)
+    window.addEventListener('mc-open-missions-tab', onOpenMissionsTab)
 
-    return () => window.removeEventListener('mc-open-create-mission', onOpenCreate)
+    return () => {
+      window.removeEventListener('mc-open-create-mission', onOpenCreate)
+      window.removeEventListener('mc-open-missions-tab', onOpenMissionsTab)
+    }
   }, [])
 
   useEffect(() => {
@@ -208,7 +256,11 @@ export function TasksView({
           <span className='mc-ops-kpi-label'>Kanban Tasks</span>
           <strong className='mc-ops-kpi-value'>{boardCounts.total}</strong>
           <span className='mc-ops-kpi-sub'>
-            {overview?.status === 'connected' && liveTasks.length > 0 ? 'Live Hermes board' : 'Sample board'}
+            {missionBoardTasks.length > 0
+              ? 'Live mission tasks'
+              : overview?.status === 'connected' && liveTasks.length > 0
+                ? 'Live Hermes board'
+                : 'Sample board'}
           </span>
         </article>
 
@@ -276,6 +328,7 @@ export function TasksView({
           <AgentBoard
             tasks={sampleTasks}
             liveTasks={liveTasks}
+            missionTasks={missionBoardTasks}
             live={liveBoardMeta}
             onOpenTask={onOpenTask}
           />
