@@ -42,7 +42,7 @@ function toLocalDateTimeInput(iso?: string): string {
 }
 
 export function ScheduleView() {
-  const { submitMissionCommand, busy: missionBusy } = useMissionControl()
+  const { missionsData, submitMissionCommand, busy: missionBusy } = useMissionControl()
   const [settings, setSettings] = useState<OperationsSettings | null>(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -227,10 +227,43 @@ export function ScheduleView() {
   const dailySchedules = useMemo(() => schedules.filter(s => s.cadence_days <= 1), [schedules])
   const periodicSchedules = useMemo(() => schedules.filter(s => s.cadence_days > 1), [schedules])
 
+  const historyByTemplate = useMemo(() => {
+    const missions = missionsData?.missions ?? []
+    const todayUtc = new Date(nowMs)
+    const dayKeys: string[] = []
+
+    for (let offset = 13; offset >= 0; offset--) {
+      const d = new Date(Date.UTC(todayUtc.getUTCFullYear(), todayUtc.getUTCMonth(), todayUtc.getUTCDate() - offset))
+
+      dayKeys.push(d.toISOString().slice(0, 10))
+    }
+
+    return (tpl: string) => {
+      const matching = missions.filter(m => m.template === tpl)
+
+      return dayKeys.map(dayKey => {
+        const dayMissions = matching.filter(m => m.createdAt.slice(0, 10) === dayKey)
+
+        if (dayMissions.length === 0) return { dayKey, tone: 'idle' as const, height: 8, count: 0 }
+
+        const hasError = dayMissions.some(m => m.status === 'blocked' || m.status === 'canceled')
+        const hasOk = dayMissions.some(m => m.status === 'completed')
+
+        return {
+          dayKey,
+          tone: hasError ? ('error' as const) : hasOk ? ('ok' as const) : ('active' as const),
+          height: Math.min(20, 10 + dayMissions.length * 4),
+          count: dayMissions.length
+        }
+      })
+    }
+  }, [missionsData, nowMs])
+
   function renderScheduleCard(schedule: CronScheduleItem) {
     const isDaily = schedule.cadence_days <= 1
     const tone = !schedule.enabled ? 'paused' : isDaily ? 'daily' : 'periodic'
     const isTriggering = runningTemplate === schedule.template
+    const bars14 = historyByTemplate(schedule.template)
 
     return (
       <article
@@ -249,9 +282,22 @@ export function ScheduleView() {
                 {isDaily ? 'Daily' : `Every ${schedule.cadence_days}d`}
               </span>
             </div>
-            <span className='mc-sched-countdown'>
-              {schedule.enabled ? formatCountdown(schedule.next_at, nowMs) : 'Paused'}
-            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <div className='mc-sched-bars-14' aria-label='14-day run history'>
+                {bars14.map(bar => (
+                  <span
+                    key={bar.dayKey}
+                    className='mc-sched-bar-day'
+                    data-tone={bar.tone}
+                    style={{ height: `${bar.height}px` }}
+                    title={`${bar.dayKey}: ${bar.count} run${bar.count === 1 ? '' : 's'}`}
+                  />
+                ))}
+              </div>
+              <span className='mc-sched-countdown'>
+                {schedule.enabled ? formatCountdown(schedule.next_at, nowMs) : 'Paused'}
+              </span>
+            </div>
           </div>
 
           <div className='mc-sched-meta'>

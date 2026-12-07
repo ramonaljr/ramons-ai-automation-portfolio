@@ -76,6 +76,8 @@ export function ContentView() {
   const [loading, setLoading] = useState(true)
 
   const [agentFilter, setAgentFilter] = useState<string>('all')
+  const [viewMode, setViewMode] = useState<'library' | 'memory'>('library')
+  const [memoryPaused, setMemoryPaused] = useState(false)
   const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [archivedIds, setArchivedIds] = useState<string[]>([])
@@ -140,6 +142,30 @@ export function ContentView() {
     }
   }, [requestLibrary])
 
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem('mc-memory-paused')
+
+      if (saved === 'true') window.setTimeout(() => setMemoryPaused(true), 0)
+    } catch {
+      /* ignore */
+    }
+  }, [])
+
+  function toggleMemoryPaused() {
+    setMemoryPaused(prev => {
+      const next = !prev
+
+      try {
+        window.localStorage.setItem('mc-memory-paused', String(next))
+      } catch {
+        /* ignore */
+      }
+
+      return next
+    })
+  }
+
   const allItems = useMemo(() => {
     const items = snapshot?.items ?? []
 
@@ -199,6 +225,35 @@ export function ContentView() {
   }, [allItems, missionsData])
 
   const latestDocTitle = allItems[0] ? getCurrentVersion(allItems[0])?.title ?? 'Untitled' : 'No docs yet'
+
+  const memoryGroups = useMemo(() => {
+    const q = query.trim().toLowerCase()
+
+    const matches = allItems.filter(item => {
+      if (!q) return true
+      const ver = getCurrentVersion(item)
+
+      return (ver?.title ?? '').toLowerCase().includes(q) || (ver?.content ?? '').toLowerCase().includes(q)
+    })
+
+    const groups: Record<string, LibraryItem[]> = {
+      'Team & Executive': [],
+      'Finance & Billing': [],
+      'Delivery & Writing': [],
+      'Operations & Engineering': []
+    }
+
+    for (const item of matches) {
+      const depts = item.departments ?? []
+
+      if (depts.some(d => d === 'finance-back-office')) groups['Finance & Billing'].push(item)
+      else if (depts.some(d => d === 'nash' || d === 'miku' || d === 'sales-revenue-ops')) groups['Team & Executive'].push(item)
+      else if (depts.some(d => d === 'marketing' || d === 'delivery-client-ops' || d === 'client-success')) groups['Delivery & Writing'].push(item)
+      else groups['Operations & Engineering'].push(item)
+    }
+
+    return Object.entries(groups).filter(([, list]) => list.length > 0)
+  }, [allItems, query])
 
   function startCreate() {
     setMode('create')
@@ -320,6 +375,34 @@ export function ContentView() {
           <h2>Agent Output / Library.</h2>
         </div>
         <div className='mc-studio-head-actions'>
+          <div className='mc-live-filter-pills' role='tablist' aria-label='Knowledge view mode'>
+            <button
+              type='button'
+              role='tab'
+              aria-selected={viewMode === 'library'}
+              onClick={() => setViewMode('library')}
+            >
+              Library
+            </button>
+            <button
+              type='button'
+              role='tab'
+              aria-selected={viewMode === 'memory'}
+              onClick={() => setViewMode('memory')}
+            >
+              Agent Memory
+            </button>
+          </div>
+          {viewMode === 'memory' && (
+            <button
+              type='button'
+              className='mc-btn-ghost'
+              aria-pressed={memoryPaused}
+              onClick={toggleMemoryPaused}
+            >
+              {memoryPaused ? 'Resume memory' : 'Pause memory'}
+            </button>
+          )}
           {archivedIds.length > 0 && (
             <button
               type='button'
@@ -381,7 +464,58 @@ export function ContentView() {
         </p>
       )}
 
-      <div className='mc-content-split'>
+      {viewMode === 'memory' ? (
+        <section className='mc-memory-groups' aria-label='Agent Memory'>
+          <div className='mc-content-search'>
+            <Search size={14} aria-hidden='true' />
+            <input
+              type='search'
+              value={query}
+              onChange={e => setQuery(e.target.value)}
+              placeholder='Search memories…'
+              aria-label='Search memories'
+            />
+          </div>
+          {memoryGroups.length === 0 ? (
+            <p className='mc-note'>No matching memories found.</p>
+          ) : (
+            memoryGroups.map(([groupName, items]) => (
+              <div key={groupName} className='mc-memory-group'>
+                <span className='aos-eyebrow'>{groupName} ({items.length})</span>
+                {items.map(item => {
+                  const ver = getCurrentVersion(item)
+                  const badge = getPublicationBadge(item as LibraryItemWithMeta, ver)
+                  const isNew = Date.now() - Date.parse(item.updatedAt) <= 48 * 3_600_000
+
+                  return (
+                    <button
+                      key={item.id}
+                      type='button'
+                      className='mc-memory-row'
+                      onClick={() => {
+                        setSelectedId(item.id)
+                        setMode('view')
+                        setViewMode('library')
+                      }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <strong style={{ display: 'block', fontSize: '0.88rem' }}>{ver?.title || 'Untitled'}</strong>
+                        <span style={{ fontSize: '0.75rem', color: 'var(--mc-muted)' }}>
+                          {badge.label}
+                          {item.departments.length > 0 ? ` · ${deptLabel(item.departments[0])}` : ''} ·{' '}
+                          {new Date(item.updatedAt).toLocaleDateString()}
+                        </span>
+                      </div>
+                      {isNew && <span className='mc-pill' data-tone='accent'>New</span>}
+                    </button>
+                  )
+                })}
+              </div>
+            ))
+          )}
+        </section>
+      ) : (
+        <div className='mc-content-split'>
         <aside className='mc-content-sidebar' aria-label='Document filters and list'>
           <div className='mc-content-search'>
             <Search size={14} aria-hidden='true' />
@@ -709,6 +843,7 @@ export function ContentView() {
           )}
         </section>
       </div>
+      )}
     </div>
   )
 }

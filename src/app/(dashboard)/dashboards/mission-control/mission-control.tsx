@@ -28,6 +28,7 @@ import { missionControlSample } from '@/lib/mission-control/sample'
 import { parseView, type View } from '@/lib/mission-control/views'
 
 import { type AgentBoardTask } from './agent-board'
+import './agentic-patterns.css'
 import { AppearanceSettings, useMissionAppearance } from './appearance'
 import { getSpringCurve, riseElement, runSweep } from './motion'
 import { CommandDrawer } from './command-drawer'

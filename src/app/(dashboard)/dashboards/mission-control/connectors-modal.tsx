@@ -66,26 +66,62 @@ export function ConnectorsModal({
           {connectors.map(connector => {
             const copied = copiedKey === connector.actionType
 
+            const matchingActions = (actionsInbox?.actions ?? []).filter(
+              a => (a.action_type || 'clickup_kickoff') === connector.actionType
+            )
+
+            const lastAction = matchingActions[0]
+
             return (
-              <div key={connector.actionType} className='mc-connector-modal-row'>
-                <div className='mc-connector-modal-info'>
-                  <div className='mc-connector-modal-title'>
-                    <strong>{connector.app}</strong>
-                    <span className='mc-pill' data-tone={connector.enabled ? 'ok' : 'neutral'}>
-                      {connector.enabled ? 'Enabled' : 'Not configured'}
-                    </span>
+              <div key={connector.actionType} className='mc-flow-card'>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <strong>{connector.app}</strong>
+                      <span className='mc-pill' data-tone={connector.enabled ? 'ok' : 'neutral'}>
+                        {connector.enabled ? 'On' : 'Paused'}
+                      </span>
+                    </div>
+                    <small style={{ color: 'var(--mc-muted)', fontSize: '0.76rem' }}>
+                      {matchingActions.length} run{matchingActions.length === 1 ? '' : 's'}
+                      {lastAction?.status
+                        ? ` · latest: ${lastAction.status.replaceAll('_', ' ')}`
+                        : ''}
+                    </small>
                   </div>
-                  <small>{connector.label}</small>
-                  <code title={connector.webhook}>{connector.webhook}</code>
+                  <button
+                    type='button'
+                    className='mc-btn-ghost'
+                    onClick={() => void copyWebhook(connector.actionType, connector.webhook)}
+                  >
+                    {copied ? <Check size={14} aria-hidden='true' /> : <Copy size={14} aria-hidden='true' />}
+                    <span>{copied ? 'Copied' : 'Copy webhook'}</span>
+                  </button>
                 </div>
-                <button
-                  type='button'
-                  className='mc-btn-ghost'
-                  onClick={() => void copyWebhook(connector.actionType, connector.webhook)}
-                >
-                  {copied ? <Check size={14} aria-hidden='true' /> : <Copy size={14} aria-hidden='true' />}
-                  <span>{copied ? 'Copied' : 'Copy'}</span>
-                </button>
+
+                <div className='mc-flow-steps'>
+                  <div className='mc-flow-step'>
+                    <span>
+                      <strong style={{ color: 'var(--mc-muted)', marginRight: 6 }}>When</strong> Agent stages{' '}
+                      {connector.label}
+                    </span>
+                    <span style={{ color: 'var(--mc-muted)', fontSize: '0.75rem' }}>Mission payload</span>
+                  </div>
+                  <div className='mc-flow-step'>
+                    <span>
+                      <strong style={{ color: 'var(--mc-muted)', marginRight: 6 }}>Then</strong> Owner approves
+                      pre-flight gate
+                    </span>
+                    <span style={{ color: 'var(--mc-muted)', fontSize: '0.75rem' }}>Single-use token</span>
+                  </div>
+                  <div className='mc-flow-step'>
+                    <span>
+                      <strong style={{ color: 'var(--mc-muted)', marginRight: 6 }}>Then</strong> Dispatch to{' '}
+                      {connector.app} &amp; verify receipt
+                    </span>
+                    <span style={{ color: 'var(--mc-muted)', fontSize: '0.75rem' }}>Read-back check</span>
+                  </div>
+                </div>
               </div>
             )
           })}

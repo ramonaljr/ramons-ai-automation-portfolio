@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 
-import { ArrowRight, ChevronDown, ChevronUp, Cpu, FilterX, Plug, Terminal } from 'lucide-react'
+import { ArrowRight, ChevronDown, ChevronUp, Cpu, FilterX, Terminal } from 'lucide-react'
 
 import { DonutChart } from '@/components/ui/donut-chart'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -12,6 +12,8 @@ import { computeAgentOsSummary, relativeTimeShort } from '@/lib/mission-control/
 import type { MissionControlOverview } from '@/lib/mission-control/types'
 import type { View } from '@/lib/mission-control/views'
 
+import { AgentMapGraph } from '../components/agent-map-graph'
+import { EvalScorecard } from '../components/eval-scorecard'
 import { useMissionControl } from '../mission-control-context'
 import '../agentos-uistacks.css'
 
@@ -22,7 +24,7 @@ export function AgentsView({
   overview: MissionControlOverview | null
   onNavigate: (v: View) => void
 }) {
-  const { missionsData, runtime, actionsInbox } = useMissionControl()
+  const { missionsData, runtime, actionsInbox, selectMission } = useMissionControl()
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<string[]>([])
   const [logsOpen, setLogsOpen] = useState(true)
@@ -32,33 +34,59 @@ export function AgentsView({
     [missionsData, runtime, overview]
   )
 
-  const filterOptions = useMemo(
-    () => [
-      { value: 'active', label: 'Active', count: summary.activeAgents },
-      { value: 'idle', label: 'Idle', count: summary.idleAgents },
-      { value: 'dormant', label: 'Dormant', count: summary.dormantAgents }
-    ],
-    [summary.activeAgents, summary.dormantAgents, summary.idleAgents]
-  )
+  const enrichedCollectives = useMemo(() => {
+    const missions = missionsData?.missions ?? []
+
+    return summary.collectives.map(agent => {
+      const agentAssignments = missions.flatMap(m =>
+        m.assignments.filter(a => a.assignee === agent.id).map(a => ({ ...a, missionId: m.id }))
+      )
+
+      const activeStep = agentAssignments.find(a => a.status === 'in_progress')
+      const blockedStep = agentAssignments.find(a => a.status === 'blocked' || a.status === 'returned')
+      const runtimeProfile = runtime?.profiles.find(p => p.profile === agent.id)
+      const hasError = Boolean(runtimeProfile?.latest?.errorCode)
+
+      const boardStatus = hasError
+        ? 'error'
+        : blockedStep
+          ? 'blocked'
+          : agent.status === 'active' || Boolean(activeStep)
+            ? 'working'
+            : agent.status
+
+      const acceptedSteps = agentAssignments.filter(a => a.status === 'accepted').length
+
+      return {
+        ...agent,
+        boardStatus,
+        currentStepTitle: activeStep?.title ?? blockedStep?.title ?? agent.latestAction,
+        activeMissionId: activeStep?.missionId ?? blockedStep?.missionId ?? agentAssignments[0]?.missionId ?? null,
+        acceptedSteps,
+        totalSteps: agentAssignments.length
+      }
+    })
+  }, [missionsData, runtime, summary.collectives])
+
+  const filterOptions = useMemo(() => {
+    const countOf = (st: string) => enrichedCollectives.filter(c => c.boardStatus === st).length
+
+    return [
+      { value: 'working', label: 'Working', count: countOf('working') },
+      { value: 'idle', label: 'Idle', count: countOf('idle') },
+      { value: 'blocked', label: 'Blocked', count: countOf('blocked') },
+      { value: 'error', label: 'Error', count: countOf('error') },
+      { value: 'dormant', label: 'Dormant', count: countOf('dormant') }
+    ]
+  }, [enrichedCollectives])
 
   const filteredCollectives = useMemo(() => {
-    if (statusFilter.length === 0) return summary.collectives
+    if (statusFilter.length === 0) return enrichedCollectives
 
-    return summary.collectives.filter(agent => statusFilter.includes(agent.status))
-  }, [summary.collectives, statusFilter])
-
-  const leadAgent = useMemo(
-    () => summary.collectives.find(c => c.id === 'nash') ?? summary.collectives[0] ?? null,
-    [summary.collectives]
-  )
-
-  const engagedDepartments = useMemo(
-    () => summary.collectives.filter(c => c.id !== leadAgent?.id && c.status !== 'dormant'),
-    [summary.collectives, leadAgent?.id]
-  )
+    return enrichedCollectives.filter(agent => statusFilter.includes(agent.boardStatus))
+  }, [enrichedCollectives, statusFilter])
 
   const connectors = useMemo(() => actionsInbox?.connectors ?? [], [actionsInbox])
-  const enabledConnectorsCount = useMemo(() => connectors.filter(c => c.enabled).length, [connectors])
 
   const donutSlices = useMemo(() => {
     if (summary.distribution.length <= 6) {
@@ -129,91 +157,23 @@ export function AgentsView({
         </div>
       </header>
 
-      {/* Agent & Connector Map Strip */}
-      <section className='aos-card aos-connector-map' aria-label='Agent and connector map'>
-        <div className='aos-map-stage'>
-          <div className='aos-map-stage-head'>
-            <span className='aos-eyebrow'>LEAD ORCHESTRATOR</span>
-            {leadAgent && <span className='aos-agent-status-dot' data-status={leadAgent.status} title={leadAgent.status} />}
-          </div>
-          {leadAgent ? (
-            <button
-              type='button'
-              className='aos-map-lead'
-              onClick={() => setSelectedAgentId(prev => (prev === leadAgent.id ? null : leadAgent.id))}
-              aria-pressed={selectedAgentId === leadAgent.id}
-            >
-              <span className='aos-agent-avatar'>NA</span>
-              <span className='aos-map-lead-meta'>
-                <strong>{leadAgent.name}</strong>
-                <span>{leadAgent.department} · {leadAgent.totalRuns} runs</span>
-              </span>
-            </button>
-          ) : (
-            <span className='aos-filter-meta'>Nash unavailable</span>
-          )}
-        </div>
+      {/* Interactive SVG Agent & Tool Map + Eval Scorecard */}
+      <AgentMapGraph
+        collectives={summary.collectives}
+        connectors={connectors}
+        selectedAgentId={selectedAgentId}
+        onSelectAgent={setSelectedAgentId}
+      />
 
-        <div className='aos-map-arrow' aria-hidden='true'>
-          <ArrowRight size={16} />
-        </div>
-
-        <div className='aos-map-stage'>
-          <div className='aos-map-stage-head'>
-            <span className='aos-eyebrow'>DEPARTMENT AGENTS</span>
-            <strong>{engagedDepartments.length} active/idle</strong>
-          </div>
-          <div className='aos-map-pills'>
-            {engagedDepartments.length === 0 ? (
-              <span className='aos-filter-meta'>All departments currently dormant</span>
-            ) : (
-              engagedDepartments.map(dept => (
-                <button
-                  key={dept.id}
-                  type='button'
-                  className='aos-map-node-pill'
-                  data-selected={selectedAgentId === dept.id ? 'true' : undefined}
-                  onClick={() => setSelectedAgentId(prev => (prev === dept.id ? null : dept.id))}
-                >
-                  <span className='aos-agent-status-dot' data-status={dept.status} aria-hidden='true' />
-                  <span>{dept.name}</span>
-                </button>
-              ))
-            )}
-          </div>
-        </div>
-
-        <div className='aos-map-arrow' aria-hidden='true'>
-          <ArrowRight size={16} />
-        </div>
-
-        <div className='aos-map-stage'>
-          <div className='aos-map-stage-head'>
-            <span className='aos-eyebrow'>CONNECTED N8N TOOLS</span>
-            <strong>
-              <Plug size={12} style={{ display: 'inline', marginRight: 4 }} aria-hidden='true' />
-              {enabledConnectorsCount}/{connectors.length}
-            </strong>
-          </div>
-          <div className='aos-map-pills'>
-            {connectors.length === 0 ? (
-              <span className='aos-filter-meta'>No n8n connectors loaded</span>
-            ) : (
-              connectors.map(connector => (
-                <span
-                  key={connector.actionType}
-                  className='aos-tool-pill'
-                  data-enabled={connector.enabled ? 'true' : undefined}
-                  title={`${connector.app}: ${connector.label} (${connector.enabled ? 'enabled' : 'disabled'})`}
-                >
-                  <span className='aos-tool-dot' aria-hidden='true' />
-                  <span>{connector.app || connector.label}</span>
-                </span>
-              ))
-            )}
-          </div>
-        </div>
-      </section>
+      <EvalScorecard
+        missions={missionsData?.missions ?? []}
+        collectives={summary.collectives}
+        onOpenMission={missionId => {
+          selectMission(missionId)
+          onNavigate('tasks')
+          window.setTimeout(() => window.dispatchEvent(new Event('mc-open-missions-tab')), 40)
+        }}
+      />
 
       {/* FilterChips Bar */}
       <div className='aos-filter-bar'>
@@ -315,11 +275,17 @@ export function AgentsView({
                 <Progress
                   className='aos-agent-progress'
                   size='sm'
-                  value={agent.totalRuns > 0 ? agent.successPct : 0}
-                  max={100}
+                  value={agent.totalSteps > 0 ? agent.acceptedSteps : agent.totalRuns > 0 ? agent.successPct : 0}
+                  max={agent.totalSteps > 0 ? agent.totalSteps : 100}
                   tone={progressTone}
-                  label='Run success'
-                  valueText={agent.totalRuns > 0 ? `${agent.successPct}% · ${agent.totalRuns} runs` : 'Standby'}
+                  label={agent.currentStepTitle || 'Run success'}
+                  valueText={
+                    agent.totalSteps > 0
+                      ? `${agent.acceptedSteps} of ${agent.totalSteps}`
+                      : agent.totalRuns > 0
+                        ? `${agent.successPct}% · ${agent.totalRuns} runs`
+                        : 'Standby'
+                  }
                 />
 
                 <dl className='aos-agent-metrics'>

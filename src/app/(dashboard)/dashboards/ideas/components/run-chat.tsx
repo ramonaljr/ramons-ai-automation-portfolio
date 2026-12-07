@@ -137,6 +137,26 @@ export function RunChat({
         <span className='ideas-pill'>{messages.length} messages</span>
       </div>
 
+      <details className='ideas-thread-trace' style={{ marginBottom: 14 }}>
+        <summary style={{ cursor: 'pointer', fontSize: 12, fontWeight: 600, color: 'var(--ideas-ink-2)' }}>
+          Agent Execution Thread · Stage: {run.stage || 'queued'} · Status: {run.status}
+        </summary>
+        <div className='ideas-thread-rail'>
+          <div className='ideas-thread-step'>
+            <span>✓</span>
+            <span>Intake &amp; Context Loaded ({run.run})</span>
+          </div>
+          <div className='ideas-thread-step'>
+            <span>{run.status === 'done' ? '✓' : '•'}</span>
+            <span>Current Stage: {run.stage || 'initializing'}</span>
+          </div>
+          <div className='ideas-thread-step'>
+            <span>{messages.length > 0 ? '✓' : '•'}</span>
+            <span>{messages.length} worker/owner trace events recorded</span>
+          </div>
+        </div>
+      </details>
+
       {pendingQuestion ? (
         <div
           style={{

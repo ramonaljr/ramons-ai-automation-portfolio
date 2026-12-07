@@ -3,6 +3,7 @@
 import { useState } from 'react'
 
 import { AlertBanner } from '@/components/ui/alert-banner'
+import { ExtractedFieldsCard } from './extracted-fields-card'
 import { RingStats } from '@/components/ui/ring-stats'
 import { StatCard } from '@/components/ui/stat-card'
 import {
@@ -179,6 +180,29 @@ export function AutomationOutput({
             ]}
           />
         </section>
+      ) : null}
+
+      {showHeadlineMetrics ? (
+        <ExtractedFieldsCard
+          title='Extracted Automation Economics'
+          sourceLabel={outcome ? 'auto@2 blueprint' : 'auto@1 blueprint'}
+          fields={[
+            { label: 'Workflows Mapped', value: `${ranked.length || designs.length} candidates`, confidence: ranked.length > 0 ? 96 : 78 },
+            { label: 'Net Monthly Impact', value: `$${Math.round(netMonthly).toLocaleString('en-US')}/mo`, confidence: netMonthly > 0 ? 91 : 74 },
+            { label: 'Estimated Build', value: `${Math.round(buildHours)} hrs total`, confidence: buildHours > 0 ? 89 : 72 },
+            { label: 'Process Leaks', value: `${leaks.length} ($${Math.round(leakMonthly).toLocaleString('en-US')}/mo)`, confidence: leaks.length > 0 ? 93 : 75 }
+          ]}
+          choicePrompt={ranked.length >= 2 ? 'Compare top ranked workflows — pick priority target:' : undefined}
+          choices={
+            ranked.length >= 2
+              ? ranked.slice(0, 3).map(item => ({
+                  id: String(item.id),
+                  label: autoName(designs.find(d => String(d.id) === String(item.id)), String(item.id)),
+                  detail: fmtUsd(netMonthOf(item) ?? rangeOf(item.usd_month))
+                }))
+              : undefined
+          }
+        />
       ) : null}
 
       {scoreboard.length > 0 ? (

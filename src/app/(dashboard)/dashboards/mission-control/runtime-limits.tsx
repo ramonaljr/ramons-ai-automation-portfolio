@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react'
 
+import { TrustAndModels } from './components/trust-and-models'
 import { parseRuntimeLimits, type RuntimeDispatchSettings } from '@/lib/mission-control/runtime-limits'
 import { getSupabase } from '@/lib/supabase'
 
@@ -188,6 +189,7 @@ export function RuntimeLimits() {
           day. With a daily limit, runs execute one at a time and missing usage pauses new leases.
         </p>
       )}
+      <TrustAndModels />
     </section>
   )
 }

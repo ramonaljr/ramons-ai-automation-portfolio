@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   Activity,
   ArrowRight,
+  Check,
   Clock,
   Cpu,
   Layers,
@@ -28,6 +29,7 @@ import {
 import { missionAssignees } from '@/lib/mission-control/missions'
 import type { MissionControlOverview } from '@/lib/mission-control/types'
 import type { View } from '@/lib/mission-control/views'
+import { getSupabase } from '@/lib/supabase'
 
 import { AgentRadar } from '../components/agent-radar'
 import { useMissionControl } from '../mission-control-context'
@@ -98,8 +100,11 @@ export function OverviewView({
   connection: string
   onNavigate: (v: View) => void
 }) {
-  const { missionsData, runtime, runtimeUnavailable, actionsInbox, selectMission } = useMissionControl()
+  const { missionsData, runtime, runtimeUnavailable, actionsInbox, selectMission, refreshAll } = useMissionControl()
   const [nowMs, setNowMs] = useState<number>(0)
+  const [liveFilter, setLiveFilter] = useState<'all' | 'running' | 'needs_you'>('all')
+  const [approvingId, setApprovingId] = useState<string | null>(null)
+  const [settledReceipt, setSettledReceipt] = useState<string | null>(null)
 
   const summary = useMemo(
     () => computeAgentOsSummary({ missionsData, runtime, overview }),
@@ -199,6 +204,9 @@ export function OverviewView({
   const waitingItems = useMemo(() => {
     const items: {
       id: string
+      actionId?: string
+      checklist?: string[]
+      canQuickApprove: boolean
       kind: 'approval' | 'review'
       kindLabel: string
       title: string
@@ -212,12 +220,20 @@ export function OverviewView({
     )
 
     for (const action of pendingActions) {
+      const actionType = action.action_type || 'clickup_kickoff'
+      const connector = actionsInbox?.connectors?.find(c => c.actionType === actionType)
+      const connectorEnabled = connector?.enabled ?? Boolean(actionsInbox?.enabled)
+      const isHighRisk = actionType === 'invoice_draft' || actionType === 'contract_send'
+
       items.push({
         id: `action-${action.id}`,
+        actionId: action.id,
+        checklist: action.checklist,
+        canQuickApprove: connectorEnabled && !isHighRisk,
         kind: 'approval',
         kindLabel: 'Approval',
         title: action.title,
-        subtitle: action.destination || action.action_type?.replaceAll('_', ' ') || 'External connector',
+        subtitle: action.destination || actionType.replaceAll('_', ' ') || 'External connector',
         missionId: action.mission_id,
         meta: nowMs > 0 ? formatCountdown(action.expires_at, nowMs) : 'Pending'
       })
@@ -231,6 +247,7 @@ export function OverviewView({
 
         items.push({
           id: `assign-${assignment.id}`,
+          canQuickApprove: false,
           kind: 'review',
           kindLabel: 'Review',
           title: assignment.title,
@@ -243,6 +260,38 @@ export function OverviewView({
 
     return items
   }, [actionsInbox, missions, nowMs])
+
+  async function quickApproveAction(item: (typeof waitingItems)[number]) {
+    if (!item.actionId || approvingId) return
+    setApprovingId(item.actionId)
+
+    try {
+      const token = (await getSupabase()?.auth.getSession())?.data.session?.access_token
+
+      const response = await fetch('/api/mission-control/actions', {
+        method: 'POST',
+        cache: 'no-store',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({
+          command: 'approve',
+          missionId: item.missionId,
+          actionId: item.actionId,
+          title: item.title,
+          checklist: item.checklist ?? []
+        })
+      })
+
+      if (response.ok) {
+        setSettledReceipt(`Approved · ${item.title}`)
+        await refreshAll()
+      }
+    } finally {
+      setApprovingId(null)
+    }
+  }
 
   const missionAudit7Days = useMemo(
     () => (nowMs > 0 ? computeMissionAudit7DayCounts(missions, nowMs) : [0, 0, 0, 0, 0, 0, 0]),
@@ -489,25 +538,50 @@ export function OverviewView({
           ) : (
             <div className='aos-ops-list'>
               {waitingItems.map(item => (
-                <button
-                  key={item.id}
-                  type='button'
-                  className='aos-ops-item'
-                  onClick={() => jumpToMission(item.missionId, item.kind === 'approval' ? 'approvals' : 'missions')}
-                >
+                <div key={item.id} className='aos-ops-item' style={{ cursor: 'default' }}>
                   <span className='aos-ops-kind' data-kind={item.kind}>
                     {item.kindLabel}
                   </span>
                   <div className='aos-ops-body'>
                     <strong>{item.title}</strong>
-                    <span>{item.subtitle}</span>
+                    <span>{item.subtitle} · {item.meta}</span>
                   </div>
                   <div className='aos-ops-right'>
-                    <span className='aos-ops-due'>{item.meta}</span>
-                    <ArrowRight size={14} aria-hidden='true' />
+                    {item.canQuickApprove && (
+                      <button
+                        type='button'
+                        className='mc-inline-approve-btn'
+                        disabled={approvingId === item.actionId}
+                        onClick={() => void quickApproveAction(item)}
+                      >
+                        {approvingId === item.actionId ? 'Approving…' : 'Approve'}
+                      </button>
+                    )}
+                    <button
+                      type='button'
+                      className='mc-inline-open-btn'
+                      onClick={() => jumpToMission(item.missionId, item.kind === 'approval' ? 'approvals' : 'missions')}
+                    >
+                      Open
+                    </button>
                   </div>
-                </button>
+                </div>
               ))}
+            </div>
+          )}
+          {settledReceipt && (
+            <div className='mc-settled-receipt' role='status'>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <Check size={14} aria-hidden='true' />
+                {settledReceipt}
+              </span>
+              <button
+                type='button'
+                className='mc-inline-open-btn'
+                onClick={() => setSettledReceipt(null)}
+              >
+                Dismiss
+              </button>
             </div>
           )}
         </article>
@@ -518,12 +592,47 @@ export function OverviewView({
               <span className='aos-eyebrow'>HERMES WORKERS</span>
               <h2>Live runs</h2>
             </div>
-            <button type='button' className='aos-link-btn' onClick={() => onNavigate('tasks')}>
-              {liveRuns.length} active <ArrowRight size={13} aria-hidden='true' />
-            </button>
+            <div className='mc-live-filter-pills' role='group' aria-label='Filter live runs'>
+              <button type='button' aria-pressed={liveFilter === 'all'} onClick={() => setLiveFilter('all')}>
+                All {liveRuns.length}
+              </button>
+              <button type='button' aria-pressed={liveFilter === 'running'} onClick={() => setLiveFilter('running')}>
+                Running {liveRuns.length}
+              </button>
+              <button type='button' aria-pressed={liveFilter === 'needs_you'} onClick={() => setLiveFilter('needs_you')}>
+                Needs you {waitingItems.length}
+              </button>
+            </div>
           </header>
 
-          {liveRuns.length === 0 ? (
+          {liveFilter === 'needs_you' ? (
+            waitingItems.length === 0 ? (
+              <div className='aos-ops-empty'>
+                <EmptyState size='sm' variant='first-use' title='No runs waiting on you' description='All approvals and reviews are clear.' />
+              </div>
+            ) : (
+              <div className='aos-ops-list'>
+                {waitingItems.map(item => (
+                  <button
+                    key={item.id}
+                    type='button'
+                    className='aos-ops-item'
+                    onClick={() => jumpToMission(item.missionId, item.kind === 'approval' ? 'approvals' : 'missions')}
+                  >
+                    <span className='aos-ops-kind' data-kind={item.kind}>{item.kindLabel}</span>
+                    <div className='aos-ops-body'>
+                      <strong>{item.title}</strong>
+                      <span>{item.subtitle}</span>
+                    </div>
+                    <div className='aos-ops-right'>
+                      <span className='aos-ops-due'>{item.meta}</span>
+                      <ArrowRight size={14} aria-hidden='true' />
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )
+          ) : liveRuns.length === 0 ? (
             <div className='aos-ops-empty'>
               <EmptyState
                 size='sm'

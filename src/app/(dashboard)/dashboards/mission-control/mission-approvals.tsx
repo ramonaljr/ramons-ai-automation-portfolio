@@ -290,6 +290,7 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
   const [busyCommands, setBusyCommands] = useState<Record<string, string>>({})
   const [actionErrors, setActionErrors] = useState<Record<string, string>>({})
   const [reasons, setReasons] = useState<Record<string, string>>({})
+  const [confirmedRisk, setConfirmedRisk] = useState<Record<string, boolean>>({})
 
   const [actionType, setActionType] = useState<ActionType>('clickup_kickoff')
   const [title, setTitle] = useState('')
@@ -519,9 +520,18 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
 
   async function handleAuthorize(
     action: ExtendedMissionAction,
-    opts: { expired: boolean; connectorEnabled: boolean; label: string }
+    opts: { expired: boolean; connectorEnabled: boolean; label: string; needsConfirm?: boolean }
   ) {
     if (busy || busyIds[action.id]) return
+
+    if (opts.needsConfirm && !confirmedRisk[action.id]) {
+      const err = 'Tick the pre-flight confirmation box before dispatching this high-risk action.'
+
+      setActionErrors(prev => ({ ...prev, [action.id]: err }))
+      setMessage(err)
+
+      return
+    }
 
     if (opts.expired) {
       const err = 'This proposal has expired. Close it or stage a new proposal.'
@@ -821,16 +831,40 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
                         )}
                       </div>
 
-                      <div className='mc-preflight-strip' aria-label='Pre-flight checks'>
-                        <span className='mc-preflight-summary' data-state={preflightState}>
-                          Pre-flight {passedCount}/{preflightChecks.length}
-                        </span>
-                        {preflightChecks.map(check => (
-                          <span key={check.key} className='mc-preflight-check' data-state={check.state}>
-                            <PreflightIcon state={check.state} />
-                            {check.label}
+                      <div className='mc-preflight-panel' aria-label='Pre-flight checks'>
+                        <div className='mc-preflight-panel-head'>
+                          <span>Checks before dispatch</span>
+                          <span className='mc-preflight-summary' data-state={preflightState}>
+                            {passedCount} of {preflightChecks.length} passed
+                            {isHighRisk && !confirmedRisk[action.id] ? ' · 1 needs you' : ''}
                           </span>
-                        ))}
+                        </div>
+                        <div className='mc-preflight-rows'>
+                          {preflightChecks.map(check => (
+                            <div key={check.key} className='mc-preflight-row'>
+                              <span className='mc-preflight-row-left' data-state={check.state}>
+                                <PreflightIcon state={check.state} />
+                                <span>{check.label}</span>
+                              </span>
+                              <span className='mc-preflight-row-evidence'>
+                                {check.state === 'pass' ? 'Verified' : check.state === 'warn' ? 'Review' : 'Blocked'}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                        {isHighRisk && (
+                          <label className='mc-preflight-confirm-box'>
+                            <input
+                              type='checkbox'
+                              checked={Boolean(confirmedRisk[action.id])}
+                              onChange={e => {
+                                clearActionError(action.id)
+                                setConfirmedRisk(prev => ({ ...prev, [action.id]: e.target.checked }))
+                              }}
+                            />
+                            <span>I verified the recipient, amount, and details for this irreversible action</span>
+                          </label>
+                        )}
                       </div>
 
                       <ApprovalRequest
@@ -857,7 +891,8 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
                           void handleAuthorize(action, {
                             expired,
                             connectorEnabled,
-                            label: typeMeta.label
+                            label: typeMeta.label,
+                            needsConfirm: isHighRisk
                           })
                         }
                         onDeny={() => void handleCancel(action, { expired })}

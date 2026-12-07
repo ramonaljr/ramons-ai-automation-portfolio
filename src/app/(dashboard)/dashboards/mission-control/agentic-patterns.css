@@ -1,0 +1,838 @@
+/* Bespoke Agentic UI Patterns scoped to Mission Control (.mc).
+   Inspired by the uploaded UI reference screenshots and powered by --mc-* & UI Stacks tokens. */
+
+/* =========================================================
+   BATCH 1: Interactive SVG Agent Map, Eval Scorecard, Inbox & Live Runs
+   ========================================================= */
+
+.mc .mc-map-panel {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--mc-line);
+  border-radius: 20px;
+  background: var(--mc-surface);
+  box-shadow: var(--mc-shadow);
+}
+
+.mc .mc-map-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mc .mc-map-header h2 {
+  font-size: 1.05rem;
+  font-weight: 650;
+  color: var(--mc-ink);
+}
+
+.mc .mc-map-canvas-wrap {
+  position: relative;
+  overflow-x: auto;
+  border: 1px solid var(--mc-line);
+  border-radius: 16px;
+  background:
+    radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--mc-ink) 10%, transparent) 1px, transparent 0) 0 0 / 16px 16px,
+    color-mix(in srgb, var(--mc-raised) 72%, transparent);
+}
+
+.mc .mc-map-svg-stage {
+  position: relative;
+  min-width: 720px;
+}
+
+.mc .mc-map-svg-edges {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.mc .mc-map-edge {
+  fill: none;
+  stroke: color-mix(in srgb, var(--mc-ink) 18%, transparent);
+  stroke-width: 1.6;
+  transition:
+    stroke 180ms ease,
+    opacity 180ms ease,
+    stroke-width 180ms ease;
+}
+
+.mc .mc-map-edge[data-dimmed='true'] {
+  opacity: 0.22;
+}
+
+.mc .mc-map-edge[data-highlighted='true'] {
+  stroke: var(--select);
+  stroke-width: 2.4;
+  opacity: 1;
+}
+
+.mc .mc-map-node {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--mc-line);
+  border-radius: 13px;
+  background: var(--mc-surface);
+  color: var(--mc-ink);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    opacity 160ms ease,
+    transform 160ms ease;
+}
+
+.mc .mc-map-node:hover {
+  transform: translateY(-1px);
+  border-color: var(--select);
+}
+
+.mc .mc-map-node[data-highlighted='true'] {
+  border-color: var(--select);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--select) 22%, transparent);
+}
+
+.mc .mc-map-node[data-dimmed='true'] {
+  opacity: 0.42;
+}
+
+.mc .mc-map-node-copy {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+
+.mc .mc-map-node-copy strong {
+  font-size: 0.81rem;
+  font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mc .mc-map-node-copy span {
+  font-size: 0.72rem;
+  color: var(--mc-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mc .mc-map-inspector {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid var(--mc-line);
+  border-radius: 14px;
+  background: var(--mc-raised);
+}
+
+.mc .mc-map-conn-list {
+  display: grid;
+  gap: 6px;
+}
+
+.mc .mc-map-conn-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: var(--mc-secondary);
+}
+
+/* Eval Scorecard */
+.mc .mc-eval-card {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--mc-line);
+  border-radius: 20px;
+  background: var(--mc-surface);
+  box-shadow: var(--mc-shadow);
+}
+
+.mc .mc-eval-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mc .mc-eval-rate {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.mc .mc-eval-rate strong {
+  font-family: var(--mc-display);
+  font-size: 2rem;
+  font-weight: 550;
+  line-height: 1;
+}
+
+.mc .mc-eval-bar-wrap {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--track);
+  overflow: visible;
+}
+
+.mc .mc-eval-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--mc-ok), color-mix(in srgb, var(--mc-ok) 75%, var(--select)));
+}
+
+.mc .mc-eval-bar-fill[data-regressed='true'] {
+  background: linear-gradient(90deg, var(--danger), var(--mc-warn));
+}
+
+.mc .mc-eval-baseline-tick {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  background: var(--mc-ink);
+  opacity: 0.75;
+}
+
+.mc .mc-eval-metrics {
+  display: grid;
+  gap: 8px;
+}
+
+.mc .mc-eval-metric-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--mc-line);
+  font-size: 0.85rem;
+}
+
+.mc .mc-eval-metric-vals {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--mc-mono);
+  font-size: 0.8rem;
+}
+
+.mc .mc-eval-cases {
+  display: grid;
+  gap: 6px;
+}
+
+.mc .mc-eval-case-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--mc-line);
+  border-radius: 12px;
+  background: var(--mc-raised);
+  color: var(--mc-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.mc .mc-eval-case-btn:hover {
+  border-color: var(--danger);
+}
+
+/* Inline Inbox Actions & Live Runs Filter */
+.mc .mc-inline-approve-btn {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--mc-ink);
+  background: var(--mc-ink);
+  color: var(--mc-surface);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mc .mc-inline-approve-btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.mc .mc-inline-open-btn {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--mc-line);
+  background: var(--mc-surface);
+  color: var(--mc-ink);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mc .mc-settled-receipt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--mc-ok) 35%, var(--mc-line));
+  border-radius: 12px;
+  background: var(--mc-ok-soft);
+  color: var(--mc-ok);
+  font-size: 0.8rem;
+}
+
+.mc .mc-live-filter-pills {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--mc-line);
+  border-radius: 999px;
+  background: var(--mc-raised);
+}
+
+.mc .mc-live-filter-pills button {
+  padding: 3px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--mc-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mc .mc-live-filter-pills button[aria-pressed='true'],
+.mc .mc-live-filter-pills button[aria-selected='true'] {
+  background: var(--mc-ink);
+  color: var(--mc-surface);
+}
+
+/* =========================================================
+   BATCH 2: Trace Waterfall, Goal & Run Card, Preflight Checks
+   ========================================================= */
+
+.mc .mc-viz-switcher {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--mc-line);
+  border-radius: 999px;
+  background: var(--mc-raised);
+  margin-bottom: 12px;
+}
+
+.mc .mc-viz-switcher button {
+  min-height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--mc-secondary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mc .mc-viz-switcher button[aria-selected='true'] {
+  background: var(--mc-ink);
+  color: var(--mc-surface);
+}
+
+.mc .mc-trace-shell {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--mc-line);
+  border-radius: 18px;
+  background: var(--mc-surface);
+}
+
+.mc .mc-trace-stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.mc .mc-trace-stat {
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid var(--mc-line);
+  border-radius: 12px;
+  background: var(--mc-raised);
+}
+
+.mc .mc-trace-stat span {
+  font-size: 0.72rem;
+  color: var(--mc-muted);
+}
+
+.mc .mc-trace-stat strong {
+  font-family: var(--mc-display);
+  font-size: 1.25rem;
+  font-weight: 550;
+}
+
+.mc .mc-trace-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(240px, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.mc .mc-trace-lanes {
+  display: grid;
+  gap: 8px;
+}
+
+.mc .mc-trace-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) minmax(160px, 1.4fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--mc-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.mc .mc-trace-row:hover,
+.mc .mc-trace-row[data-selected='true'] {
+  border-color: var(--select);
+  background: color-mix(in srgb, var(--select) 8%, var(--mc-raised));
+}
+
+.mc .mc-trace-track {
+  position: relative;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--track);
+}
+
+.mc .mc-trace-bar {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  border-radius: 999px;
+  background: var(--mc-muted);
+}
+
+.mc .mc-trace-bar[data-status='accepted'] {
+  background: var(--mc-ok);
+}
+
+.mc .mc-trace-bar[data-status='in_progress'] {
+  background: var(--select);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--select) 55%, transparent);
+}
+
+.mc .mc-trace-bar[data-status='blocked'],
+.mc .mc-trace-bar[data-status='returned'] {
+  background: var(--danger);
+}
+
+.mc .mc-trace-bar[data-status='submitted'] {
+  background: var(--mc-warn);
+}
+
+.mc .mc-trace-inspector {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--mc-line);
+  border-radius: 14px;
+  background: var(--mc-raised);
+}
+
+.mc .mc-trace-inspector dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 12px;
+  font-size: 0.82rem;
+}
+
+.mc .mc-trace-inspector dt {
+  color: var(--mc-muted);
+}
+
+.mc .mc-trace-inspector dd {
+  text-align: right;
+  font-family: var(--mc-mono);
+}
+
+/* Goal & Run Card */
+.mc .mc-goal-run-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.mc .mc-goal-card,
+.mc .mc-run-card {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--mc-line);
+  border-radius: 18px;
+  background: var(--mc-surface);
+  align-content: start;
+}
+
+.mc .mc-goal-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.mc .mc-goal-list,
+.mc .mc-run-rail {
+  display: grid;
+  gap: 8px;
+}
+
+.mc .mc-goal-step {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.85rem;
+}
+
+.mc .mc-goal-next-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--mc-line);
+  border-radius: 13px;
+  background: var(--mc-raised);
+}
+
+.mc .mc-run-step-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-left: 2px solid var(--mc-line);
+  margin-left: 8px;
+}
+
+.mc .mc-run-step-row[data-status='accepted'] {
+  border-left-color: var(--mc-ok);
+}
+
+.mc .mc-run-step-row[data-status='in_progress'] {
+  border-left-color: var(--select);
+  background: color-mix(in srgb, var(--select) 7%, var(--mc-raised));
+  border-radius: 0 10px 10px 0;
+}
+
+/* Vertical Preflight Checklist Panel */
+.mc .mc-preflight-panel {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--mc-line);
+  border-radius: 14px;
+  background: var(--mc-surface);
+}
+
+.mc .mc-preflight-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.mc .mc-preflight-rows {
+  display: grid;
+  gap: 6px;
+}
+
+.mc .mc-preflight-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.83rem;
+}
+
+.mc .mc-preflight-row-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.mc .mc-preflight-row-evidence {
+  font-family: var(--mc-mono);
+  font-size: 0.76rem;
+  color: var(--mc-muted);
+}
+
+.mc .mc-preflight-confirm-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 9px 11px;
+  border: 1px solid color-mix(in srgb, var(--mc-warn) 50%, var(--mc-line));
+  border-radius: 11px;
+  background: var(--mc-warn-soft);
+  color: var(--mc-ink);
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+/* =========================================================
+   BATCH 3: 14-Day Schedule Bars, Memory Groups, Automation Flows, Trust & Models, Console Studio
+   ========================================================= */
+
+.mc .mc-sched-bars-14 {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 22px;
+  padding-inline: 4px;
+}
+
+.mc .mc-sched-bar-day {
+  width: 5px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--mc-ink) 16%, transparent);
+}
+
+.mc .mc-sched-bar-day[data-tone='ok'] {
+  background: var(--mc-ok);
+}
+
+.mc .mc-sched-bar-day[data-tone='active'] {
+  background: var(--mc-warn);
+}
+
+.mc .mc-sched-bar-day[data-tone='error'] {
+  background: var(--danger);
+}
+
+.mc .mc-memory-groups {
+  display: grid;
+  gap: 14px;
+}
+
+.mc .mc-memory-group {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--mc-line);
+  border-radius: 16px;
+  background: var(--mc-surface);
+}
+
+.mc .mc-memory-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--mc-line);
+  border-radius: 12px;
+  background: var(--mc-raised);
+  color: var(--mc-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.mc .mc-memory-row:hover {
+  border-color: var(--select);
+}
+
+.mc .mc-flow-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--mc-line);
+  border-radius: 16px;
+  background: var(--mc-raised);
+}
+
+.mc .mc-flow-steps {
+  display: grid;
+  gap: 6px;
+  padding-left: 10px;
+  border-left: 2px solid var(--mc-line);
+}
+
+.mc .mc-flow-step {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.82rem;
+}
+
+.mc .mc-trust-matrix {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.mc .mc-trust-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--mc-line);
+  border-radius: 13px;
+  background: var(--mc-raised);
+}
+
+.mc .mc-trust-seg {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--mc-line);
+  border-radius: 999px;
+  background: var(--mc-surface);
+}
+
+.mc .mc-trust-seg button {
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--mc-secondary);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mc .mc-trust-seg button[aria-pressed='true'] {
+  background: var(--mc-ink);
+  color: var(--mc-surface);
+}
+
+.mc .mc-model-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.mc .mc-model-card {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--mc-line);
+  border-radius: 14px;
+  background: var(--mc-raised);
+  color: var(--mc-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.mc .mc-model-card[data-selected='true'] {
+  border-color: var(--select);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--select) 22%, transparent);
+}
+
+.mc .mc-speed-dots {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.mc .mc-speed-dots i {
+  width: 8px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--track);
+}
+
+.mc .mc-speed-dots i[data-lit='true'] {
+  background: var(--mc-ink);
+}
+
+.mc .mc-prompt-studio {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--mc-line);
+  border-radius: 20px;
+  background: var(--mc-surface);
+}
+
+.mc .mc-prompt-preview-box {
+  padding: 12px 14px;
+  border: 1px solid var(--mc-line);
+  border-radius: 13px;
+  background: var(--mc-raised);
+  font-size: 0.9rem;
+  line-height: 1.65;
+}
+
+.mc .mc-var-chip {
+  display: inline-block;
+  padding: 1px 8px;
+  margin-inline: 2px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--select) 18%, transparent);
+  color: var(--select-text);
+  font-weight: 600;
+}
+
+.mc .mc-thread-trace {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--mc-line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--mc-raised) 70%, transparent);
+}
+
+.mc .mc-plan-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--mc-line);
+  border-radius: 16px;
+  background: var(--mc-raised);
+}
+
+@media (max-width: 900px) {
+  .mc .mc-map-inspector,
+  .mc .mc-trace-body,
+  .mc .mc-goal-run-grid,
+  .mc .mc-model-cards-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mc .mc-trace-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

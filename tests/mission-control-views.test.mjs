@@ -508,3 +508,81 @@ test('Mission Control and Ideas Tab wire installed UI Stacks primitives and work
   assert.match(automationOutputSource, /from ['"]@\/components\/ui\/ring-stats['"]/)
   assert.equal(automationOutputSource.includes('ideas-workflow-canvas'), true)
 })
+
+test('Mission Control and Ideas Tab include all 20 screenshot-inspired agentic UI patterns', async () => {
+  const overviewSource = await readFile(
+    new URL('../src/app/(dashboard)/dashboards/mission-control/views/overview-view.tsx', import.meta.url),
+    'utf8'
+  )
+
+  assert.equal(overviewSource.includes('quickApproveAction'), true)
+  assert.equal(overviewSource.includes('mc-live-filter-pills'), true)
+
+  const agentsSource = await readFile(
+    new URL('../src/app/(dashboard)/dashboards/mission-control/views/agents-view.tsx', import.meta.url),
+    'utf8'
+  )
+
+  assert.equal(agentsSource.includes('AgentMapGraph'), true)
+  assert.equal(agentsSource.includes('EvalScorecard'), true)
+
+  const liveMissionsSource = await readFile(
+    new URL('../src/app/(dashboard)/dashboards/mission-control/live-missions.tsx', import.meta.url),
+    'utf8'
+  )
+
+  assert.equal(liveMissionsSource.includes('MissionTraceWaterfall'), true)
+  assert.equal(liveMissionsSource.includes('MissionGoalRunCard'), true)
+
+  const approvalsSource = await readFile(
+    new URL('../src/app/(dashboard)/dashboards/mission-control/mission-approvals.tsx', import.meta.url),
+    'utf8'
+  )
+
+  assert.equal(approvalsSource.includes('mc-preflight-confirm-box'), true)
+
+  const scheduleSource = await readFile(
+    new URL('../src/app/(dashboard)/dashboards/mission-control/views/schedule-view.tsx', import.meta.url),
+    'utf8'
+  )
+
+  assert.equal(scheduleSource.includes('mc-sched-bars-14'), true)
+
+  const contentSource = await readFile(
+    new URL('../src/app/(dashboard)/dashboards/mission-control/views/content-view.tsx', import.meta.url),
+    'utf8'
+  )
+
+  assert.equal(contentSource.includes('Agent Memory'), true)
+  assert.equal(contentSource.includes('Pause memory'), true)
+
+  const connectorsSource = await readFile(
+    new URL('../src/app/(dashboard)/dashboards/mission-control/connectors-modal.tsx', import.meta.url),
+    'utf8'
+  )
+
+  assert.equal(connectorsSource.includes('mc-flow-card'), true)
+
+  const runtimeSource = await readFile(
+    new URL('../src/app/(dashboard)/dashboards/mission-control/runtime-limits.tsx', import.meta.url),
+    'utf8'
+  )
+
+  assert.equal(runtimeSource.includes('TrustAndModels'), true)
+
+  const consoleSource = await readFile(
+    new URL('../src/app/(dashboard)/dashboards/mission-control/views/console-view.tsx', import.meta.url),
+    'utf8'
+  )
+
+  assert.equal(consoleSource.includes('Prompt Studio'), true)
+  assert.equal(consoleSource.includes('mc-plan-card'), true)
+  assert.equal(consoleSource.includes('mc-thread-trace'), true)
+
+  const runChatSource = await readFile(
+    new URL('../src/app/(dashboard)/dashboards/ideas/components/run-chat.tsx', import.meta.url),
+    'utf8'
+  )
+
+  assert.equal(runChatSource.includes('ideas-thread-trace'), true)
+})

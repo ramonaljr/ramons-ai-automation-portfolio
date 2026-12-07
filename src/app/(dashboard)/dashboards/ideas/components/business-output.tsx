@@ -1,5 +1,6 @@
 'use client'
 
+import { ExtractedFieldsCard } from './extracted-fields-card'
 import { RingStats } from '@/components/ui/ring-stats'
 import { StatCard } from '@/components/ui/stat-card'
 import { compareFinalists, slugRunName } from '@/lib/ideas/pure'
@@ -117,6 +118,33 @@ export function BusinessOutput({ run }: { run: IdeaRunRow }) {
             ]}
           />
         </section>
+      ) : null}
+
+      {ideas.length > 0 ? (
+        <ExtractedFieldsCard
+          title='Extracted Opportunity Fields'
+          sourceLabel={`${findings.length} research sources`}
+          fields={[
+            { label: 'Top Venture', value: topIdeaTitle || String(ideas[0]?.title ?? 'Pending'), confidence: topScore > 0 ? Math.min(99, Math.round(72 + (topScore / scoreGoal) * 26)) : 78 },
+            { label: 'Target Buyer', value: String(ideas[0]?.buyer ?? 'SMB / Operations'), confidence: ideas[0]?.buyer ? 92 : 74 },
+            { label: 'Pain Signals', value: `${pains.length} validated (${avgPainSeverity.toFixed(1)}/10 avg)`, confidence: pains.length > 0 ? 94 : 70 },
+            { label: 'Build Picks', value: `${buildCount} recommended`, confidence: ranking.length > 0 ? 91 : 72 }
+          ]}
+          choicePrompt={ideas.length >= 2 ? 'Compare top shortlist candidates — pick primary focus:' : undefined}
+          choices={
+            ideas.length >= 2
+              ? ideas.slice(0, 3).map(idea => {
+                  const r = rankMap.get(String(idea.id))
+
+                  return {
+                    id: String(idea.id),
+                    label: idea.title,
+                    detail: r?.total != null ? `Score ${r.total}` : 'Shortlist'
+                  }
+                })
+              : undefined
+          }
+        />
       ) : null}
 
       {ideas.length > 0 ? (
