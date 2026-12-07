@@ -96,6 +96,14 @@ export const missionCommandSchema = z.union([
     .strict(),
   z
     .object({
+      action: z.literal('replan'),
+      missionId: z.uuid(),
+      assignmentId: z.uuid(),
+      expectedVersion: z.number().int().positive().max(2147483647)
+    })
+    .strict(),
+  z
+    .object({
       action: z.literal('retry'),
       missionId: z.uuid(),
       assignmentId: z.uuid(),

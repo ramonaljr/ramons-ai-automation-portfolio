@@ -1,5 +1,11 @@
 'use client'
 
+import { useState } from 'react'
+
+import { missionAssignees, type MissionAssignment } from '@/lib/mission-control/missions'
+
+import { MissionDag } from './mission-dag'
+
 const profiles = [
   'sales-revenue-ops',
   'delivery-client-ops',
@@ -56,7 +62,71 @@ export function parsePlan(input: string): Step[] | null {
   }
 }
 
-export function PlanReview({ summary, busy, onAccept }: { summary: string; busy: boolean; onAccept: () => void }) {
+const departmentFor = (profile: string) => missionAssignees.find(a => a.id === profile)?.department ?? profile
+
+// Builds the proposed plan as assignments so the DAG used for live missions can preview it.
+function previewAssignments(steps: Step[], kind: 'route_plan' | 'replan'): MissionAssignment[] {
+  const base = {
+    instructions: '',
+    executionMode: 'worker' as const,
+    version: 1,
+    dueAt: null,
+    artifact: null,
+    handoffTo: []
+  }
+
+  const root: MissionAssignment = {
+    ...base,
+    id: 'plan-root',
+    key: kind,
+    department: 'Chief of Staff',
+    assignee: 'nash',
+    title: kind === 'replan' ? 'Nash’s replan' : 'Nash’s proposed plan',
+    status: 'submitted',
+    dependsOn: []
+  }
+
+  const nodes = steps.map(
+    (step, index): MissionAssignment => ({
+      ...base,
+      id: `plan-${index + 1}`,
+      key: `plan-${index + 1}`,
+      department: departmentFor(step.profile),
+      assignee: step.profile,
+      title: step.title,
+      status: 'waiting',
+      dependsOn: step.dependsOn.length ? step.dependsOn.map(n => `plan-${n}`) : [root.id]
+    })
+  )
+
+  const report: MissionAssignment = {
+    ...base,
+    id: 'plan-final',
+    key: 'final_report',
+    department: 'Executive Office',
+    assignee: 'miku',
+    title: 'Final owner report',
+    status: 'waiting',
+    dependsOn: nodes.map(node => node.id)
+  }
+
+  return [root, ...nodes, report]
+}
+
+export function PlanReview({
+  summary,
+  busy,
+  kind = 'route_plan',
+  onAccept,
+  onReturn
+}: {
+  summary: string
+  busy: boolean
+  kind?: 'route_plan' | 'replan'
+  onAccept: () => void
+  onReturn?: (note: string) => Promise<boolean>
+}) {
+  const [note, setNote] = useState('')
   const steps = parsePlan(summary)
 
   if (!steps)
@@ -70,8 +140,9 @@ export function PlanReview({ summary, busy, onAccept }: { summary: string; busy:
   return (
     <div>
       <p>
-        <strong>Review Nash’s proposed internal plan</strong>
+        <strong>{kind === 'replan' ? 'Review Nash’s revised plan' : 'Review Nash’s proposed internal plan'}</strong>
       </p>
+      <MissionDag assignments={previewAssignments(steps, kind)} />
       <ol>
         {steps.map((step, index) => (
           <li key={index}>
@@ -82,11 +153,35 @@ export function PlanReview({ summary, busy, onAccept }: { summary: string; busy:
         ))}
       </ol>
       <p className='mc-note'>
-        Accepting creates these internal assignments and a final Miku report. External actions are not authorized.
+        {kind === 'replan'
+          ? 'Accepting replaces only the steps that have not started and closes the blocked step. Accepted and in-progress steps stay as they are.'
+          : 'Accepting creates these internal assignments and a final Miku report. External actions are not authorized.'}
       </p>
-      <button type='button' disabled={busy} onClick={onAccept}>
-        Accept plan and create assignments
+      <button type='button' className='mc-btn-primary' disabled={busy} onClick={onAccept}>
+        {kind === 'replan' ? 'Accept revised plan' : 'Accept plan and create assignments'}
       </button>
+      {onReturn && (
+        <form
+          className='mc-triage-return-form'
+          onSubmit={async event => {
+            event.preventDefault()
+            if (!note.trim()) return
+            if (await onReturn(note.trim())) setNote('')
+          }}
+        >
+          <input
+            type='text'
+            placeholder='What should Nash change? (required to return)'
+            aria-label='Reason for returning the plan to Nash'
+            value={note}
+            onChange={event => setNote(event.target.value)}
+            maxLength={3000}
+          />
+          <button type='submit' className='mc-btn-secondary' disabled={busy || !note.trim()}>
+            Return to Nash
+          </button>
+        </form>
+      )}
     </div>
   )
 }

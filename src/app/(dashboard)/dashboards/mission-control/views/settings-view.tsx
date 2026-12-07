@@ -9,6 +9,7 @@ import type { MissionControlOverview } from '@/lib/mission-control/types'
 import { KnowledgeLibrary } from '../knowledge-library'
 import { useMissionControl } from '../mission-control-context'
 import { OperatingRhythms } from '../operating-rhythms'
+import { RoutingSettings } from '../routing-settings'
 import { RuntimeLimits } from '../runtime-limits'
 
 export type SettingsViewProps = { overview: MissionControlOverview | null; connection: string }
@@ -42,7 +43,12 @@ export function SettingsView({ connection }: SettingsViewProps) {
         </button>
       </div>
 
-      {tab === 'limits' && <RuntimeLimits />}
+      {tab === 'limits' && (
+        <>
+          <RuntimeLimits />
+          <RoutingSettings />
+        </>
+      )}
       {tab === 'rhythms' && <OperatingRhythms />}
       {tab === 'library' && <KnowledgeLibrary />}
       {tab === 'apps' && (

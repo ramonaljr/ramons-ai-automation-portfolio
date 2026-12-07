@@ -46,7 +46,13 @@ export async function POST(request: Request) {
 
     if (!command.success) return reply({ error: 'Supply a valid mission command and its required fields.' }, 400)
 
-    const rpc = command.data.action === 'reassign' ? 'mc_assignment_reassign' : 'mc_mission_apply'
+    const rpc =
+      command.data.action === 'reassign'
+        ? 'mc_assignment_reassign'
+        : command.data.action === 'replan'
+          ? 'mc_request_replan'
+          : 'mc_mission_apply'
+
     const { data, error } = await context.db.rpc(rpc, { p_command: command.data })
 
     if (error?.code === 'P0002') return reply({ error: 'Mission, assignment, or engagement was not found.' }, 404)

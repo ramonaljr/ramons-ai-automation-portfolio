@@ -58,7 +58,9 @@ export function TodayTriageCard({
   const blockReason = getLatestBlockReason(mission, assignment.id)
   const isSubmitted = assignment.status === 'submitted'
   const isBlockedWorker = assignment.status === 'blocked' && assignment.executionMode === 'worker'
-  const isRoutePlan = mission.template === 'custom_mission' && assignment.key === 'route_plan'
+
+  const isRoutePlan =
+    mission.template === 'custom_mission' && (assignment.key === 'route_plan' || assignment.key === 'replan')
 
   return (
     <div className='mc-triage-card' data-status={assignment.status}>
@@ -168,6 +170,7 @@ export function TodayTriageCard({
                   <PlanReview
                     summary={assignment.artifact.summary}
                     busy={busy}
+                    kind={assignment.key === 'replan' ? 'replan' : 'route_plan'}
                     onAccept={() =>
                       void submitMissionCommand({
                         action: 'accept',
@@ -175,6 +178,17 @@ export function TodayTriageCard({
                         assignmentId: assignment.id,
                         expectedVersion: assignment.version
                       })
+                    }
+                    onReturn={async note =>
+                      (
+                        await submitMissionCommand({
+                          action: 'return',
+                          missionId: mission.id,
+                          assignmentId: assignment.id,
+                          expectedVersion: assignment.version,
+                          note
+                        })
+                      ).ok
                     }
                   />
                 </div>
