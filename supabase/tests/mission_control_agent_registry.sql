@@ -16,12 +16,13 @@ begin
   -- Seed present: exactly the ten existing agents, active, with prefixed profiles.
   select array_agg(slug order by sort_order) into v_slugs from public.mc_agents where owner = v_owner;
   if v_slugs is distinct from array['nash','miku','sales-revenue-ops','delivery-client-ops','finance-back-office',
-    'marketing','client-success','engineering-data','qa','operations'] then
+    'marketing','client-success','engineering-data','qa','operations','t-1','t-2','t-3','t-4'] then
     raise exception 'Seed roster is wrong: %', v_slugs;
   end if;
   if exists (select 1 from public.mc_agents where owner = v_owner
-      and (status <> 'active' or hermes_profile <> 'mc-' || slug or allow_api_fallback)) then
-    raise exception 'Seed rows must be active, mc- prefixed and keep API fallback off';
+      and (status <> case when kind = 'task' then 'draft' else 'active' end
+        or hermes_profile <> 'mc-' || slug or allow_api_fallback)) then
+    raise exception 'Seed rows must be active (the task pool starts as draft), mc- prefixed and keep API fallback off';
   end if;
   if (select count(*) from public.mc_agents where owner = v_owner and kind = 'worker') <> 2
     or (select kind from public.mc_agents where owner = v_owner and slug = 'nash') <> 'worker'
@@ -47,7 +48,7 @@ begin
   update public.mc_agents set status = 'retired' where owner = v_owner and slug = 'marketing';
   perform public.mc_agent_seed(v_owner);
   select count(*) into v_count from public.mc_agents where owner = v_owner;
-  if v_count <> 10 or (select status from public.mc_agents where owner = v_owner and slug = 'marketing') <> 'retired' then
+  if v_count <> 14 or (select status from public.mc_agents where owner = v_owner and slug = 'marketing') <> 'retired' then
     raise exception 'Reseeding changed the roster';
   end if;
   update public.mc_agents set status = 'active' where owner = v_owner and slug = 'marketing';
@@ -55,7 +56,7 @@ begin
   -- Owner roster RPC returns the roster for the session owner only.
   perform set_config('request.jwt.claim.sub', v_owner::text, true);
   v_roster := public.mc_agent_roster();
-  if jsonb_array_length(v_roster) <> 10 or v_roster -> 0 ->> 'slug' <> 'nash' then
+  if jsonb_array_length(v_roster) <> 14 or v_roster -> 0 ->> 'slug' <> 'nash' then
     raise exception 'Owner roster is wrong';
   end if;
   perform set_config('request.jwt.claim.sub', '', true);
@@ -66,7 +67,7 @@ begin
 
   -- Worker roster: key-authenticated, read only, no registry write path.
   v_roster := public.mc_worker_agent_roster(v_key);
-  if jsonb_array_length(v_roster) <> 10 or v_roster -> 0 ? 'toolAllowlist' then
+  if jsonb_array_length(v_roster) <> 14 or v_roster -> 0 ? 'toolAllowlist' then
     raise exception 'Worker roster is wrong';
   end if;
   begin
@@ -104,9 +105,9 @@ begin
   perform set_config('request.jwt.claim.sub', v_owner::text, true);
   set local role authenticated;
   select count(*) into v_n from public.mc_agents;
-  if v_n <> 10 then raise exception 'Owner should see exactly their ten agents, saw %', v_n; end if;
+  if v_n <> 14 then raise exception 'Owner should see exactly their fourteen agents, saw %', v_n; end if;
   select count(*) into v_n from public.mc_agent_events;
-  if v_n <> 10 then raise exception 'Owner should see exactly their ten events, saw %', v_n; end if;
+  if v_n <> 14 then raise exception 'Owner should see exactly their fourteen events, saw %', v_n; end if;
   begin
     update public.mc_agents set status = 'retired';
     raise exception 'Owner session updated the registry directly';
@@ -204,7 +205,7 @@ begin
   end if;
 
   -- The runtime snapshot lists the roster from the registry (retired agents drop out).
-  if (select count(*) from jsonb_array_elements(public.mc_hermes_runtime_snapshot() -> 'profiles')) <> 9 then
+  if (select count(*) from jsonb_array_elements(public.mc_hermes_runtime_snapshot() -> 'profiles')) <> 13 then
     raise exception 'Snapshot does not follow the registry';
   end if;
 end;

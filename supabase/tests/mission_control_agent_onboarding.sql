@@ -83,8 +83,8 @@ begin
   if not exists (select 1 from public.mc_agent_events where agent_id = v_id and event = 'draft_created' and to_status = 'draft') then
     raise exception 'Draft creation wrote no audit event';
   end if;
-  if (select pg_catalog.count(*) from public.mc_agents where owner = v_owner) <> 11 then
-    raise exception 'The ten seeds plus the draft were expected';
+  if (select pg_catalog.count(*) from public.mc_agents where owner = v_owner) <> 15 then
+    raise exception 'The ten seeds, the four task pool agents and the draft were expected';
   end if;
   begin perform public.mc_agent_save(v_good); raise exception 'A duplicate slug was accepted';
   exception when sqlstate 'MC409' then null; end;
