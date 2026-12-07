@@ -4,6 +4,7 @@ import { useMemo } from 'react'
 
 import { AlertTriangle, CheckCircle2, Clock, CircleDot, Loader2, RotateCcw, ArrowRight } from 'lucide-react'
 
+import type { Consult } from '@/lib/mission-control/consults'
 import type { AssignmentStatus, MissionAssignment } from '@/lib/mission-control/missions'
 
 function StatusIcon({ status }: { status: AssignmentStatus }) {
@@ -27,16 +28,21 @@ function StatusIcon({ status }: { status: AssignmentStatus }) {
 
 export function MissionDag({
   assignments,
+  consults = [],
   activeAssignmentId,
   onSelectAssignment
 }: {
   assignments: MissionAssignment[]
+  consults?: Consult[]
   activeAssignmentId?: string | null
   onSelectAssignment?: (assignmentId: string) => void
 }) {
   const layers = useMemo(() => {
     const byId = new Map(assignments.map(a => [a.id, a]))
     const memo = new Map<string, number>()
+
+    // A consult step sits one stage after the step that asked it.
+    const askedBy = new Map(consults.map(c => [c.childAssignmentId, c.parentAssignmentId]))
 
     function getLayer(id: string, visiting = new Set<string>()): number {
       if (memo.has(id)) return memo.get(id)!
@@ -45,13 +51,17 @@ export function MissionDag({
       visiting.add(id)
       const node = byId.get(id)
 
-      if (!node || !node.dependsOn.length) {
+      const asker = askedBy.get(id)
+
+      if (!node || (!node.dependsOn.length && !asker)) {
         memo.set(id, 0)
 
         return 0
       }
 
       let maxParent = -1
+
+      if (asker && byId.has(asker)) maxParent = getLayer(asker, visiting)
 
       for (const depId of node.dependsOn) {
         if (byId.has(depId)) {
@@ -79,7 +89,9 @@ export function MissionDag({
     return Array.from(grouped.entries())
       .sort(([a], [b]) => a - b)
       .map(([, items]) => items)
-  }, [assignments])
+  }, [assignments, consults])
+
+  const consultFor = new Map(consults.map(c => [c.childAssignmentId, c]))
 
   if (!assignments.length) return null
 
@@ -96,13 +108,16 @@ export function MissionDag({
                   className='mc-dag-node'
                   data-status={a.status}
                   data-active={activeAssignmentId === a.id ? 'true' : undefined}
+                  data-consult={consultFor.has(a.id) ? 'true' : undefined}
                   onClick={() => {
                     onSelectAssignment?.(a.id)
                     const el = document.getElementById(`assignment-${a.id}`)
 
                     el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
                   }}
-                  title={`${a.title} (${a.department}) · ${a.status.replaceAll('_', ' ')}`}
+                  title={`${a.title} (${a.department}) · ${a.status.replaceAll('_', ' ')}${
+                    consultFor.has(a.id) ? ` · consult for ${consultFor.get(a.id)?.askingProfile}` : ''
+                  }`}
                 >
                   <span className='mc-dag-node-head'>
                     <span className='mc-dag-icon' data-status={a.status}>
@@ -111,7 +126,10 @@ export function MissionDag({
                     <span className='mc-dag-dept'>{a.department}</span>
                   </span>
                   <strong className='mc-dag-title'>{a.title}</strong>
-                  <span className='mc-dag-status'>{a.status.replaceAll('_', ' ')}</span>
+                  <span className='mc-dag-status'>
+                    {a.status.replaceAll('_', ' ')}
+                    {consultFor.has(a.id) ? ` · consult for ${consultFor.get(a.id)?.askingProfile}` : ''}
+                  </span>
                 </button>
               ))}
             </div>

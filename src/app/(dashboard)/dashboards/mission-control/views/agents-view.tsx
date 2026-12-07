@@ -14,6 +14,7 @@ import type { View } from '@/lib/mission-control/views'
 
 import { AgentAvatar } from '../components/agent-avatar'
 import { AgentMapGraph } from '../components/agent-map-graph'
+import { useConsults } from '../components/use-consults'
 import { EvalScorecard } from '../components/eval-scorecard'
 import { useMissionControl } from '../mission-control-context'
 import '../agentos-uistacks.css'
@@ -29,6 +30,10 @@ export function AgentsView({
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<string[]>([])
   const [logsOpen, setLogsOpen] = useState(true)
+
+  // Consults between agents follow the mission data: reload whenever any mission changes.
+  const latestMissionUpdate = (missionsData?.missions ?? []).reduce((latest, m) => (m.updatedAt > latest ? m.updatedAt : latest), '')
+  const { consults } = useConsults(null, latestMissionUpdate)
 
   const summary = useMemo(
     () => computeAgentOsSummary({ missionsData, runtime, overview }),
@@ -162,6 +167,7 @@ export function AgentsView({
       <AgentMapGraph
         collectives={summary.collectives}
         connectors={connectors}
+        consults={consults}
         selectedAgentId={selectedAgentId}
         onSelectAgent={setSelectedAgentId}
       />

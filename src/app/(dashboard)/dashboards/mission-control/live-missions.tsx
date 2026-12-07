@@ -32,8 +32,12 @@ import {
   type MissionEngagement
 } from '@/lib/mission-control/missions'
 
+import type { Consult } from '@/lib/mission-control/consults'
+
+import { ConsultThread } from './components/consult-thread'
 import { MissionGoalRunCard } from './components/mission-goal-run-card'
 import { MissionTraceWaterfall } from './components/mission-trace-waterfall'
+import { useConsults } from './components/use-consults'
 import { useMissionControl } from './mission-control-context'
 import { MissionApprovals } from './mission-approvals'
 import { PlanReview } from './plan-review'
@@ -277,11 +281,15 @@ function CreateMissionModal({
 function AssignmentRow({
   assignment,
   mission,
-  highlighted
+  highlighted,
+  consults,
+  onConsultChanged
 }: {
   assignment: MissionAssignment
   mission: Mission
   highlighted: boolean
+  consults: Consult[]
+  onConsultChanged: () => void
 }) {
   const { busy, pendingCommand, submitMissionCommand, findLatestAttempt } = useMissionControl()
 
@@ -360,6 +368,8 @@ function AssignmentRow({
       </div>
 
       <p className='mc-assignment-instructions'>{assignment.instructions}</p>
+
+      <ConsultThread assignmentId={assignment.id} consults={consults} onChanged={onConsultChanged} />
 
       <div className='mc-assignment-links'>
         <span>
@@ -735,10 +745,12 @@ const WF_PAD_Y = 14
 
 function MissionWorkflowCanvas({
   mission,
+  consults,
   activeAssignmentId,
   onSelectAssignment
 }: {
   mission: Mission
+  consults: Consult[]
   activeAssignmentId: string | null
   onSelectAssignment: (assignmentId: string) => void
 }) {
@@ -750,6 +762,9 @@ function MissionWorkflowCanvas({
     const resolveDep = (ref: string) => byId.get(ref) ?? byKey.get(ref)
     const memo = new Map<string, number>()
 
+    // A consult step sits one stage after the step that asked, joined by a consult edge.
+    const consultParent = new Map(consults.map(c => [c.childAssignmentId, c]))
+
     function getLayer(id: string, visiting = new Set<string>()): number {
       if (memo.has(id)) return memo.get(id)!
       if (visiting.has(id)) return 0
@@ -757,7 +772,9 @@ function MissionWorkflowCanvas({
       visiting.add(id)
       const node = byId.get(id)
 
-      if (!node || !node.dependsOn.length) {
+      const asked = node ? consultParent.get(node.id) : undefined
+
+      if (!node || (!node.dependsOn.length && !asked)) {
         memo.set(id, 0)
 
         return 0
@@ -771,6 +788,10 @@ function MissionWorkflowCanvas({
         if (parent && parent.id !== id) {
           maxParent = Math.max(maxParent, getLayer(parent.id, visiting))
         }
+      }
+
+      if (asked && byId.has(asked.parentAssignmentId)) {
+        maxParent = Math.max(maxParent, getLayer(asked.parentAssignmentId, visiting))
       }
 
       const layer = maxParent + 1
@@ -812,7 +833,7 @@ function MissionWorkflowCanvas({
       })
     })
 
-    const edges: { id: string; d: string; state: 'accepted' | 'in_progress' | 'blocked' | 'idle' }[] = []
+    const edges: { id: string; d: string; state: 'accepted' | 'in_progress' | 'blocked' | 'idle' | 'consult' }[] = []
 
     for (const child of assignments) {
       const cPos = positions.get(child.id)
@@ -850,8 +871,30 @@ function MissionWorkflowCanvas({
       }
     }
 
-    return { layers, stageW, stageH, positions, edges, hasOutgoing, hasIncoming }
-  }, [assignments])
+    for (const consult of consults) {
+      const pPos = positions.get(consult.parentAssignmentId)
+      const cPos = positions.get(consult.childAssignmentId)
+
+      if (!pPos || !cPos) continue
+
+      hasOutgoing.add(consult.parentAssignmentId)
+      hasIncoming.add(consult.childAssignmentId)
+
+      const x1 = pPos.x + WF_NODE_W
+      const y1 = pPos.y + WF_NODE_H / 2
+      const x2 = cPos.x
+      const y2 = cPos.y + WF_NODE_H / 2
+      const dx = Math.max(24, Math.abs(x2 - x1) * 0.55)
+
+      edges.push({
+        id: `consult:${consult.id}`,
+        d: `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`,
+        state: 'consult'
+      })
+    }
+
+    return { layers, stageW, stageH, positions, edges, hasOutgoing, hasIncoming, consultParent }
+  }, [assignments, consults])
 
   if (!assignments.length) return null
 
@@ -942,7 +985,11 @@ function MissionWorkflowCanvas({
                 <strong className='mc-wf-title'>{a.title}</strong>
                 <div className='mc-wf-meta'>
                   <span>{display(a.status)}</span>
-                  <span>{a.assignee || 'unassigned'}</span>
+                  <span>
+                    {layout.consultParent.has(a.id)
+                      ? `consult for ${layout.consultParent.get(a.id)?.askingProfile}`
+                      : a.assignee || 'unassigned'}
+                  </span>
                 </div>
               </button>
             )
@@ -978,7 +1025,8 @@ function MissionWorkflowCanvas({
 }
 
 function MissionDetail({ mission }: { mission: Mission }) {
-  const { busy, submitMissionCommand } = useMissionControl()
+  const { busy, submitMissionCommand, refreshAll } = useMissionControl()
+  const { consults, reload: reloadConsults } = useConsults(mission.id, `${mission.version}:${mission.updatedAt}`)
 
   const [detailDue, setDetailDue] = useState('')
   const [detailPriority, setDetailPriority] = useState<string>(mission.priority)
@@ -1042,6 +1090,7 @@ function MissionDetail({ mission }: { mission: Mission }) {
         {(vizMode === 'all' || vizMode === 'canvas') && (
           <MissionWorkflowCanvas
             mission={mission}
+            consults={consults}
             activeAssignmentId={highlightedId}
             onSelectAssignment={id => {
               setDetailTab('steps')
@@ -1227,6 +1276,11 @@ function MissionDetail({ mission }: { mission: Mission }) {
               assignment={a}
               mission={mission}
               highlighted={highlightedId === a.id}
+              consults={consults}
+              onConsultChanged={() => {
+                reloadConsults()
+                void refreshAll()
+              }}
             />
           ))}
           <MissionApprovals missionId={mission.id} mission={mission} />
