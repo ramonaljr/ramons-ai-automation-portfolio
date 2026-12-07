@@ -40,6 +40,20 @@ test('runner never reads $env and keeps the tool-log key in a credential', () =>
   assert.match(log.parameters.url, /mc_tool_log_record$/)
 })
 
+test('runner uses dedicated nodes; only web_fetch and the Supabase log stay on HTTP', () => {
+  const http = wf.nodes.filter(n => n.type === 'n8n-nodes-base.httpRequest').map(n => n.name).sort()
+  assert.deepEqual(http, ['Fetch public web page', 'Log tool call'])
+  const type = name => wf.nodes.find(n => n.name === name).type
+  assert.equal(type('Create Gmail draft'), 'n8n-nodes-base.gmail')
+  assert.equal(wf.nodes.find(n => n.name === 'Create Gmail draft').parameters.resource, 'draft')
+  assert.equal(type('Airtable CRM search'), 'n8n-nodes-base.airtable')
+  assert.equal(type('Append sandbox sheet row'), 'n8n-nodes-base.googleSheets')
+  assert.equal(wf.nodes.find(n => n.name === 'Create sandbox doc').parameters.operation, 'createFromText')
+  assert.equal(type('Post ClickUp comment'), 'n8n-nodes-base.clickUp')
+  for (const n of wf.nodes) for (const t of Object.keys(wf.connections[n.name] || {}))
+    for (const out of wf.connections[n.name][t]) for (const c of out) assert.ok(wf.nodes.some(m => m.name === c.node), c.node)
+})
+
 test('runner Code nodes enforce the sandbox, draft-only and SSRF rules', () => {
   const code = name => wf.nodes.find(n => n.name === name).parameters.jsCode
   const M = '123e4567-e89b-42d3-a456-426614174001'
@@ -55,7 +69,12 @@ test('runner Code nodes enforce the sandbox, draft-only and SSRF rules', () => {
   function run(name, json, { env: e = env, named = {} } = {}) {
     const src = code(name).replace(/\/\*MC_CONFIG\*\/[\s\S]*?\/\*END_MC_CONFIG\*\//, JSON.stringify(e))
     const fn = new Function('$input', '$', 'Buffer', src)
-    return fn({ first: () => ({ json }) }, n => ({ first: () => ({ json: named[n] }) }), Buffer)[0].json
+    const items = Array.isArray(json) ? json : [json]
+    return fn(
+      { first: () => ({ json: items[0] }), all: () => items.map(j => ({ json: j })) },
+      n => ({ first: () => ({ json: named[n] }) }),
+      Buffer
+    )[0].json
   }
   const call = (tool, args, over = {}) =>
     run(
@@ -66,9 +85,15 @@ test('runner Code nodes enforce the sandbox, draft-only and SSRF rules', () => {
 
   // reads
   assert.equal(call('crm_lookup', { query: 'Acme "x"' }).ok, true)
-  assert.match(call('crm_lookup', { query: 'Acme "x"' }).req.qs.filterByFormula, /Acme \\"x\\"/)
-  assert.equal(call('drive_search', { query: "it's" }).req.qs.q, "name contains 'it\\'s' and trashed = false")
-  assert.equal(call('sheet_read', { spreadsheetId: 'sheet12345abc', range: 'Tab!A1:B2' }).ok, true)
+  assert.match(call('crm_lookup', { query: 'Acme "x"' }).p.filterByFormula, /Acme \\"x\\"/)
+  assert.equal(call('crm_lookup', { query: 'x' }).p.base, 'appABCDEFGHIJKL')
+  assert.equal(call('drive_search', { query: "it's" }).p.q, "name contains 'it\\'s' and trashed = false")
+  assert.deepEqual(call('sheet_read', { spreadsheetId: 'sheet12345abc', range: 'Tab!A1:B2' }).p, {
+    spreadsheetId: 'sheet12345abc',
+    tab: 'Tab',
+    a1: 'A1:B2'
+  })
+  assert.equal(call('sheet_read', { spreadsheetId: 'sheet12345abc', range: 'Tab' }).p.a1, '')
   assert.match(call('sheet_read', { spreadsheetId: 'othersheet12345', range: 'Tab!A1:B2' }).refusal, /readable list/)
 
   // web_fetch SSRF
@@ -90,23 +115,20 @@ test('runner Code nodes enforce the sandbox, draft-only and SSRF rules', () => {
   // gmail: draft only, header injection refused
   const g = call('gmail_create_draft', { to: 'a@b.co', subject: 'Hi', body: 'Line1\nLine2' })
   assert.equal(g.ok, true)
-  assert.match(g.req.url, /\/drafts$/)
+  assert.deepEqual(g.p, { to: 'a@b.co', subject: 'Hi', body: 'Line1\nLine2' })
   assert.equal(call('gmail_create_draft', { to: 'a@b.co\nBcc: x@y.z', subject: 'Hi', body: 'x' }).ok, false)
   assert.equal(call('gmail_create_draft', { to: 'a@b.co', subject: 'Hi\nBcc: x', body: 'x' }).ok, false)
   assert.equal(call('gmail_create_draft', { to: 'a@b.co,c@d.co', subject: 'Hi', body: 'x' }).ok, false)
 
   // sandbox writes are pinned to configured ids
   const s = call('sandbox_sheet_append', { tab: 'Log', row: ['a', 1] })
-  assert.match(s.req.url, /spreadsheets\/sheet12345abc\/values/)
-  assert.equal(s.req.qs.valueInputOption, 'RAW')
-  assert.equal(
-    call('sandbox_sheet_append', { tab: 'Log', row: ['a'], spreadsheetId: 'evil' }).req.url.includes('evil'),
-    false
-  )
+  assert.equal(s.p.spreadsheetId, 'sheet12345abc')
+  assert.deepEqual([s.p.cells.Mission, s.p.cells.C1, s.p.cells.C2], [M, 'a', '1'])
+  assert.equal(call('sandbox_sheet_append', { tab: 'Log', row: ['a'], spreadsheetId: 'evil' }).p.spreadsheetId, 'sheet12345abc')
   assert.equal(call('sandbox_sheet_append', { tab: 'Log', row: [] }).ok, false)
-  assert.deepEqual(call('sandbox_doc_create', { title: 'T', content: 'C' }).req.body.parents, ['folder12345abc'])
+  assert.equal(call('sandbox_doc_create', { title: 'T', content: 'C' }).p.folderId, 'folder12345abc')
   assert.equal(
-    call('sandbox_doc_create', { title: 'T', content: 'C', parents: ['evil'] }).req.body.parents[0],
+    call('sandbox_doc_create', { title: 'T', content: 'C', parents: ['evil'] }).p.folderId,
     'folder12345abc'
   )
   assert.equal(call('sandbox_sheet_append', { tab: 'Log', row: ['a'] }, { ctx: { env: {} } }).ok, false)
@@ -125,8 +147,7 @@ test('runner Code nodes enforce the sandbox, draft-only and SSRF rules', () => {
     true
   )
   assert.equal(
-    run('Check task is in Mission Control list', task('900100'), { named: { 'Validate call': c } }).req.body
-      .comment_text,
+    run('Check task is in Mission Control list', task('900100'), { named: { 'Validate call': c } }).comment,
     'hi'
   )
   assert.equal(
@@ -145,6 +166,10 @@ test('runner Code nodes enforce the sandbox, draft-only and SSRF rules', () => {
   assert.ok(big.result.length < 12500 && big.detail.length <= 300)
   assert.equal(shape({ notAllowed: true, reason: 'r' }, c).outcome, 'refused')
   assert.match(shape({}, call('sandbox_doc_create', { title: 'T', content: 'C' })).result, /document\/d\/d1/)
+  const many = shape([{ id: 'f1' }, { id: 'f2' }], call('drive_search', { query: 'x' }))
+  assert.equal(JSON.parse(many.result).data.length, 2)
+  assert.deepEqual(JSON.parse(shape([{}], call('drive_search', { query: 'x' })).result).data, [])
+  assert.equal(JSON.parse(shape({ data: 'doc text' }, call('drive_read', { fileId: 'abc12345' })).result).data.text, 'doc text')
   const ret = run('Return result', {}, { named: { 'Shape result': { result: JSON.stringify({ status: 'ok' }) } } })
   assert.match(ret.result, /not be written|could not be written/)
 })
