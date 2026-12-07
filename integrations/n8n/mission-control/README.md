@@ -10,6 +10,14 @@ All workflows ship **inactive (`active: false`)**, with `saveDataErrorExecution:
 | :--- | :--- | :--- | :--- |
 | `kickoff-v3.json` | `mission-control-kickoff-v3` | Outbound | `clickup_kickoff` (ClickUp task + native checklist) |
 
+### Agent Tools (MCP)
+| File | Trigger | Purpose |
+| :--- | :--- | :--- |
+| `agent-tools-mcp-v1.json` | MCP Server Trigger `mission-control-agent-tools` (bearer auth) | Exposes ten tools to `mc-*` Hermes profiles: reads `crm_lookup`, `drive_search`, `drive_read`, `clickup_task_read`, `sheet_read`, `web_fetch`; safe writes `gmail_create_draft`, `sandbox_sheet_append`, `sandbox_doc_create`, `clickup_comment` |
+| `agent-tools-runner-v1.json` | Execute Workflow (called by each tool node) | Validates arguments, pins writes to the sandbox sheet, sandbox Drive folder and Mission Control ClickUp list, creates drafts only, and logs every call through `mc_tool_log_insert` |
+
+Import the runner first, then put its workflow id into the ten tool nodes of the MCP workflow. Both ship inactive.
+
 ### Wave 1 Connectors
 | File | Trigger / Webhook Path | Direction | Action / Event |
 | :--- | :--- | :--- | :--- |

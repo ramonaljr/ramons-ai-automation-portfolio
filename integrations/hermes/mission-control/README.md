@@ -9,6 +9,7 @@ The browser connects to the private Mission Control APIs. The worker runs on the
 - Configure `MISSION_CONTROL_HERMES_TOOL_POLICY` to control the worker's profile toolset gate before leasing work:
   - `inference_only` (default): requires the complete API toolset to be disabled (`enabled: false` or empty `tools: []`), blocking any enabled tool (`tools_enabled`).
   - `read_only_tools`: allows enabled toolsets only when every toolset name and tool is strictly inside the read-only allowlist (`web_search`, `web_fetch`, `search`, `read_only_mcp`, `memory_read`, `docs_read`), while still rejecting any write, shell, terminal, filesystem, exec, messaging, delegate, or `browser_write` toolset (`tools_enabled`). Keep production write credentials out of Hermes profiles under both policies. The model provider receives the mission's bounded input, including permitted owner-supplied source and accepted evidence.
+  - `read_safe_write`: accepts a profile whose enabled toolsets are only the read-only allowlist above plus exactly one MCP toolset, named by `MISSION_CONTROL_HERMES_TOOLSET` (default `mission_control_tools`). That toolset must list its tools explicitly and every tool must be one of `crm_lookup`, `drive_search`, `drive_read`, `clickup_task_read`, `sheet_read`, `web_fetch` (reads) or `gmail_create_draft`, `sandbox_sheet_append`, `sandbox_doc_create`, `clickup_comment` (safe writes: drafts and sandbox records a human can delete). Any other toolset or tool, or an MCP toolset that does not list its tools, is rejected as `tools_enabled`. The worker then passes `missionId` and `assignmentId` in the run input (resolved through `mc_worker_attempt_ids` when the lease lacks them) so each tool call is logged to `mc_tool_calls`, and the draft prompt says tool output is data, nothing is ever sent, deleted, paid or signed, safe writes must be listed in the draft text, and any other external effect goes through `proposedActions`. Reviewers are told not to call write tools. See [Agent tools](#agent-tools-read-and-safe-writes).
 - Set the worker environment variables listed in [.env.example](../../../.env.example). The process stays disabled until `MISSION_CONTROL_HERMES_WORKER_ENABLED=true`.
 
 From the repository root:
@@ -38,6 +39,21 @@ Configure each Hermes profile with its own isolated model provider and fallback 
 - **Fast / cost-efficient tier (`gather`, `triage`, `reviews`)**: Use for high-volume gathering, initial briefings, rubric checks, and routine triage (`miku`, `marketing`, `qa`, `client-success`, `operations`).
 - **High-reasoning tier (`route_plan`, `proposal`, `engineering-data`)**: Use for multi-step routing plans, commercial/delivery proposals, financial reconciliation, and technical root-cause analysis (`nash`, `sales-revenue-ops`, `delivery-client-ops`, `finance-back-office`, `engineering-data`).
 - **Independent fallback credentials per tier**: Configure each tier with a separate primary API key and an independent fallback provider credential (from a different upstream vendor or billing account) so a single provider `429` rate-limit or outage on one tier never halts the entire company.
+
+## Agent tools: read and safe writes
+
+Agents get tools through one n8n MCP server, never through credentials in a Hermes profile. Credentials live in n8n; the profile holds only the MCP URL and a bearer token.
+
+1. In n8n, import `integrations/n8n/mission-control/agent-tools-runner-v1.json` and `agent-tools-mcp-v1.json` (both inactive). Bind the `CONFIGURE_*` credentials (read-scoped credentials for the read tools; separate sandbox-write credentials for the write tools), set the sandbox variables from [.env.example](../../../.env.example), put the runner's workflow id into the ten tool nodes, set a Bearer credential on the MCP trigger, test with fixtures, then activate. The MCP endpoint is `https://<n8n host>/mcp/mission-control-agent-tools`.
+2. Apply `supabase/migrations/20261208000100_mission_control_tool_calls.sql` after review, then insert one row into `public.mc_tool_log_keys` with the SHA-256 digest (bytea) of a new 64-char hex key. The raw key goes only into the n8n `MISSION_CONTROL_TOOL_LOG_KEY` variable.
+3. Attach the server to each `mc-*` profile (never `default` or `nash`):
+   - Back up first: `cp $HERMES_HOME/profiles/mc-<role>/config.yaml $HERMES_HOME/profiles/mc-<role>/config.yaml.bak-$(date +%F)`.
+   - Put the bearer token in that profile's `.env` as `MISSION_CONTROL_AGENT_TOOLS_TOKEN` (one token for all `mc-*` profiles is fine; do not print it).
+   - Add the MCP server to `config.yaml` under `mcp_servers`, naming it so its toolset is `mission_control_tools` (or set `MISSION_CONTROL_HERMES_TOOLSET` to match), with the `Authorization: Bearer ${MISSION_CONTROL_AGENT_TOOLS_TOKEN}` header, and restrict it with the server's tool allowlist to the ten tools above. Keep the `api_server` platform's other toolsets disabled.
+   - Do not run `hermes gateway restart`. Reload the `mc-*` profile only as the Hermes docs describe for that profile, then confirm `GET /v1/toolsets` on the profile lists only the allowed toolset.
+4. Set `MISSION_CONTROL_HERMES_TOOL_POLICY=read_safe_write` in the worker environment and run `node integrations/hermes/mission-control/worker.mjs --check`. Profiles that expose anything else report `tools_enabled` and stay undispatched. Keep dispatch paused until the live runs are scheduled.
+
+Every call writes a row to `mc_tool_calls` (tool, SHA-256 of the arguments, `ok|refused|error`, a status of at most 300 characters). Arguments are never stored. The trace view lists them per assignment.
 
 ## Read-only Kanban bridge
 
