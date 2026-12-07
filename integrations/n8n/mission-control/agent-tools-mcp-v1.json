@@ -1,0 +1,986 @@
+{
+  "name": "Mission Control · Agent Tools (MCP) v1",
+  "nodes": [
+    {
+      "id": "da566d6d-279d-5f73-9bee-654d841bb600",
+      "name": "Agent Tools MCP Server",
+      "type": "@n8n/n8n-nodes-langchain.mcpTrigger",
+      "typeVersion": 2,
+      "position": [
+        0,
+        400
+      ],
+      "parameters": {
+        "path": "mission-control-agent-tools",
+        "authentication": "bearerAuth"
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "CONFIGURE_AGENT_TOOLS_BEARER_CREDENTIAL_ID",
+          "name": "CONFIGURE_MISSION_CONTROL_AGENT_TOOLS_BEARER"
+        }
+      },
+      "webhookId": "c75231e4-d4f1-5698-aeb3-d51f9159c569"
+    },
+    {
+      "id": "e24bc035-a778-5ff7-8f25-15b453048550",
+      "name": "crm_lookup",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        300,
+        100
+      ],
+      "parameters": {
+        "description": "Search the CRM (Airtable) for a contact or company by name, email or company text. Read only. Returns up to 5 records.",
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "CONFIGURE_AGENT_TOOLS_RUNNER_WORKFLOW_ID"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "tool": "crm_lookup",
+            "args": "={{ JSON.stringify({ query: $fromAI('query', \"Name, email or company to search for\", 'string') }) }}",
+            "missionId": "={{ $fromAI('missionId', \"The missionId from your run input. Copy it exactly.\", 'string') }}",
+            "assignmentId": "={{ $fromAI('assignmentId', \"The assignmentId from your run input. Copy it exactly.\", 'string') }}",
+            "profile": "={{ $fromAI('profile', \"Your Mission Control profile name, for example mc-nash.\", 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "tool",
+              "displayName": "tool",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "missionId",
+              "displayName": "missionId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "assignmentId",
+              "displayName": "assignmentId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "profile",
+              "displayName": "profile",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "args",
+              "displayName": "args",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        }
+      }
+    },
+    {
+      "id": "6f9eb0aa-ab3f-5499-9a2b-713c90026daa",
+      "name": "drive_search",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        300,
+        240
+      ],
+      "parameters": {
+        "description": "Search Google Drive file names. Read only. Returns up to 10 files with ids and links.",
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "CONFIGURE_AGENT_TOOLS_RUNNER_WORKFLOW_ID"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "tool": "drive_search",
+            "args": "={{ JSON.stringify({ query: $fromAI('query', \"Text the file name contains\", 'string') }) }}",
+            "missionId": "={{ $fromAI('missionId', \"The missionId from your run input. Copy it exactly.\", 'string') }}",
+            "assignmentId": "={{ $fromAI('assignmentId', \"The assignmentId from your run input. Copy it exactly.\", 'string') }}",
+            "profile": "={{ $fromAI('profile', \"Your Mission Control profile name, for example mc-nash.\", 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "tool",
+              "displayName": "tool",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "missionId",
+              "displayName": "missionId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "assignmentId",
+              "displayName": "assignmentId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "profile",
+              "displayName": "profile",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "args",
+              "displayName": "args",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        }
+      }
+    },
+    {
+      "id": "93edf386-6ebd-56b8-bfbd-798a5000c395",
+      "name": "drive_read",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        300,
+        380
+      ],
+      "parameters": {
+        "description": "Read the text of a Google Doc by file id. Read only. Google Docs only.",
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "CONFIGURE_AGENT_TOOLS_RUNNER_WORKFLOW_ID"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "tool": "drive_read",
+            "args": "={{ JSON.stringify({ fileId: $fromAI('fileId', \"The Google Doc file id\", 'string') }) }}",
+            "missionId": "={{ $fromAI('missionId', \"The missionId from your run input. Copy it exactly.\", 'string') }}",
+            "assignmentId": "={{ $fromAI('assignmentId', \"The assignmentId from your run input. Copy it exactly.\", 'string') }}",
+            "profile": "={{ $fromAI('profile', \"Your Mission Control profile name, for example mc-nash.\", 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "tool",
+              "displayName": "tool",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "missionId",
+              "displayName": "missionId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "assignmentId",
+              "displayName": "assignmentId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "profile",
+              "displayName": "profile",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "args",
+              "displayName": "args",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        }
+      }
+    },
+    {
+      "id": "6a9cda14-5d9c-576f-ae0e-f8af73fa0cf7",
+      "name": "clickup_task_read",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        300,
+        520
+      ],
+      "parameters": {
+        "description": "Read a ClickUp task by id. Read only.",
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "CONFIGURE_AGENT_TOOLS_RUNNER_WORKFLOW_ID"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "tool": "clickup_task_read",
+            "args": "={{ JSON.stringify({ taskId: $fromAI('taskId', \"The ClickUp task id\", 'string') }) }}",
+            "missionId": "={{ $fromAI('missionId', \"The missionId from your run input. Copy it exactly.\", 'string') }}",
+            "assignmentId": "={{ $fromAI('assignmentId', \"The assignmentId from your run input. Copy it exactly.\", 'string') }}",
+            "profile": "={{ $fromAI('profile', \"Your Mission Control profile name, for example mc-nash.\", 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "tool",
+              "displayName": "tool",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "missionId",
+              "displayName": "missionId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "assignmentId",
+              "displayName": "assignmentId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "profile",
+              "displayName": "profile",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "args",
+              "displayName": "args",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        }
+      }
+    },
+    {
+      "id": "0065cfef-9a3d-5001-b9e0-535426ec40a9",
+      "name": "sheet_read",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        300,
+        660
+      ],
+      "parameters": {
+        "description": "Read a range from an approved Google Sheet. Read only. Fails for sheets not on the readable list.",
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "CONFIGURE_AGENT_TOOLS_RUNNER_WORKFLOW_ID"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "tool": "sheet_read",
+            "args": "={{ JSON.stringify({ spreadsheetId: $fromAI('spreadsheetId', \"The spreadsheet id\", 'string'), range: $fromAI('range', \"A1 range such as Sheet1!A1:D20\", 'string') }) }}",
+            "missionId": "={{ $fromAI('missionId', \"The missionId from your run input. Copy it exactly.\", 'string') }}",
+            "assignmentId": "={{ $fromAI('assignmentId', \"The assignmentId from your run input. Copy it exactly.\", 'string') }}",
+            "profile": "={{ $fromAI('profile', \"Your Mission Control profile name, for example mc-nash.\", 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "tool",
+              "displayName": "tool",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "missionId",
+              "displayName": "missionId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "assignmentId",
+              "displayName": "assignmentId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "profile",
+              "displayName": "profile",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "args",
+              "displayName": "args",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        }
+      }
+    },
+    {
+      "id": "8e034bcb-d706-5fef-b119-761bf9de7a38",
+      "name": "web_fetch",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        300,
+        800
+      ],
+      "parameters": {
+        "description": "Fetch a public https web page as text. Read only. Private and internal addresses are refused.",
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "CONFIGURE_AGENT_TOOLS_RUNNER_WORKFLOW_ID"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "tool": "web_fetch",
+            "args": "={{ JSON.stringify({ url: $fromAI('url', \"The full https URL\", 'string') }) }}",
+            "missionId": "={{ $fromAI('missionId', \"The missionId from your run input. Copy it exactly.\", 'string') }}",
+            "assignmentId": "={{ $fromAI('assignmentId', \"The assignmentId from your run input. Copy it exactly.\", 'string') }}",
+            "profile": "={{ $fromAI('profile', \"Your Mission Control profile name, for example mc-nash.\", 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "tool",
+              "displayName": "tool",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "missionId",
+              "displayName": "missionId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "assignmentId",
+              "displayName": "assignmentId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "profile",
+              "displayName": "profile",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "args",
+              "displayName": "args",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        }
+      }
+    },
+    {
+      "id": "68ff4b50-45da-5d33-8dbc-41a5383cbc48",
+      "name": "gmail_create_draft",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        300,
+        940
+      ],
+      "parameters": {
+        "description": "Create a Gmail DRAFT. It is never sent; a human reviews it. List it in your draft text.",
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "CONFIGURE_AGENT_TOOLS_RUNNER_WORKFLOW_ID"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "tool": "gmail_create_draft",
+            "args": "={{ JSON.stringify({ to: $fromAI('to', \"One recipient email address\", 'string'), subject: $fromAI('subject', \"Subject line\", 'string'), body: $fromAI('body', \"Plain text body\", 'string') }) }}",
+            "missionId": "={{ $fromAI('missionId', \"The missionId from your run input. Copy it exactly.\", 'string') }}",
+            "assignmentId": "={{ $fromAI('assignmentId', \"The assignmentId from your run input. Copy it exactly.\", 'string') }}",
+            "profile": "={{ $fromAI('profile', \"Your Mission Control profile name, for example mc-nash.\", 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "tool",
+              "displayName": "tool",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "missionId",
+              "displayName": "missionId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "assignmentId",
+              "displayName": "assignmentId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "profile",
+              "displayName": "profile",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "args",
+              "displayName": "args",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        }
+      }
+    },
+    {
+      "id": "0f8d0cb5-29d5-5bf0-a96b-b5349570c521",
+      "name": "sandbox_sheet_append",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        300,
+        1080
+      ],
+      "parameters": {
+        "description": "Append one row to a tab of the Mission Control sandbox sheet. A human can delete it. List it in your draft text.",
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "CONFIGURE_AGENT_TOOLS_RUNNER_WORKFLOW_ID"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "tool": "sandbox_sheet_append",
+            "args": "={{ JSON.stringify({ tab: $fromAI('tab', \"Sandbox sheet tab name\", 'string'), row: $fromAI('row', \"JSON array of 1 to 20 short cell values, for example [\\\"Acme\\\",\\\"follow up\\\"]\", 'string') }) }}",
+            "missionId": "={{ $fromAI('missionId', \"The missionId from your run input. Copy it exactly.\", 'string') }}",
+            "assignmentId": "={{ $fromAI('assignmentId', \"The assignmentId from your run input. Copy it exactly.\", 'string') }}",
+            "profile": "={{ $fromAI('profile', \"Your Mission Control profile name, for example mc-nash.\", 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "tool",
+              "displayName": "tool",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "missionId",
+              "displayName": "missionId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "assignmentId",
+              "displayName": "assignmentId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "profile",
+              "displayName": "profile",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "args",
+              "displayName": "args",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        }
+      }
+    },
+    {
+      "id": "fe2a23b9-079c-5ac6-a9d2-51059d5fc0f5",
+      "name": "sandbox_doc_create",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        300,
+        1220
+      ],
+      "parameters": {
+        "description": "Create a Google Doc in the Mission Control sandbox folder. A human can delete it. List it in your draft text.",
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "CONFIGURE_AGENT_TOOLS_RUNNER_WORKFLOW_ID"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "tool": "sandbox_doc_create",
+            "args": "={{ JSON.stringify({ title: $fromAI('title', \"Document title\", 'string'), content: $fromAI('content', \"Plain text content\", 'string') }) }}",
+            "missionId": "={{ $fromAI('missionId', \"The missionId from your run input. Copy it exactly.\", 'string') }}",
+            "assignmentId": "={{ $fromAI('assignmentId', \"The assignmentId from your run input. Copy it exactly.\", 'string') }}",
+            "profile": "={{ $fromAI('profile', \"Your Mission Control profile name, for example mc-nash.\", 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "tool",
+              "displayName": "tool",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "missionId",
+              "displayName": "missionId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "assignmentId",
+              "displayName": "assignmentId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "profile",
+              "displayName": "profile",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "args",
+              "displayName": "args",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        }
+      }
+    },
+    {
+      "id": "cfc5e1ec-ca6c-5b59-9a31-396039213d0e",
+      "name": "clickup_comment",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        300,
+        1360
+      ],
+      "parameters": {
+        "description": "Add a comment to an existing task in the Mission Control ClickUp list only. List it in your draft text.",
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "CONFIGURE_AGENT_TOOLS_RUNNER_WORKFLOW_ID"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "tool": "clickup_comment",
+            "args": "={{ JSON.stringify({ taskId: $fromAI('taskId', \"The ClickUp task id\", 'string'), comment: $fromAI('comment', \"Comment text\", 'string') }) }}",
+            "missionId": "={{ $fromAI('missionId', \"The missionId from your run input. Copy it exactly.\", 'string') }}",
+            "assignmentId": "={{ $fromAI('assignmentId', \"The assignmentId from your run input. Copy it exactly.\", 'string') }}",
+            "profile": "={{ $fromAI('profile', \"Your Mission Control profile name, for example mc-nash.\", 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "tool",
+              "displayName": "tool",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "missionId",
+              "displayName": "missionId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "assignmentId",
+              "displayName": "assignmentId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "profile",
+              "displayName": "profile",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "args",
+              "displayName": "args",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        }
+      }
+    }
+  ],
+  "connections": {
+    "crm_lookup": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agent Tools MCP Server",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "drive_search": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agent Tools MCP Server",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "drive_read": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agent Tools MCP Server",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "clickup_task_read": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agent Tools MCP Server",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "sheet_read": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agent Tools MCP Server",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "web_fetch": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agent Tools MCP Server",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "gmail_create_draft": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agent Tools MCP Server",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "sandbox_sheet_append": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agent Tools MCP Server",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "sandbox_doc_create": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agent Tools MCP Server",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "clickup_comment": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agent Tools MCP Server",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  }
+}
