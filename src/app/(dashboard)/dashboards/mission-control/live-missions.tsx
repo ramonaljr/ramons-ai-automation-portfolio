@@ -282,7 +282,10 @@ function AssignmentRow({
   mission: Mission
   highlighted: boolean
 }) {
-  const { busy, submitMissionCommand, findLatestAttempt } = useMissionControl()
+  const { busy, pendingCommand, submitMissionCommand, findLatestAttempt } = useMissionControl()
+
+  const pending = (action: string) =>
+    pendingCommand?.action === action && pendingCommand.assignmentId === assignment.id
 
   const [note, setNote] = useState('')
   const [kind, setKind] = useState<ArtifactKind>('note')
@@ -516,11 +519,19 @@ function AssignmentRow({
                 action: 'retry',
                 missionId: mission.id,
                 assignmentId: assignment.id,
-                expectedVersion: assignment.version
+                expectedVersion: assignment.version,
+                note: blockReason
+                  ? `Retried with agent after: ${blockReason}`.slice(0, 3000)
+                  : 'Retried with agent from Missions.'
               })
             }
           >
-            <RotateCcw size={14} aria-hidden='true' /> Retry with agent
+            {pending('retry') ? (
+              <Loader2 size={14} className='mc-spin' aria-hidden='true' />
+            ) : (
+              <RotateCcw size={14} aria-hidden='true' />
+            )}{' '}
+            {pending('retry') ? 'Retrying…' : 'Retry with agent'}
           </button>
         )}
 
@@ -619,7 +630,12 @@ function AssignmentRow({
                   if (res.ok) setNote('')
                 }}
               >
-                <Check size={14} aria-hidden='true' /> Accept
+                {pending('accept') ? (
+                  <Loader2 size={14} className='mc-spin' aria-hidden='true' />
+                ) : (
+                  <Check size={14} aria-hidden='true' />
+                )}{' '}
+                {pending('accept') ? 'Accepting…' : 'Accept'}
               </button>
             )}
             {assignment.executionMode !== 'external_receipt' && (
@@ -639,7 +655,7 @@ function AssignmentRow({
                   if (res.ok) setNote('')
                 }}
               >
-                Return
+                {pending('return') ? 'Returning…' : 'Return'}
               </button>
             )}
           </>

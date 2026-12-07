@@ -54,9 +54,23 @@ type MissionControlContextValue = {
   selectedMissionId: string
   selectMission: (id: string) => void
   busy: boolean
+
+  /** The command in flight, so a button can show "Accepting…" on exactly the step it was pressed for. */
+  pendingCommand: { action: string; assignmentId?: string } | null
   refreshAll: () => Promise<void>
   submitMissionCommand: (body: object) => Promise<{ ok: boolean; error?: string; data?: MissionsResponse }>
   findLatestAttempt: (assignmentId: string) => ExtendedAttempt | null
+}
+
+function toRetryRequest(body: object) {
+  const { missionId, assignmentId, expectedVersion, note } = body as {
+    missionId: string
+    assignmentId: string
+    expectedVersion: number
+    note?: string
+  }
+
+  return { missionId, assignmentId, expectedVersion, reason: note?.trim() || 'Retried by the owner from the dashboard.' }
 }
 
 const MissionControlContext = createContext<MissionControlContextValue | null>(null)
@@ -70,6 +84,7 @@ export function MissionControlProvider({ children }: { children: ReactNode }) {
   const [pendingActionsCount, setPendingActionsCount] = useState<number | null>(null)
   const [selectedMissionId, setSelectedMissionId] = useState('')
   const [busy, setBusy] = useState(false)
+  const [pendingCommand, setPendingCommand] = useState<{ action: string; assignmentId?: string } | null>(null)
 
   const busyRef = useRef(false)
   const requestSequence = useRef(0)
@@ -86,14 +101,18 @@ export function MissionControlProvider({ children }: { children: ReactNode }) {
       const sequence = ++requestSequence.current
       const token = await getToken()
 
-      const response = await fetch('/api/mission-control/missions', {
+      // Retrying a blocked step has its own owner-only endpoint, which requires a written reason.
+      const retrying = Boolean(body && 'action' in body && body.action === 'retry')
+      const payload = retrying && body ? toRetryRequest(body) : body
+
+      const response = await fetch(retrying ? '/api/mission-control/missions/retry' : '/api/mission-control/missions', {
         method: body ? 'POST' : 'GET',
         cache: 'no-store',
         headers: {
           ...(body ? { 'Content-Type': 'application/json' } : {}),
           ...(token ? { Authorization: `Bearer ${token}` } : {})
         },
-        ...(body ? { body: JSON.stringify(body) } : {})
+        ...(payload ? { body: JSON.stringify(payload) } : {})
       })
 
       const result = await response.json().catch(() => ({}))
@@ -210,6 +229,10 @@ export function MissionControlProvider({ children }: { children: ReactNode }) {
       if (busyRef.current) return { ok: false, error: 'Another action is in progress.' }
       busyRef.current = true
       setBusy(true)
+      setPendingCommand({
+        action: 'action' in body ? String(body.action) : 'command',
+        assignmentId: 'assignmentId' in body ? String(body.assignmentId) : undefined
+      })
 
       try {
         const creating = 'action' in body && body.action === 'create'
@@ -246,6 +269,7 @@ export function MissionControlProvider({ children }: { children: ReactNode }) {
       } finally {
         busyRef.current = false
         setBusy(false)
+        setPendingCommand(null)
       }
     },
     [requestMissions]
@@ -288,6 +312,7 @@ export function MissionControlProvider({ children }: { children: ReactNode }) {
         selectedMissionId,
         selectMission,
         busy,
+        pendingCommand,
         refreshAll,
         submitMissionCommand,
         findLatestAttempt
