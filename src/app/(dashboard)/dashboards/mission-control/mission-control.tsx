@@ -474,7 +474,7 @@ function MissionShellInner({
           {view === 'tasks' && (
             <TasksView overview={overview} sampleTasks={tasks} liveTasks={liveTasks} onOpenTask={openTask} />
           )}
-          {view === 'schedule' && <ScheduleView />}
+          {view === 'schedule' && <ScheduleView onNavigate={setView} />}
           {view === 'content' && <ContentView />}
           {view === 'console' && <ConsoleView onNavigate={setView} />}
         </div>

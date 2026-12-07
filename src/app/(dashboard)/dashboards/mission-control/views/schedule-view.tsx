@@ -6,8 +6,10 @@ import { CalendarClock, Pause, Pencil, Play, Plus, RefreshCw, X, Zap } from 'luc
 
 import { formatCountdown, relativeTimeShort } from '@/lib/mission-control/agentos-metrics'
 import type { MissionTemplate } from '@/lib/mission-control/missions'
+import type { View } from '@/lib/mission-control/views'
 import { getSupabase } from '@/lib/supabase'
 
+import { AutomationFlowCards } from '../components/automation-flow-cards'
 import { CronTimeline, type CronScheduleItem } from '../components/cron-timeline'
 import { useMissionControl } from '../mission-control-context'
 
@@ -41,7 +43,7 @@ function toLocalDateTimeInput(iso?: string): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
-export function ScheduleView() {
+export function ScheduleView({ onNavigate }: { onNavigate?: (v: View) => void }) {
   const { missionsData, submitMissionCommand, busy: missionBusy } = useMissionControl()
   const [settings, setSettings] = useState<OperationsSettings | null>(null)
   const [loading, setLoading] = useState(true)
@@ -489,6 +491,26 @@ export function ScheduleView() {
           </section>
         </div>
       )}
+
+      <section className='mc-ops-card' aria-label='Connected n8n Automation Flows'>
+        <div className='mc-sched-group-head' style={{ marginBottom: 12 }}>
+          <div>
+            <span className='mc-ops-eyebrow'>N8N Multi-App Connectors</span>
+            <h2>Connected n8n Automation Flows</h2>
+          </div>
+        </div>
+        <AutomationFlowCards
+          layout='grid'
+          onViewRuns={
+            onNavigate
+              ? () => {
+                  onNavigate('tasks')
+                  window.setTimeout(() => window.dispatchEvent(new Event('mc-open-approvals-tab')), 40)
+                }
+              : undefined
+          }
+        />
+      </section>
 
       {settings?.configuredList && (
         <section className='mc-ops-card mc-sched-proposals' aria-label='Automatic kickoff proposals'>
