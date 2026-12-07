@@ -32,6 +32,10 @@ Keep board diagnostics and worker diagnostics distinct. The Kanban board shows c
 
 [Hermes Runs API and profile routing](https://hermes-agent.nousresearch.com/docs/user-guide/features/api-server)
 
+## Extended roster status
+
+As of 2026-12-07 the extended roster is live on the Hermes host: all ten profiles (`mc-nash`, `mc-miku`, `mc-sales-revenue-ops`, `mc-delivery-client-ops`, `mc-finance-back-office`, `mc-marketing`, `mc-qa`, `mc-engineering-data`, `mc-client-success`, `mc-operations`) exist with prefix `mc-`, each with its own `API_SERVER_KEY` matched in the worker environment, and `worker.mjs --check` reports all ten ready. All run on `openrouter/free`; the five extended profiles have no fallback provider and no paid API key. Dispatch stays paused until the live template runs.
+
 ## Per-department model tiering and fallback providers
 
 Configure each Hermes profile with its own isolated model provider and fallback credentials under `$HERMES_HOME/profiles/<profile>/`. The Mission Control worker authenticates to each profile's Runs API via its `MISSION_CONTROL_HERMES_API_KEY_<ROLE>` and does not hardcode model names, so tiering and fallback routing are controlled per profile on the Hermes host:
