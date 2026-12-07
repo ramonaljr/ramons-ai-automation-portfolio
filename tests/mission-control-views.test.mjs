@@ -517,6 +517,8 @@ test('Mission Control and Ideas Tab wire real backend-backed agentic UI patterns
 
   assert.equal(overviewSource.includes('quickApproveAction'), true)
   assert.equal(overviewSource.includes('mc-live-filter-pills'), true)
+  assert.equal(overviewSource.includes('MissionGoalRunCard'), true)
+  assert.equal(overviewSource.includes('mc-overview-spotlight'), true)
 
   const agentsSource = await readFile(
     new URL('../src/app/(dashboard)/dashboards/mission-control/views/agents-view.tsx', import.meta.url),
@@ -534,6 +536,8 @@ test('Mission Control and Ideas Tab wire real backend-backed agentic UI patterns
 
   assert.equal(liveMissionsSource.includes('MissionTraceWaterfall'), true)
   assert.equal(liveMissionsSource.includes('MissionGoalRunCard'), true)
+  assert.match(liveMissionsSource, /useState<'all' \| 'canvas' \| 'trace' \| 'goal'>\('all'\)/)
+  assert.equal(liveMissionsSource.includes('mc-viz-stack'), true)
 
   const traceWaterfallSource = await readFile(
     new URL('../src/app/(dashboard)/dashboards/mission-control/components/mission-trace-waterfall.tsx', import.meta.url),
@@ -557,6 +561,7 @@ test('Mission Control and Ideas Tab wire real backend-backed agentic UI patterns
   )
 
   assert.equal(scheduleSource.includes('mc-sched-bars-14'), true)
+  assert.equal(scheduleSource.includes('AutomationFlowCards'), true)
 
   const contentSource = await readFile(
     new URL('../src/app/(dashboard)/dashboards/mission-control/views/content-view.tsx', import.meta.url),
@@ -565,13 +570,23 @@ test('Mission Control and Ideas Tab wire real backend-backed agentic UI patterns
 
   assert.equal(contentSource.includes('Agent Memory'), true)
   assert.equal(contentSource.includes('Pause memory'), false)
+  assert.equal(contentSource.includes('mc-content-split'), true)
+  assert.equal(contentSource.includes('mc-memory-sidebar-group'), true)
+  assert.equal(contentSource.includes('viewMode'), false)
 
   const connectorsSource = await readFile(
     new URL('../src/app/(dashboard)/dashboards/mission-control/connectors-modal.tsx', import.meta.url),
     'utf8'
   )
 
-  assert.equal(connectorsSource.includes('mc-flow-card'), true)
+  assert.equal(connectorsSource.includes('AutomationFlowCards'), true)
+
+  const flowCardsSource = await readFile(
+    new URL('../src/app/(dashboard)/dashboards/mission-control/components/automation-flow-cards.tsx', import.meta.url),
+    'utf8'
+  )
+
+  assert.equal(flowCardsSource.includes('mc-flow-card'), true)
 
   const runtimeSource = await readFile(
     new URL('../src/app/(dashboard)/dashboards/mission-control/runtime-limits.tsx', import.meta.url),
@@ -591,6 +606,8 @@ test('Mission Control and Ideas Tab wire real backend-backed agentic UI patterns
   assert.equal(consoleSource.includes('Prompt Studio'), false)
   assert.equal(consoleSource.includes('mc-plan-card'), true)
   assert.equal(consoleSource.includes('mc-thread-trace'), true)
+  assert.equal(consoleSource.includes('mc-deploy-split'), true)
+  assert.equal(consoleSource.includes('mc-deploy-sticky'), true)
 
   const runChatSource = await readFile(
     new URL('../src/app/(dashboard)/dashboards/ideas/components/run-chat.tsx', import.meta.url),
