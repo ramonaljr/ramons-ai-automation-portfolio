@@ -673,6 +673,12 @@
   font-weight: 700;
 }
 
+.aos-agent-avatar-frame {
+  display: inline-flex;
+  flex-shrink: 0;
+  border: 1px solid color-mix(in srgb, var(--mc-ink) 10%, transparent);
+}
+
 .aos-agent-identity {
   display: grid;
   min-width: 0;

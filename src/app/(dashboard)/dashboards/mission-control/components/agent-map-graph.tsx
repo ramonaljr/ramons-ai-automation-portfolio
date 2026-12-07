@@ -1,14 +1,25 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
-import { Bot, Cpu, Plug } from 'lucide-react'
+import {
+  CheckSquare,
+  Database,
+  FileSignature,
+  HardDrive,
+  Mail,
+  MessageSquare,
+  Plug,
+  Receipt,
+  Table2
+} from 'lucide-react'
 
 import type { AgentOsSummary } from '@/lib/mission-control/agentos-metrics'
 
-type CollectiveSummary = AgentOsSummary['collectives'][number]
-
 import type { ConnectorStatus } from '../mission-control-context'
+import { AgentAvatar } from './agent-avatar'
+
+type CollectiveSummary = AgentOsSummary['collectives'][number]
 
 const DEPT_CONNECTORS: Record<string, string[]> = {
   nash: ['slack_brief', 'clickup_kickoff'],
@@ -23,7 +34,53 @@ const DEPT_CONNECTORS: Record<string, string[]> = {
   operations: ['slack_brief', 'sheet_row']
 }
 
+const AGENT_ORDER = [
+  'miku',
+  'qa',
+  'operations',
+  'delivery-client-ops',
+  'engineering-data',
+  'marketing',
+  'client-success',
+  'sales-revenue-ops',
+  'finance-back-office'
+]
+
+const TOOL_ORDER = [
+  'slack_brief',
+  'clickup_kickoff',
+  'drive_artifact',
+  'sheet_row',
+  'email_draft',
+  'crm_update',
+  'contract_send',
+  'invoice_draft'
+]
+
 type NodeKind = 'lead' | 'agent' | 'tool'
+
+function ToolIcon({ actionType, size = 15 }: { actionType: string; size?: number }) {
+  switch (actionType) {
+    case 'slack_brief':
+      return <MessageSquare size={size} aria-hidden='true' />
+    case 'clickup_kickoff':
+      return <CheckSquare size={size} aria-hidden='true' />
+    case 'drive_artifact':
+      return <HardDrive size={size} aria-hidden='true' />
+    case 'sheet_row':
+      return <Table2 size={size} aria-hidden='true' />
+    case 'email_draft':
+      return <Mail size={size} aria-hidden='true' />
+    case 'crm_update':
+      return <Database size={size} aria-hidden='true' />
+    case 'contract_send':
+      return <FileSignature size={size} aria-hidden='true' />
+    case 'invoice_draft':
+      return <Receipt size={size} aria-hidden='true' />
+    default:
+      return <Plug size={size} aria-hidden='true' />
+  }
+}
 
 export function AgentMapGraph({
   collectives,
@@ -37,6 +94,40 @@ export function AgentMapGraph({
   onSelectAgent: (id: string | null) => void
 }) {
   const [selectedTool, setSelectedTool] = useState<string | null>(null)
+  const [hoveredNodeKey, setHoveredNodeKey] = useState<string | null>(null)
+  const [containerWidth, setContainerWidth] = useState<number>(960)
+  const wrapRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    const el = wrapRef.current
+
+    if (!el) return
+
+    const updateWidth = () => {
+      const next = Math.round(el.clientWidth)
+
+      if (next > 0) {
+        setContainerWidth(prev => (prev === next ? prev : next))
+      }
+    }
+
+    const rafId = window.requestAnimationFrame(updateWidth)
+
+    if (typeof ResizeObserver === 'undefined') {
+      return () => window.cancelAnimationFrame(rafId)
+    }
+
+    const observer = new ResizeObserver(() => {
+      updateWidth()
+    })
+
+    observer.observe(el)
+
+    return () => {
+      window.cancelAnimationFrame(rafId)
+      observer.disconnect()
+    }
+  }, [])
 
   const lead = useMemo(
     () => collectives.find(c => c.id === 'nash') ?? collectives[0] ?? null,
@@ -45,45 +136,77 @@ export function AgentMapGraph({
 
   const middleAgents = useMemo(() => {
     const rest = collectives.filter(c => c.id !== lead?.id)
-    const active = rest.filter(c => c.status !== 'dormant')
 
-    return (active.length > 0 ? active : rest).slice(0, 5)
+    return [...rest].sort((a, b) => {
+      const ia = AGENT_ORDER.indexOf(a.id)
+      const ib = AGENT_ORDER.indexOf(b.id)
+
+      if (ia !== -1 && ib !== -1) return ia - ib
+      if (ia !== -1) return -1
+      if (ib !== -1) return 1
+
+      return 0
+    })
   }, [collectives, lead?.id])
 
-  const toolNodes = useMemo(() => connectors.slice(0, 5), [connectors])
+  const toolNodes = useMemo(() => {
+    return [...connectors].sort((a, b) => {
+      const ia = TOOL_ORDER.indexOf(a.actionType)
+      const ib = TOOL_ORDER.indexOf(b.actionType)
+
+      if (ia !== -1 && ib !== -1) return ia - ib
+      if (ia !== -1) return -1
+      if (ib !== -1) return 1
+
+      return 0
+    })
+  }, [connectors])
 
   const layout = useMemo(() => {
-    const nodeW = 190
+    const stageW = Math.max(780, containerWidth)
+    const padX = 24
+    const headerBandH = 34
+    const padY = 16
     const nodeH = 48
-    const rowGap = 12
-    const padX = 18
-    const padY = 20
-    const colGap = 76
-    const maxRows = Math.max(1, middleAgents.length, toolNodes.length)
-    const stageH = padY * 2 + maxRows * nodeH + Math.max(0, maxRows - 1) * rowGap
-    const stageW = padX * 2 + nodeW * 3 + colGap * 2
+    const rowGap = 8
+    const nodeW = Math.min(250, Math.max(190, Math.floor((stageW - padX * 2) * 0.25)))
+    const colGap = Math.max(64, Math.floor((stageW - padX * 2 - nodeW * 3) / 2))
 
-    const leadPos = lead
-      ? { x: padX, y: (stageH - nodeH) / 2 }
-      : null
+    const maxRows = Math.max(1, middleAgents.length, toolNodes.length)
+    const contentH = maxRows * nodeH + Math.max(0, maxRows - 1) * rowGap
+    const stageH = headerBandH + padY * 2 + contentH
+    const bodyTop = headerBandH + padY
+
+    const leadX = padX
+    const agentX = padX + nodeW + colGap
+    const toolX = stageW - padX - nodeW
+
+    const leadPos = lead ? { x: leadX, y: bodyTop + (contentH - nodeH) / 2 } : null
 
     const agentColH = middleAgents.length * nodeH + Math.max(0, middleAgents.length - 1) * rowGap
-    const agentStartY = (stageH - agentColH) / 2
-    const agentX = padX + nodeW + colGap
+    const agentStartY = bodyTop + (contentH - agentColH) / 2
 
     const agentPos = new Map(
       middleAgents.map((a, idx) => [a.id, { x: agentX, y: agentStartY + idx * (nodeH + rowGap) }])
     )
 
     const toolColH = toolNodes.length * nodeH + Math.max(0, toolNodes.length - 1) * rowGap
-    const toolStartY = (stageH - toolColH) / 2
-    const toolX = padX + (nodeW + colGap) * 2
+    const toolStartY = bodyTop + (contentH - toolColH) / 2
 
     const toolPos = new Map(
       toolNodes.map((t, idx) => [t.actionType, { x: toolX, y: toolStartY + idx * (nodeH + rowGap) }])
     )
 
-    const edges: { id: string; from: string; to: string; d: string }[] = []
+    const edges: {
+      id: string
+      from: string
+      to: string
+      d: string
+      x1: number
+      y1: number
+      x2: number
+      y2: number
+    }[] = []
 
     if (lead && leadPos) {
       for (const a of middleAgents) {
@@ -100,7 +223,11 @@ export function AgentMapGraph({
           id: `${lead.id}->${a.id}`,
           from: lead.id,
           to: a.id,
-          d: `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`
+          d: `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`,
+          x1,
+          y1,
+          x2,
+          y2
         })
       }
     }
@@ -127,15 +254,31 @@ export function AgentMapGraph({
           id: `${a.id}->${t.actionType}`,
           from: a.id,
           to: t.actionType,
-          d: `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`
+          d: `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`,
+          x1,
+          y1,
+          x2,
+          y2
         })
       }
     }
 
-    return { nodeW, nodeH, stageW, stageH, leadPos, agentPos, toolPos, edges }
-  }, [lead, middleAgents, toolNodes])
+    return {
+      nodeW,
+      nodeH,
+      stageW,
+      stageH,
+      leadX,
+      agentX,
+      toolX,
+      leadPos,
+      agentPos,
+      toolPos,
+      edges
+    }
+  }, [containerWidth, lead, middleAgents, toolNodes])
 
-  const activeNodeKey = selectedTool ?? selectedAgentId
+  const activeNodeKey = selectedTool ?? selectedAgentId ?? hoveredNodeKey
 
   const highlightedNodes = useMemo(() => {
     if (!activeNodeKey) return new Set<string>()
@@ -162,6 +305,7 @@ export function AgentMapGraph({
 
         return {
           kind: 'tool' as NodeKind,
+          id: tool.actionType,
           title: tool.app || tool.label,
           subtitle: tool.label,
           status: tool.enabled ? 'Enabled' : 'Disabled',
@@ -174,16 +318,33 @@ export function AgentMapGraph({
     const agent = collectives.find(c => c.id === (selectedAgentId ?? lead?.id))
 
     if (!agent) return null
+
+    if (agent.id === lead?.id) {
+      return {
+        kind: 'lead' as NodeKind,
+        id: agent.id,
+        title: agent.name,
+        subtitle: `${agent.department} · ${agent.modelServed || 'Hermes'}`,
+        status: agent.status,
+        detail: agent.latestAction || 'Ready for mission dispatch',
+        connections: middleAgents.map(dept => ({
+          label: `Routes to ${dept.name}`,
+          meta: `${dept.totalRuns} runs · ${dept.status}`
+        }))
+      }
+    }
+
     const linked = toolNodes.filter(t => (DEPT_CONNECTORS[agent.id] ?? []).includes(t.actionType))
 
     return {
-      kind: (agent.id === lead?.id ? 'lead' : 'agent') as NodeKind,
+      kind: 'agent' as NodeKind,
+      id: agent.id,
       title: agent.name,
       subtitle: `${agent.department} · ${agent.modelServed || 'Hermes'}`,
       status: agent.status,
-      detail: agent.latestAction || 'Ready for mission dispatch',
+      detail: agent.latestAction || 'Standing by for mission assignment',
       connections: [
-        ...(agent.id !== lead?.id && lead ? [{ label: `Called by ${lead.name}`, meta: `${lead.totalRuns} runs` }] : []),
+        ...(lead ? [{ label: `Orchestrated by ${lead.name}`, meta: lead.status }] : []),
         ...linked.map(t => ({ label: `Calls ${t.app}`, meta: t.enabled ? 'Enabled' : 'Off' }))
       ]
     }
@@ -203,8 +364,21 @@ export function AgentMapGraph({
         <span className='mc-pill mc-pill-subtle'>{totalCalls} total runs</span>
       </div>
 
-      <div className='mc-map-canvas-wrap'>
+      <div ref={wrapRef} className='mc-map-canvas-wrap'>
         <div className='mc-map-svg-stage' style={{ width: layout.stageW, height: layout.stageH }}>
+          <div className='mc-map-col-label' style={{ left: layout.leadX, width: layout.nodeW }}>
+            <span>LEAD</span>
+            <b>{lead ? 1 : 0}</b>
+          </div>
+          <div className='mc-map-col-label' style={{ left: layout.agentX, width: layout.nodeW }}>
+            <span>AGENTS</span>
+            <b>{middleAgents.length}</b>
+          </div>
+          <div className='mc-map-col-label' style={{ left: layout.toolX, width: layout.nodeW }}>
+            <span>TOOLS</span>
+            <b>{toolNodes.length}</b>
+          </div>
+
           <svg
             className='mc-map-svg-edges'
             width={layout.stageW}
@@ -213,16 +387,25 @@ export function AgentMapGraph({
             aria-hidden='true'
           >
             {layout.edges.map(edge => {
-              const highlighted = Boolean(activeNodeKey && highlightedNodes.has(edge.from) && highlightedNodes.has(edge.to))
+              const highlighted = Boolean(
+                activeNodeKey && highlightedNodes.has(edge.from) && highlightedNodes.has(edge.to)
+              )
 
               return (
-                <path
-                  key={edge.id}
-                  d={edge.d}
-                  className='mc-map-edge'
-                  data-highlighted={highlighted ? 'true' : undefined}
-                  data-dimmed={activeNodeKey && !highlighted ? 'true' : undefined}
-                />
+                <g key={edge.id}>
+                  <path
+                    d={edge.d}
+                    className='mc-map-edge'
+                    data-highlighted={highlighted ? 'true' : undefined}
+                    data-dimmed={activeNodeKey && !highlighted ? 'true' : undefined}
+                  />
+                  {highlighted && (
+                    <>
+                      <circle cx={edge.x1} cy={edge.y1} r={2.5} className='mc-map-edge-dot' />
+                      <circle cx={edge.x2} cy={edge.y2} r={2.5} className='mc-map-edge-dot' />
+                    </>
+                  )}
+                </g>
               )
             })}
           </svg>
@@ -234,16 +417,19 @@ export function AgentMapGraph({
               style={{ left: layout.leadPos.x, top: layout.leadPos.y, width: layout.nodeW, height: layout.nodeH }}
               data-highlighted={activeNodeKey ? highlightedNodes.has(lead.id) : undefined}
               data-dimmed={activeNodeKey && !highlightedNodes.has(lead.id) ? 'true' : undefined}
+              onMouseEnter={() => setHoveredNodeKey(lead.id)}
+              onMouseLeave={() => setHoveredNodeKey(prev => (prev === lead.id ? null : prev))}
               onClick={() => {
                 setSelectedTool(null)
                 onSelectAgent(selectedAgentId === lead.id ? null : lead.id)
               }}
             >
+              <AgentAvatar id={lead.id} size={30} />
               <span className='mc-map-node-copy'>
                 <strong>{lead.name}</strong>
-                <span>Orchestrator</span>
+                <span>Orchestrator · {lead.totalRuns} runs</span>
               </span>
-              <Cpu size={15} aria-hidden='true' />
+              <span className='mc-map-status-dot' data-status={lead.status} aria-hidden='true' />
             </button>
           )}
 
@@ -261,16 +447,19 @@ export function AgentMapGraph({
                 style={{ left: pos.x, top: pos.y, width: layout.nodeW, height: layout.nodeH }}
                 data-highlighted={highlighted ? 'true' : undefined}
                 data-dimmed={activeNodeKey && !highlighted ? 'true' : undefined}
+                onMouseEnter={() => setHoveredNodeKey(agent.id)}
+                onMouseLeave={() => setHoveredNodeKey(prev => (prev === agent.id ? null : prev))}
                 onClick={() => {
                   setSelectedTool(null)
                   onSelectAgent(selectedAgentId === agent.id ? null : agent.id)
                 }}
               >
+                <AgentAvatar id={agent.id} size={30} />
                 <span className='mc-map-node-copy'>
                   <strong>{agent.name}</strong>
                   <span>{agent.status} · {agent.totalRuns} runs</span>
                 </span>
-                <Bot size={15} aria-hidden='true' />
+                <span className='mc-map-status-dot' data-status={agent.status} aria-hidden='true' />
               </button>
             )
           })}
@@ -289,16 +478,25 @@ export function AgentMapGraph({
                 style={{ left: pos.x, top: pos.y, width: layout.nodeW, height: layout.nodeH }}
                 data-highlighted={highlighted ? 'true' : undefined}
                 data-dimmed={activeNodeKey && !highlighted ? 'true' : undefined}
+                onMouseEnter={() => setHoveredNodeKey(tool.actionType)}
+                onMouseLeave={() => setHoveredNodeKey(prev => (prev === tool.actionType ? null : prev))}
                 onClick={() => {
                   onSelectAgent(null)
                   setSelectedTool(prev => (prev === tool.actionType ? null : tool.actionType))
                 }}
               >
+                <span className='mc-map-tool-badge' aria-hidden='true'>
+                  <ToolIcon actionType={tool.actionType} size={15} />
+                </span>
                 <span className='mc-map-node-copy'>
                   <strong>{tool.app}</strong>
                   <span>{tool.enabled ? 'Connected' : 'Disabled'}</span>
                 </span>
-                <Plug size={14} aria-hidden='true' />
+                <span
+                  className='mc-map-status-dot'
+                  data-status={tool.enabled ? 'enabled' : 'disabled'}
+                  aria-hidden='true'
+                />
               </button>
             )
           })}
@@ -307,22 +505,35 @@ export function AgentMapGraph({
 
       {inspectedNode && (
         <div className='mc-map-inspector'>
-          <div style={{ display: 'grid', gap: 4 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <strong>{inspectedNode.title}</strong>
-              <span className='mc-pill mc-pill-subtle'>{inspectedNode.status}</span>
+          <div style={{ display: 'grid', gap: 6, alignContent: 'start' }}>
+            <div className='mc-map-inspector-head'>
+              {inspectedNode.kind === 'tool' ? (
+                <span className='mc-map-tool-badge' aria-hidden='true'>
+                  <ToolIcon actionType={inspectedNode.id} size={16} />
+                </span>
+              ) : (
+                <AgentAvatar id={inspectedNode.id} name={inspectedNode.title} size={36} />
+              )}
+              <div style={{ display: 'grid', gap: 2 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <strong>{inspectedNode.title}</strong>
+                  <span className='mc-pill mc-pill-subtle'>{inspectedNode.status}</span>
+                </div>
+                <span style={{ fontSize: '0.8rem', color: 'var(--mc-secondary)' }}>{inspectedNode.subtitle}</span>
+              </div>
             </div>
-            <span style={{ fontSize: '0.8rem', color: 'var(--mc-secondary)' }}>{inspectedNode.subtitle}</span>
             <span style={{ fontSize: '0.82rem', color: 'var(--mc-ink)' }}>{inspectedNode.detail}</span>
           </div>
           <div className='mc-map-conn-list'>
-            <span className='aos-eyebrow'>CONNECTIONS</span>
-            {inspectedNode.connections.map((conn, idx) => (
-              <div key={idx} className='mc-map-conn-row'>
-                <span>{conn.label}</span>
-                <strong>{conn.meta}</strong>
-              </div>
-            ))}
+            <span className='aos-eyebrow'>CONNECTIONS ({inspectedNode.connections.length})</span>
+            <div className={inspectedNode.connections.length > 4 ? 'mc-map-conn-grid' : 'mc-map-conn-stack'}>
+              {inspectedNode.connections.map((conn, idx) => (
+                <div key={idx} className='mc-map-conn-row'>
+                  <span>{conn.label}</span>
+                  <strong>{conn.meta}</strong>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}

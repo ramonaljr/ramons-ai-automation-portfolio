@@ -12,6 +12,7 @@ import { computeAgentOsSummary, relativeTimeShort } from '@/lib/mission-control/
 import type { MissionControlOverview } from '@/lib/mission-control/types'
 import type { View } from '@/lib/mission-control/views'
 
+import { AgentAvatar } from '../components/agent-avatar'
 import { AgentMapGraph } from '../components/agent-map-graph'
 import { EvalScorecard } from '../components/eval-scorecard'
 import { useMissionControl } from '../mission-control-context'
@@ -211,13 +212,6 @@ export function AgentsView({
             const isSelected = selectedAgentId === agent.id
             const maxDaily = Math.max(1, ...agent.daily7)
 
-            const initials = agent.name
-              .split(/[\s&]+/)
-              .filter(Boolean)
-              .slice(0, 2)
-              .map(part => part[0]?.toUpperCase() ?? '')
-              .join('')
-
             const progressTone =
               agent.totalRuns === 0
                 ? 'default'
@@ -238,7 +232,7 @@ export function AgentsView({
                 aria-pressed={isSelected}
               >
                 <div className='aos-agent-card-top'>
-                  <span className='aos-agent-avatar'>{initials || 'AG'}</span>
+                  <AgentAvatar id={agent.id} name={agent.name} size={40} className='aos-agent-avatar-frame' />
                   <div className='aos-agent-identity'>
                     <strong>{agent.name}</strong>
                     <span>{agent.role || agent.department}</span>
