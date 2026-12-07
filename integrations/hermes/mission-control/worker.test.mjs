@@ -51,7 +51,10 @@ function fixture({
   acceptResult = true,
   extraEnv = {},
   attemptIds = { missionId: missionUuid, assignmentId: assignmentUuid },
-  replanContext = null
+  replanContext = null,
+  consultContext = null,
+  consultContextMissing = false,
+  consultOutcome = { ok: true, consultId: '423e4567-e89b-42d3-a456-426614174003' }
 } = {}) {
   const calls = []
 
@@ -87,6 +90,12 @@ function fixture({
       if (path.endsWith('_finish')) return Response.json(acceptResult)
       if (path.endsWith('_attempt_ids')) return Response.json(attemptIds)
       if (path.endsWith('_replan_context')) return Response.json(replanContext)
+      if (path.endsWith('_consult_context'))
+        return consultContextMissing ? Response.json({ code: 'PGRST202' }, { status: 404 }) : Response.json(consultContext)
+      if (path.endsWith('_consult'))
+        return consultOutcome instanceof Error
+          ? Response.json({ code: 'PGRST202' }, { status: 404 })
+          : Response.json(consultOutcome)
       if (path.endsWith('/v1/runs/run_hermes123'))
         return Response.json({
           run_id: 'run_hermes123',
@@ -289,6 +298,7 @@ test('categorizes 429, 401, and 502 admission errors without leaking raw provide
         if (path.endsWith('_lease')) return Response.json(lease)
         if (path.endsWith('/v1/runs')) return new Response(body, { status })
         if (path.endsWith('_finish')) return Response.json(true)
+        if (path.endsWith('_consult_context')) return Response.json(null)
         throw new Error('Unexpected fixture request')
       }
     })
@@ -335,6 +345,7 @@ test('extracts and sanitizes model_served and passes p_model to record_run', asy
         if (path.endsWith('/v1/runs')) return Response.json({ run_id: 'run_hermes123' }, { status: 202 })
         if (path.endsWith('_record_run')) return Response.json(true)
         if (path.endsWith('_finish')) return Response.json(true)
+        if (path.endsWith('_consult_context')) return Response.json(null)
         if (path.endsWith('/v1/runs/run_hermes123'))
           return Response.json({
             run_id: 'run_hermes123',
@@ -427,6 +438,7 @@ test('concurrent dispatcher runs multiple profiles in parallel, refills slots im
       }
 
       if (path.endsWith('_record_run')) return Response.json(true)
+      if (path.endsWith('_consult_context')) return Response.json(null)
 
       if (path.endsWith('/v1/runs/run_nash') || path.endsWith('/v1/runs/run_miku') || path.endsWith('/v1/runs/run_qa')) {
         const profile = path.split('/')[2]
@@ -804,6 +816,7 @@ test('supports 16k-char drafts, 24k execute output cap, and 256k HTTP body limit
         if (path.endsWith('/v1/runs')) return Response.json({ run_id: 'run_hermes123' }, { status: 202 })
         if (path.endsWith('_record_run')) return Response.json(true)
         if (path.endsWith('_finish')) return Response.json(true)
+        if (path.endsWith('_consult_context')) return Response.json(null)
         if (path.endsWith('/v1/runs/run_hermes123'))
           return Response.json({
             run_id: 'run_hermes123',
@@ -980,4 +993,205 @@ test('a replan lease without usable context is blocked before any run starts', a
     assert.equal(calls.some(({ path }) => path === '/p/nash/v1/runs'), false)
     assert.equal(calls.at(-1).payload.p_block_reason, 'reporting')
   }
+})
+
+// ---------------------------------------------------------------------------------------------
+// Agent-to-agent consults
+// ---------------------------------------------------------------------------------------------
+const consultDraft = {
+  status: 'consult',
+  consult: { profile: 'qa', question: 'Does the 40 percent claim hold against the supplied study?' }
+}
+
+test('a consult draft opens a consult instead of finishing the step', async () => {
+  const { worker, calls } = fixture({ output: JSON.stringify({ ...consultDraft, text: 'Need a QA check.' }) })
+
+  assert.equal(await worker.tick(), 'consulted')
+  const consult = calls.find(({ path }) => path.endsWith('_consult'))
+
+  assert.deepEqual(consult.payload, {
+    p_attempt: attemptId,
+    p_profile: 'qa',
+    p_question: consultDraft.consult.question,
+    p_key: 'a'.repeat(64)
+  })
+  assert.equal(calls.some(({ path }) => path.endsWith('_finish')), false)
+})
+
+test('malformed consult drafts are rejected before any consult is opened', async () => {
+  const q = consultDraft.consult.question
+
+  const bad = [
+    { status: 'consult' },
+    { status: 'consult', consult: 'qa' },
+    { status: 'consult', consult: { profile: 'qa' } },
+    { status: 'consult', consult: { question: q } },
+    { status: 'consult', consult: { profile: 'nash', question: q } },
+    { status: 'consult', consult: { profile: 'miku', question: q } },
+    { status: 'consult', consult: { profile: 'plumber', question: q } },
+    { status: 'consult', consult: { profile: 'qa', question: 'too short' } },
+    { status: 'consult', consult: { profile: 'qa', question: 'q'.repeat(1501) } },
+    { status: 'consult', consult: { profile: 'qa', question: 'bad\u0000byte question' } },
+    { status: 'consult', consult: { profile: 'qa', question: q, extra: 1 } },
+    { status: 'consult', consult: { profile: 'qa', question: q }, proposedActions: [] },
+    { status: 'consult', consult: { profile: 'qa', question: q }, text: 7 },
+    { status: 'consult', consult: { profile: ['qa'], question: q } }
+  ]
+
+  for (const draft of bad) {
+    const { worker, calls } = fixture({ output: JSON.stringify(draft) })
+
+    assert.equal(await worker.tick(), 'blocked', JSON.stringify(draft))
+    assert.equal(calls.some(({ path }) => path.endsWith('_consult')), false)
+    assert.equal(calls.at(-1).payload.p_block_reason, 'output')
+    assert.equal(calls.at(-1).payload.p_output, null)
+  }
+})
+
+test('a step never consults itself and a refused consult ends the step as an unusable output', async () => {
+  const self = fixture({
+    extraEnv: { MISSION_CONTROL_HERMES_API_KEY_MARKETING: 'fake-marketing' },
+    requestedLease: { ...lease, profile: 'marketing' },
+    output: JSON.stringify({ status: 'consult', consult: { profile: 'marketing', question: consultDraft.consult.question } })
+  })
+
+  assert.equal(await self.worker.tick(), 'blocked')
+  assert.equal(self.calls.some(({ path }) => path.endsWith('_consult')), false)
+
+  for (const consultOutcome of [{ ok: false, reason: 'mission_limit' }, null, new Error('missing')]) {
+    const { worker, calls } = fixture({ output: JSON.stringify(consultDraft), consultOutcome })
+
+    assert.equal(await worker.tick(), 'blocked')
+    assert.equal(calls.some(({ path }) => path.endsWith('_consult')), true)
+    assert.equal(calls.at(-1).payload.p_block_reason, 'output')
+    assert.equal(calls.at(-1).payload.p_output, null)
+  }
+})
+
+test('a normal step is told when to consult; planning and review runs are not', async () => {
+  const normal = fixture({})
+
+  await normal.worker.tick()
+  const normalPrompt = normal.calls.find(({ path }) => path === '/p/nash/v1/runs').payload.instructions
+
+  assert.match(normalPrompt, /needs another specialist's expertise and the evidence it needs is not supplied/)
+  assert.match(normalPrompt, /"status":"consult"/)
+  assert.match(normalPrompt, /three consults in total/)
+  assert.doesNotMatch(normalPrompt, /consultAnswers holds/)
+
+  for (const stepKey of ['route_plan', 'replan']) {
+    const { worker, calls } = fixture({ requestedLease: { ...lease, stepKey }, replanContext })
+
+    await worker.tick()
+    assert.doesNotMatch(calls.find(({ path }) => path === '/p/nash/v1/runs').payload.instructions, /"status":"consult"/)
+  }
+
+  const review = fixture({
+    requestedLease: { ...lease, purpose: 'review' },
+    allowReviews: true,
+    output: JSON.stringify({ decision: 'accept', reason: 'fine', quote: 'q'.repeat(20) })
+  })
+
+  await review.worker.tick()
+  assert.equal(review.calls.some(({ path }) => path.endsWith('_consult_context')), false)
+  assert.doesNotMatch(review.calls.find(({ path }) => path === '/p/nash/v1/runs').payload.instructions, /"status":"consult"/)
+})
+
+test('a consult child receives the question, answers only, and may not ask or stage actions', async () => {
+  const consultContext = { consultFor: { from: 'marketing', question: 'Does the 40 percent claim hold?', injected: 'x' } }
+  const requestedLease = { ...lease, stepKey: 'consult_1', title: 'Consult: Does the 40 percent claim hold?' }
+
+  const answer = fixture({
+    requestedLease,
+    consultContext,
+    output: JSON.stringify({ status: 'submitted', text: 'It holds at 31 percent.' })
+  })
+
+  assert.equal(await answer.worker.tick(), 'submitted')
+  const admission = answer.calls.find(({ path }) => path === '/p/nash/v1/runs')
+  const input = JSON.parse(admission.payload.input)
+
+  assert.deepEqual(input.consultQuestion, { from: 'marketing', question: 'Does the 40 percent claim hold?' })
+  assert.match(admission.payload.instructions, /A colleague asked you a question/)
+  assert.match(admission.payload.instructions, /Do not include proposedActions or libraryEntry/)
+  assert.doesNotMatch(admission.payload.instructions, /you may optionally include proposedActions/)
+  assert.doesNotMatch(admission.payload.instructions, /"status":"consult"/)
+  assert.equal(answer.calls.at(-1).payload.p_output, 'It holds at 31 percent.')
+  assert.equal(answer.calls.at(-1).payload.p_proposed_actions, null)
+
+  for (const draft of [
+    consultDraft,
+    { status: 'submitted', text: 'Answer', proposedActions: [{ actionType: 'email_draft', title: 'Send it' }] },
+    { status: 'submitted', text: 'Answer', libraryEntry: { title: 'T', kind: 'sop', content: 'C' } }
+  ]) {
+    const { worker, calls } = fixture({ requestedLease, consultContext, output: JSON.stringify(draft) })
+
+    assert.equal(await worker.tick(), 'blocked', JSON.stringify(draft))
+    assert.equal(calls.some(({ path }) => path.endsWith('_consult')), false)
+    assert.equal(calls.at(-1).payload.p_block_reason, 'output')
+  }
+
+  // The step key alone also marks an answer-only run, even if the context were unavailable.
+  const keyOnly = fixture({ requestedLease, consultContextMissing: true, output: JSON.stringify(consultDraft) })
+
+  assert.equal(await keyOnly.worker.tick(), 'blocked')
+  assert.equal(keyOnly.calls.some(({ path }) => path.endsWith('_consult')), false)
+})
+
+test('a resumed step receives its consult answers as bounded data', async () => {
+  const consultContext = {
+    consultAnswers: [
+      { profile: 'qa', question: 'Does the claim hold?', status: 'answered', answer: 'It holds at 31 percent.', injected: 'x' },
+      { profile: 'finance-back-office', question: 'What is the margin?', status: 'declined', reason: 'Missing evidence: no cost sheet' }
+    ]
+  }
+
+  const { worker, calls } = fixture({ consultContext })
+
+  assert.equal(await worker.tick(), 'submitted')
+  const admission = calls.find(({ path }) => path === '/p/nash/v1/runs')
+  const input = JSON.parse(admission.payload.input)
+
+  assert.deepEqual(input.consultAnswers, [
+    { profile: 'qa', question: 'Does the claim hold?', status: 'answered', answer: 'It holds at 31 percent.' },
+    { profile: 'finance-back-office', question: 'What is the margin?', status: 'declined', reason: 'Missing evidence: no cost sheet' }
+  ])
+  assert.match(admission.payload.instructions, /consultAnswers holds the answers/)
+  assert.match(admission.payload.instructions, /Do not ask the same question again/)
+  assert.equal('consultQuestion' in input, false)
+})
+
+test('malformed or oversized consult context blocks the step before any run starts', async () => {
+  const ok = { profile: 'qa', question: 'Does the claim hold?', status: 'answered', answer: 'Yes.' }
+
+  const bad = [
+    {},
+    { consultAnswers: [] },
+    { consultAnswers: [ok, ok, ok, ok] },
+    { consultAnswers: [{ ...ok, profile: 'nash' }] },
+    { consultAnswers: [{ ...ok, status: 'open' }] },
+    { consultAnswers: [{ ...ok, answer: undefined }] },
+    { consultAnswers: [{ profile: 'qa', question: 'Q?', status: 'declined' }] },
+    { consultAnswers: [{ ...ok, answer: 'a'.repeat(8001) }] },
+    { consultAnswers: [{ ...ok, answer: 'a'.repeat(7900), question: 'q'.repeat(600) }] },
+    { consultFor: { from: 'marketing', question: 'short' } },
+    { consultFor: 'marketing' }
+  ]
+
+  for (const consultContext of bad) {
+    const { worker, calls } = fixture({ consultContext })
+
+    assert.equal(await worker.tick(), 'blocked', JSON.stringify(consultContext).slice(0, 80))
+    assert.equal(calls.some(({ path }) => path === '/p/nash/v1/runs'), false)
+    assert.equal(calls.at(-1).payload.p_block_reason, 'reporting')
+  }
+})
+
+test('a database without the consult migration still runs ordinary steps', async () => {
+  const { worker, calls } = fixture({ consultContextMissing: true })
+
+  assert.equal(await worker.tick(), 'submitted')
+  const admission = calls.find(({ path }) => path === '/p/nash/v1/runs')
+
+  assert.equal('consultAnswers' in JSON.parse(admission.payload.input), false)
 })
