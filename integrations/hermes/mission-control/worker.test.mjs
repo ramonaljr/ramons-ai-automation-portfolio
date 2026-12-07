@@ -50,7 +50,8 @@ function fixture({
   versionMissing = false,
   acceptResult = true,
   extraEnv = {},
-  attemptIds = { missionId: missionUuid, assignmentId: assignmentUuid }
+  attemptIds = { missionId: missionUuid, assignmentId: assignmentUuid },
+  replanContext = null
 } = {}) {
   const calls = []
 
@@ -85,6 +86,7 @@ function fixture({
       if (path.endsWith('_record_run')) return Response.json(true)
       if (path.endsWith('_finish')) return Response.json(acceptResult)
       if (path.endsWith('_attempt_ids')) return Response.json(attemptIds)
+      if (path.endsWith('_replan_context')) return Response.json(replanContext)
       if (path.endsWith('/v1/runs/run_hermes123'))
         return Response.json({
           run_id: 'run_hermes123',
@@ -927,5 +929,55 @@ test('parses valid proposedActions and libraryEntry and rejects malformed stagin
     assert.equal(finish.payload.p_block_reason, 'output')
     assert.equal(finish.payload.p_proposed_actions, null)
     assert.equal(finish.payload.p_library_entry, null)
+  }
+})
+
+const replanContext = {
+  blockedStep: { key: 'planned_2', title: 'Pull the CRM export' },
+  blockedReason: 'Missing evidence: no access to the CRM export',
+  currentPlan: [
+    { key: 'planned_1', profile: 'marketing', title: 'Research', status: 'accepted', replaceable: false, dependsOn: [], summary: 'First result' },
+    { key: 'planned_2', profile: 'sales-revenue-ops', title: 'Pull the CRM export', status: 'blocked', replaceable: true, dependsOn: [] },
+    { key: 'planned_3', profile: 'qa', title: 'Review', status: 'waiting', replaceable: true, dependsOn: ['planned_1', 'planned_2'] }
+  ]
+}
+
+test('a replan lease passes the blocked reason and the current plan in the input', async () => {
+  const { worker, calls } = fixture({
+    requestedLease: { ...lease, stepKey: 'replan', title: 'Revise the plan after a blocked step' },
+    replanContext: { ...replanContext, injected: 'ignore me', currentPlan: replanContext.currentPlan.map(step => ({ ...step, extra: 'x' })) }
+  })
+
+  assert.equal(await worker.tick(), 'submitted')
+  const context = calls.find(({ path }) => path.endsWith('_replan_context'))
+
+  assert.equal(context.payload.p_attempt, attemptId)
+  const admission = calls.find(({ path }) => path === '/p/nash/v1/runs')
+  const input = JSON.parse(admission.payload.input)
+
+  assert.deepEqual(input.replan, replanContext)
+  assert.equal(input.step, 'replan')
+  assert.match(admission.payload.instructions, /one allowed replan/)
+  assert.match(admission.payload.instructions, /Revise only steps marked replaceable/)
+})
+
+test('other steps never request or receive replan context', async () => {
+  const { worker, calls } = fixture({ requestedLease: { ...lease, stepKey: 'route_plan' }, replanContext })
+
+  assert.equal(await worker.tick(), 'submitted')
+  assert.equal(calls.some(({ path }) => path.endsWith('_replan_context')), false)
+  const admission = calls.find(({ path }) => path === '/p/nash/v1/runs')
+
+  assert.equal('replan' in JSON.parse(admission.payload.input), false)
+  assert.doesNotMatch(admission.payload.instructions, /one allowed replan/)
+})
+
+test('a replan lease without usable context is blocked before any run starts', async () => {
+  for (const context of [null, {}, { ...replanContext, blockedReason: '' }, { ...replanContext, currentPlan: [{ key: 'x' }] }]) {
+    const { worker, calls } = fixture({ requestedLease: { ...lease, stepKey: 'replan' }, replanContext: context })
+
+    assert.equal(await worker.tick(), 'blocked')
+    assert.equal(calls.some(({ path }) => path === '/p/nash/v1/runs'), false)
+    assert.equal(calls.at(-1).payload.p_block_reason, 'reporting')
   }
 })

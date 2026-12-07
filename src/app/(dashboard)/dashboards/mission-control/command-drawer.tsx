@@ -16,6 +16,7 @@ type DrawerTemplate =
   | 'support_triage'
 
 const slashShortcuts: { cmd: string; template: DrawerTemplate; label: string; placeholder: string }[] = [
+  { cmd: '/mission', template: 'custom_mission', label: 'Nash plans it', placeholder: 'Describe the outcome and Nash proposes the steps' },
   { cmd: '/brief', template: 'founder_brief', label: 'Founder brief', placeholder: 'Daily executive brief' },
   { cmd: '/kickoff', template: 'client_kickoff', label: 'Client kickoff', placeholder: 'Kickoff for Acme Corp' },
   { cmd: '/lead', template: 'lead_review', label: 'Lead review', placeholder: 'Qualify inbound lead' },
@@ -164,7 +165,7 @@ export function CommandDrawer({
                 rows={3}
                 value={input}
                 onChange={e => setInput(e.target.value)}
-                placeholder='Type /brief, /kickoff, /outbound, /proposal, /support, or any custom objective…'
+                placeholder='Type /mission, /brief, /kickoff, /outbound, /proposal, /support, or any objective…'
                 aria-label='Mission command'
                 maxLength={1200}
               />

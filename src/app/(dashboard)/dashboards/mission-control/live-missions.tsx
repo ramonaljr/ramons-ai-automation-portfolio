@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   CircleDot,
   Clock,
+  Compass,
   Cpu,
   History,
   Layers,
@@ -299,6 +300,16 @@ function AssignmentRow({
   const tokenBadge = formatTokens(attempt?.usage as Record<string, number> | null | undefined)
   const costBadge = formatCost(attempt?.usage as Record<string, number> | null | undefined)
   const dependsOnText = resolveAssignmentRefs(assignment.dependsOn, mission.assignments)
+
+  const isPlanStep =
+    mission.template === 'custom_mission' && (assignment.key === 'route_plan' || assignment.key === 'replan')
+
+  const canReplan =
+    mission.template === 'custom_mission' &&
+    assignment.status === 'blocked' &&
+    /^planned_\d+$/.test(assignment.key) &&
+    !mission.assignments.some(a => a.key === 'replan')
+
   const handoffToText = resolveAssignmentRefs(assignment.handoffTo, mission.assignments)
 
   const canReassign =
@@ -509,6 +520,25 @@ function AssignmentRow({
       {needsInlineNote && assignment.status !== 'in_progress' && assignment.status !== 'submitted' && !showReassign && null}
 
       <div className='mc-live-actions'>
+        {canReplan && (
+          <button
+            type='button'
+            className='mc-btn-secondary'
+            disabled={busy}
+            title='Nash may revise the steps that have not started. One replan per mission.'
+            onClick={() =>
+              void submitMissionCommand({
+                action: 'replan',
+                missionId: mission.id,
+                assignmentId: assignment.id,
+                expectedVersion: assignment.version
+              })
+            }
+          >
+            <Compass size={14} aria-hidden='true' /> Ask Nash to replan
+          </button>
+        )}
+
         {assignment.status === 'blocked' && assignment.executionMode === 'worker' && (
           <button
             type='button'
@@ -600,10 +630,11 @@ function AssignmentRow({
 
         {assignment.status === 'submitted' && (
           <>
-            {mission.template === 'custom_mission' && assignment.key === 'route_plan' ? (
+            {isPlanStep ? (
               <PlanReview
                 summary={assignment.artifact?.summary || ''}
                 busy={busy}
+                kind={assignment.key === 'replan' ? 'replan' : 'route_plan'}
                 onAccept={() =>
                   void submitMissionCommand({
                     action: 'accept',
@@ -611,6 +642,17 @@ function AssignmentRow({
                     assignmentId: assignment.id,
                     expectedVersion: assignment.version
                   })
+                }
+                onReturn={async returnNote =>
+                  (
+                    await submitMissionCommand({
+                      action: 'return',
+                      missionId: mission.id,
+                      assignmentId: assignment.id,
+                      expectedVersion: assignment.version,
+                      note: returnNote
+                    })
+                  ).ok
                 }
               />
             ) : (
@@ -638,7 +680,7 @@ function AssignmentRow({
                 {pending('accept') ? 'Accepting…' : 'Accept'}
               </button>
             )}
-            {assignment.executionMode !== 'external_receipt' && (
+            {assignment.executionMode !== 'external_receipt' && !isPlanStep && (
               <button
                 type='button'
                 className='mc-btn-secondary'
