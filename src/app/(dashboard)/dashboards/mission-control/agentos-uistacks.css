@@ -716,3 +716,202 @@
   color: var(--mc-warn);
   font-size: 0.8rem;
 }
+
+/* Onboarding wizard (Phase 7 S3), opened from the Roster section. */
+.aos-wizard {
+  display: grid;
+  gap: 12px;
+}
+
+.aos-wizard-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.aos-wizard-steps button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--mc-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--mc-muted);
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.aos-wizard-steps button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.aos-wizard-steps button > span {
+  font-family: var(--mc-mono);
+  font-size: 0.7rem;
+}
+
+.aos-wizard-steps li[data-state='current'] button {
+  border-color: var(--mc-accent);
+  background: var(--mc-accent-soft);
+  color: var(--mc-ink);
+}
+
+.aos-wizard-steps li[data-state='done'] button {
+  color: var(--mc-secondary);
+}
+
+.aos-wizard-body {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.aos-wizard-fields {
+  display: grid;
+  gap: 12px;
+  max-width: 44rem;
+}
+
+.aos-wizard-field {
+  display: grid;
+  gap: 6px;
+}
+
+.aos-wizard-label {
+  color: var(--mc-ink);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.aos-wizard-note {
+  margin: 0;
+  color: var(--mc-muted);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.aos-wizard-tools {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.aos-wizard-tools label,
+.aos-wizard-radio {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--mc-ink);
+  font-size: 0.82rem;
+}
+
+.aos-wizard-tag {
+  padding: 1px 8px;
+  border: 1px solid var(--mc-line);
+  border-radius: 999px;
+  color: var(--mc-muted);
+  font-size: 0.7rem;
+}
+
+.aos-wizard-tag[data-access='write'] {
+  border-color: color-mix(in srgb, var(--mc-warn) 40%, var(--mc-line));
+  color: var(--mc-warn);
+}
+
+.aos-wizard-summary {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 14px;
+  margin: 0;
+  font-size: 0.82rem;
+}
+
+.aos-wizard-summary dt {
+  color: var(--mc-muted);
+}
+
+.aos-wizard-summary dd {
+  margin: 0;
+  color: var(--mc-ink);
+}
+
+.aos-wizard-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.aos-wizard-pack {
+  display: grid;
+  gap: 8px;
+}
+
+.aos-wizard-pack-sections {
+  margin: 0;
+  padding-left: 1.2rem;
+  color: var(--mc-secondary);
+  font-size: 0.78rem;
+}
+
+.aos-wizard-pre {
+  max-height: 22rem;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  border: 1px solid var(--mc-line);
+  border-radius: 8px;
+  background: var(--mc-raised);
+  color: var(--mc-ink);
+  font-family: var(--mc-mono);
+  font-size: 0.72rem;
+  line-height: 1.5;
+  white-space: pre;
+}
+
+.aos-wizard-check {
+  display: grid;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--mc-line);
+}
+
+.aos-wizard-check h3 {
+  margin: 0;
+  color: var(--mc-ink);
+  font-size: 0.9rem;
+}
+
+.aos-wizard-checks {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.82rem;
+}
+
+.aos-wizard-checks li[data-ok='yes'] {
+  color: var(--mc-ok);
+}
+
+.aos-wizard-checks li[data-ok='no'] {
+  color: var(--mc-warn);
+}
+
+.aos-wizard-checks li[data-ok='unknown'] {
+  color: var(--mc-muted);
+}
+
+.aos-wizard-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}

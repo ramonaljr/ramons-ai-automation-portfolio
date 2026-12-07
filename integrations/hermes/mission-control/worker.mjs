@@ -700,7 +700,13 @@ export function createWorker(config, { fetcher = fetch, wait = delay, now = Date
     return modelPattern.test(candidate) ? candidate : null
   }
 
-  async function inspect(target) {
+  // One probe of a profile's Runs API. The result is the raw material for both the readiness status
+  // used to lease work (inspect) and the per-agent check report (check). `policy` is the tool policy
+  // to judge the profile against and `allowlist` the tools it must expose through the MCP toolset (or
+  // null when the caller does not care).
+  async function probe(target, { toolPolicy, toolset, allowlist }) {
+    const result = { reachable: false, toolsetsOk: false, toolPolicyOk: false, allowlistMatches: false, model: null }
+
     try {
       const [capabilities, toolsetReply, health] = await Promise.all([
         hermes(target, '/v1/capabilities'),
@@ -715,44 +721,60 @@ export function createWorker(config, { fetcher = fetch, wait = delay, now = Date
         capabilities.features?.run_status !== true ||
         !['healthy', 'ok', 'ready'].includes(health?.status)
       ) {
-        return 'unavailable'
+        return result
       }
+
+      result.reachable = true
+
+      result.model =
+        [capabilities.model, capabilities.default_model, health.model].find(
+          candidate => typeof candidate === 'string' && modelPattern.test(candidate.trim())
+        )?.trim() ?? null
 
       const toolsets = toolsetReply?.object === 'list' ? toolsetReply.data : toolsetReply
-      const toolPolicy = config.toolPolicy ?? 'inference_only'
 
-      if (!Array.isArray(toolsets)) {
-        return 'tools_enabled'
-      }
+      if (!Array.isArray(toolsets)) return result
+      result.toolsetsOk = true
 
       if (toolPolicy === 'read_safe_write') {
-        const toolset = config.toolset ?? defaultMcpToolset
-
-        if (toolsets.some(group => !isAllowedReadSafeWriteGroup(group, toolset))) {
-          return 'tools_enabled'
-        }
+        result.toolPolicyOk = !toolsets.some(group => !isAllowedReadSafeWriteGroup(group, toolset))
       } else if (toolPolicy === 'read_only_tools') {
-        if (toolsets.some(group => !isAllowedReadOnlyGroup(group))) {
-          return 'tools_enabled'
-        }
+        result.toolPolicyOk = !toolsets.some(group => !isAllowedReadOnlyGroup(group))
       } else {
         // Inference-only profiles may expose disabled toolsets or no toolsets.
         // Any effective tool or an unfamiliar response prevents dispatch.
-        if (
-          toolsets.some(
-            group =>
-              group?.enabled !== false &&
-              !(group?.enabled === true && Array.isArray(group.tools) && !group.tools.length)
-          )
-        ) {
-          return 'tools_enabled'
-        }
+        result.toolPolicyOk = !toolsets.some(
+          group =>
+            group?.enabled !== false && !(group?.enabled === true && Array.isArray(group.tools) && !group.tools.length)
+        )
       }
 
-      return 'ready'
+      if (allowlist) {
+        const group = toolsets.find(entry => isPlainObject(entry) && entry.enabled === true && entry.name === toolset)
+
+        const actual = new Set(
+          Array.isArray(group?.tools) ? group.tools.map(tool => stripToolsetPrefix(toolName(tool), toolset)) : []
+        )
+
+        result.allowlistMatches = actual.size === allowlist.length && allowlist.every(tool => actual.has(tool))
+      }
+
+      return result
     } catch {
-      return 'unavailable'
+      return { reachable: false, toolsetsOk: false, toolPolicyOk: false, allowlistMatches: false, model: null }
     }
+  }
+
+  async function inspect(target) {
+    const probed = await probe(target, {
+      toolPolicy: config.toolPolicy ?? 'inference_only',
+      toolset: config.toolset ?? defaultMcpToolset,
+      allowlist: null
+    })
+
+    if (!probed.reachable) return 'unavailable'
+
+    return probed.toolsetsOk && probed.toolPolicyOk ? 'ready' : 'tools_enabled'
   }
 
   async function resolveToolIds(lease) {
@@ -1169,8 +1191,96 @@ export function createWorker(config, { fetcher = fetch, wait = delay, now = Date
     }
   }
 
+  // The per-agent check: every onboarding, active or paused agent in the registry is probed against
+  // its own row (tool policy, tool list, configuration version). The report holds booleans, a model
+  // name and a timestamp, never a key, a header or a response body. An agent whose key is not in the
+  // environment is reported as unreachable with reason "unconfigured".
+  async function checkAgents() {
+    const entries = await rpc('agent_expectations', {})
+
+    if (!Array.isArray(entries)) throw new Error('Unexpected expectations response')
+    const toolset = config.toolset ?? defaultMcpToolset
+    const checkedAt = new Date(now()).toISOString()
+    const agents = []
+
+    for (const entry of entries) {
+      if (
+        !isPlainObject(entry) ||
+        !rosterSlugPattern.test(entry.slug ?? '') ||
+        !rosterProfilePattern.test(entry.hermesProfile ?? '') ||
+        !['onboarding', 'active', 'paused'].includes(entry.status) ||
+        !toolPolicies.has(entry.toolPolicy) ||
+        !Array.isArray(entry.toolAllowlist) ||
+        !entry.toolAllowlist.every(tool => safeToolAllowlist.has(tool)) ||
+        !Number.isSafeInteger(entry.configVersion)
+      ) {
+        continue
+      }
+
+      const key = config.apiKeys?.[apiKeyName(entry.slug)]
+      const base = { slug: entry.slug, profile: entry.hermesProfile, status: entry.status, configVersion: entry.configVersion }
+
+      if (!key || !config.runsOrigin) {
+        agents.push({
+          ...base,
+          reachable: false,
+          toolsetsOk: false,
+          toolPolicyOk: false,
+          allowlistMatches: false,
+          model: null,
+          passed: false,
+          reason: 'unconfigured'
+        })
+        continue
+      }
+
+      const probed = await probe(
+        { assignee: entry.slug, profile: entry.hermesProfile, key, origin: `${config.runsOrigin}/p/${entry.hermesProfile}` },
+        { toolPolicy: entry.toolPolicy, toolset, allowlist: entry.toolAllowlist }
+      )
+
+      agents.push({
+        ...base,
+        ...probed,
+        passed: probed.reachable && probed.toolsetsOk && probed.toolPolicyOk && probed.allowlistMatches
+      })
+    }
+
+    return { checkedAt, agents }
+  }
+
+  // Send each agent's result to the database. The database decides "passed" itself; this only
+  // reports. A database without the onboarding migration simply has nowhere to record it.
+  async function reportChecks(report) {
+    const outcomes = []
+
+    for (const agent of report.agents) {
+      try {
+        const saved = await rpc('agent_check', {
+          p_agent: agent.slug,
+          p_result: {
+            reachable: agent.reachable,
+            toolsetsOk: agent.toolsetsOk,
+            toolPolicyOk: agent.toolPolicyOk,
+            allowlistMatches: agent.allowlistMatches,
+            model: agent.model,
+            configVersion: agent.configVersion
+          }
+        })
+
+        outcomes.push({ slug: agent.slug, recorded: saved?.recorded === true })
+      } catch (error) {
+        outcomes.push({ slug: agent.slug, recorded: false, error: error?.code === 'missing_rpc' ? 'missing_rpc' : 'failed' })
+      }
+    }
+
+    return outcomes
+  }
+
   return {
     inspect: inspectAll,
+    check: checkAgents,
+    reportChecks,
     async tick() {
       const status = Object.fromEntries(await inspectAll())
 
@@ -1293,7 +1403,25 @@ async function main() {
   const worker = createWorker(config)
 
   if (process.argv.includes('--check')) {
-    console.log(Object.fromEntries(await worker.inspect()))
+    // Per-agent JSON for the onboarding check gate. With --report each result is also sent to Mission
+    // Control (the worker credential can record a check and nothing else).
+    let report
+
+    try {
+      report = await worker.check()
+    } catch (error) {
+      if (error?.code !== 'missing_rpc') throw error
+      // The onboarding migration is not applied yet: fall back to the plain readiness map.
+      console.log(JSON.stringify({ note: 'Onboarding migration not applied', statuses: Object.fromEntries(await worker.inspect()) }, null, 2))
+
+      return
+    }
+
+    const output = { ...report }
+
+    if (process.argv.includes('--report')) output.reported = await worker.reportChecks(report)
+    console.log(JSON.stringify(output, null, 2))
+    if (report.agents.some(agent => !agent.passed)) process.exitCode = 1
 
     return
   }

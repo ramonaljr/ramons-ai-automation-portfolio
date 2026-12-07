@@ -1592,3 +1592,228 @@ test('the roster is cached for a minute and re-read after that', async () => {
   await worker.inspect()
   assert.equal(roster, 2)
 })
+
+// Per-agent --check: one JSON result per onboarding, active or paused agent, reportable to the database.
+const expectation = (slug, extra = {}) => ({
+  slug,
+  hermesProfile: `mc-${slug}`,
+  status: 'onboarding',
+  toolPolicy: 'read_safe_write',
+  toolAllowlist: ['crm_lookup', 'drive_read'],
+  modelTier: 'fast',
+  configVersion: 2,
+  ...extra
+})
+
+const mcpGroup = tools => ({ name: 'mission_control_tools', enabled: true, tools })
+
+function checkFixture({ expectations, toolsets, reportOutcome = { recorded: true, passed: true }, extraEnv = {} }) {
+  const calls = []
+
+  const config = readConfiguration({
+    ...env,
+    MISSION_CONTROL_HERMES_API_KEY_RESEARCH_DESK: 'fake-research-desk-key',
+    MISSION_CONTROL_HERMES_API_KEY_PLAIN_WRITER: 'fake-plain-writer-key',
+    ...extraEnv
+  })
+
+  const worker = createWorker(config, {
+    wait: async () => {},
+    now: () => Date.parse('2026-12-08T09:00:00Z'),
+    fetcher: async (url, options) => {
+      const path = new URL(url).pathname
+
+      calls.push({ path, payload: options.body ? JSON.parse(options.body) : undefined })
+
+      if (path.endsWith('_agent_expectations')) return Response.json(expectations)
+      if (path.endsWith('_agent_check'))
+        return reportOutcome instanceof Error
+          ? Response.json({ code: 'PGRST202' }, { status: 404 })
+          : Response.json(reportOutcome)
+      if (path.endsWith('/v1/capabilities'))
+        return Response.json({
+          object: 'hermes.api_server.capabilities',
+          auth: { required: true },
+          features: { run_submission: true, run_status: true },
+          model: 'openrouter/free'
+        })
+      if (path.endsWith('/v1/toolsets'))
+        return Response.json({ object: 'list', data: typeof toolsets === 'function' ? toolsets(path) : toolsets })
+      if (path.endsWith('/health/detailed')) return Response.json({ status: 'healthy' })
+      throw new Error('Unexpected fixture request')
+    }
+  })
+
+  return { worker, calls }
+}
+
+test('--check emits one result per agent with a fixed shape and no secrets', async () => {
+  const { worker } = checkFixture({
+    expectations: [expectation('research-desk')],
+    toolsets: [
+      { name: 'terminal', enabled: false, tools: ['terminal'] },
+      mcpGroup(['mcp_mission_control_tools_crm_lookup', 'drive_read'])
+    ]
+  })
+
+  const report = await worker.check()
+
+  assert.deepEqual(Object.keys(report), ['checkedAt', 'agents'])
+  assert.equal(report.checkedAt, '2026-12-08T09:00:00.000Z')
+  assert.equal(report.agents.length, 1)
+
+  assert.deepEqual(report.agents[0], {
+    slug: 'research-desk',
+    profile: 'mc-research-desk',
+    status: 'onboarding',
+    configVersion: 2,
+    reachable: true,
+    toolsetsOk: true,
+    toolPolicyOk: true,
+    allowlistMatches: true,
+    model: 'openrouter/free',
+    passed: true
+  })
+  assert.equal(JSON.stringify(report).includes('fake-research-desk-key'), false)
+  assert.equal(JSON.stringify(report).includes(env.MISSION_CONTROL_HERMES_WORKER_KEY), false)
+})
+
+test('--check fails an agent whose tools differ from its row, one boolean at a time', async () => {
+  const cases = [
+    // An extra enabled tool outside the safe list: the policy fails.
+    { toolsets: [mcpGroup(['crm_lookup', 'drive_read', 'terminal'])], expected: { toolPolicyOk: false, allowlistMatches: false } },
+    // Safe tools, but not the row's list: policy fine, allowlist mismatch.
+    { toolsets: [mcpGroup(['crm_lookup', 'drive_read', 'sheet_read'])], expected: { toolPolicyOk: true, allowlistMatches: false } },
+    { toolsets: [mcpGroup(['crm_lookup'])], expected: { toolPolicyOk: true, allowlistMatches: false } },
+    // No MCP toolset at all although the row needs two tools.
+    { toolsets: [{ name: 'terminal', enabled: false, tools: [] }], expected: { toolPolicyOk: true, allowlistMatches: false } },
+    // A disabled MCP group exposes nothing.
+    { toolsets: [{ ...mcpGroup(['crm_lookup', 'drive_read']), enabled: false }], expected: { toolPolicyOk: true, allowlistMatches: false } },
+    // Unfamiliar response.
+    { toolsets: { object: 'list' }, expected: { toolsetsOk: false, toolPolicyOk: false, allowlistMatches: false } }
+  ]
+
+  for (const { toolsets, expected } of cases) {
+    const { worker } = checkFixture({ expectations: [expectation('research-desk')], toolsets })
+    const [result] = (await worker.check()).agents
+
+    assert.equal(result.passed, false, JSON.stringify(toolsets))
+    assert.equal(result.reachable, true)
+    for (const [field, value] of Object.entries(expected)) assert.equal(result[field], value, `${field} for ${JSON.stringify(toolsets)}`)
+  }
+})
+
+test('--check judges a tool-less agent as inference_only and flags any enabled tool', async () => {
+  const row = expectation('plain-writer', { toolPolicy: 'inference_only', toolAllowlist: [], status: 'active' })
+
+  const ok = checkFixture({ expectations: [row], toolsets: [{ name: 'terminal', enabled: false, tools: ['terminal'] }] })
+
+  assert.equal((await ok.worker.check()).agents[0].passed, true)
+
+  const bad = checkFixture({ expectations: [row], toolsets: [mcpGroup(['crm_lookup'])] })
+  const [result] = (await bad.worker.check()).agents
+
+  assert.equal(result.passed, false)
+  assert.equal(result.toolPolicyOk, false)
+  assert.equal(result.allowlistMatches, false)
+})
+
+test('--check reports a missing key as unconfigured without calling Hermes, and skips malformed rows', async () => {
+  const { worker, calls } = checkFixture({
+    expectations: [
+      expectation('no-key-yet'),
+      expectation('bad-profile', { hermesProfile: 'nash' }),
+      expectation('bad-tool', { toolAllowlist: ['gmail_send'] }),
+      expectation('bad-policy', { toolPolicy: 'everything' }),
+      expectation('bad-version', { configVersion: 'two' }),
+      expectation('retired-one', { status: 'retired' }),
+      { slug: 'Not Valid', hermesProfile: 'mc-x', status: 'active' },
+      'junk'
+    ],
+    toolsets: []
+  })
+
+  const { agents } = await worker.check()
+
+  assert.deepEqual(agents.map(({ slug }) => slug), ['no-key-yet'])
+  assert.equal(agents[0].passed, false)
+  assert.equal(agents[0].reason, 'unconfigured')
+  assert.equal(calls.some(({ path }) => path.startsWith('/p/')), false)
+})
+
+test('--check treats an unreachable profile as failed instead of throwing', async () => {
+  const config = readConfiguration({ ...env, MISSION_CONTROL_HERMES_API_KEY_RESEARCH_DESK: 'fake-key' })
+
+  const worker = createWorker(config, {
+    fetcher: async url =>
+      new URL(url).pathname.endsWith('_agent_expectations')
+        ? Response.json([expectation('research-desk')])
+        : Response.json({ error: 'down' }, { status: 502 })
+  })
+
+  const [result] = (await worker.check()).agents
+
+  assert.equal(result.reachable, false)
+  assert.equal(result.passed, false)
+  assert.equal(result.model, null)
+})
+
+test('a database without the onboarding migration fails the check loudly with missing_rpc', async () => {
+  const config = readConfiguration(env)
+
+  const worker = createWorker(config, { fetcher: async () => Response.json({ code: 'PGRST202' }, { status: 404 }) })
+
+  await assert.rejects(worker.check(), error => error.code === 'missing_rpc')
+})
+
+test('reporting sends only booleans, the model and the configuration version through the check RPC', async () => {
+  const { worker, calls } = checkFixture({
+    expectations: [expectation('research-desk')],
+    toolsets: [mcpGroup(['crm_lookup', 'drive_read'])]
+  })
+
+  const report = await worker.check()
+  const outcomes = await worker.reportChecks(report)
+
+  assert.deepEqual(outcomes, [{ slug: 'research-desk', recorded: true }])
+  const sent = calls.filter(({ path }) => path.endsWith('_agent_check'))
+
+  assert.equal(sent.length, 1)
+  assert.equal(sent[0].path, '/rest/v1/rpc/mc_worker_agent_check')
+
+  assert.deepEqual(sent[0].payload, {
+    p_agent: 'research-desk',
+    p_result: {
+      reachable: true,
+      toolsetsOk: true,
+      toolPolicyOk: true,
+      allowlistMatches: true,
+      model: 'openrouter/free',
+      configVersion: 2
+    },
+    p_key: env.MISSION_CONTROL_HERMES_WORKER_KEY
+  })
+  assert.equal(JSON.stringify(sent[0].payload).includes('fake-research-desk-key'), false)
+  // Reporting never touches the lease or any status function.
+  assert.equal(calls.some(({ path }) => /_lease|_finish|_transition|_activate/.test(path)), false)
+})
+
+test('a report the database cannot take is noted per agent and never throws', async () => {
+  const { worker } = checkFixture({
+    expectations: [expectation('research-desk')],
+    toolsets: [mcpGroup(['crm_lookup', 'drive_read'])],
+    reportOutcome: new Error('missing')
+  })
+
+  assert.deepEqual(await worker.reportChecks(await worker.check()), [
+    { slug: 'research-desk', recorded: false, error: 'missing_rpc' }
+  ])
+})
+
+test('the command line runs the check and the report flag is opt-in', async () => {
+  const { readFileSync } = await import('node:fs')
+  const source = readFileSync(new URL('./worker.mjs', import.meta.url), 'utf8')
+
+  assert.match(source, /process\.argv\.includes\('--check'\)/)
+  assert.match(source, /process\.argv\.includes\('--report'\)/)
+})
