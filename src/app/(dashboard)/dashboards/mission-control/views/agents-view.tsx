@@ -14,6 +14,7 @@ import type { View } from '@/lib/mission-control/views'
 
 import { AgentAvatar } from '../components/agent-avatar'
 import { AgentMapGraph } from '../components/agent-map-graph'
+import { useAgentRoster } from '../components/use-agent-roster'
 import { useConsults } from '../components/use-consults'
 import { EvalScorecard } from '../components/eval-scorecard'
 import { useMissionControl } from '../mission-control-context'
@@ -34,10 +35,11 @@ export function AgentsView({
   // Consults between agents follow the mission data: reload whenever any mission changes.
   const latestMissionUpdate = (missionsData?.missions ?? []).reduce((latest, m) => (m.updatedAt > latest ? m.updatedAt : latest), '')
   const { consults } = useConsults(null, latestMissionUpdate)
+  const { agents: roster } = useAgentRoster()
 
   const summary = useMemo(
-    () => computeAgentOsSummary({ missionsData, runtime, overview }),
-    [missionsData, runtime, overview]
+    () => computeAgentOsSummary({ missionsData, runtime, overview, roster }),
+    [missionsData, runtime, overview, roster]
   )
 
   const enrichedCollectives = useMemo(() => {
@@ -130,6 +132,9 @@ export function AgentsView({
     return summary.recentActivity.filter(item => item.agentId === selectedAgentId)
   }, [summary.recentActivity, selectedAgentId])
 
+  const workers = roster.filter(agent => agent.kind === 'worker')
+  const leadId = (workers.find(agent => agent.slug === 'nash') ?? workers[0])?.slug
+
   const selectedAgent = summary.collectives.find(c => c.id === selectedAgentId) ?? null
 
   return (
@@ -166,6 +171,7 @@ export function AgentsView({
       {/* Interactive SVG Agent & Tool Map + Eval Scorecard */}
       <AgentMapGraph
         collectives={summary.collectives}
+        leadId={leadId}
         connectors={connectors}
         consults={consults}
         selectedAgentId={selectedAgentId}

@@ -38,6 +38,8 @@ As of 2026-12-07 the extended roster is live on the Hermes host: all ten profile
 
 ## Per-department model tiering and fallback providers
 
+Roster source (Phase 7): once migration `20261209000100_mission_control_agent_registry.sql` is applied, the worker reads its roster from the database (`mc_worker_agent_roster`, cached 60 seconds) instead of a built-in list. It inspects and leases only `active` agents, uses each row's full `hermes_profile` (always `mc-` prefixed, so `MISSION_CONTROL_HERMES_PROFILE_PREFIX` no longer applies), and looks up the key as `MISSION_CONTROL_HERMES_API_KEY_<SLUG_UPPER>`. An active agent with no key in the environment is reported `unconfigured` and is never leased. A database without the registry function falls back to the built-in ten. The worker credential can read the roster and cannot change it.
+
 Configure each Hermes profile with its own isolated model provider and fallback credentials under `$HERMES_HOME/profiles/<profile>/`. The Mission Control worker authenticates to each profile's Runs API via its `MISSION_CONTROL_HERMES_API_KEY_<ROLE>` and does not hardcode model names, so tiering and fallback routing are controlled per profile on the Hermes host:
 
 - **Fast / cost-efficient tier (`gather`, `triage`, `reviews`)**: Use for high-volume gathering, initial briefings, rubric checks, and routine triage (`miku`, `marketing`, `qa`, `client-success`, `operations`).

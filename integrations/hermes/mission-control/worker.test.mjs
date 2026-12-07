@@ -57,7 +57,8 @@ function fixture({
   consultOutcome = { ok: true, consultId: '423e4567-e89b-42d3-a456-426614174003' },
   memoryContext = null,
   memoryContextMissing = false,
-  memoriesOutcome = { ok: true, stored: 1 }
+  memoriesOutcome = { ok: true, stored: 1 },
+  rosterEntries = null
 } = {}) {
   const calls = []
 
@@ -85,6 +86,8 @@ function fixture({
         })
       if (path.endsWith('/v1/toolsets')) return Response.json(toolsets)
       if (path.endsWith('/health/detailed')) return Response.json({ status: 'healthy' })
+      if (path.endsWith('_agent_roster'))
+        return rosterEntries ? Response.json(rosterEntries) : Response.json({ code: 'PGRST202' }, { status: 404 })
       if (path.endsWith('_tick_schedules'))
         return versionMissing ? Response.json({ code: 'PGRST202' }, { status: 404 }) : Response.json(null)
       if (path.endsWith('_lease')) return Response.json(requestedLease)
@@ -295,6 +298,7 @@ test('categorizes 429, 401, and 502 admission errors without leaking raw provide
         const payload = options.body ? JSON.parse(options.body) : undefined
 
         calls.push({ path, payload })
+        if (path.endsWith('_agent_roster')) return Response.json({ code: 'PGRST202' }, { status: 404 })
         if (path.endsWith('/v1/capabilities'))
           return Response.json({
             object: 'hermes.api_server.capabilities',
@@ -342,6 +346,7 @@ test('extracts and sanitizes model_served and passes p_model to record_run', asy
         const payload = options.body ? JSON.parse(options.body) : undefined
 
         calls.push({ path, payload })
+        if (path.endsWith('_agent_roster')) return Response.json({ code: 'PGRST202' }, { status: 404 })
         if (path.endsWith('/v1/capabilities'))
           return Response.json({
             object: 'hermes.api_server.capabilities',
@@ -420,6 +425,7 @@ test('concurrent dispatcher runs multiple profiles in parallel, refills slots im
       const path = new URL(url).pathname
       const payload = options.body ? JSON.parse(options.body) : undefined
 
+      if (path.endsWith('_agent_roster')) return Response.json({ code: 'PGRST202' }, { status: 404 })
       if (path.endsWith('/v1/capabilities'))
         return Response.json({
           object: 'hermes.api_server.capabilities',
@@ -815,6 +821,7 @@ test('supports 16k-char drafts, 24k execute output cap, and 256k HTTP body limit
         const payload = options.body ? JSON.parse(options.body) : undefined
 
         calls.push({ path, payload })
+        if (path.endsWith('_agent_roster')) return Response.json({ code: 'PGRST202' }, { status: 404 })
         if (path.endsWith('/v1/capabilities'))
           return Response.json({
             object: 'hermes.api_server.capabilities',
@@ -1451,4 +1458,137 @@ test('a database without the memory migration still runs ordinary steps', async 
   const admission = calls.find(({ path }) => path === '/p/nash/v1/runs')
 
   assert.equal('memories' in JSON.parse(admission.payload.input), false)
+})
+
+// Roster from the registry (mc_agents) instead of the built-in ten.
+const rosterEntry = (slug, extra = {}) => ({
+  slug,
+  kind: 'specialist',
+  displayName: slug,
+  department: slug,
+  hermesProfile: `mc-${slug}`,
+  toolPolicy: 'inference_only',
+  allowApiFallback: false,
+  status: 'active',
+  ...extra
+})
+
+test('the roster comes from the registry: profile name from the row, key from the slug', async () => {
+  const { worker, calls } = fixture({
+    requestedLease: null,
+    extraEnv: { MISSION_CONTROL_HERMES_API_KEY_QA: 'fake-qa' },
+    rosterEntries: [rosterEntry('nash', { kind: 'worker' }), rosterEntry('qa')]
+  })
+
+  assert.equal(await worker.tick(), 'idle')
+  assert.ok(calls.some(({ path }) => path === '/p/mc-nash/v1/capabilities'))
+  assert.ok(calls.some(({ path }) => path === '/p/mc-qa/v1/capabilities'))
+  assert.ok(!calls.some(({ path }) => path.startsWith('/p/nash/')))
+  assert.deepEqual(calls.find(({ path }) => path.endsWith('_lease')).payload.p_profile_status, {
+    nash: 'ready',
+    qa: 'ready'
+  })
+})
+
+test('an active agent without a key is reported unconfigured and never inspected', async () => {
+  const { worker, calls } = fixture({
+    requestedLease: null,
+    rosterEntries: [rosterEntry('nash', { kind: 'worker' }), rosterEntry('marketing')]
+  })
+
+  await worker.tick()
+  assert.deepEqual(calls.find(({ path }) => path.endsWith('_lease')).payload.p_profile_status, {
+    nash: 'ready',
+    marketing: 'unconfigured'
+  })
+  assert.ok(!calls.some(({ path }) => path.startsWith('/p/mc-marketing/')))
+})
+
+test('paused, retired and malformed roster rows are neither inspected nor reported', async () => {
+  const { worker, calls } = fixture({
+    requestedLease: null,
+    extraEnv: { MISSION_CONTROL_HERMES_API_KEY_QA: 'fake-qa' },
+    rosterEntries: [
+      rosterEntry('nash', { kind: 'worker' }),
+      rosterEntry('qa', { status: 'paused' }),
+      rosterEntry('bad', { hermesProfile: 'nash' }),
+      { slug: 'Not Valid', status: 'active', hermesProfile: 'mc-x' }
+    ]
+  })
+
+  await worker.tick()
+  assert.deepEqual(calls.find(({ path }) => path.endsWith('_lease')).payload.p_profile_status, { nash: 'ready' })
+})
+
+test('a lease for an agent outside the roster is refused before any Hermes call', async () => {
+  const { worker, calls } = fixture({
+    requestedLease: { ...lease, profile: 'ghost' },
+    rosterEntries: [rosterEntry('nash', { kind: 'worker' })]
+  })
+
+  await assert.rejects(worker.tick(), /Unexpected leased profile/)
+  assert.ok(!calls.some(({ path }) => path.endsWith('/v1/runs')))
+})
+
+test('a lease for a paused agent the worker did not inspect is refused', async () => {
+  const { worker } = fixture({
+    requestedLease: { ...lease, profile: 'qa' },
+    extraEnv: { MISSION_CONTROL_HERMES_API_KEY_QA: 'fake-qa' },
+    rosterEntries: [rosterEntry('nash', { kind: 'worker' }), rosterEntry('qa', { status: 'paused' })]
+  })
+
+  await assert.rejects(worker.tick(), /Unexpected leased profile/)
+})
+
+test('a roster failure with no earlier roster stops the cycle instead of inventing agents', async () => {
+  const config = readConfiguration(env)
+  const calls = []
+
+  const worker = createWorker(config, {
+    wait: async () => {},
+    fetcher: async url => {
+      calls.push(new URL(url).pathname)
+
+      return Response.json({ message: 'boom' }, { status: 500 })
+    }
+  })
+
+  await assert.rejects(worker.tick())
+  assert.ok(!calls.some(path => path.startsWith('/p/')))
+})
+
+test('the roster is cached for a minute and re-read after that', async () => {
+  let clock = 1_000_000
+  const config = readConfiguration(env)
+  let roster = 0
+
+  const worker = createWorker(config, {
+    wait: async () => {},
+    now: () => clock,
+    fetcher: async url => {
+      const path = new URL(url).pathname
+
+      if (path.endsWith('_agent_roster')) {
+        roster += 1
+
+        return Response.json([rosterEntry('nash', { kind: 'worker' })])
+      }
+      if (path.endsWith('/v1/capabilities'))
+        return Response.json({
+          object: 'hermes.api_server.capabilities',
+          auth: { required: true },
+          features: { run_submission: true, run_status: true }
+        })
+      if (path.endsWith('/v1/toolsets')) return Response.json([])
+      if (path.endsWith('/health/detailed')) return Response.json({ status: 'healthy' })
+      throw new Error('Unexpected fixture request')
+    }
+  })
+
+  await worker.inspect()
+  await worker.inspect()
+  assert.equal(roster, 1)
+  clock += 61_000
+  await worker.inspect()
+  assert.equal(roster, 2)
 })

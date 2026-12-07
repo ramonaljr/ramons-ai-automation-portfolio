@@ -1,7 +1,10 @@
 import { pathToFileURL } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 
-const profiles = {
+// The roster now lives in the database (mc_agents). These ten are only the fallback for a database
+// that predates the registry migration (no mc_worker_agent_roster function); they are never used
+// once the roster RPC answers.
+const fallbackProfiles = {
   nash: 'nash',
   miku: 'miku',
   'sales-revenue-ops': 'sales-revenue-ops',
@@ -82,6 +85,15 @@ const consultTargets = new Set([
   'operations'
 ])
 
+const rosterTtlMs = 60_000
+const rosterSlugPattern = /^[a-z0-9]+(-[a-z0-9]+)*$/
+const rosterProfilePattern = /^mc-[a-z0-9]+(-[a-z0-9]+)*$/
+const apiKeyEnvPrefix = 'MISSION_CONTROL_HERMES_API_KEY_'
+
+function apiKeyName(slug) {
+  return slug.toUpperCase().replaceAll('-', '_')
+}
+
 const consultStepPattern = /^consult_[0-9]+$/
 const maxConsultAnswerChars = 8_000
 const proposedActionKeys = new Set(['actionType', 'title', 'destination', 'payload', 'checklist'])
@@ -138,7 +150,7 @@ export function readConfiguration(env) {
     throw new Error('Hermes profile prefix must be lowercase letters or digits followed by a hyphen')
   }
 
-  const targets = Object.entries(profiles).flatMap(([assignee, name]) => {
+  const targets = Object.entries(fallbackProfiles).flatMap(([assignee, name]) => {
     const key = env['MISSION_CONTROL_HERMES_API_KEY_' + name.toUpperCase().replaceAll('-', '_')]
     const profile = prefix + name
 
@@ -168,6 +180,12 @@ export function readConfiguration(env) {
     anonKey,
     workerKey,
     targets,
+    runsOrigin: base.origin,
+    apiKeys: Object.fromEntries(
+      Object.entries(env)
+        .filter(([name, value]) => name.startsWith(apiKeyEnvPrefix) && value)
+        .map(([name, value]) => [name.slice(apiKeyEnvPrefix.length), value])
+    ),
     toolPolicy,
     toolset,
     allowReviews: env.MISSION_CONTROL_HERMES_AUTO_REVIEW_ENABLED === 'true'
@@ -409,7 +427,7 @@ function parseReplanContext(value) {
 // Consult input comes from the database but is still data for the model: keep only the known
 // fields and keep the total within the bound the database applies. Returns null when there is no
 // consult context and undefined when the context is malformed.
-function parseConsultContext(value) {
+function parseConsultContext(value, consultSet = consultTargets) {
   if (value === null || value === undefined) return null
   if (!isPlainObject(value)) return undefined
 
@@ -429,7 +447,7 @@ function parseConsultContext(value) {
   let total = 0
 
   for (const item of value.consultAnswers) {
-    if (!isPlainObject(item) || !consultTargets.has(item.profile)) return undefined
+    if (!isPlainObject(item) || !consultSet.has(item.profile)) return undefined
     const question = readBoundedText(item.question, 1, 600, { allowNewlines: true })
 
     if (!question || !['answered', 'declined'].includes(item.status)) return undefined
@@ -509,7 +527,7 @@ function parseLibraryEntry(entry) {
   return { title, kind: entry.kind, content }
 }
 
-function readDraft(output, { answerOnly = false } = {}) {
+function readDraft(output, { answerOnly = false, consultSet = consultTargets } = {}) {
   try {
     const draft = JSON.parse(output ?? 'null')
 
@@ -521,7 +539,7 @@ function readDraft(output, { answerOnly = false } = {}) {
       if (answerOnly || !hasOnlyKeys(draft, draftConsultKeys) || !isPlainObject(draft.consult)) return null
       if (!hasOnlyKeys(draft.consult, consultKeys)) return null
       if (draft.text !== undefined && readBoundedText(draft.text, 0, 400, { allowNewlines: true }) === null) return null
-      if (typeof draft.consult.profile !== 'string' || !consultTargets.has(draft.consult.profile)) return null
+      if (typeof draft.consult.profile !== 'string' || !consultSet.has(draft.consult.profile)) return null
       const question = readBoundedText(draft.consult.question, 10, 1_500, { allowNewlines: true })
 
       if (!question) return null
@@ -781,7 +799,7 @@ export function createWorker(config, { fetcher = fetch, wait = delay, now = Date
 
     if (lease.purpose !== 'review') {
       try {
-        consult = parseConsultContext(await rpc('consult_context', { p_attempt: lease.attemptId }))
+        consult = parseConsultContext(await rpc('consult_context', { p_attempt: lease.attemptId }), roster.consult)
       } catch (error) {
         if (error.code !== 'missing_rpc') return { blockReason: 'reporting', errorCode: classifyError(error, 'reporting') }
       }
@@ -977,8 +995,72 @@ export function createWorker(config, { fetcher = fetch, wait = delay, now = Date
     return { blockReason: 'timeout', errorCode: 'timeout' }
   }
 
-  function inspectAll() {
-    return Promise.all(config.targets.map(async target => [target.assignee, await inspect(target)]))
+  // The roster is read from the registry each cycle and cached for a minute. An active agent whose
+  // key is not in worker.env is reported 'unconfigured' and never leased. Only a database without
+  // the registry function falls back to the built-in ten; any other failure keeps the last roster
+  // or raises, so the worker never invents agents.
+  let roster = { at: -Infinity, targets: config.targets, unconfigured: [], consult: consultTargets }
+
+  function buildRoster(entries) {
+    const targets = []
+    const unconfigured = []
+    const consult = new Set()
+    const seen = new Set()
+
+    for (const entry of entries) {
+      if (
+        !isPlainObject(entry) ||
+        !rosterSlugPattern.test(entry.slug ?? '') ||
+        !rosterProfilePattern.test(entry.hermesProfile ?? '') ||
+        entry.status !== 'active'
+      ) {
+        continue
+      }
+
+      const key = config.apiKeys?.[apiKeyName(entry.slug)]
+
+      if (!key || seen.has(key) || !config.runsOrigin) {
+        unconfigured.push(entry.slug)
+        continue
+      }
+
+      seen.add(key)
+      targets.push({
+        assignee: entry.slug,
+        profile: entry.hermesProfile,
+        key,
+        origin: `${config.runsOrigin}/p/${entry.hermesProfile}`
+      })
+      if (entry.kind === 'specialist') consult.add(entry.slug)
+    }
+
+    return { targets, unconfigured, consult }
+  }
+
+  async function loadRoster() {
+    if (now() - roster.at < rosterTtlMs) return roster
+
+    try {
+      const entries = await rpc('agent_roster', {})
+
+      if (!Array.isArray(entries)) throw new Error('Unexpected roster response')
+      roster = { at: now(), ...buildRoster(entries) }
+    } catch (error) {
+      if (error.code === 'missing_rpc') {
+        roster = { at: now(), targets: config.targets, unconfigured: [], consult: consultTargets }
+      } else if (roster.at === -Infinity) {
+        throw error
+      }
+    }
+
+    return roster
+  }
+
+  async function inspectAll() {
+    const { targets, unconfigured } = await loadRoster()
+    const inspected = await Promise.all(targets.map(async target => [target.assignee, await inspect(target)]))
+
+    return [...inspected, ...unconfigured.map(slug => [slug, 'unconfigured'])]
   }
 
   async function runLeased(target, lease) {
@@ -998,7 +1080,7 @@ export function createWorker(config, { fetcher = fetch, wait = delay, now = Date
       return saved ? 'review_reported' : 'superseded'
     }
 
-    const draft = readDraft(result.output, { answerOnly: result.answerOnly === true })
+    const draft = readDraft(result.output, { answerOnly: result.answerOnly === true, consultSet: roster.consult })
 
     if (draft?.status === 'consult' && !result.blockReason) {
       // The database enforces the limits; the worker only refuses what it can see is wrong (asking
@@ -1070,7 +1152,7 @@ export function createWorker(config, { fetcher = fetch, wait = delay, now = Date
   function resolveLeaseTarget(lease, status) {
     if (!attemptIdPattern.test(lease.attemptId ?? '')) throw new Error('Invalid assignment lease')
 
-    const target = config.targets.find(({ assignee }) => assignee === lease.profile)
+    const target = roster.targets.find(({ assignee }) => assignee === lease.profile)
 
     if (!target || status[target.assignee] !== 'ready') throw new Error('Unexpected leased profile')
 
