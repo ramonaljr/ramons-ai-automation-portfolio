@@ -58,6 +58,8 @@ function fixture({
   memoryContext = null,
   memoryContextMissing = false,
   memoriesOutcome = { ok: true, stored: 1 },
+  capabilityCatalog = [],
+  spawnOutcome = { ok: true, created: 1, autoAccepted: 0, skipped: [] },
   rosterEntries = null
 } = {}) {
   const calls = []
@@ -100,6 +102,12 @@ function fixture({
         return consultContextMissing ? Response.json({ code: 'PGRST202' }, { status: 404 }) : Response.json(consultContext)
       if (path.endsWith('_memory_context'))
         return memoryContextMissing ? Response.json({ code: 'PGRST202' }, { status: 404 }) : Response.json(memoryContext)
+      if (path.endsWith('_capability_catalog'))
+        return capabilityCatalog instanceof Error
+          ? Response.json({ code: 'PGRST202' }, { status: 404 })
+          : Response.json(capabilityCatalog)
+      if (path.endsWith('_spawn'))
+        return spawnOutcome instanceof Error ? Response.json({ code: 'PGRST202' }, { status: 404 }) : Response.json(spawnOutcome)
       if (path.endsWith('_memories'))
         return memoriesOutcome instanceof Error
           ? Response.json({ code: 'PGRST202' }, { status: 404 })
@@ -1881,4 +1889,221 @@ test('only a worker agent may propose owner-scoped memory', async () => {
 
   assert.equal(await rejected.worker.tick(), 'submitted')
   assert.equal(rejected.calls.some(({ path }) => path.endsWith('_memories')), false)
+})
+
+// Capabilities and task agents (S5).
+const catalog = [
+  { slug: 'hr-screen', title: 'HR screening', department: 'HR' },
+  { slug: 'systems-check', title: 'Systems check', department: 'Systems' }
+]
+const spawnItem = { capability: 'hr-screen', instruction: 'Screen the three candidate notes against the role.' }
+const asWorker = () => [rosterEntry('nash', { kind: 'worker' })]
+
+test('a worker agent is offered the approved capabilities and its spawn request is sent after the finish', async () => {
+  const draft = { status: 'submitted', text: 'Plan drafted.', spawn: [spawnItem] }
+  const { worker, calls } = fixture({ output: JSON.stringify(draft), capabilityCatalog: catalog, rosterEntries: asWorker() })
+
+  assert.equal(await worker.tick(), 'submitted')
+  const run = calls.find(({ path }) => path === '/p/mc-nash/v1/runs')
+
+  assert.match(run.payload.instructions, /"spawn"/)
+  assert.deepEqual(JSON.parse(run.payload.input).capabilities, catalog)
+  const finishAt = calls.findIndex(({ path }) => path.endsWith('_finish'))
+  const spawnAt = calls.findIndex(({ path }) => path.endsWith('_spawn'))
+
+  assert.ok(spawnAt > finishAt)
+  assert.deepEqual(calls[spawnAt].payload.p_requests, [spawnItem])
+  assert.equal(calls[spawnAt].payload.p_attempt, attemptId)
+  assert.equal('spawn' in calls[finishAt].payload, false)
+})
+
+test('without an approved capability there is no spawn section and a spawn request voids the draft', async () => {
+  const draft = { status: 'submitted', text: 'Plan drafted.', spawn: [spawnItem] }
+  const none = fixture({ output: JSON.stringify(draft), capabilityCatalog: [], rosterEntries: asWorker() })
+
+  assert.equal(await none.worker.tick(), 'blocked')
+  assert.doesNotMatch(none.calls.find(({ path }) => path === '/p/mc-nash/v1/runs').payload.instructions, /"spawn"/)
+  assert.equal('capabilities' in JSON.parse(none.calls.find(({ path }) => path === '/p/mc-nash/v1/runs').payload.input), false)
+  assert.equal(none.calls.some(({ path }) => path.endsWith('_spawn')), false)
+
+  // A database that predates the migration, and a specialist, behave the same: no catalog is asked for.
+  const old = fixture({ capabilityCatalog: new Error('missing'), rosterEntries: asWorker() })
+
+  assert.equal(await old.worker.tick(), 'submitted')
+  const specialist = fixture({ capabilityCatalog: catalog, rosterEntries: [rosterEntry('nash')] })
+
+  await specialist.worker.tick()
+  assert.equal(specialist.calls.some(({ path }) => path.endsWith('_capability_catalog')), false)
+})
+
+test('a spawn list is parsed strictly: unknown capability, extra keys, short or too many requests void the draft', async () => {
+  const bad = [
+    [{ capability: 'unlisted', instruction: spawnItem.instruction }],
+    [{ ...spawnItem, extra: true }],
+    [{ capability: 'hr-screen', instruction: 'short' }],
+    [{ capability: 'hr-screen', instruction: 42 }],
+    [spawnItem, spawnItem, spawnItem],
+    [],
+    'hr-screen',
+    { ...spawnItem }
+  ]
+
+  for (const spawn of bad) {
+    const draft = { status: 'submitted', text: 'Plan drafted.', spawn }
+    const { worker, calls } = fixture({ output: JSON.stringify(draft), capabilityCatalog: catalog, rosterEntries: asWorker() })
+
+    assert.equal(await worker.tick(), 'blocked', JSON.stringify(spawn))
+    assert.equal(calls.some(({ path }) => path.endsWith('_spawn')), false)
+    assert.equal(calls.at(-1).payload.p_block_reason, 'output')
+  }
+
+  const two = { status: 'submitted', text: 'Plan drafted.', spawn: [spawnItem, { capability: 'systems-check', instruction: 'Check the incident notes.' }] }
+  const ok = fixture({ output: JSON.stringify(two), capabilityCatalog: catalog, rosterEntries: asWorker() })
+
+  assert.equal(await ok.worker.tick(), 'submitted')
+  assert.equal(ok.calls.find(({ path }) => path.endsWith('_spawn')).payload.p_requests.length, 2)
+})
+
+test('a failing or missing spawn call never changes the step outcome', async () => {
+  const draft = { status: 'submitted', text: 'Plan drafted.', spawn: [spawnItem] }
+  const { worker } = fixture({
+    output: JSON.stringify(draft),
+    capabilityCatalog: catalog,
+    spawnOutcome: new Error('missing'),
+    rosterEntries: asWorker()
+  })
+
+  assert.equal(await worker.tick(), 'submitted')
+})
+
+test('consult answers, review runs, planning steps and consult children are never offered spawn', async () => {
+  const draft = { status: 'submitted', text: 'Answer.', spawn: [spawnItem] }
+
+  for (const requestedLease of [
+    { ...lease, stepKey: 'route_plan' },
+    { ...lease, stepKey: 'replan' },
+    { ...lease, stepKey: 'consult_1' }
+  ]) {
+    const { worker, calls } = fixture({
+      output: JSON.stringify(draft),
+      capabilityCatalog: catalog,
+      requestedLease,
+      rosterEntries: asWorker()
+    })
+
+    await worker.tick()
+    assert.equal(calls.some(({ path }) => path.endsWith('_spawn')), false, requestedLease.stepKey)
+    const run = calls.find(({ path }) => path === '/p/mc-nash/v1/runs')
+
+    if (run) assert.doesNotMatch(run.payload.instructions, /"spawn"/, requestedLease.stepKey)
+  }
+})
+
+const taskLease = {
+  ...lease,
+  profile: 't-1',
+  stepKey: 'task_1',
+  title: 'HR screening task',
+  taskAgent: {
+    runId: '523e4567-e89b-42d3-a456-426614174005',
+    capability: 'hr-screen',
+    title: 'HR screening',
+    department: 'HR',
+    instructions: 'Screen the candidate notes against the role and report concerns.',
+    toolAllowlist: ['crm_lookup', 'drive_read'],
+    modelTier: 'fast',
+    tokenBudget: 50000
+  }
+}
+const poolRoster = () => [rosterEntry('nash', { kind: 'worker' }), rosterEntry('t-1', { kind: 'task', hermesProfile: 'mc-t-1' })]
+
+test('a task step runs on its pool profile with the capability brief and only its tool subset', async () => {
+  const { worker, calls } = fixture({
+    requestedLease: taskLease,
+    toolPolicy: 'read_safe_write',
+    toolsets: [],
+    extraEnv: { MISSION_CONTROL_HERMES_API_KEY_T_1: 'fake-pool' },
+    rosterEntries: poolRoster(),
+    capabilityCatalog: catalog
+  })
+
+  assert.equal(await worker.tick(), 'submitted')
+  const run = calls.find(({ path }) => path === '/p/mc-t-1/v1/runs')
+
+  assert.ok(run, 'the task ran on the pool profile')
+  assert.match(run.payload.instructions, /short-lived task agent for the capability "HR screening"/)
+  assert.match(run.payload.instructions, /Screen the candidate notes against the role and report concerns\./)
+  assert.match(run.payload.instructions, /limited to crm_lookup, drive_read/)
+  assert.doesNotMatch(run.payload.instructions, /sandbox_sheet_append|clickup_comment/)
+  assert.doesNotMatch(run.payload.instructions, /"consult"|"spawn"|"memories":/)
+  const input = JSON.parse(run.payload.input)
+
+  assert.deepEqual(input.taskAgent, { capability: 'hr-screen', title: 'HR screening', department: 'HR' })
+  assert.equal('capabilities' in input, false)
+  assert.equal(calls.some(({ path }) => path.endsWith('_consult_context') || path.endsWith('_memory_context')), false)
+  assert.equal(calls.some(({ path }) => path.endsWith('_capability_catalog')), false)
+})
+
+test('a task step with an empty subset gets no tools, and its draft is text only', async () => {
+  const empty = { ...taskLease, taskAgent: { ...taskLease.taskAgent, toolAllowlist: [] } }
+  const noTools = fixture({
+    requestedLease: empty,
+    toolPolicy: 'read_safe_write',
+    extraEnv: { MISSION_CONTROL_HERMES_API_KEY_T_1: 'fake-pool' },
+    rosterEntries: poolRoster()
+  })
+
+  assert.equal(await noTools.worker.tick(), 'submitted')
+  const run = noTools.calls.find(({ path }) => path === '/p/mc-t-1/v1/runs')
+
+  assert.match(run.payload.instructions, /no tools for this step/)
+  assert.equal(noTools.calls.some(({ path }) => path.endsWith('_attempt_ids')), false)
+
+  for (const extra of [
+    { memories: [{ kind: 'fact', content: 'A durable fact about the client.' }] },
+    { spawn: [spawnItem] },
+    { libraryEntry: { title: 'T', kind: 'sop', content: 'C' } },
+    { proposedActions: [{ actionType: 'email_draft', title: 'Mail' }] }
+  ]) {
+    const { worker, calls } = fixture({
+      requestedLease: taskLease,
+      output: JSON.stringify({ status: 'submitted', text: 'Screened.', ...extra }),
+      extraEnv: { MISSION_CONTROL_HERMES_API_KEY_T_1: 'fake-pool' },
+      rosterEntries: poolRoster(),
+      capabilityCatalog: catalog
+    })
+
+    const outcome = await worker.tick()
+
+    assert.equal(calls.some(({ path }) => path.endsWith('_spawn') || path.endsWith('_memories')), false, JSON.stringify(extra))
+    assert.ok(['submitted', 'blocked'].includes(outcome))
+    if ('memories' in extra) assert.equal(outcome, 'submitted')
+    else assert.equal(outcome, 'blocked')
+  }
+})
+
+test('a malformed task block or an unknown tool in the subset is reported, never run', async () => {
+  for (const taskAgent of [
+    { ...taskLease.taskAgent, toolAllowlist: ['gmail_send'] },
+    { ...taskLease.taskAgent, capability: 'Bad Slug' },
+    { ...taskLease.taskAgent, instructions: 'short' },
+    'oops'
+  ]) {
+    const { worker, calls } = fixture({
+      requestedLease: { ...taskLease, taskAgent },
+      extraEnv: { MISSION_CONTROL_HERMES_API_KEY_T_1: 'fake-pool' },
+      rosterEntries: poolRoster()
+    })
+
+    assert.equal(await worker.tick(), 'blocked')
+    assert.equal(calls.some(({ path }) => path.endsWith('/v1/runs')), false)
+    assert.equal(calls.at(-1).payload.p_block_reason, 'reporting')
+  }
+})
+
+test('a pool lease needs the pool profile to be configured and ready', async () => {
+  const { worker } = fixture({ requestedLease: taskLease, rosterEntries: poolRoster() })
+
+  // No key for t-1 in the environment: the pool agent is unconfigured and its lease is refused.
+  await assert.rejects(worker.tick(), /Unexpected leased profile/)
 })
