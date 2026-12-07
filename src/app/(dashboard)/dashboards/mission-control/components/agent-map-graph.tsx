@@ -35,6 +35,8 @@ const DEPT_CONNECTORS: Record<string, string[]> = {
   operations: ['slack_brief', 'sheet_row']
 }
 
+// Layout preference for the map only. Which agents appear comes from the registry roster; an agent
+// the roster adds that is not listed here follows these in roster order.
 const AGENT_ORDER = [
   'miku',
   'qa',
@@ -85,12 +87,14 @@ function ToolIcon({ actionType, size = 15 }: { actionType: string; size?: number
 
 export function AgentMapGraph({
   collectives,
+  leadId = 'nash',
   connectors,
   consults = [],
   selectedAgentId,
   onSelectAgent
 }: {
   collectives: CollectiveSummary[]
+  leadId?: string
   connectors: ConnectorStatus[]
   consults?: Consult[]
   selectedAgentId: string | null
@@ -133,8 +137,8 @@ export function AgentMapGraph({
   }, [])
 
   const lead = useMemo(
-    () => collectives.find(c => c.id === 'nash') ?? collectives[0] ?? null,
-    [collectives]
+    () => collectives.find(c => c.id === leadId) ?? collectives[0] ?? null,
+    [collectives, leadId]
   )
 
   const middleAgents = useMemo(() => {

@@ -9,6 +9,8 @@ Provision the private Mission Control profiles (starter 5 or full 10-role roster
 
 Usage:
   bootstrap.sh [--dry-run | --apply] [--extended-roster] [--prefix PREFIX] [--hermes PATH] [--home PATH]
+  bootstrap.sh [--dry-run | --apply] --prefix mc- --agent SLUG [--role-file PATH] [--description TEXT]
+               [--hermes PATH] [--home PATH]
 
 By default this is a dry run. --apply creates only missing profiles and the
 mission-control board. Existing profiles and boards are skipped and reported.
@@ -26,6 +28,13 @@ Options:
                      Client Success, and Operations alongside the starter 5 profiles
   --prefix PREFIX Name profiles PREFIX<role>, e.g. mc- for mc-nash on a host with other profiles.
                   Set the worker's MISSION_CONTROL_HERMES_PROFILE_PREFIX to the same value.
+  --agent SLUG    Provision exactly one profile, named mc-SLUG, and nothing else (no board, no other roster
+                  profile). Requires --prefix mc-. Refuses a name without the mc- prefix and the names
+                  default and nash. Creates the profile only if missing and never overwrites an existing
+                  one. A SLUG outside the built-in roster needs --role-file.
+  --role-file PATH  Identity text for --agent (SOUL.md). It must end with the line "This identity file grants no
+                  write tools or external access." (the Mission Control pack adds it); otherwise it is refused.
+  --description TEXT  One-line profile description for --agent
   --hermes PATH   Hermes executable (default: hermes from PATH)
   --home PATH     Hermes home to inspect/use (default: HERMES_HOME or ~/.hermes)
   -h, --help      Show this help
@@ -35,6 +44,9 @@ EOF
 mode=dry-run
 extended_roster=false
 prefix=
+agent=
+role_file_arg=
+agent_description=
 hermes_bin="$(command -v hermes || true)"
 hermes_home="${HERMES_HOME:-${HOME:?HOME must be set}/.hermes}"
 
@@ -47,6 +59,15 @@ while (($#)); do
       (($# >= 2)) || { echo "--prefix requires a value" >&2; exit 2; }
       [[ "$2" =~ ^([a-z0-9]+-)?$ ]] || { echo "--prefix must be lowercase letters or digits followed by a hyphen" >&2; exit 2; }
       prefix=$2; shift 2 ;;
+    --agent)
+      (($# >= 2)) || { echo "--agent requires a slug" >&2; exit 2; }
+      agent=$2; shift 2 ;;
+    --role-file)
+      (($# >= 2)) || { echo "--role-file requires a path" >&2; exit 2; }
+      role_file_arg=$2; shift 2 ;;
+    --description)
+      (($# >= 2)) || { echo "--description requires text" >&2; exit 2; }
+      agent_description=$2; shift 2 ;;
     --hermes)
       (($# >= 2)) || { echo "--hermes requires a path" >&2; exit 2; }
       hermes_bin=$2; shift 2 ;;
@@ -65,6 +86,26 @@ fi
 # Avoid accidentally provisioning on a different host through a forwarded TUI gateway.
 if [[ -n "${HERMES_TUI_GATEWAY_URL:-}" ]]; then
   echo "Refusing to run while HERMES_TUI_GATEWAY_URL is set; unset it to target the local Hermes home." >&2
+  exit 2
+fi
+
+# Single-agent mode. Every refusal here happens before anything is read or written.
+agent_safety_line='This identity file grants no write tools or external access.'
+if [[ -n "$agent" ]]; then
+  [[ "$agent" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] && ((${#agent} <= 40)) \
+    || { echo "--agent must be lowercase letters, digits and hyphens, up to 40 characters" >&2; exit 2; }
+  case "$agent" in
+    default|nash) echo "Refusing --agent $agent: that name belongs to a live chat profile." >&2; exit 2 ;;
+  esac
+  [[ "$prefix" == mc- ]] || { echo "Refusing --agent without --prefix mc-: profile names must start with mc-." >&2; exit 2; }
+  [[ "$extended_roster" == false ]] || { echo "--agent cannot be combined with --extended-roster" >&2; exit 2; }
+  if [[ -n "$role_file_arg" ]]; then
+    [[ -f "$role_file_arg" && ! -L "$role_file_arg" ]] || { echo "--role-file must be a regular file" >&2; exit 2; }
+    tail -n 1 "$role_file_arg" | grep -Fq -- "$agent_safety_line" \
+      || { echo "Refusing --role-file: its last line must be: $agent_safety_line" >&2; exit 2; }
+  fi
+elif [[ -n "$role_file_arg" || -n "$agent_description" ]]; then
+  echo "--role-file and --description are only valid with --agent" >&2
   exit 2
 fi
 
@@ -94,6 +135,28 @@ if [[ "$extended_roster" == true ]]; then
   )
   roles+=(marketing qa engineering-data client-success operations)
 fi
+if [[ -n "$agent" ]]; then
+  builtin_role=
+  case "$agent" in
+    miku) builtin_role=miku ;;
+    sales-revenue-ops) builtin_role=sales ;;
+    delivery-client-ops) builtin_role=delivery ;;
+    finance-back-office) builtin_role=finance ;;
+    marketing|qa|engineering-data|client-success|operations) builtin_role=$agent ;;
+  esac
+  if [[ -n "$role_file_arg" ]]; then
+    agent_role_file=$role_file_arg
+  elif [[ -n "$builtin_role" ]]; then
+    agent_role_file="$SCRIPT_DIR/roles/$builtin_role.md"
+  else
+    echo "--agent $agent is not in the built-in roster; pass --role-file." >&2
+    exit 2
+  fi
+  profiles=("$agent")
+  roles=("$builtin_role")
+  descriptions=("${agent_description:-Mission Control agent $agent}")
+  role_files=("$agent_role_file")
+fi
 board_slug=ramon-mission-control
 board_home="$hermes_home/kanban/boards/$board_slug"
 
@@ -113,9 +176,13 @@ echo "Mode: $mode"
 for i in "${!profiles[@]}"; do
   name=$prefix${profiles[$i]}
   profile_home="$hermes_home/profiles/$name"
-  role_file="$SCRIPT_DIR/roles/${roles[$i]}.md"
+  if [[ -n "$agent" ]]; then
+    role_file="${role_files[$i]}"
+  else
+    role_file="$SCRIPT_DIR/roles/${roles[$i]}.md"
+  fi
 
-  if [[ -e "$profile_home" ]]; then
+  if [[ -e "$profile_home" || -L "$profile_home" ]]; then
     echo "SKIP profile $name: path already exists; existing profile and instructions preserved."
     continue
   fi
@@ -136,7 +203,9 @@ for i in "${!profiles[@]}"; do
   fi
 done
 
-if [[ -e "$board_home" ]]; then
+if [[ -n "$agent" ]]; then
+  :  # Single-agent mode never touches the board.
+elif [[ -e "$board_home" ]]; then
   echo "SKIP board $board_slug: path already exists; board preserved."
 else
   echo "CREATE board $board_slug (without switching the active board)"

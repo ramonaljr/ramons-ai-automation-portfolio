@@ -40,9 +40,9 @@ test('runner never reads $env and keeps the tool-log key in a credential', () =>
   assert.match(log.parameters.url, /mc_tool_log_record$/)
 })
 
-test('runner uses dedicated nodes; only web_fetch and the Supabase log stay on HTTP', () => {
+test('runner uses dedicated nodes; only web_fetch and the two Supabase calls stay on HTTP', () => {
   const http = wf.nodes.filter(n => n.type === 'n8n-nodes-base.httpRequest').map(n => n.name).sort()
-  assert.deepEqual(http, ['Fetch public web page', 'Log tool call'])
+  assert.deepEqual(http, ['Check capability', 'Fetch public web page', 'Log tool call'])
   const type = name => wf.nodes.find(n => n.name === name).type
   assert.equal(type('Create Gmail draft'), 'n8n-nodes-base.gmail')
   assert.equal(wf.nodes.find(n => n.name === 'Create Gmail draft').parameters.resource, 'draft')
@@ -76,12 +76,15 @@ test('runner Code nodes enforce the sandbox, draft-only and SSRF rules', () => {
       Buffer
     )[0].json
   }
-  const call = (tool, args, over = {}) =>
-    run(
-      'Validate call',
-      { tool, missionId: M, assignmentId: A, profile: 'mc-nash', args: JSON.stringify(args), ...over },
-      over.ctx
-    )
+  // Validate call reads the call from the trigger and the capability gate's answer as its input.
+  const gateAllowed = { allowed: true }
+  const call = (tool, args, over = {}) => {
+    const input = { tool, missionId: M, assignmentId: A, profile: 'mc-nash', args: JSON.stringify(args), ...over }
+    return run('Validate call', over.gate ?? gateAllowed, {
+      ...over.ctx,
+      named: { 'Agent tool call': input }
+    })
+  }
 
   // reads
   assert.equal(call('crm_lookup', { query: 'Acme "x"' }).ok, true)
@@ -172,4 +175,67 @@ test('runner Code nodes enforce the sandbox, draft-only and SSRF rules', () => {
   assert.equal(JSON.parse(shape({ data: 'doc text' }, call('drive_read', { fileId: 'abc12345' })).result).data.text, 'doc text')
   const ret = run('Return result', {}, { named: { 'Shape result': { result: JSON.stringify({ status: 'ok' }) } } })
   assert.match(ret.result, /not be written|could not be written/)
+})
+
+test('runner refuses a tool outside the run capability subset and fails closed, logging it as refused', () => {
+  const code = name => wf.nodes.find(n => n.name === name).parameters.jsCode
+  const M = '123e4567-e89b-42d3-a456-426614174001'
+  const A = '123e4567-e89b-42d3-a456-426614174002'
+  const run = (name, json, named = {}) => {
+    const src = code(name).replace(
+      /\/\*MC_CONFIG\*\/[\s\S]*?\/\*END_MC_CONFIG\*\//,
+      JSON.stringify({ MISSION_CONTROL_AIRTABLE_BASE_ID: 'appABCDEFGHIJKL', MISSION_CONTROL_AIRTABLE_CRM_TABLE: 'Leads' })
+    )
+
+    return new Function('$input', '$', 'Buffer', src)(
+      { first: () => ({ json }), all: () => [{ json }] },
+      n => ({ first: () => ({ json: named[n] }) }),
+      Buffer
+    )[0].json
+  }
+  const input = { tool: 'crm_lookup', missionId: M, assignmentId: A, profile: 't-1', args: JSON.stringify({ query: 'Acme' }) }
+  const validate = gate => run('Validate call', gate, { 'Agent tool call': input })
+
+  // The gate is a Supabase call made before validation, with the key in the header credential.
+  const gateNode = wf.nodes.find(n => n.name === 'Check capability')
+
+  assert.equal(gateNode.parameters.genericAuthType, 'httpHeaderAuth')
+  assert.match(gateNode.parameters.url, /mc_tool_allowed_record$/)
+  assert.equal(gateNode.onError, 'continueRegularOutput')
+  assert.match(gateNode.parameters.jsonBody, /p_assignment: \$json\.assignmentId/)
+  assert.match(gateNode.parameters.jsonBody, /p_tool: \$json\.tool/)
+  assert.doesNotMatch(JSON.stringify(gateNode), /\$env|p_credential|Bearer [A-Za-z0-9]{20}|[a-f0-9]{64}/)
+  assert.deepEqual(wf.connections['Agent tool call'].main[0].map(c => c.node), ['Check capability'])
+  assert.deepEqual(wf.connections['Check capability'].main[0].map(c => c.node), ['Validate call'])
+
+  // Allowed: the call goes on to its tool.
+  assert.equal(validate({ allowed: true }).ok, true)
+
+  // Not allowed: refused with the database's reason, and Shape result records it as refused.
+  const reason = 'the capability hr-screen does not include gmail_create_draft'
+  const refused = validate({ allowed: false, reason })
+
+  assert.equal(refused.ok, false)
+  assert.equal(refused.refusal, reason)
+  const shaped = run('Shape result', {}, { 'Validate call': refused })
+
+  assert.equal(shaped.outcome, 'refused')
+  assert.equal(shaped.detail, reason)
+  assert.equal(JSON.parse(shaped.result).status, 'refused')
+
+  // No usable answer (the request failed, was empty or malformed) refuses too: it fails closed.
+  for (const gate of [{ error: { message: 'timeout' } }, {}, { allowed: 'yes' }, { allowed: null }, undefined]) {
+    const out = validate(gate)
+
+    assert.equal(out.ok, false, JSON.stringify(gate))
+    assert.match(out.refusal, /capability check did not answer/)
+  }
+
+  // A bad call is still refused for its own reason first, whatever the gate says.
+  const badTool = run('Validate call', { allowed: true }, { 'Agent tool call': { ...input, tool: 'gmail_send' } })
+
+  assert.equal(badTool.refusal, 'unknown tool')
+  const badIds = run('Validate call', { allowed: true }, { 'Agent tool call': { ...input, assignmentId: 'x' } })
+
+  assert.match(badIds.refusal, /assignmentId/)
 })

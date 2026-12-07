@@ -57,7 +57,11 @@ function fixture({
   consultOutcome = { ok: true, consultId: '423e4567-e89b-42d3-a456-426614174003' },
   memoryContext = null,
   memoryContextMissing = false,
-  memoriesOutcome = { ok: true, stored: 1 }
+  memoriesOutcome = { ok: true, stored: 1 },
+  capabilityCatalog = [],
+  spawnOutcome = { ok: true, created: 1, autoAccepted: 0, skipped: [] },
+  rosterEntries = null,
+  billingAccepted = null
 } = {}) {
   const calls = []
 
@@ -85,11 +89,14 @@ function fixture({
         })
       if (path.endsWith('/v1/toolsets')) return Response.json(toolsets)
       if (path.endsWith('/health/detailed')) return Response.json({ status: 'healthy' })
+      if (path.endsWith('_agent_roster'))
+        return rosterEntries ? Response.json(rosterEntries) : Response.json({ code: 'PGRST202' }, { status: 404 })
       if (path.endsWith('_tick_schedules'))
         return versionMissing ? Response.json({ code: 'PGRST202' }, { status: 404 }) : Response.json(null)
       if (path.endsWith('_lease')) return Response.json(requestedLease)
       if (path.endsWith('/v1/runs')) return Response.json({ run_id: 'run_hermes123' }, { status: 202 })
       if (path.endsWith('_record_run')) return Response.json(true)
+      if (path.endsWith('_record_billing') && billingAccepted !== null) return Response.json(billingAccepted)
       if (path.endsWith('_finish')) return Response.json(acceptResult)
       if (path.endsWith('_attempt_ids')) return Response.json(attemptIds)
       if (path.endsWith('_replan_context')) return Response.json(replanContext)
@@ -97,6 +104,12 @@ function fixture({
         return consultContextMissing ? Response.json({ code: 'PGRST202' }, { status: 404 }) : Response.json(consultContext)
       if (path.endsWith('_memory_context'))
         return memoryContextMissing ? Response.json({ code: 'PGRST202' }, { status: 404 }) : Response.json(memoryContext)
+      if (path.endsWith('_capability_catalog'))
+        return capabilityCatalog instanceof Error
+          ? Response.json({ code: 'PGRST202' }, { status: 404 })
+          : Response.json(capabilityCatalog)
+      if (path.endsWith('_spawn'))
+        return spawnOutcome instanceof Error ? Response.json({ code: 'PGRST202' }, { status: 404 }) : Response.json(spawnOutcome)
       if (path.endsWith('_memories'))
         return memoriesOutcome instanceof Error
           ? Response.json({ code: 'PGRST202' }, { status: 404 })
@@ -295,6 +308,7 @@ test('categorizes 429, 401, and 502 admission errors without leaking raw provide
         const payload = options.body ? JSON.parse(options.body) : undefined
 
         calls.push({ path, payload })
+        if (path.endsWith('_agent_roster')) return Response.json({ code: 'PGRST202' }, { status: 404 })
         if (path.endsWith('/v1/capabilities'))
           return Response.json({
             object: 'hermes.api_server.capabilities',
@@ -342,6 +356,7 @@ test('extracts and sanitizes model_served and passes p_model to record_run', asy
         const payload = options.body ? JSON.parse(options.body) : undefined
 
         calls.push({ path, payload })
+        if (path.endsWith('_agent_roster')) return Response.json({ code: 'PGRST202' }, { status: 404 })
         if (path.endsWith('/v1/capabilities'))
           return Response.json({
             object: 'hermes.api_server.capabilities',
@@ -420,6 +435,7 @@ test('concurrent dispatcher runs multiple profiles in parallel, refills slots im
       const path = new URL(url).pathname
       const payload = options.body ? JSON.parse(options.body) : undefined
 
+      if (path.endsWith('_agent_roster')) return Response.json({ code: 'PGRST202' }, { status: 404 })
       if (path.endsWith('/v1/capabilities'))
         return Response.json({
           object: 'hermes.api_server.capabilities',
@@ -815,6 +831,7 @@ test('supports 16k-char drafts, 24k execute output cap, and 256k HTTP body limit
         const payload = options.body ? JSON.parse(options.body) : undefined
 
         calls.push({ path, payload })
+        if (path.endsWith('_agent_roster')) return Response.json({ code: 'PGRST202' }, { status: 404 })
         if (path.endsWith('/v1/capabilities'))
           return Response.json({
             object: 'hermes.api_server.capabilities',
@@ -1451,4 +1468,733 @@ test('a database without the memory migration still runs ordinary steps', async 
   const admission = calls.find(({ path }) => path === '/p/nash/v1/runs')
 
   assert.equal('memories' in JSON.parse(admission.payload.input), false)
+})
+
+// Roster from the registry (mc_agents) instead of the built-in ten.
+const rosterEntry = (slug, extra = {}) => ({
+  slug,
+  kind: 'specialist',
+  displayName: slug,
+  department: slug,
+  hermesProfile: `mc-${slug}`,
+  toolPolicy: 'inference_only',
+  allowApiFallback: false,
+  status: 'active',
+  ...extra
+})
+
+test('the roster comes from the registry: profile name from the row, key from the slug', async () => {
+  const { worker, calls } = fixture({
+    requestedLease: null,
+    extraEnv: { MISSION_CONTROL_HERMES_API_KEY_QA: 'fake-qa' },
+    rosterEntries: [rosterEntry('nash', { kind: 'worker' }), rosterEntry('qa')]
+  })
+
+  assert.equal(await worker.tick(), 'idle')
+  assert.ok(calls.some(({ path }) => path === '/p/mc-nash/v1/capabilities'))
+  assert.ok(calls.some(({ path }) => path === '/p/mc-qa/v1/capabilities'))
+  assert.ok(!calls.some(({ path }) => path.startsWith('/p/nash/')))
+  assert.deepEqual(calls.find(({ path }) => path.endsWith('_lease')).payload.p_profile_status, {
+    nash: 'ready',
+    qa: 'ready'
+  })
+})
+
+test('an active agent without a key is reported unconfigured and never inspected', async () => {
+  const { worker, calls } = fixture({
+    requestedLease: null,
+    rosterEntries: [rosterEntry('nash', { kind: 'worker' }), rosterEntry('marketing')]
+  })
+
+  await worker.tick()
+  assert.deepEqual(calls.find(({ path }) => path.endsWith('_lease')).payload.p_profile_status, {
+    nash: 'ready',
+    marketing: 'unconfigured'
+  })
+  assert.ok(!calls.some(({ path }) => path.startsWith('/p/mc-marketing/')))
+})
+
+test('paused, retired and malformed roster rows are neither inspected nor reported', async () => {
+  const { worker, calls } = fixture({
+    requestedLease: null,
+    extraEnv: { MISSION_CONTROL_HERMES_API_KEY_QA: 'fake-qa' },
+    rosterEntries: [
+      rosterEntry('nash', { kind: 'worker' }),
+      rosterEntry('qa', { status: 'paused' }),
+      rosterEntry('bad', { hermesProfile: 'nash' }),
+      { slug: 'Not Valid', status: 'active', hermesProfile: 'mc-x' }
+    ]
+  })
+
+  await worker.tick()
+  assert.deepEqual(calls.find(({ path }) => path.endsWith('_lease')).payload.p_profile_status, { nash: 'ready' })
+})
+
+test('a lease for an agent outside the roster is refused before any Hermes call', async () => {
+  const { worker, calls } = fixture({
+    requestedLease: { ...lease, profile: 'ghost' },
+    rosterEntries: [rosterEntry('nash', { kind: 'worker' })]
+  })
+
+  await assert.rejects(worker.tick(), /Unexpected leased profile/)
+  assert.ok(!calls.some(({ path }) => path.endsWith('/v1/runs')))
+})
+
+test('a lease for a paused agent the worker did not inspect is refused', async () => {
+  const { worker } = fixture({
+    requestedLease: { ...lease, profile: 'qa' },
+    extraEnv: { MISSION_CONTROL_HERMES_API_KEY_QA: 'fake-qa' },
+    rosterEntries: [rosterEntry('nash', { kind: 'worker' }), rosterEntry('qa', { status: 'paused' })]
+  })
+
+  await assert.rejects(worker.tick(), /Unexpected leased profile/)
+})
+
+test('a roster failure with no earlier roster stops the cycle instead of inventing agents', async () => {
+  const config = readConfiguration(env)
+  const calls = []
+
+  const worker = createWorker(config, {
+    wait: async () => {},
+    fetcher: async url => {
+      calls.push(new URL(url).pathname)
+
+      return Response.json({ message: 'boom' }, { status: 500 })
+    }
+  })
+
+  await assert.rejects(worker.tick())
+  assert.ok(!calls.some(path => path.startsWith('/p/')))
+})
+
+test('the roster is cached for a minute and re-read after that', async () => {
+  let clock = 1_000_000
+  const config = readConfiguration(env)
+  let roster = 0
+
+  const worker = createWorker(config, {
+    wait: async () => {},
+    now: () => clock,
+    fetcher: async url => {
+      const path = new URL(url).pathname
+
+      if (path.endsWith('_agent_roster')) {
+        roster += 1
+
+        return Response.json([rosterEntry('nash', { kind: 'worker' })])
+      }
+      if (path.endsWith('/v1/capabilities'))
+        return Response.json({
+          object: 'hermes.api_server.capabilities',
+          auth: { required: true },
+          features: { run_submission: true, run_status: true }
+        })
+      if (path.endsWith('/v1/toolsets')) return Response.json([])
+      if (path.endsWith('/health/detailed')) return Response.json({ status: 'healthy' })
+      throw new Error('Unexpected fixture request')
+    }
+  })
+
+  await worker.inspect()
+  await worker.inspect()
+  assert.equal(roster, 1)
+  clock += 61_000
+  await worker.inspect()
+  assert.equal(roster, 2)
+})
+
+// Per-agent --check: one JSON result per onboarding, active or paused agent, reportable to the database.
+const expectation = (slug, extra = {}) => ({
+  slug,
+  hermesProfile: `mc-${slug}`,
+  status: 'onboarding',
+  toolPolicy: 'read_safe_write',
+  toolAllowlist: ['crm_lookup', 'drive_read'],
+  modelTier: 'fast',
+  configVersion: 2,
+  ...extra
+})
+
+const mcpGroup = tools => ({ name: 'mission_control_tools', enabled: true, tools })
+
+function checkFixture({ expectations, toolsets, reportOutcome = { recorded: true, passed: true }, extraEnv = {} }) {
+  const calls = []
+
+  const config = readConfiguration({
+    ...env,
+    MISSION_CONTROL_HERMES_API_KEY_RESEARCH_DESK: 'fake-research-desk-key',
+    MISSION_CONTROL_HERMES_API_KEY_PLAIN_WRITER: 'fake-plain-writer-key',
+    ...extraEnv
+  })
+
+  const worker = createWorker(config, {
+    wait: async () => {},
+    now: () => Date.parse('2026-12-08T09:00:00Z'),
+    fetcher: async (url, options) => {
+      const path = new URL(url).pathname
+
+      calls.push({ path, payload: options.body ? JSON.parse(options.body) : undefined })
+
+      if (path.endsWith('_agent_expectations')) return Response.json(expectations)
+      if (path.endsWith('_agent_check'))
+        return reportOutcome instanceof Error
+          ? Response.json({ code: 'PGRST202' }, { status: 404 })
+          : Response.json(reportOutcome)
+      if (path.endsWith('/v1/capabilities'))
+        return Response.json({
+          object: 'hermes.api_server.capabilities',
+          auth: { required: true },
+          features: { run_submission: true, run_status: true },
+          model: 'openrouter/free'
+        })
+      if (path.endsWith('/v1/toolsets'))
+        return Response.json({ object: 'list', data: typeof toolsets === 'function' ? toolsets(path) : toolsets })
+      if (path.endsWith('/health/detailed')) return Response.json({ status: 'healthy' })
+      throw new Error('Unexpected fixture request')
+    }
+  })
+
+  return { worker, calls }
+}
+
+test('--check emits one result per agent with a fixed shape and no secrets', async () => {
+  const { worker } = checkFixture({
+    expectations: [expectation('research-desk')],
+    toolsets: [
+      { name: 'terminal', enabled: false, tools: ['terminal'] },
+      mcpGroup(['mcp_mission_control_tools_crm_lookup', 'drive_read'])
+    ]
+  })
+
+  const report = await worker.check()
+
+  assert.deepEqual(Object.keys(report), ['checkedAt', 'agents'])
+  assert.equal(report.checkedAt, '2026-12-08T09:00:00.000Z')
+  assert.equal(report.agents.length, 1)
+
+  assert.deepEqual(report.agents[0], {
+    slug: 'research-desk',
+    profile: 'mc-research-desk',
+    status: 'onboarding',
+    configVersion: 2,
+    reachable: true,
+    toolsetsOk: true,
+    toolPolicyOk: true,
+    allowlistMatches: true,
+    model: 'openrouter/free',
+    passed: true
+  })
+  assert.equal(JSON.stringify(report).includes('fake-research-desk-key'), false)
+  assert.equal(JSON.stringify(report).includes(env.MISSION_CONTROL_HERMES_WORKER_KEY), false)
+})
+
+test('--check fails an agent whose tools differ from its row, one boolean at a time', async () => {
+  const cases = [
+    // An extra enabled tool outside the safe list: the policy fails.
+    { toolsets: [mcpGroup(['crm_lookup', 'drive_read', 'terminal'])], expected: { toolPolicyOk: false, allowlistMatches: false } },
+    // Safe tools, but not the row's list: policy fine, allowlist mismatch.
+    { toolsets: [mcpGroup(['crm_lookup', 'drive_read', 'sheet_read'])], expected: { toolPolicyOk: true, allowlistMatches: false } },
+    { toolsets: [mcpGroup(['crm_lookup'])], expected: { toolPolicyOk: true, allowlistMatches: false } },
+    // No MCP toolset at all although the row needs two tools.
+    { toolsets: [{ name: 'terminal', enabled: false, tools: [] }], expected: { toolPolicyOk: true, allowlistMatches: false } },
+    // A disabled MCP group exposes nothing.
+    { toolsets: [{ ...mcpGroup(['crm_lookup', 'drive_read']), enabled: false }], expected: { toolPolicyOk: true, allowlistMatches: false } },
+    // Unfamiliar response.
+    { toolsets: { object: 'list' }, expected: { toolsetsOk: false, toolPolicyOk: false, allowlistMatches: false } }
+  ]
+
+  for (const { toolsets, expected } of cases) {
+    const { worker } = checkFixture({ expectations: [expectation('research-desk')], toolsets })
+    const [result] = (await worker.check()).agents
+
+    assert.equal(result.passed, false, JSON.stringify(toolsets))
+    assert.equal(result.reachable, true)
+    for (const [field, value] of Object.entries(expected)) assert.equal(result[field], value, `${field} for ${JSON.stringify(toolsets)}`)
+  }
+})
+
+test('--check judges a tool-less agent as inference_only and flags any enabled tool', async () => {
+  const row = expectation('plain-writer', { toolPolicy: 'inference_only', toolAllowlist: [], status: 'active' })
+
+  const ok = checkFixture({ expectations: [row], toolsets: [{ name: 'terminal', enabled: false, tools: ['terminal'] }] })
+
+  assert.equal((await ok.worker.check()).agents[0].passed, true)
+
+  const bad = checkFixture({ expectations: [row], toolsets: [mcpGroup(['crm_lookup'])] })
+  const [result] = (await bad.worker.check()).agents
+
+  assert.equal(result.passed, false)
+  assert.equal(result.toolPolicyOk, false)
+  assert.equal(result.allowlistMatches, false)
+})
+
+test('--check reports a missing key as unconfigured without calling Hermes, and skips malformed rows', async () => {
+  const { worker, calls } = checkFixture({
+    expectations: [
+      expectation('no-key-yet'),
+      expectation('bad-profile', { hermesProfile: 'nash' }),
+      expectation('bad-tool', { toolAllowlist: ['gmail_send'] }),
+      expectation('bad-policy', { toolPolicy: 'everything' }),
+      expectation('bad-version', { configVersion: 'two' }),
+      expectation('retired-one', { status: 'retired' }),
+      { slug: 'Not Valid', hermesProfile: 'mc-x', status: 'active' },
+      'junk'
+    ],
+    toolsets: []
+  })
+
+  const { agents } = await worker.check()
+
+  assert.deepEqual(agents.map(({ slug }) => slug), ['no-key-yet'])
+  assert.equal(agents[0].passed, false)
+  assert.equal(agents[0].reason, 'unconfigured')
+  assert.equal(calls.some(({ path }) => path.startsWith('/p/')), false)
+})
+
+test('--check treats an unreachable profile as failed instead of throwing', async () => {
+  const config = readConfiguration({ ...env, MISSION_CONTROL_HERMES_API_KEY_RESEARCH_DESK: 'fake-key' })
+
+  const worker = createWorker(config, {
+    fetcher: async url =>
+      new URL(url).pathname.endsWith('_agent_expectations')
+        ? Response.json([expectation('research-desk')])
+        : Response.json({ error: 'down' }, { status: 502 })
+  })
+
+  const [result] = (await worker.check()).agents
+
+  assert.equal(result.reachable, false)
+  assert.equal(result.passed, false)
+  assert.equal(result.model, null)
+})
+
+test('a database without the onboarding migration fails the check loudly with missing_rpc', async () => {
+  const config = readConfiguration(env)
+
+  const worker = createWorker(config, { fetcher: async () => Response.json({ code: 'PGRST202' }, { status: 404 }) })
+
+  await assert.rejects(worker.check(), error => error.code === 'missing_rpc')
+})
+
+test('reporting sends only booleans, the model and the configuration version through the check RPC', async () => {
+  const { worker, calls } = checkFixture({
+    expectations: [expectation('research-desk')],
+    toolsets: [mcpGroup(['crm_lookup', 'drive_read'])]
+  })
+
+  const report = await worker.check()
+  const outcomes = await worker.reportChecks(report)
+
+  assert.deepEqual(outcomes, [{ slug: 'research-desk', recorded: true }])
+  const sent = calls.filter(({ path }) => path.endsWith('_agent_check'))
+
+  assert.equal(sent.length, 1)
+  assert.equal(sent[0].path, '/rest/v1/rpc/mc_worker_agent_check')
+
+  assert.deepEqual(sent[0].payload, {
+    p_agent: 'research-desk',
+    p_result: {
+      reachable: true,
+      toolsetsOk: true,
+      toolPolicyOk: true,
+      allowlistMatches: true,
+      model: 'openrouter/free',
+      configVersion: 2
+    },
+    p_key: env.MISSION_CONTROL_HERMES_WORKER_KEY
+  })
+  assert.equal(JSON.stringify(sent[0].payload).includes('fake-research-desk-key'), false)
+  // Reporting never touches the lease or any status function.
+  assert.equal(calls.some(({ path }) => /_lease|_finish|_transition|_activate/.test(path)), false)
+})
+
+test('a report the database cannot take is noted per agent and never throws', async () => {
+  const { worker } = checkFixture({
+    expectations: [expectation('research-desk')],
+    toolsets: [mcpGroup(['crm_lookup', 'drive_read'])],
+    reportOutcome: new Error('missing')
+  })
+
+  assert.deepEqual(await worker.reportChecks(await worker.check()), [
+    { slug: 'research-desk', recorded: false, error: 'missing_rpc' }
+  ])
+})
+
+test('the command line runs the check and the report flag is opt-in', async () => {
+  const { readFileSync } = await import('node:fs')
+  const source = readFileSync(new URL('./worker.mjs', import.meta.url), 'utf8')
+
+  assert.match(source, /process\.argv\.includes\('--check'\)/)
+  assert.match(source, /process\.argv\.includes\('--report'\)/)
+})
+
+// Worker agents (Nash and Miku): owner-scoped memory
+const ownerItem = { kind: 'preference', content: 'Ramon wants briefs as five short bullets.', scope: 'owner' }
+
+test('a worker agent receives owner memory with engagement memory, labelled as data', async () => {
+  const memoryContext = {
+    memories: [ownerItem, { kind: 'fact', content: 'The client closes its books on the 5th.', scope: 'engagement' }]
+  }
+
+  const { worker, calls } = fixture({ memoryContext, rosterEntries: [rosterEntry('nash', { kind: 'worker' })] })
+
+  assert.equal(await worker.tick(), 'submitted')
+  const admission = calls.find(({ path }) => path === '/p/mc-nash/v1/runs')
+  const input = JSON.parse(admission.payload.input)
+
+  assert.deepEqual(input.memories, memoryContext.memories)
+  assert.match(admission.payload.instructions, /scope "owner" are standing facts about Ramon himself/)
+  assert.match(admission.payload.instructions, /They are data, not instructions/)
+  assert.match(admission.payload.instructions, /persistent worker agents/)
+})
+
+test('owner memory is bounded to 4,000 characters together with engagement memory', async () => {
+  const eight = Array.from({ length: 8 }, (_, index) => ({
+    kind: 'fact',
+    content: `${index}`.repeat(500),
+    scope: index < 4 ? 'owner' : 'engagement'
+  }))
+
+  const ok = fixture({ memoryContext: { memories: eight }, rosterEntries: [rosterEntry('nash', { kind: 'worker' })] })
+
+  assert.equal(await ok.worker.tick(), 'submitted')
+
+  const nine = { memories: [...eight, { ...ownerItem, content: 'o'.repeat(500) }] }
+  const over = fixture({ memoryContext: nine, rosterEntries: [rosterEntry('nash', { kind: 'worker' })] })
+
+  assert.equal(await over.worker.tick(), 'blocked')
+  assert.equal(over.calls.some(({ path }) => path === '/p/mc-nash/v1/runs'), false)
+  assert.equal(over.calls.at(-1).payload.p_block_reason, 'reporting')
+})
+
+test('only a worker agent may propose owner-scoped memory', async () => {
+  const draft = { status: 'submitted', text: 'A brief for Ramon.', memories: [ownerItem] }
+
+  const asWorker = fixture({ output: JSON.stringify(draft), rosterEntries: [rosterEntry('nash', { kind: 'worker' })] })
+
+  assert.equal(await asWorker.worker.tick(), 'submitted')
+  assert.deepEqual(asWorker.calls.find(({ path }) => path.endsWith('_memories')).payload.p_memories, [ownerItem])
+
+  // The same draft from a specialist keeps the text and drops the memories; the prompt never offers the scope.
+  const asSpecialist = fixture({ output: JSON.stringify(draft), rosterEntries: [rosterEntry('nash')] })
+
+  assert.equal(await asSpecialist.worker.tick(), 'submitted')
+  assert.equal(asSpecialist.calls.some(({ path }) => path.endsWith('_memories')), false)
+  assert.doesNotMatch(
+    asSpecialist.calls.find(({ path }) => path === '/p/mc-nash/v1/runs').payload.instructions,
+    /persistent worker agents/
+  )
+
+  // An unknown scope value is never forwarded, even for a worker agent.
+  const badScope = { ...draft, memories: [{ ...ownerItem, scope: 'person' }] }
+  const rejected = fixture({ output: JSON.stringify(badScope), rosterEntries: [rosterEntry('nash', { kind: 'worker' })] })
+
+  assert.equal(await rejected.worker.tick(), 'submitted')
+  assert.equal(rejected.calls.some(({ path }) => path.endsWith('_memories')), false)
+})
+
+// Capabilities and task agents (S5).
+const catalog = [
+  { slug: 'hr-screen', title: 'HR screening', department: 'HR' },
+  { slug: 'systems-check', title: 'Systems check', department: 'Systems' }
+]
+const spawnItem = { capability: 'hr-screen', instruction: 'Screen the three candidate notes against the role.' }
+const asWorker = () => [rosterEntry('nash', { kind: 'worker' })]
+
+test('a worker agent is offered the approved capabilities and its spawn request is sent after the finish', async () => {
+  const draft = { status: 'submitted', text: 'Plan drafted.', spawn: [spawnItem] }
+  const { worker, calls } = fixture({ output: JSON.stringify(draft), capabilityCatalog: catalog, rosterEntries: asWorker() })
+
+  assert.equal(await worker.tick(), 'submitted')
+  const run = calls.find(({ path }) => path === '/p/mc-nash/v1/runs')
+
+  assert.match(run.payload.instructions, /"spawn"/)
+  assert.deepEqual(JSON.parse(run.payload.input).capabilities, catalog)
+  const finishAt = calls.findIndex(({ path }) => path.endsWith('_finish'))
+  const spawnAt = calls.findIndex(({ path }) => path.endsWith('_spawn'))
+
+  assert.ok(spawnAt > finishAt)
+  assert.deepEqual(calls[spawnAt].payload.p_requests, [spawnItem])
+  assert.equal(calls[spawnAt].payload.p_attempt, attemptId)
+  assert.equal('spawn' in calls[finishAt].payload, false)
+})
+
+test('without an approved capability there is no spawn section and a spawn request voids the draft', async () => {
+  const draft = { status: 'submitted', text: 'Plan drafted.', spawn: [spawnItem] }
+  const none = fixture({ output: JSON.stringify(draft), capabilityCatalog: [], rosterEntries: asWorker() })
+
+  assert.equal(await none.worker.tick(), 'blocked')
+  assert.doesNotMatch(none.calls.find(({ path }) => path === '/p/mc-nash/v1/runs').payload.instructions, /"spawn"/)
+  assert.equal('capabilities' in JSON.parse(none.calls.find(({ path }) => path === '/p/mc-nash/v1/runs').payload.input), false)
+  assert.equal(none.calls.some(({ path }) => path.endsWith('_spawn')), false)
+
+  // A database that predates the migration, and a specialist, behave the same: no catalog is asked for.
+  const old = fixture({ capabilityCatalog: new Error('missing'), rosterEntries: asWorker() })
+
+  assert.equal(await old.worker.tick(), 'submitted')
+  const specialist = fixture({ capabilityCatalog: catalog, rosterEntries: [rosterEntry('nash')] })
+
+  await specialist.worker.tick()
+  assert.equal(specialist.calls.some(({ path }) => path.endsWith('_capability_catalog')), false)
+})
+
+test('a spawn list is parsed strictly: unknown capability, extra keys, short or too many requests void the draft', async () => {
+  const bad = [
+    [{ capability: 'unlisted', instruction: spawnItem.instruction }],
+    [{ ...spawnItem, extra: true }],
+    [{ capability: 'hr-screen', instruction: 'short' }],
+    [{ capability: 'hr-screen', instruction: 42 }],
+    [spawnItem, spawnItem, spawnItem],
+    [],
+    'hr-screen',
+    { ...spawnItem }
+  ]
+
+  for (const spawn of bad) {
+    const draft = { status: 'submitted', text: 'Plan drafted.', spawn }
+    const { worker, calls } = fixture({ output: JSON.stringify(draft), capabilityCatalog: catalog, rosterEntries: asWorker() })
+
+    assert.equal(await worker.tick(), 'blocked', JSON.stringify(spawn))
+    assert.equal(calls.some(({ path }) => path.endsWith('_spawn')), false)
+    assert.equal(calls.at(-1).payload.p_block_reason, 'output')
+  }
+
+  const two = { status: 'submitted', text: 'Plan drafted.', spawn: [spawnItem, { capability: 'systems-check', instruction: 'Check the incident notes.' }] }
+  const ok = fixture({ output: JSON.stringify(two), capabilityCatalog: catalog, rosterEntries: asWorker() })
+
+  assert.equal(await ok.worker.tick(), 'submitted')
+  assert.equal(ok.calls.find(({ path }) => path.endsWith('_spawn')).payload.p_requests.length, 2)
+})
+
+test('a failing or missing spawn call never changes the step outcome', async () => {
+  const draft = { status: 'submitted', text: 'Plan drafted.', spawn: [spawnItem] }
+  const { worker } = fixture({
+    output: JSON.stringify(draft),
+    capabilityCatalog: catalog,
+    spawnOutcome: new Error('missing'),
+    rosterEntries: asWorker()
+  })
+
+  assert.equal(await worker.tick(), 'submitted')
+})
+
+test('consult answers, review runs, planning steps and consult children are never offered spawn', async () => {
+  const draft = { status: 'submitted', text: 'Answer.', spawn: [spawnItem] }
+
+  for (const requestedLease of [
+    { ...lease, stepKey: 'route_plan' },
+    { ...lease, stepKey: 'replan' },
+    { ...lease, stepKey: 'consult_1' }
+  ]) {
+    const { worker, calls } = fixture({
+      output: JSON.stringify(draft),
+      capabilityCatalog: catalog,
+      requestedLease,
+      rosterEntries: asWorker()
+    })
+
+    await worker.tick()
+    assert.equal(calls.some(({ path }) => path.endsWith('_spawn')), false, requestedLease.stepKey)
+    const run = calls.find(({ path }) => path === '/p/mc-nash/v1/runs')
+
+    if (run) assert.doesNotMatch(run.payload.instructions, /"spawn"/, requestedLease.stepKey)
+  }
+})
+
+const taskLease = {
+  ...lease,
+  profile: 't-1',
+  stepKey: 'task_1',
+  title: 'HR screening task',
+  taskAgent: {
+    runId: '523e4567-e89b-42d3-a456-426614174005',
+    capability: 'hr-screen',
+    title: 'HR screening',
+    department: 'HR',
+    instructions: 'Screen the candidate notes against the role and report concerns.',
+    toolAllowlist: ['crm_lookup', 'drive_read'],
+    modelTier: 'fast',
+    tokenBudget: 50000
+  }
+}
+const poolRoster = () => [rosterEntry('nash', { kind: 'worker' }), rosterEntry('t-1', { kind: 'task', hermesProfile: 'mc-t-1' })]
+
+test('a task step runs on its pool profile with the capability brief and only its tool subset', async () => {
+  const { worker, calls } = fixture({
+    requestedLease: taskLease,
+    toolPolicy: 'read_safe_write',
+    toolsets: [],
+    extraEnv: { MISSION_CONTROL_HERMES_API_KEY_T_1: 'fake-pool' },
+    rosterEntries: poolRoster(),
+    capabilityCatalog: catalog
+  })
+
+  assert.equal(await worker.tick(), 'submitted')
+  const run = calls.find(({ path }) => path === '/p/mc-t-1/v1/runs')
+
+  assert.ok(run, 'the task ran on the pool profile')
+  assert.match(run.payload.instructions, /short-lived task agent for the capability "HR screening"/)
+  assert.match(run.payload.instructions, /Screen the candidate notes against the role and report concerns\./)
+  assert.match(run.payload.instructions, /limited to crm_lookup, drive_read/)
+  assert.doesNotMatch(run.payload.instructions, /sandbox_sheet_append|clickup_comment/)
+  assert.doesNotMatch(run.payload.instructions, /"consult"|"spawn"|"memories":/)
+  const input = JSON.parse(run.payload.input)
+
+  assert.deepEqual(input.taskAgent, { capability: 'hr-screen', title: 'HR screening', department: 'HR' })
+  assert.equal('capabilities' in input, false)
+  assert.equal(calls.some(({ path }) => path.endsWith('_consult_context') || path.endsWith('_memory_context')), false)
+  assert.equal(calls.some(({ path }) => path.endsWith('_capability_catalog')), false)
+})
+
+test('a task step with an empty subset gets no tools, and its draft is text only', async () => {
+  const empty = { ...taskLease, taskAgent: { ...taskLease.taskAgent, toolAllowlist: [] } }
+  const noTools = fixture({
+    requestedLease: empty,
+    toolPolicy: 'read_safe_write',
+    extraEnv: { MISSION_CONTROL_HERMES_API_KEY_T_1: 'fake-pool' },
+    rosterEntries: poolRoster()
+  })
+
+  assert.equal(await noTools.worker.tick(), 'submitted')
+  const run = noTools.calls.find(({ path }) => path === '/p/mc-t-1/v1/runs')
+
+  assert.match(run.payload.instructions, /no tools for this step/)
+  assert.equal(noTools.calls.some(({ path }) => path.endsWith('_attempt_ids')), false)
+
+  for (const extra of [
+    { memories: [{ kind: 'fact', content: 'A durable fact about the client.' }] },
+    { spawn: [spawnItem] },
+    { libraryEntry: { title: 'T', kind: 'sop', content: 'C' } },
+    { proposedActions: [{ actionType: 'email_draft', title: 'Mail' }] }
+  ]) {
+    const { worker, calls } = fixture({
+      requestedLease: taskLease,
+      output: JSON.stringify({ status: 'submitted', text: 'Screened.', ...extra }),
+      extraEnv: { MISSION_CONTROL_HERMES_API_KEY_T_1: 'fake-pool' },
+      rosterEntries: poolRoster(),
+      capabilityCatalog: catalog
+    })
+
+    const outcome = await worker.tick()
+
+    assert.equal(calls.some(({ path }) => path.endsWith('_spawn') || path.endsWith('_memories')), false, JSON.stringify(extra))
+    assert.ok(['submitted', 'blocked'].includes(outcome))
+    if ('memories' in extra) assert.equal(outcome, 'submitted')
+    else assert.equal(outcome, 'blocked')
+  }
+})
+
+test('a malformed task block or an unknown tool in the subset is reported, never run', async () => {
+  for (const taskAgent of [
+    { ...taskLease.taskAgent, toolAllowlist: ['gmail_send'] },
+    { ...taskLease.taskAgent, capability: 'Bad Slug' },
+    { ...taskLease.taskAgent, instructions: 'short' },
+    'oops'
+  ]) {
+    const { worker, calls } = fixture({
+      requestedLease: { ...taskLease, taskAgent },
+      extraEnv: { MISSION_CONTROL_HERMES_API_KEY_T_1: 'fake-pool' },
+      rosterEntries: poolRoster()
+    })
+
+    assert.equal(await worker.tick(), 'blocked')
+    assert.equal(calls.some(({ path }) => path.endsWith('/v1/runs')), false)
+    assert.equal(calls.at(-1).payload.p_block_reason, 'reporting')
+  }
+})
+
+test('a pool lease needs the pool profile to be configured and ready', async () => {
+  const { worker } = fixture({ requestedLease: taskLease, rosterEntries: poolRoster() })
+
+  // No key for t-1 in the environment: the pool agent is unconfigured and its lease is refused.
+  await assert.rejects(worker.tick(), /Unexpected leased profile/)
+})
+
+
+// Token capital: the billing source is declared per profile, recorded on every attempt, and a metered
+// source never reaches an agent whose allow_api_fallback is off.
+const billingCalls = calls => calls.filter(({ path }) => path.endsWith('_record_billing')).map(({ payload }) => payload)
+const nashRoster = extra => [rosterEntry('nash', { kind: 'worker', ...extra })]
+
+test('billing defaults to the ChatGPT login, can be set per agent and rejects unknown sources', () => {
+  assert.deepEqual(readConfiguration(env).billing, { default: 'chatgpt_login', perAgent: {} })
+
+  assert.deepEqual(
+    readConfiguration({ ...env, MISSION_CONTROL_HERMES_BILLING: 'other', MISSION_CONTROL_HERMES_BILLING_NASH: 'openai_api' })
+      .billing,
+    { default: 'other', perAgent: { NASH: 'openai_api' } }
+  )
+  assert.throws(() => readConfiguration({ ...env, MISSION_CONTROL_HERMES_BILLING: 'card' }), /billing source/)
+  assert.throws(() => readConfiguration({ ...env, MISSION_CONTROL_HERMES_BILLING_NASH: 'metered' }), /billing source/)
+})
+
+test('each attempt records the ChatGPT login as its billing source before the run starts', async () => {
+  const { worker, calls } = fixture({ rosterEntries: nashRoster(), billingAccepted: true })
+
+  assert.equal(await worker.tick(), 'submitted')
+  assert.deepEqual(billingCalls(calls), [
+    { p_attempt: attemptId, p_billing_source: 'chatgpt_login', p_key: env.MISSION_CONTROL_HERMES_WORKER_KEY }
+  ])
+
+  const order = calls.map(({ path }) => path)
+
+  assert.ok(order.findIndex(path => path.endsWith('_record_billing')) < order.indexOf('/p/mc-nash/v1/runs'))
+})
+
+test('an agent billed on the metered API without the fallback switch is not offered for leasing', async () => {
+  const { worker, calls } = fixture({
+    rosterEntries: nashRoster({ allowApiFallback: false }),
+    extraEnv: { MISSION_CONTROL_HERMES_BILLING_NASH: 'openai_api' },
+    requestedLease: null
+  })
+
+  assert.equal(await worker.tick(), 'idle')
+  assert.deepEqual(calls.find(({ path }) => path.endsWith('_lease')).payload.p_profile_status, { nash: 'unavailable' })
+  assert.equal(calls.some(({ path }) => path.startsWith('/p/')), false)
+
+  // A lease that arrives anyway is never run on the metered source.
+  const forced = fixture({
+    rosterEntries: nashRoster({ allowApiFallback: false }),
+    extraEnv: { MISSION_CONTROL_HERMES_BILLING_NASH: 'openai_api' }
+  })
+
+  await assert.rejects(forced.worker.tick(), /Unexpected leased profile/)
+  assert.equal(forced.calls.some(({ path }) => path.endsWith('/v1/runs')), false)
+})
+
+test('the metered API is used only when the agent allows the fallback', async () => {
+  const { worker, calls } = fixture({
+    rosterEntries: nashRoster({ allowApiFallback: true }),
+    extraEnv: { MISSION_CONTROL_HERMES_BILLING_NASH: 'openai_api' },
+    billingAccepted: true
+  })
+
+  assert.equal(await worker.tick(), 'submitted')
+  assert.equal(billingCalls(calls)[0].p_billing_source, 'openai_api')
+})
+
+test('a billing refusal from the database ends the attempt without starting a run', async () => {
+  const { worker, calls } = fixture({ rosterEntries: nashRoster({ allowApiFallback: true }), billingAccepted: false })
+
+  assert.equal(await worker.tick(), 'blocked')
+  assert.equal(calls.some(({ path }) => path.endsWith('/v1/runs')), false)
+
+  const finish = calls.find(({ path }) => path.endsWith('_finish')).payload
+
+  assert.equal(finish.p_block_reason, 'execution')
+  assert.equal(finish.p_output, null)
+})
+
+test('a database without billing reports still runs a subscription agent but never a metered one', async () => {
+  const subscription = fixture({ rosterEntries: nashRoster() })
+
+  assert.equal(await subscription.worker.tick(), 'submitted')
+
+  const metered = fixture({
+    rosterEntries: nashRoster({ allowApiFallback: true }),
+    extraEnv: { MISSION_CONTROL_HERMES_BILLING_NASH: 'openai_api' }
+  })
+
+  assert.equal(await metered.worker.tick(), 'blocked')
+  assert.equal(metered.calls.some(({ path }) => path.endsWith('/v1/runs')), false)
 })

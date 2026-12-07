@@ -299,3 +299,25 @@ test('computeAgentOsSummary aggregates missions, runtime telemetry, and overview
   assert.equal(summary.recentActivity.length, 5)
   assert.equal(summary.recentActivity[0].at, todayIso)
 })
+
+test('computeAgentOsSummary builds the agent list from the registry roster', () => {
+  const now = Date.UTC(2026, 11, 7, 12, 0, 0)
+  const uuid = n => `00000000-0000-4000-8000-00000000000${n}`
+
+  const roster = [
+    { id: uuid(1), slug: 'nash', kind: 'worker', displayName: 'Nash', department: 'Chief of Staff', hermesProfile: 'mc-nash', toolPolicy: 'inference_only', allowApiFallback: false, status: 'active' },
+    { id: uuid(2), slug: 'legal-review', kind: 'specialist', displayName: 'Legal Review', department: 'Legal', hermesProfile: 'mc-legal-review', toolPolicy: 'inference_only', allowApiFallback: false, status: 'paused' },
+    { id: uuid(3), slug: 'qa', kind: 'specialist', displayName: 'QA', department: 'Quality Assurance', hermesProfile: 'mc-qa', toolPolicy: 'inference_only', allowApiFallback: false, status: 'retired' }
+  ]
+
+  const summary = computeAgentOsSummary({ roster, now })
+
+  assert.deepEqual(summary.collectives.map(c => c.id), ['nash', 'legal-review'])
+  assert.equal(summary.collectives[1].name, 'Legal Review')
+  assert.equal(summary.collectives[1].department, 'Legal')
+  assert.equal(summary.collectives[1].rosterStatus, 'paused')
+
+  // No roster (registry not applied yet) keeps the built-in ten.
+  assert.equal(computeAgentOsSummary({ now }).collectives.length, 10)
+  assert.equal(computeAgentOsSummary({ roster: [], now }).collectives.length, 10)
+})

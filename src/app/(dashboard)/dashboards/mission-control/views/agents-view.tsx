@@ -14,7 +14,13 @@ import type { View } from '@/lib/mission-control/views'
 
 import { AgentAvatar } from '../components/agent-avatar'
 import { AgentMapGraph } from '../components/agent-map-graph'
+import { AgentRosterTable } from '../components/agent-roster-table'
+import { useAgentRoster } from '../components/use-agent-roster'
 import { useConsults } from '../components/use-consults'
+import { CapabilitiesSection } from '../components/capabilities-section'
+import { GovernanceSection } from '../components/governance-section'
+import { TokenCapitalSection } from '../components/token-capital-section'
+import { WorkerAgentsSection } from '../components/worker-agents-section'
 import { EvalScorecard } from '../components/eval-scorecard'
 import { useMissionControl } from '../mission-control-context'
 import '../agentos-uistacks.css'
@@ -34,10 +40,11 @@ export function AgentsView({
   // Consults between agents follow the mission data: reload whenever any mission changes.
   const latestMissionUpdate = (missionsData?.missions ?? []).reduce((latest, m) => (m.updatedAt > latest ? m.updatedAt : latest), '')
   const { consults } = useConsults(null, latestMissionUpdate)
+  const { agents: roster, available: rosterAvailable, reload: reloadRoster } = useAgentRoster()
 
   const summary = useMemo(
-    () => computeAgentOsSummary({ missionsData, runtime, overview }),
-    [missionsData, runtime, overview]
+    () => computeAgentOsSummary({ missionsData, runtime, overview, roster }),
+    [missionsData, runtime, overview, roster]
   )
 
   const enrichedCollectives = useMemo(() => {
@@ -130,6 +137,9 @@ export function AgentsView({
     return summary.recentActivity.filter(item => item.agentId === selectedAgentId)
   }, [summary.recentActivity, selectedAgentId])
 
+  const workers = roster.filter(agent => agent.kind === 'worker')
+  const leadId = (workers.find(agent => agent.slug === 'nash') ?? workers[0])?.slug
+
   const selectedAgent = summary.collectives.find(c => c.id === selectedAgentId) ?? null
 
   return (
@@ -166,6 +176,7 @@ export function AgentsView({
       {/* Interactive SVG Agent & Tool Map + Eval Scorecard */}
       <AgentMapGraph
         collectives={summary.collectives}
+        leadId={leadId}
         connectors={connectors}
         consults={consults}
         selectedAgentId={selectedAgentId}
@@ -181,6 +192,21 @@ export function AgentsView({
           window.setTimeout(() => window.dispatchEvent(new Event('mc-open-missions-tab')), 40)
         }}
       />
+
+      {/* Roster: the registry with pause, resume and retire */}
+      {rosterAvailable && <AgentRosterTable agents={roster} onChanged={reloadRoster} />}
+
+      {/* Token capital: usage today against each agent's daily budget */}
+      <TokenCapitalSection refreshKey={latestMissionUpdate} />
+
+      {/* Worker agents: Nash and Miku, inbox counts and always-on triggers */}
+      <WorkerAgentsSection refreshKey={latestMissionUpdate} />
+
+      {/* Capabilities and task agents: catalog, pending spawn requests, pool slots */}
+      <CapabilitiesSection refreshKey={latestMissionUpdate} />
+
+      {/* Governance: policy matrix, violations, reviews, kill switches, auto-pause threshold */}
+      <GovernanceSection refreshKey={latestMissionUpdate} />
 
       {/* FilterChips Bar */}
       <div className='aos-filter-bar'>

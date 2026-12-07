@@ -1,3 +1,4 @@
+import { visibleRoster, type AgentRosterEntry } from './agents'
 import { missionAssignees } from './missions'
 import type { Mission, MissionAssignment, MissionsResponse } from './missions'
 import type { HermesAssignmentAttempt, HermesBoardAgent, HermesWorkerDiagnostics, MissionControlOverview } from './types'
@@ -14,6 +15,8 @@ export type AgentCollectiveStat = {
   modelServed: string | null
   latestAction: string | null
   latestAt: string | null
+  kind?: AgentRosterEntry['kind']
+  rosterStatus?: AgentRosterEntry['status']
 }
 
 export type AgentOsThroughput = {
@@ -248,11 +251,15 @@ export function computeAgentOsSummary({
   missionsData,
   runtime,
   overview,
+  roster,
   now
 }: {
   missionsData?: MissionsResponse | null
   runtime?: HermesWorkerDiagnostics | null
   overview?: MissionControlOverview | null
+
+  // The registry roster. Empty or missing means the registry is not available yet.
+  roster?: AgentRosterEntry[] | null
   now?: number
 }): AgentOsSummary {
   const nowMs = now ?? Date.now()
@@ -283,8 +290,17 @@ export function computeAgentOsSummary({
   }
 
   // Collect all known agent IDs starting with the canonical missionAssignees order
-  const knownIds: string[] = missionAssignees.map(a => a.id)
-  const departmentById = new Map<string, string>(missionAssignees.map(a => [a.id, a.department]))
+  const registry = visibleRoster(roster ?? [])
+  const rosterById = new Map<string, AgentRosterEntry>(registry.map(agent => [agent.slug, agent]))
+
+  const nameOf = (id: string) => rosterById.get(id)?.displayName ?? formatAgentName(id)
+
+  const base = registry.length
+    ? registry.map(agent => ({ id: agent.slug, department: agent.department }))
+    : missionAssignees.map(a => ({ id: a.id as string, department: a.department as string }))
+
+  const knownIds: string[] = base.map(a => a.id)
+  const departmentById = new Map<string, string>(base.map(a => [a.id, a.department]))
 
   const addKnownId = (id: string | undefined | null) => {
     if (!id || departmentById.has(id)) return
@@ -334,7 +350,7 @@ export function computeAgentOsSummary({
       activityFeed.push({
         id: event.id,
         agentId,
-        agentLabel: formatAgentName(agentId),
+        agentLabel: nameOf(agentId),
         summary,
         status: linkedAssignment?.status ?? mission.status,
         at: event.createdAt
@@ -373,7 +389,7 @@ export function computeAgentOsSummary({
     activityFeed.push({
       id: event.id,
       agentId,
-      agentLabel: formatAgentName(agentId),
+      agentLabel: nameOf(agentId),
       summary,
       status: task?.status ?? event.kind,
       at: event.at
@@ -443,10 +459,12 @@ export function computeAgentOsSummary({
 
     return {
       id,
-      name: formatAgentName(id),
+      name: nameOf(id),
       department,
       role: department,
       status,
+      kind: rosterById.get(id)?.kind,
+      rosterStatus: rosterById.get(id)?.status,
       daily7: dailyByAgent.get(id) ?? [0, 0, 0, 0, 0, 0, 0],
       totalRuns,
       successPct,
