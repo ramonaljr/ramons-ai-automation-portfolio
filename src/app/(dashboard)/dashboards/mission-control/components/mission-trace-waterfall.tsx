@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react'
 import type { Mission } from '@/lib/mission-control/missions'
 
 import { useMissionControl } from '../mission-control-context'
+import { ToolCallsList } from './tool-calls-list'
 
 function parseMs(iso: string | null | undefined): number | null {
   if (!iso) return null
@@ -210,6 +211,10 @@ export function MissionTraceWaterfall({ mission }: { mission: Mission }) {
             >
               {selected.assignment.artifact?.summary || selected.assignment.instructions}
             </div>
+            <ToolCallsList
+              assignmentId={selected.assignment.id}
+              refreshKey={`${selected.assignment.status}:${selected.endMs ?? ''}`}
+            />
           </aside>
         )}
       </div>

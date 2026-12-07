@@ -584,6 +584,61 @@
   font-family: var(--mc-mono);
 }
 
+.mc .mc-trace-tools {
+  display: grid;
+  gap: 6px;
+}
+
+.mc .mc-trace-tools-note {
+  font-size: 0.76rem;
+  color: var(--mc-muted);
+}
+
+.mc .mc-trace-tools-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mc .mc-trace-tools-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 2px 8px;
+  padding: 7px 9px;
+  border: 1px solid var(--mc-line);
+  border-radius: 10px;
+  background: var(--mc-surface);
+  font-size: 0.76rem;
+}
+
+.mc .mc-trace-tools-name {
+  font-family: var(--mc-mono);
+  overflow-wrap: anywhere;
+}
+
+.mc .mc-trace-tools-outcome {
+  font-weight: 600;
+}
+
+.mc .mc-trace-tools-list li[data-outcome='refused'] .mc-trace-tools-outcome,
+.mc .mc-trace-tools-list li[data-outcome='error'] .mc-trace-tools-outcome {
+  color: var(--mc-danger, #b3402a);
+}
+
+.mc .mc-trace-tools-time,
+.mc .mc-trace-tools-digest {
+  color: var(--mc-muted);
+  font-family: var(--mc-mono);
+}
+
+.mc .mc-trace-tools-detail {
+  grid-column: 1 / -1;
+  color: var(--mc-secondary);
+  overflow-wrap: anywhere;
+}
+
 /* Goal & Run Card */
 .mc .mc-goal-run-grid {
   display: grid;
