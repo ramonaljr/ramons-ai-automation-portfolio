@@ -101,7 +101,18 @@ export function OverviewView({
   connection: string
   onNavigate: (v: View) => void
 }) {
-  const { missionsData, runtime, runtimeUnavailable, actionsInbox, selectMission, refreshAll } = useMissionControl()
+  const {
+    missionsData,
+    runtime,
+    runtimeUnavailable,
+    actionsInbox,
+    selectMission,
+    refreshAll,
+    busy,
+    pendingCommand,
+    submitMissionCommand
+  } = useMissionControl()
+
   const [nowMs, setNowMs] = useState<number>(0)
   const [liveFilter, setLiveFilter] = useState<'all' | 'running' | 'needs_you'>('all')
   const [approvingId, setApprovingId] = useState<string | null>(null)
@@ -209,6 +220,8 @@ export function OverviewView({
     const items: {
       id: string
       actionId?: string
+      assignmentId?: string
+      assignmentVersion?: number
       checklist?: string[]
       canQuickApprove: boolean
       kind: 'approval' | 'review'
@@ -251,6 +264,8 @@ export function OverviewView({
 
         items.push({
           id: `assign-${assignment.id}`,
+          assignmentId: assignment.id,
+          assignmentVersion: assignment.version,
           canQuickApprove: false,
           kind: 'review',
           kindLabel: 'Review',
@@ -561,12 +576,31 @@ export function OverviewView({
                         {approvingId === item.actionId ? 'Approving…' : 'Approve'}
                       </button>
                     )}
+                    {item.kind === 'review' && item.assignmentId && item.assignmentVersion && (
+                      <button
+                        type='button'
+                        className='mc-inline-approve-btn'
+                        disabled={busy}
+                        onClick={() =>
+                          void submitMissionCommand({
+                            action: 'accept',
+                            missionId: item.missionId,
+                            assignmentId: item.assignmentId,
+                            expectedVersion: item.assignmentVersion
+                          })
+                        }
+                      >
+                        {pendingCommand?.action === 'accept' && pendingCommand.assignmentId === item.assignmentId
+                          ? 'Accepting…'
+                          : 'Accept'}
+                      </button>
+                    )}
                     <button
                       type='button'
                       className='mc-inline-open-btn'
                       onClick={() => jumpToMission(item.missionId, item.kind === 'approval' ? 'approvals' : 'missions')}
                     >
-                      Open
+                      {item.kind === 'review' ? 'Review / return' : 'Open'}
                     </button>
                   </div>
                 </div>

@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 
-import { ChevronDown, ChevronRight, RotateCcw, Check, Undo2, ExternalLink } from 'lucide-react'
+import { ChevronDown, ChevronRight, RotateCcw, Check, Undo2, ExternalLink, Loader2 } from 'lucide-react'
 
 import type { Mission, MissionAssignment } from '@/lib/mission-control/missions'
 
@@ -48,7 +48,7 @@ export function TodayTriageCard({
   mission: Mission
   onOpenMission: (missionId: string) => void
 }) {
-  const { busy, submitMissionCommand, findLatestAttempt } = useMissionControl()
+  const { busy, pendingCommand, submitMissionCommand, findLatestAttempt } = useMissionControl()
   const [expanded, setExpanded] = useState(false)
   const [returning, setReturning] = useState(false)
   const [returnNote, setReturnNote] = useState('')
@@ -58,6 +58,10 @@ export function TodayTriageCard({
   const blockReason = getLatestBlockReason(mission, assignment.id)
   const isSubmitted = assignment.status === 'submitted'
   const isBlockedWorker = assignment.status === 'blocked' && assignment.executionMode === 'worker'
+
+  const pending = (action: string) =>
+    pendingCommand?.action === action && pendingCommand.assignmentId === assignment.id
+
   const isRoutePlan = mission.template === 'custom_mission' && assignment.key === 'route_plan'
 
   return (
@@ -107,7 +111,12 @@ export function TodayTriageCard({
                   })
                 }
               >
-                <Check size={14} aria-hidden='true' /> Accept
+                {pending('accept') ? (
+                  <Loader2 size={14} className='mc-spin' aria-hidden='true' />
+                ) : (
+                  <Check size={14} aria-hidden='true' />
+                )}{' '}
+                {pending('accept') ? 'Accepting…' : 'Accept'}
               </button>
               {assignment.executionMode !== 'external_receipt' && (
                 <button
@@ -119,7 +128,7 @@ export function TodayTriageCard({
                     setExpanded(true)
                   }}
                 >
-                  <Undo2 size={14} aria-hidden='true' /> Return
+                  <Undo2 size={14} aria-hidden='true' /> {pending('return') ? 'Returning…' : 'Return'}
                 </button>
               )}
             </>
@@ -135,11 +144,19 @@ export function TodayTriageCard({
                   action: 'retry',
                   missionId: mission.id,
                   assignmentId: assignment.id,
-                  expectedVersion: assignment.version
+                  expectedVersion: assignment.version,
+                  note: blockReason
+                    ? `Retried with agent after: ${blockReason}`.slice(0, 3000)
+                    : 'Retried with agent from Today.'
                 })
               }
             >
-              <RotateCcw size={14} aria-hidden='true' /> Retry with agent
+              {pending('retry') ? (
+                <Loader2 size={14} className='mc-spin' aria-hidden='true' />
+              ) : (
+                <RotateCcw size={14} aria-hidden='true' />
+              )}{' '}
+              {pending('retry') ? 'Retrying…' : 'Retry with agent'}
             </button>
           )}
 
@@ -217,7 +234,7 @@ export function TodayTriageCard({
                 required
               />
               <button type='submit' className='mc-btn-primary' disabled={busy || !returnNote.trim()}>
-                Send return
+                {pending('return') ? 'Returning…' : 'Send return'}
               </button>
               <button type='button' className='mc-btn-ghost' onClick={() => setReturning(false)}>
                 Cancel
