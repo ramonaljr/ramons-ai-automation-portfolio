@@ -892,7 +892,8 @@ export function ConsoleView({ onNavigate }: { onNavigate: (v: View) => void }) {
             </div>
           </section>
 
-          <section className='mc-wizard-panel' aria-label='5-Step Swarm Wizard'>
+          <div className='mc-deploy-split'>
+            <section className='mc-wizard-panel' aria-label='5-Step Swarm Wizard'>
             <nav className='mc-wizard-stepper' aria-label='Wizard steps'>
               {WIZARD_STEPS.map(s => {
                 const state = wizardStep === s.step ? 'active' : wizardStep > s.step ? 'done' : 'pending'
@@ -1044,21 +1045,6 @@ export function ConsoleView({ onNavigate }: { onNavigate: (v: View) => void }) {
               {wizardStep === 5 && (
                 <div className='mc-wizard-pane'>
                   <h3>5. Review &amp; Deploy</h3>
-                  <div className='mc-plan-card' style={{ marginBottom: 14 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-                      <strong>Execution Plan · {swarmTitle}</strong>
-                      <span className='mc-pill mc-pill-subtle'>
-                        {capabilities.length} sources · ~{Math.max(2, team.length * 2)} min
-                      </span>
-                    </div>
-                    <ol style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 6, fontSize: '0.84rem' }}>
-                      {dagPreview.map(step => (
-                        <li key={step.id}>
-                          <strong>{step.title}</strong> · <span style={{ color: 'var(--mc-muted)' }}>@{step.assignee}</span>
-                        </li>
-                      ))}
-                    </ol>
-                  </div>
                   <dl className='mc-review-list'>
                     <div>
                       <dt>Template</dt>
@@ -1087,58 +1073,6 @@ export function ConsoleView({ onNavigate }: { onNavigate: (v: View) => void }) {
                       <dd>{swarmObjective}</dd>
                     </div>
                   </dl>
-
-                  <div style={{ marginTop: '14px' }}>
-                    <div className='mc-deploy-section-head'>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                        <GitBranch size={14} aria-hidden='true' /> MATERIALIZED DAG PREVIEW ({dagPreview.length} STEPS)
-                      </span>
-                      <p className='mc-note'>
-                        Exact assignment steps &amp; dependencies generated for {topology} topology.
-                      </p>
-                    </div>
-                    {dagPreview.length > 0 ? (
-                      <>
-                        <MissionDag assignments={dagPreview} />
-                        <ul
-                          aria-label='Swarm DAG step dependencies'
-                          style={{
-                            margin: '8px 0 0',
-                            padding: '10px 14px',
-                            listStyle: 'none',
-                            display: 'grid',
-                            gap: '6px',
-                            border: '1px solid var(--mc-line)',
-                            borderRadius: '12px',
-                            background: 'var(--mc-raised)',
-                            fontSize: '0.82rem'
-                          }}
-                        >
-                          {dagPreview.map((step, index) => {
-                            const deps = step.dependsOn
-                              .map(depId => dagPreview.find(d => d.id === depId)?.title ?? depId)
-                              .join(', ')
-
-                            return (
-                              <li key={step.id}>
-                                <strong>
-                                  {index + 1}. {step.title}
-                                </strong>{' '}
-                                <span style={{ color: 'var(--mc-muted)' }}>
-                                  (@{step.assignee} · {step.department})
-                                </span>{' '}
-                                — {deps ? `Depends on: ${deps}` : 'Root step (runs immediately)'}
-                              </li>
-                            )
-                          })}
-                        </ul>
-                      </>
-                    ) : (
-                      <p className='mc-live-alert' role='alert'>
-                        Select at least 1 team member in Step 3 to preview and deploy the DAG.
-                      </p>
-                    )}
-                  </div>
 
                   {deployError && (
                     <p className='mc-live-alert' role='alert'>
@@ -1190,6 +1124,81 @@ export function ConsoleView({ onNavigate }: { onNavigate: (v: View) => void }) {
               )}
             </footer>
           </section>
+
+          <aside className='mc-deploy-sticky' aria-label='Live Swarm Plan and DAG Preview'>
+            <div className='mc-plan-card'>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                <strong>Execution Plan · {swarmTitle || 'Untitled Swarm'}</strong>
+                <span className='mc-pill mc-pill-subtle'>
+                  {capabilities.length} sources · ~{Math.max(2, team.length * 2)} min
+                </span>
+              </div>
+              {dagPreview.length > 0 ? (
+                <ol style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 6, fontSize: '0.84rem' }}>
+                  {dagPreview.map(step => (
+                    <li key={step.id}>
+                      <strong>{step.title}</strong> · <span style={{ color: 'var(--mc-muted)' }}>@{step.assignee}</span>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className='mc-note'>Select at least 1 team member in Step 3 to generate the execution plan.</p>
+              )}
+            </div>
+
+            <div className='mc-plan-card'>
+              <div className='mc-deploy-section-head' style={{ marginBottom: 4 }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                  <GitBranch size={14} aria-hidden='true' /> MATERIALIZED DAG PREVIEW ({dagPreview.length} STEPS)
+                </span>
+                <p className='mc-note'>
+                  Live {topology} topology preview across Steps 1–5.
+                </p>
+              </div>
+              {dagPreview.length > 0 ? (
+                <>
+                  <MissionDag assignments={dagPreview} />
+                  <ul
+                    aria-label='Swarm DAG step dependencies'
+                    style={{
+                      margin: 0,
+                      padding: '10px 14px',
+                      listStyle: 'none',
+                      display: 'grid',
+                      gap: '6px',
+                      border: '1px solid var(--mc-line)',
+                      borderRadius: '12px',
+                      background: 'var(--mc-surface)',
+                      fontSize: '0.8rem'
+                    }}
+                  >
+                    {dagPreview.map((step, index) => {
+                      const deps = step.dependsOn
+                        .map(depId => dagPreview.find(d => d.id === depId)?.title ?? depId)
+                        .join(', ')
+
+                      return (
+                        <li key={step.id}>
+                          <strong>
+                            {index + 1}. {step.title}
+                          </strong>{' '}
+                          <span style={{ color: 'var(--mc-muted)' }}>
+                            (@{step.assignee} · {step.department})
+                          </span>{' '}
+                          — {deps ? `Depends on: ${deps}` : 'Root step (runs immediately)'}
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </>
+              ) : (
+                <p className='mc-live-alert' role='alert'>
+                  Select at least 1 team member in Step 3 to preview and deploy the DAG.
+                </p>
+              )}
+            </div>
+          </aside>
+        </div>
         </div>
       )}
     </div>

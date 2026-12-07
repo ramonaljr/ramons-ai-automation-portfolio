@@ -76,7 +76,6 @@ export function ContentView() {
   const [loading, setLoading] = useState(true)
 
   const [agentFilter, setAgentFilter] = useState<string>('all')
-  const [viewMode, setViewMode] = useState<'library' | 'memory'>('library')
   const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [archivedIds, setArchivedIds] = useState<string[]>([])
@@ -202,15 +201,6 @@ export function ContentView() {
   const latestDocTitle = allItems[0] ? getCurrentVersion(allItems[0])?.title ?? 'Untitled' : 'No docs yet'
 
   const memoryGroups = useMemo(() => {
-    const q = query.trim().toLowerCase()
-
-    const matches = allItems.filter(item => {
-      if (!q) return true
-      const ver = getCurrentVersion(item)
-
-      return (ver?.title ?? '').toLowerCase().includes(q) || (ver?.content ?? '').toLowerCase().includes(q)
-    })
-
     const groups: Record<string, LibraryItem[]> = {
       'Team & Executive': [],
       'Finance & Billing': [],
@@ -218,7 +208,7 @@ export function ContentView() {
       'Operations & Engineering': []
     }
 
-    for (const item of matches) {
+    for (const item of filteredItems) {
       const depts = item.departments ?? []
 
       if (depts.some(d => d === 'finance-back-office')) groups['Finance & Billing'].push(item)
@@ -228,7 +218,7 @@ export function ContentView() {
     }
 
     return Object.entries(groups).filter(([, list]) => list.length > 0)
-  }, [allItems, query])
+  }, [filteredItems])
 
   function startCreate() {
     setMode('create')
@@ -350,24 +340,6 @@ export function ContentView() {
           <h2>Agent Output / Library.</h2>
         </div>
         <div className='mc-studio-head-actions'>
-          <div className='mc-live-filter-pills' role='tablist' aria-label='Knowledge view mode'>
-            <button
-              type='button'
-              role='tab'
-              aria-selected={viewMode === 'library'}
-              onClick={() => setViewMode('library')}
-            >
-              Library
-            </button>
-            <button
-              type='button'
-              role='tab'
-              aria-selected={viewMode === 'memory'}
-              onClick={() => setViewMode('memory')}
-            >
-              Agent Memory
-            </button>
-          </div>
           {archivedIds.length > 0 && (
             <button
               type='button'
@@ -429,59 +401,13 @@ export function ContentView() {
         </p>
       )}
 
-      {viewMode === 'memory' ? (
-        <section className='mc-memory-groups' aria-label='Agent Memory'>
-          <div className='mc-content-search'>
-            <Search size={14} aria-hidden='true' />
-            <input
-              type='search'
-              value={query}
-              onChange={e => setQuery(e.target.value)}
-              placeholder='Search memories…'
-              aria-label='Search memories'
-            />
+      <div className='mc-content-split'>
+        <aside className='mc-content-sidebar' aria-label='Agent Memory filters and list'>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+            <span className='aos-eyebrow'>Agent Memory</span>
+            <span className='mc-doc-ver'>{filteredItems.length} docs</span>
           </div>
-          {memoryGroups.length === 0 ? (
-            <p className='mc-note'>No matching memories found.</p>
-          ) : (
-            memoryGroups.map(([groupName, items]) => (
-              <div key={groupName} className='mc-memory-group'>
-                <span className='aos-eyebrow'>{groupName} ({items.length})</span>
-                {items.map(item => {
-                  const ver = getCurrentVersion(item)
-                  const badge = getPublicationBadge(item as LibraryItemWithMeta, ver)
-                  const isNew = Date.now() - Date.parse(item.updatedAt) <= 48 * 3_600_000
 
-                  return (
-                    <button
-                      key={item.id}
-                      type='button'
-                      className='mc-memory-row'
-                      onClick={() => {
-                        setSelectedId(item.id)
-                        setMode('view')
-                        setViewMode('library')
-                      }}
-                    >
-                      <div style={{ minWidth: 0 }}>
-                        <strong style={{ display: 'block', fontSize: '0.88rem' }}>{ver?.title || 'Untitled'}</strong>
-                        <span style={{ fontSize: '0.75rem', color: 'var(--mc-muted)' }}>
-                          {badge.label}
-                          {item.departments.length > 0 ? ` · ${deptLabel(item.departments[0])}` : ''} ·{' '}
-                          {new Date(item.updatedAt).toLocaleDateString()}
-                        </span>
-                      </div>
-                      {isNew && <span className='mc-pill' data-tone='accent'>New</span>}
-                    </button>
-                  )
-                })}
-              </div>
-            ))
-          )}
-        </section>
-      ) : (
-        <div className='mc-content-split'>
-        <aside className='mc-content-sidebar' aria-label='Document filters and list'>
           <div className='mc-content-search'>
             <Search size={14} aria-hidden='true' />
             <input
@@ -520,9 +446,9 @@ export function ContentView() {
             })}
           </div>
 
-          <div className='mc-doc-list'>
+          <div className='mc-doc-list' aria-label='Agent Memory groups'>
             {loading && <p className='mc-note'>Loading library…</p>}
-            {!loading && filteredItems.length === 0 && (
+            {!loading && memoryGroups.length === 0 && (
               <div className='mc-doc-empty'>
                 <p className='mc-note'>No documents match this filter.</p>
                 <button type='button' className='mc-btn-secondary' onClick={startCreate}>
@@ -530,42 +456,47 @@ export function ContentView() {
                 </button>
               </div>
             )}
-            {filteredItems.map(item => {
-              const ver = getCurrentVersion(item)
-              const badge = getPublicationBadge(item, ver)
-              const active = mode !== 'create' && selectedItem?.id === item.id
+            {memoryGroups.map(([groupName, items]) => (
+              <div key={groupName} className='mc-memory-sidebar-group'>
+                <span className='aos-eyebrow'>
+                  {groupName} ({items.length})
+                </span>
+                {items.map(item => {
+                  const ver = getCurrentVersion(item)
+                  const badge = getPublicationBadge(item as LibraryItemWithMeta, ver)
+                  const active = mode !== 'create' && selectedItem?.id === item.id
+                  const isNew = Date.now() - Date.parse(item.updatedAt) <= 48 * 3_600_000
 
-              return (
-                <button
-                  key={item.id}
-                  type='button'
-                  className={active ? 'mc-doc-card is-active' : 'mc-doc-card'}
-                  onClick={() => {
-                    setSelectedId(item.id)
-                    setMode('view')
-                    setConfirmDelete(false)
-                    setExpandedLongForm(false)
-                  }}
-                >
-                  <div className='mc-doc-card-head'>
-                    <span className='mc-doc-kind'>{ver?.kind.toUpperCase() ?? 'DOC'}</span>
-                    <span className='mc-pill' data-tone={badge.tone}>
-                      {badge.label}
-                    </span>
-                    <span className='mc-doc-ver'>v{item.currentVersion}</span>
-                  </div>
-                  <strong>{ver?.title ?? 'Untitled'}</strong>
-                  <div className='mc-doc-card-meta'>
-                    <span>
-                      {item.departments.length > 0
-                        ? item.departments.map(deptLabel).slice(0, 2).join(', ')
-                        : 'All agents'}
-                    </span>
-                    <span>{relativeTimeShort(item.updatedAt)}</span>
-                  </div>
-                </button>
-              )
-            })}
+                  return (
+                    <button
+                      key={item.id}
+                      type='button'
+                      className={active ? 'mc-memory-row is-active' : 'mc-memory-row'}
+                      onClick={() => {
+                        setSelectedId(item.id)
+                        setMode('view')
+                        setConfirmDelete(false)
+                        setExpandedLongForm(false)
+                      }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <strong style={{ display: 'block', fontSize: '0.88rem' }}>{ver?.title ?? 'Untitled'}</strong>
+                        <span style={{ fontSize: '0.75rem', color: 'var(--mc-muted)' }}>
+                          {ver?.kind.toUpperCase() ?? 'DOC'} · {badge.label} · v{item.currentVersion}
+                          {item.departments.length > 0 ? ` · ${deptLabel(item.departments[0])}` : ''} ·{' '}
+                          {relativeTimeShort(item.updatedAt)}
+                        </span>
+                      </div>
+                      {isNew && (
+                        <span className='mc-pill' data-tone='accent'>
+                          New
+                        </span>
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+            ))}
           </div>
         </aside>
 
@@ -808,7 +739,6 @@ export function ContentView() {
           )}
         </section>
       </div>
-      )}
     </div>
   )
 }

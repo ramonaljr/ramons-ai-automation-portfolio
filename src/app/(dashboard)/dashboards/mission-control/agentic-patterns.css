@@ -775,6 +775,48 @@
   border-color: var(--select);
 }
 
+.mc .mc-memory-row.is-active {
+  border-color: var(--select);
+  background: color-mix(in srgb, var(--select) 10%, var(--mc-surface));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--select) 28%, transparent);
+}
+
+.mc .mc-memory-sidebar-group {
+  display: grid;
+  gap: 6px;
+  padding-top: 6px;
+}
+
+.mc .mc-overview-spotlight {
+  display: grid;
+  gap: 12px;
+}
+
+.mc .mc-viz-stack {
+  display: grid;
+  gap: 14px;
+}
+
+.mc .mc-flow-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 12px;
+}
+
+.mc .mc-deploy-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.mc .mc-deploy-sticky {
+  position: sticky;
+  top: 16px;
+  display: grid;
+  gap: 12px;
+}
+
 .mc .mc-flow-card {
   display: grid;
   gap: 10px;
@@ -880,8 +922,14 @@
   .mc .mc-map-inspector,
   .mc .mc-trace-body,
   .mc .mc-goal-run-grid,
-  .mc .mc-live-runtime-grid {
+  .mc .mc-live-runtime-grid,
+  .mc .mc-flow-cards-grid,
+  .mc .mc-deploy-split {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mc .mc-deploy-sticky {
+    position: static;
   }
 
   .mc .mc-trace-stats {
