@@ -67,6 +67,17 @@ On the VPS: `bootstrap.sh --extended-roster --prefix mc-` for marketing, qa, eng
 
 Unpause dispatch once the ChatGPT login resets. Run each of the 9 templates once with fictional data in the test ClickUp list, plus one custom mission routed by Nash with a consult. Record results in `docs/plans/2026-12-12-mission-control-template-runs.md`. Retire n8n Kickoff v2 if Ramon agrees.
 
+## Phase 7 — Agentic SME model (after Phase 6)
+
+Target: the reference model in Ramon's memory (`agentic-sme-reference-model`): a governance layer over all agents, a persistent worker agent per person, and short-lived task-agent fleets started on demand. Design spec: `docs/plans/2026-12-07-agentic-sme-phase-design.md` (written first, reviewed before any build).
+
+1. **Agent registry and lifecycle.** `mc_agents` (profile, kind `worker|task`, person, department, model tier, tool policy, budget, status `draft → onboarding → active → paused → retired`). Every run, tool call and cost is attributed to an agent row.
+2. **Agent onboarding screen.** A wizard to define a new agent (role, instructions, tools from the approved list, model tier, budget). It produces the exact VPS provisioning steps (or a provisioning bridge call if one is added later) and a `--check` result before the agent goes active. No agent is active without passing the tool-policy check.
+3. **Worker agent per person.** `mc_people` (team members and their roles). Each person gets a persistent worker profile (`mc-w-<slug>`) with person-scoped memory, their own inbox of assignments, and always-on triggers (schedules plus n8n event intake routed to that person).
+4. **Task agents on demand.** A capability catalog (instructions + tool subset + model tier). Nash or a worker agent can start a task agent for one mission step; it runs in a fresh session, is limited per mission (fleet cap), and retires when the step closes. Templates become optional starting points, not the only path.
+5. **Token capital view.** Per-agent token and cost budgets with usage beside headcount, so agents are managed like staff.
+6. **Governance.** Per-agent policy and audit across 1–5; owner approval stays mandatory for every external action outside the safe-write list.
+
 ## Done means
 
 All five gaps (1, 2, 3, 6, 7) merged with tests passing; connectors active; dashboard fixes merged; every template has one verified live run. The honest label then becomes "a multi-agent system where specialist agents plan, use tools, consult each other and remember, with human approval for every external action."
