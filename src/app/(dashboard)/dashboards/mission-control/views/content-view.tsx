@@ -77,7 +77,6 @@ export function ContentView() {
 
   const [agentFilter, setAgentFilter] = useState<string>('all')
   const [viewMode, setViewMode] = useState<'library' | 'memory'>('library')
-  const [memoryPaused, setMemoryPaused] = useState(false)
   const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [archivedIds, setArchivedIds] = useState<string[]>([])
@@ -141,30 +140,6 @@ export function ContentView() {
       active = false
     }
   }, [requestLibrary])
-
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem('mc-memory-paused')
-
-      if (saved === 'true') window.setTimeout(() => setMemoryPaused(true), 0)
-    } catch {
-      /* ignore */
-    }
-  }, [])
-
-  function toggleMemoryPaused() {
-    setMemoryPaused(prev => {
-      const next = !prev
-
-      try {
-        window.localStorage.setItem('mc-memory-paused', String(next))
-      } catch {
-        /* ignore */
-      }
-
-      return next
-    })
-  }
 
   const allItems = useMemo(() => {
     const items = snapshot?.items ?? []
@@ -393,16 +368,6 @@ export function ContentView() {
               Agent Memory
             </button>
           </div>
-          {viewMode === 'memory' && (
-            <button
-              type='button'
-              className='mc-btn-ghost'
-              aria-pressed={memoryPaused}
-              onClick={toggleMemoryPaused}
-            >
-              {memoryPaused ? 'Resume memory' : 'Pause memory'}
-            </button>
-          )}
           {archivedIds.length > 0 && (
             <button
               type='button'

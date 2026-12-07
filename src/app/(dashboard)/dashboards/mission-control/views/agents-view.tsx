@@ -293,7 +293,7 @@ export function AgentsView({
                   </div>
                   <div>
                     <dt>Model</dt>
-                    <dd className='aos-model-tag'>{agent.modelServed || 'Hermes'}</dd>
+                    <dd className='aos-model-tag'>{agent.modelServed || 'Standby'}</dd>
                   </div>
                 </dl>
 

@@ -31,55 +31,7 @@ import { getSupabase } from '@/lib/supabase'
 import { useMissionControl } from '../mission-control-context'
 import { MissionDag } from '../mission-dag'
 
-type ConsoleTab = 'console' | 'deploy' | 'studio'
-
-const PROMPT_TEMPLATES: {
-  id: string
-  title: string
-  modelLabel: string
-  template: string
-  defaults: Record<string, string>
-}[] = [
-  {
-    id: 'support-reply',
-    title: 'Support reply',
-    modelLabel: 'OpenRouter Free',
-    template:
-      'Write a short reply to {customer} at {company} about {issue}. Keep it under 70 words and sign it from {agent}.',
-    defaults: {
-      customer: 'Hannah Brooks',
-      company: 'Northwind Dental',
-      issue: 'a double charge on Nov 1',
-      agent: 'Nash at Ramon AI'
-    }
-  },
-  {
-    id: 'kickoff-note',
-    title: 'Kickoff note',
-    modelLabel: 'OpenRouter Free',
-    template:
-      'Summarize the kickoff milestones for {client} covering {scope} with target launch on {date} from {agent}.',
-    defaults: {
-      client: 'Acme Logistics',
-      scope: 'n8n billing & CRM sync',
-      date: 'Friday',
-      agent: 'Delivery Ops'
-    }
-  },
-  {
-    id: 'outbound-intro',
-    title: 'Outbound intro',
-    modelLabel: 'OpenRouter Free',
-    template:
-      'Draft a crisp 3-sentence intro email to {prospect} at {company} highlighting {pain} solved by {agent}.',
-    defaults: {
-      prospect: 'Jordan Lee',
-      company: 'Peak Freight',
-      pain: 'manual invoice reconciliation',
-      agent: 'Sales Ops'
-    }
-  }
-]
+type ConsoleTab = 'console' | 'deploy'
 
 export type SwarmTopology = 'hierarchical' | 'pipeline' | 'star' | 'mesh'
 export type ConsoleTemplate =
@@ -502,50 +454,6 @@ export function ConsoleView({ onNavigate }: { onNavigate: (v: View) => void }) {
   const [capabilities, setCapabilities] = useState<string[]>(SWARM_TEMPLATES[0].defaultCapabilities)
   const [deployError, setDeployError] = useState('')
   const [deployedMissionId, setDeployedMissionId] = useState<string | null>(null)
-  const [studioTemplateId, setStudioTemplateId] = useState(PROMPT_TEMPLATES[0].id)
-  const [studioVars, setStudioVars] = useState<Record<string, string>>(PROMPT_TEMPLATES[0].defaults)
-  const [studioOutput, setStudioOutput] = useState('')
-  const [studioBusy, setStudioBusy] = useState(false)
-  const [studioMeta, setStudioMeta] = useState<{ inTok: number; outTok: number; sec: string } | null>(null)
-
-  const activeStudioTemplate =
-    PROMPT_TEMPLATES.find(t => t.id === studioTemplateId) ?? PROMPT_TEMPLATES[0]
-
-  async function runPromptStudio() {
-    if (studioBusy) return
-    const rendered = activeStudioTemplate.template.replace(/\{(\w+)\}/g, (_, key: string) => studioVars[key] || `{${key}}`)
-
-    setStudioBusy(true)
-    const startMs = Date.now()
-
-    try {
-      const session = await getSupabase()?.auth.getSession()
-      const token = session?.data.session?.access_token
-
-      const response = await fetch('/api/mission-control/console', {
-        method: 'POST',
-        cache: 'no-store',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {})
-        },
-        body: JSON.stringify({ command: rendered, target: 'nash' })
-      })
-
-      const data = (await response.json().catch(() => ({}))) as ConsoleApiResponse
-      const outText = data.reply || data.error || 'No response.'
-      const sec = ((Date.now() - startMs) / 1000).toFixed(1)
-
-      setStudioOutput(outText)
-      setStudioMeta({
-        inTok: Math.max(12, Math.round(rendered.length / 4)),
-        outTok: Math.max(8, Math.round(outText.length / 4)),
-        sec
-      })
-    } finally {
-      setStudioBusy(false)
-    }
-  }
 
   const dagPreview = useMemo(
     () => buildSwarmDagPreview(topology, team, swarmTitle),
@@ -777,16 +685,6 @@ export function ConsoleView({ onNavigate }: { onNavigate: (v: View) => void }) {
           >
             <Rocket size={15} aria-hidden='true' />
             Deploy Swarm
-          </button>
-          <button
-            type='button'
-            role='tab'
-            aria-selected={tab === 'studio'}
-            className={tab === 'studio' ? 'is-active' : undefined}
-            onClick={() => setTab('studio')}
-          >
-            <Sparkles size={15} aria-hidden='true' />
-            Prompt Studio
           </button>
         </div>
       </header>
@@ -1293,88 +1191,6 @@ export function ConsoleView({ onNavigate }: { onNavigate: (v: View) => void }) {
             </footer>
           </section>
         </div>
-      )}
-
-      {tab === 'studio' && (
-        <section className='mc-prompt-studio' aria-label='Prompt Template Studio'>
-          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-              {PROMPT_TEMPLATES.map(tpl => (
-                <button
-                  key={tpl.id}
-                  type='button'
-                  className={tpl.id === studioTemplateId ? 'mc-btn-primary' : 'mc-btn-ghost'}
-                  onClick={() => {
-                    setStudioTemplateId(tpl.id)
-                    setStudioVars(tpl.defaults)
-                    setStudioOutput('')
-                  }}
-                >
-                  {tpl.title}
-                </button>
-              ))}
-            </div>
-            <span className='mc-pill mc-pill-subtle'>{activeStudioTemplate.modelLabel}</span>
-          </div>
-
-          <div className='mc-prompt-preview-box'>
-            {activeStudioTemplate.template.split(/(\{\w+\})/g).map((part, idx) => {
-              const match = /^\{(\w+)\}$/.exec(part)
-
-              if (!match) return <span key={idx}>{part}</span>
-              const val = studioVars[match[1]] || part
-
-              return (
-                <span key={idx} className='mc-var-chip'>
-                  {val}
-                </span>
-              )
-            })}
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
-            {Object.keys(activeStudioTemplate.defaults).map(key => (
-              <label key={key} style={{ display: 'grid', gap: 4, fontSize: '0.8rem', color: 'var(--mc-secondary)' }}>
-                <code>{`{${key}}`}</code>
-                <input
-                  value={studioVars[key] ?? ''}
-                  onChange={e => setStudioVars(prev => ({ ...prev, [key]: e.target.value }))}
-                  style={{
-                    padding: '8px 10px',
-                    borderRadius: 10,
-                    border: '1px solid var(--mc-line)',
-                    background: 'var(--mc-raised)',
-                    color: 'var(--mc-ink)'
-                  }}
-                />
-              </label>
-            ))}
-          </div>
-
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-            <span style={{ fontSize: '0.78rem', color: 'var(--mc-muted)' }}>
-              ~{Math.max(12, Math.round(activeStudioTemplate.template.length / 4))} tokens in
-            </span>
-            <button type='button' className='mc-btn-primary' disabled={studioBusy} onClick={() => void runPromptStudio()}>
-              <Play size={14} aria-hidden='true' />
-              {studioBusy ? 'Running…' : 'Run template'}
-            </button>
-          </div>
-
-          {studioOutput && (
-            <div className='mc-prompt-preview-box' style={{ display: 'grid', gap: 8 }}>
-              <strong style={{ fontSize: '0.8rem', color: 'var(--mc-muted)' }}>Output</strong>
-              <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{studioOutput}</p>
-              {studioMeta && (
-                <div style={{ display: 'flex', gap: 14, fontSize: '0.75rem', color: 'var(--mc-muted)', fontFamily: 'var(--mc-mono)' }}>
-                  <span>In: {studioMeta.inTok} tok</span>
-                  <span>Out: {studioMeta.outTok} tok</span>
-                  <span>Time: {studioMeta.sec}s</span>
-                </div>
-              )}
-            </div>
-          )}
-        </section>
       )}
     </div>
   )

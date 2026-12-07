@@ -324,7 +324,7 @@ export function AgentMapGraph({
         kind: 'lead' as NodeKind,
         id: agent.id,
         title: agent.name,
-        subtitle: `${agent.department} · ${agent.modelServed || 'Hermes'}`,
+        subtitle: `${agent.department} · ${agent.modelServed || 'Standby'}`,
         status: agent.status,
         detail: agent.latestAction || 'Ready for mission dispatch',
         connections: middleAgents.map(dept => ({

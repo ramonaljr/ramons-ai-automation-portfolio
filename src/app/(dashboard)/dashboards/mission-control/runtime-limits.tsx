@@ -2,9 +2,10 @@
 
 import { useEffect, useState, type FormEvent } from 'react'
 
-import { TrustAndModels } from './components/trust-and-models'
 import { parseRuntimeLimits, type RuntimeDispatchSettings } from '@/lib/mission-control/runtime-limits'
 import { getSupabase } from '@/lib/supabase'
+
+import { useMissionControl } from './mission-control-context'
 
 async function requestSettings(body?: RuntimeDispatchSettings, signal?: AbortSignal) {
   const token = (await getSupabase()?.auth.getSession())?.data.session?.access_token
@@ -31,6 +32,7 @@ async function requestSettings(body?: RuntimeDispatchSettings, signal?: AbortSig
 }
 
 export function RuntimeLimits() {
+  const { runtime, actionsInbox } = useMissionControl()
   const [settings, setSettings] = useState<RuntimeDispatchSettings | null>(null)
   const [paused, setPaused] = useState(false)
   const [concurrency, setConcurrency] = useState('2')
@@ -189,7 +191,65 @@ export function RuntimeLimits() {
           day. With a daily limit, runs execute one at a time and missing usage pauses new leases.
         </p>
       )}
-      <TrustAndModels />
+
+      <div className='mc-live-runtime-grid'>
+        <div className='mc-live-runtime-card'>
+          <div className='mc-live-runtime-head'>
+            <strong>Live Hermes Profiles</strong>
+            <span className='mc-pill mc-pill-subtle'>
+              {runtime?.status ?? 'unavailable'} ·{' '}
+              {runtime?.lastPollAt ? new Date(runtime.lastPollAt).toLocaleTimeString() : 'No poll yet'}
+            </span>
+          </div>
+          {runtime?.profiles && runtime.profiles.length > 0 ? (
+            <div className='mc-live-runtime-list'>
+              {runtime.profiles.map(profile => (
+                <div key={profile.profile} className='mc-live-runtime-row'>
+                  <div>
+                    <strong>{profile.profile}</strong>
+                    <span>
+                      {profile.lastCheck ?? 'unknown'} · {profile.active.length} active
+                    </span>
+                  </div>
+                  <code>{profile.latest?.modelServed ?? 'No model reported'}</code>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className='mc-note'>No Hermes worker profiles reported yet.</p>
+          )}
+        </div>
+
+        <div className='mc-live-runtime-card'>
+          <div className='mc-live-runtime-head'>
+            <strong>Server-Enforced Connector Gates</strong>
+            <span className='mc-pill mc-pill-subtle'>
+              {actionsInbox?.connectors?.filter(c => c.enabled).length ?? 0}/{actionsInbox?.connectors?.length ?? 0}{' '}
+              enabled
+            </span>
+          </div>
+          {actionsInbox?.connectors && actionsInbox.connectors.length > 0 ? (
+            <div className='mc-live-runtime-list'>
+              {actionsInbox.connectors.map(connector => (
+                <div key={connector.actionType} className='mc-live-runtime-row'>
+                  <div>
+                    <strong>{connector.app}</strong>
+                    <span>{connector.label}</span>
+                  </div>
+                  <span className='mc-pill mc-pill-subtle'>
+                    {connector.enabled ? 'Approval-gated' : 'Disabled'}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className='mc-note'>No outbound connectors configured.</p>
+          )}
+          <p className='mc-note'>
+            All outbound dispatches require owner approval on /api/mission-control/actions/authorize.
+          </p>
+        </div>
+      </div>
     </section>
   )
 }

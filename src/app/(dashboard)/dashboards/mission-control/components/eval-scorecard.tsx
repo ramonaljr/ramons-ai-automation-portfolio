@@ -25,10 +25,11 @@ export function EvalScorecard({
 
     const accepted = allAssignments.filter(a => a.status === 'accepted')
     const flagged = allAssignments.filter(a => a.status === 'blocked' || a.status === 'returned')
+    const pendingReview = allAssignments.filter(a => a.status === 'submitted').length
     const evaluated = accepted.length + flagged.length
-    const passRate = evaluated > 0 ? Math.round((accepted.length / evaluated) * 1000) / 10 : 100
-    const baseline = 90
-    const delta = Math.round((passRate - baseline) * 10) / 10
+    const passRate = evaluated > 0 ? Math.round((accepted.length / evaluated) * 1000) / 10 : 0
+    const targetSla = 90
+    const delta = evaluated > 0 ? Math.round((passRate - targetSla) * 10) / 10 : 0
     const activeModels = collectives.filter(c => Boolean(c.modelServed)).length
     const totalRuns = collectives.reduce((s, c) => s + c.totalRuns, 0)
     const avgRuns = collectives.length > 0 ? Math.round((totalRuns / collectives.length) * 10) / 10 : 0
@@ -36,10 +37,11 @@ export function EvalScorecard({
     return {
       acceptedCount: accepted.length,
       evaluated,
+      pendingReview,
       passRate,
-      baseline,
+      targetSla,
       delta,
-      regressed: passRate < baseline && evaluated > 0,
+      regressed: passRate < targetSla && evaluated > 0,
       flagged,
       activeModels,
       avgRuns
@@ -60,18 +62,22 @@ export function EvalScorecard({
 
       <div className='mc-eval-hero'>
         <div className='mc-eval-rate'>
-          <strong>{stats.passRate.toFixed(1)}%</strong>
-          <span style={{ color: 'var(--mc-muted)', fontSize: '0.85rem' }}>pass rate</span>
+          <strong>{stats.evaluated > 0 ? `${stats.passRate.toFixed(1)}%` : '—'}</strong>
+          <span style={{ color: 'var(--mc-muted)', fontSize: '0.85rem' }}>
+            {stats.evaluated > 0 ? 'acceptance rate' : 'No evaluated deliverables yet'}
+          </span>
         </div>
-        <span
-          style={{
-            fontFamily: 'var(--mc-mono)',
-            fontSize: '0.82rem',
-            color: stats.delta >= 0 ? 'var(--mc-ok)' : 'var(--danger)'
-          }}
-        >
-          {stats.delta >= 0 ? `+${stats.delta}` : stats.delta} pts vs {stats.baseline}% baseline
-        </span>
+        {stats.evaluated > 0 && (
+          <span
+            style={{
+              fontFamily: 'var(--mc-mono)',
+              fontSize: '0.82rem',
+              color: stats.delta >= 0 ? 'var(--mc-ok)' : 'var(--danger)'
+            }}
+          >
+            {stats.delta >= 0 ? `+${stats.delta}` : stats.delta} pts vs {stats.targetSla}% target SLA
+          </span>
+        )}
       </div>
 
       <div className='mc-eval-bar-wrap' role='progressbar' aria-valuenow={stats.passRate} aria-valuemin={0} aria-valuemax={100}>
@@ -80,7 +86,7 @@ export function EvalScorecard({
           data-regressed={stats.regressed ? 'true' : undefined}
           style={{ width: `${Math.min(100, stats.passRate)}%` }}
         />
-        <span className='mc-eval-baseline-tick' style={{ left: `${stats.baseline}%` }} title='90% baseline' />
+        <span className='mc-eval-baseline-tick' style={{ left: `${stats.targetSla}%` }} title='90% target SLA' />
       </div>
 
       <div className='mc-eval-metrics'>
@@ -88,6 +94,12 @@ export function EvalScorecard({
           <span>Evaluated deliverables</span>
           <div className='mc-eval-metric-vals'>
             <strong>{stats.acceptedCount}/{stats.evaluated || 0}</strong>
+          </div>
+        </div>
+        <div className='mc-eval-metric-row'>
+          <span>Pending review</span>
+          <div className='mc-eval-metric-vals'>
+            <strong>{stats.pendingReview}</strong>
           </div>
         </div>
         <div className='mc-eval-metric-row'>

@@ -509,7 +509,7 @@ test('Mission Control and Ideas Tab wire installed UI Stacks primitives and work
   assert.equal(automationOutputSource.includes('ideas-workflow-canvas'), true)
 })
 
-test('Mission Control and Ideas Tab include all 20 screenshot-inspired agentic UI patterns', async () => {
+test('Mission Control and Ideas Tab wire real backend-backed agentic UI patterns', async () => {
   const overviewSource = await readFile(
     new URL('../src/app/(dashboard)/dashboards/mission-control/views/overview-view.tsx', import.meta.url),
     'utf8'
@@ -523,6 +523,7 @@ test('Mission Control and Ideas Tab include all 20 screenshot-inspired agentic U
     'utf8'
   )
 
+  assert.equal(agentsSource.includes('AgentAvatar'), true)
   assert.equal(agentsSource.includes('AgentMapGraph'), true)
   assert.equal(agentsSource.includes('EvalScorecard'), true)
 
@@ -533,6 +534,15 @@ test('Mission Control and Ideas Tab include all 20 screenshot-inspired agentic U
 
   assert.equal(liveMissionsSource.includes('MissionTraceWaterfall'), true)
   assert.equal(liveMissionsSource.includes('MissionGoalRunCard'), true)
+
+  const traceWaterfallSource = await readFile(
+    new URL('../src/app/(dashboard)/dashboards/mission-control/components/mission-trace-waterfall.tsx', import.meta.url),
+    'utf8'
+  )
+
+  assert.equal(traceWaterfallSource.includes('mission.audit'), true)
+  assert.equal(traceWaterfallSource.includes('attempt?.startedAt'), true)
+  assert.equal(traceWaterfallSource.includes('attempt?.finishedAt'), true)
 
   const approvalsSource = await readFile(
     new URL('../src/app/(dashboard)/dashboards/mission-control/mission-approvals.tsx', import.meta.url),
@@ -554,7 +564,7 @@ test('Mission Control and Ideas Tab include all 20 screenshot-inspired agentic U
   )
 
   assert.equal(contentSource.includes('Agent Memory'), true)
-  assert.equal(contentSource.includes('Pause memory'), true)
+  assert.equal(contentSource.includes('Pause memory'), false)
 
   const connectorsSource = await readFile(
     new URL('../src/app/(dashboard)/dashboards/mission-control/connectors-modal.tsx', import.meta.url),
@@ -568,14 +578,17 @@ test('Mission Control and Ideas Tab include all 20 screenshot-inspired agentic U
     'utf8'
   )
 
-  assert.equal(runtimeSource.includes('TrustAndModels'), true)
+  assert.equal(runtimeSource.includes('useMissionControl'), true)
+  assert.equal(runtimeSource.includes('Live Hermes Profiles'), true)
+  assert.equal(runtimeSource.includes('Server-Enforced Connector Gates'), true)
+  assert.equal(runtimeSource.includes('TrustAndModels'), false)
 
   const consoleSource = await readFile(
     new URL('../src/app/(dashboard)/dashboards/mission-control/views/console-view.tsx', import.meta.url),
     'utf8'
   )
 
-  assert.equal(consoleSource.includes('Prompt Studio'), true)
+  assert.equal(consoleSource.includes('Prompt Studio'), false)
   assert.equal(consoleSource.includes('mc-plan-card'), true)
   assert.equal(consoleSource.includes('mc-thread-trace'), true)
 
