@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 
 import type { AgentOsSummary } from '@/lib/mission-control/agentos-metrics'
+import { summarizeConsultPairs, type Consult } from '@/lib/mission-control/consults'
 
 import type { ConnectorStatus } from '../mission-control-context'
 import { AgentAvatar } from './agent-avatar'
@@ -85,11 +86,13 @@ function ToolIcon({ actionType, size = 15 }: { actionType: string; size?: number
 export function AgentMapGraph({
   collectives,
   connectors,
+  consults = [],
   selectedAgentId,
   onSelectAgent
 }: {
   collectives: CollectiveSummary[]
   connectors: ConnectorStatus[]
+  consults?: Consult[]
   selectedAgentId: string | null
   onSelectAgent: (id: string | null) => void
 }) {
@@ -149,6 +152,8 @@ export function AgentMapGraph({
     })
   }, [collectives, lead?.id])
 
+  const consultPairs = useMemo(() => summarizeConsultPairs(consults), [consults])
+
   const toolNodes = useMemo(() => {
     return [...connectors].sort((a, b) => {
       const ia = TOOL_ORDER.indexOf(a.actionType)
@@ -206,6 +211,7 @@ export function AgentMapGraph({
       y1: number
       x2: number
       y2: number
+      consult?: { count: number; open: number; labelX: number; labelY: number }
     }[] = []
 
     if (lead && leadPos) {
@@ -263,6 +269,55 @@ export function AgentMapGraph({
       }
     }
 
+    // Consult edges: one per asking -> asked pair, drawn as dashed arcs on the lower half of the
+    // node sides so they never overlap the routing edges. Between two agents the arc bulges into
+    // the gap on the left of the agent column.
+    const nodePos = (id: string) => (id === lead?.id ? leadPos : agentPos.get(id))
+
+    for (const pair of consultPairs) {
+      const from = nodePos(pair.from)
+      const to = nodePos(pair.to)
+
+      if (!from || !to || pair.from === pair.to) continue
+      const fromIsLead = pair.from === lead?.id
+      const y1 = from.y + nodeH / 2 + 12
+      const y2 = to.y + nodeH / 2 + 12
+
+      if (fromIsLead) {
+        const x1 = from.x + nodeW
+        const x2 = to.x
+        const dx = (x2 - x1) * 0.5
+
+        edges.push({
+          id: `consult:${pair.from}->${pair.to}`,
+          from: pair.from,
+          to: pair.to,
+          d: `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`,
+          x1,
+          y1,
+          x2,
+          y2,
+          consult: { count: pair.count, open: pair.open, labelX: (x1 + x2) / 2, labelY: (y1 + y2) / 2 - 4 }
+        })
+      } else {
+        const x = to.x
+        const rows = Math.abs(y2 - y1) / (nodeH + rowGap)
+        const bulge = Math.min(Math.floor(colGap / 2) - 6, 16 + rows * 6)
+
+        edges.push({
+          id: `consult:${pair.from}->${pair.to}`,
+          from: pair.from,
+          to: pair.to,
+          d: `M ${x} ${y1} C ${x - bulge} ${y1}, ${x - bulge} ${y2}, ${x} ${y2}`,
+          x1: x,
+          y1,
+          x2: x,
+          y2,
+          consult: { count: pair.count, open: pair.open, labelX: x - bulge * 0.75 - 8, labelY: (y1 + y2) / 2 + 4 }
+        })
+      }
+    }
+
     return {
       nodeW,
       nodeH,
@@ -276,7 +331,7 @@ export function AgentMapGraph({
       toolPos,
       edges
     }
-  }, [containerWidth, lead, middleAgents, toolNodes])
+  }, [consultPairs, containerWidth, lead, middleAgents, toolNodes])
 
   const activeNodeKey = selectedTool ?? selectedAgentId ?? hoveredNodeKey
 
@@ -297,6 +352,18 @@ export function AgentMapGraph({
   }, [activeNodeKey, layout.edges, lead])
 
   const inspectedNode = useMemo(() => {
+    const nameOf = (id: string) => collectives.find(c => c.id === id)?.name ?? id
+
+    const consultConnections = (id: string) =>
+      consultPairs.flatMap(pair => {
+        const meta = `${pair.count} consult${pair.count === 1 ? '' : 's'}${pair.open ? ` · ${pair.open} open` : ''}`
+
+        if (pair.from === id) return [{ label: `Consulted ${nameOf(pair.to)}`, meta }]
+        if (pair.to === id) return [{ label: `Consulted by ${nameOf(pair.from)}`, meta }]
+
+        return []
+      })
+
     if (selectedTool) {
       const tool = toolNodes.find(t => t.actionType === selectedTool)
 
@@ -327,10 +394,13 @@ export function AgentMapGraph({
         subtitle: `${agent.department} · ${agent.modelServed || 'Standby'}`,
         status: agent.status,
         detail: agent.latestAction || 'Ready for mission dispatch',
-        connections: middleAgents.map(dept => ({
-          label: `Routes to ${dept.name}`,
-          meta: `${dept.totalRuns} runs · ${dept.status}`
-        }))
+        connections: [
+          ...middleAgents.map(dept => ({
+            label: `Routes to ${dept.name}`,
+            meta: `${dept.totalRuns} runs · ${dept.status}`
+          })),
+          ...consultConnections(agent.id)
+        ]
       }
     }
 
@@ -345,10 +415,11 @@ export function AgentMapGraph({
       detail: agent.latestAction || 'Standing by for mission assignment',
       connections: [
         ...(lead ? [{ label: `Orchestrated by ${lead.name}`, meta: lead.status }] : []),
-        ...linked.map(t => ({ label: `Calls ${t.app}`, meta: t.enabled ? 'Enabled' : 'Off' }))
+        ...linked.map(t => ({ label: `Calls ${t.app}`, meta: t.enabled ? 'Enabled' : 'Off' })),
+        ...consultConnections(agent.id)
       ]
     }
-  }, [collectives, lead, middleAgents, selectedAgentId, selectedTool, toolNodes])
+  }, [collectives, consultPairs, lead, middleAgents, selectedAgentId, selectedTool, toolNodes])
 
   const totalCalls = collectives.reduce((sum, c) => sum + c.totalRuns, 0)
 
@@ -361,7 +432,10 @@ export function AgentMapGraph({
             {collectives.length} agents · {toolNodes.filter(t => t.enabled).length}/{toolNodes.length} tools active
           </h2>
         </div>
-        <span className='mc-pill mc-pill-subtle'>{totalCalls} total runs</span>
+        <span className='mc-pill mc-pill-subtle'>
+          {totalCalls} total runs
+          {consults.length ? ` · ${consults.length} consult${consults.length === 1 ? '' : 's'}` : ''}
+        </span>
       </div>
 
       <div ref={wrapRef} className='mc-map-canvas-wrap'>
@@ -395,10 +469,24 @@ export function AgentMapGraph({
                 <g key={edge.id}>
                   <path
                     d={edge.d}
-                    className='mc-map-edge'
+                    className={edge.consult ? 'mc-map-edge mc-map-edge-consult' : 'mc-map-edge'}
+                    data-open={edge.consult && edge.consult.open > 0 ? 'true' : undefined}
                     data-highlighted={highlighted ? 'true' : undefined}
                     data-dimmed={activeNodeKey && !highlighted ? 'true' : undefined}
                   />
+                  {edge.consult && (
+                    <>
+                      <circle cx={edge.x2} cy={edge.y2} r={3} className='mc-map-edge-consult-dot' />
+                      <text
+                        x={edge.consult.labelX}
+                        y={edge.consult.labelY}
+                        className='mc-map-edge-consult-label'
+                        textAnchor='middle'
+                      >
+                        {edge.consult.count > 1 ? `ask ×${edge.consult.count}` : 'ask'}
+                      </text>
+                    </>
+                  )}
                   {highlighted && (
                     <>
                       <circle cx={edge.x1} cy={edge.y1} r={2.5} className='mc-map-edge-dot' />

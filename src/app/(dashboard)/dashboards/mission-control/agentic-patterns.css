@@ -991,3 +991,90 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Agent consults: Agent Map edges, workflow edge, DAG node marker and the assignment thread. */
+.mc .mc-map-edge-consult {
+  stroke: var(--mc-accent);
+  stroke-dasharray: 5 4;
+  stroke-width: 1.6;
+  opacity: 0.7;
+}
+
+.mc .mc-map-edge-consult[data-open='true'] {
+  opacity: 1;
+  stroke-width: 2.2;
+}
+
+.mc .mc-map-edge-consult-dot {
+  fill: var(--mc-accent);
+}
+
+.mc .mc-map-edge-consult-label {
+  fill: var(--mc-secondary);
+  font-size: 10px;
+  font-family: var(--mc-mono);
+}
+
+.mc .mc-wf-edge[data-state='consult'] {
+  stroke: var(--mc-accent);
+  stroke-dasharray: 2 5;
+  opacity: 0.9;
+}
+
+.mc .mc-dag-node[data-consult='true'] {
+  border-style: dashed;
+  border-color: var(--mc-accent);
+}
+
+.mc .mc-consult-thread {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.mc .mc-consult-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+}
+
+.mc .mc-consult-item {
+  display: grid;
+  gap: 4px;
+  padding: 9px 11px;
+  border: 1px dashed color-mix(in srgb, var(--mc-accent) 55%, var(--mc-line));
+  border-radius: 10px;
+  background: var(--mc-surface);
+  font-size: 0.8rem;
+}
+
+.mc .mc-consult-item[data-status='declined'] {
+  border-color: color-mix(in srgb, var(--mc-warn) 55%, var(--mc-line));
+}
+
+.mc .mc-consult-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--mc-secondary);
+  font-family: var(--mc-mono);
+}
+
+.mc .mc-consult-question,
+.mc .mc-consult-answer,
+.mc .mc-consult-reason {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.mc .mc-consult-answer {
+  padding-left: 10px;
+  border-left: 2px solid var(--mc-ok);
+}
+
+.mc .mc-consult-reason {
+  color: var(--mc-secondary);
+}
