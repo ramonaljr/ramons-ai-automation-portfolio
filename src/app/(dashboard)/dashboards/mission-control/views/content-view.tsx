@@ -9,6 +9,7 @@ import type { LibraryItem, LibrarySnapshot, LibraryVersion } from '@/lib/mission
 import { missionAssignees } from '@/lib/mission-control/missions'
 import { getSupabase } from '@/lib/supabase'
 
+import { AgentMemoryRail } from '../components/agent-memory'
 import { MarkdownView } from '../components/markdown-view'
 import { useMissionControl } from '../mission-control-context'
 
@@ -407,6 +408,11 @@ export function ContentView() {
             <span className='aos-eyebrow'>Agent Memory</span>
             <span className='mc-doc-ver'>{filteredItems.length} docs</span>
           </div>
+
+          <AgentMemoryRail
+            engagements={missionsData?.engagements ?? []}
+            refreshKey={missionsData?.missions.map(m => `${m.id}:${m.version}`).join(',') ?? ''}
+          />
 
           <div className='mc-content-search'>
             <Search size={14} aria-hidden='true' />

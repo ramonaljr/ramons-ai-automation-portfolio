@@ -1078,3 +1078,71 @@
 .mc .mc-consult-reason {
   color: var(--mc-secondary);
 }
+
+.mc .mc-memory-rail,
+.mc .mc-memory-proposed {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.mc .mc-memory-rail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mc .mc-memory-item {
+  display: grid;
+  gap: 6px;
+  padding: 9px 11px;
+  border: 1px solid var(--mc-line);
+  border-radius: 10px;
+  background: var(--mc-surface);
+  font-size: 0.8rem;
+}
+
+.mc .mc-memory-item[data-status='proposed'] {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--mc-accent) 55%, var(--mc-line));
+}
+
+.mc .mc-memory-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mc .mc-memory-note {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--mc-secondary);
+  font-family: var(--mc-mono);
+  font-size: 0.72rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mc .mc-memory-text {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.mc .mc-memory-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mc .mc-memory-input {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--mc-line);
+  border-radius: 8px;
+  background: var(--mc-surface);
+  color: inherit;
+  font: inherit;
+}
