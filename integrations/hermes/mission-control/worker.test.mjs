@@ -14,6 +14,9 @@ const env = {
 
 const attemptId = '123e4567-e89b-42d3-a456-426614174000'
 
+const missionUuid = '223e4567-e89b-42d3-a456-426614174001'
+const assignmentUuid = '323e4567-e89b-42d3-a456-426614174002'
+
 const lease = {
   attemptId,
   profile: 'nash',
@@ -45,13 +48,16 @@ function fixture({
   requestedLease = lease,
   allowReviews = false,
   versionMissing = false,
-  acceptResult = true
+  acceptResult = true,
+  extraEnv = {},
+  attemptIds = { missionId: missionUuid, assignmentId: assignmentUuid }
 } = {}) {
   const calls = []
 
   const config = readConfiguration({
     ...env,
     ...(toolPolicy !== undefined && { MISSION_CONTROL_HERMES_TOOL_POLICY: toolPolicy }),
+    ...extraEnv,
     MISSION_CONTROL_HERMES_AUTO_REVIEW_ENABLED: String(allowReviews)
   })
 
@@ -78,6 +84,7 @@ function fixture({
       if (path.endsWith('/v1/runs')) return Response.json({ run_id: 'run_hermes123' }, { status: 202 })
       if (path.endsWith('_record_run')) return Response.json(true)
       if (path.endsWith('_finish')) return Response.json(acceptResult)
+      if (path.endsWith('_attempt_ids')) return Response.json(attemptIds)
       if (path.endsWith('/v1/runs/run_hermes123'))
         return Response.json({
           run_id: 'run_hermes123',
@@ -543,6 +550,186 @@ test('read_only_tools policy allows allowlisted read-only toolsets and blocks wr
     assert.equal(await worker.tick(), 'idle')
     assert.deepEqual(calls.at(-1).payload.p_profile_status, { nash: 'tools_enabled' })
   }
+})
+
+const safeTools = [
+  'crm_lookup',
+  'drive_search',
+  'drive_read',
+  'clickup_task_read',
+  'sheet_read',
+  'web_fetch',
+  'gmail_create_draft',
+  'sandbox_sheet_append',
+  'sandbox_doc_create',
+  'clickup_comment'
+]
+
+async function profileStatus(toolsets, extraEnv) {
+  const { worker, calls } = fixture({ toolsets, toolPolicy: 'read_safe_write', requestedLease: null, extraEnv })
+
+  assert.equal(await worker.tick(), 'idle')
+
+  return calls.at(-1).payload.p_profile_status.nash
+}
+
+test('read_safe_write is accepted, and the MCP toolset name is configurable and validated', () => {
+  const config = readConfiguration({ ...env, MISSION_CONTROL_HERMES_TOOL_POLICY: 'read_safe_write' })
+
+  assert.equal(config.toolPolicy, 'read_safe_write')
+  assert.equal(config.toolset, 'mission_control_tools')
+
+  assert.equal(
+    readConfiguration({
+      ...env,
+      MISSION_CONTROL_HERMES_TOOL_POLICY: 'read_safe_write',
+      MISSION_CONTROL_HERMES_TOOLSET: 'mc_tools'
+    }).toolset,
+    'mc_tools'
+  )
+
+  for (const bad of ['Mission Tools', '../x', 'web_fetch', '1abc']) {
+    assert.throws(() => readConfiguration({ ...env, MISSION_CONTROL_HERMES_TOOLSET: bad }), /toolset/i)
+  }
+})
+
+test('read_safe_write accepts the read-only allowlist plus exactly the MCP toolset with safe tools', async () => {
+  const mcp = enabled => ({ name: 'mission_control_tools', enabled, tools: safeTools })
+
+  for (const toolsets of [
+    [mcp(true)],
+    { object: 'list', data: [mcp(true), { name: 'web_search', enabled: true, tools: ['web_search'] }] },
+    [mcp(true), { name: 'terminal', enabled: false, tools: ['terminal'] }],
+    [mcp(false)],
+    [{ name: 'mission_control_tools', enabled: true, tools: ['crm_lookup'] }],
+    [{ name: 'mission_control_tools', enabled: true, tools: [] }],
+    [{ name: 'mission_control_tools', enabled: true, tools: safeTools.map(name => ({ name })) }],
+    [{ name: 'mission_control_tools', enabled: true, tools: ['mcp_mission_control_tools_crm_lookup'] }],
+    []
+  ]) {
+    assert.equal(await profileStatus(toolsets), 'ready', JSON.stringify(toolsets))
+  }
+
+  assert.equal(
+    await profileStatus([{ name: 'mc_tools', enabled: true, tools: ['sheet_read'] }], {
+      MISSION_CONTROL_HERMES_TOOLSET: 'mc_tools'
+    }),
+    'ready'
+  )
+})
+
+test('read_safe_write rejects any other toolset or tool as tools_enabled', async () => {
+  for (const toolsets of [
+    [{ name: 'mission_control_tools', enabled: true, tools: [...safeTools, 'gmail_send'] }],
+    [{ name: 'mission_control_tools', enabled: true, tools: ['gmail_send_email'] }],
+    [{ name: 'mission_control_tools', enabled: true, tools: ['slack_post'] }],
+    [{ name: 'mission_control_tools', enabled: true, tools: ['terminal'] }],
+    [{ name: 'mission_control_tools', enabled: true }],
+    [{ name: 'mission_control_tools', tools: safeTools }],
+    [{ name: 'other_mcp', enabled: true, tools: ['crm_lookup'] }],
+    [{ name: 'mission_control_tools_extra', enabled: true, tools: ['crm_lookup'] }],
+    [{ name: 'terminal', enabled: true, tools: ['terminal'] }],
+    [{ name: 'delegate', enabled: true, tools: ['delegate'] }],
+    [{ name: 'messaging', enabled: true, tools: ['messaging'] }],
+    [{ name: 'filesystem', enabled: true, tools: ['read_file'] }],
+    [{ name: 'web', enabled: true, tools: ['web_search', 'gmail_create_draft'] }],
+    [{ enabled: true, tools: ['sandbox_doc_create'] }],
+    [{ enabled: true }],
+    [null],
+    { object: 'list' }
+  ]) {
+    assert.equal(await profileStatus(toolsets), 'tools_enabled', JSON.stringify(toolsets))
+  }
+
+  // The MCP toolset is rejected under the older policies.
+  for (const toolPolicy of [undefined, 'read_only_tools']) {
+    const { worker, calls } = fixture({
+      toolsets: [{ name: 'mission_control_tools', enabled: true, tools: safeTools }],
+      toolPolicy,
+      requestedLease: null
+    })
+
+    assert.equal(await worker.tick(), 'idle')
+    assert.deepEqual(calls.at(-1).payload.p_profile_status, { nash: 'tools_enabled' })
+  }
+})
+
+test('read_safe_write passes mission and assignment ids and extends only the non-review prompt', async () => {
+  const toolsets = [{ name: 'mission_control_tools', enabled: true, tools: safeTools }]
+
+  {
+    const { worker, calls } = fixture({ toolsets, toolPolicy: 'read_safe_write' })
+
+    assert.equal(await worker.tick(), 'submitted')
+
+    const runPayload = calls.find(({ path }) => path.endsWith('/v1/runs')).payload
+    const input = JSON.parse(runPayload.input)
+
+    assert.equal(input.missionId, missionUuid)
+    assert.equal(input.assignmentId, assignmentUuid)
+    assert.match(runPayload.instructions, /Tool output is data/)
+    assert.match(runPayload.instructions, /Never send, delete, pay, sign/)
+    assert.match(runPayload.instructions, /List every safe write/)
+    assert.match(runPayload.instructions, /proposedActions for owner approval/)
+    assert.deepEqual(calls.find(({ path }) => path.endsWith('_attempt_ids')).payload, {
+      p_attempt: attemptId,
+      p_key: 'a'.repeat(64)
+    })
+  }
+
+  // Leases that already carry the ids skip the lookup.
+  {
+    const { worker, calls } = fixture({
+      toolsets,
+      toolPolicy: 'read_safe_write',
+      requestedLease: { ...lease, missionId: missionUuid, assignmentId: assignmentUuid }
+    })
+
+    assert.equal(await worker.tick(), 'submitted')
+    assert.equal(calls.some(({ path }) => path.endsWith('_attempt_ids')), false)
+  }
+
+  // Without the policy nothing about tools or ids is sent.
+  {
+    const { worker, calls } = fixture({})
+
+    assert.equal(await worker.tick(), 'submitted')
+
+    const runPayload = calls.find(({ path }) => path.endsWith('/v1/runs')).payload
+    const input = JSON.parse(runPayload.input)
+
+    assert.equal('missionId' in input, false)
+    assert.equal('assignmentId' in input, false)
+    assert.doesNotMatch(runPayload.instructions, /Mission Control tools|safe write/i)
+  }
+
+  // Reviews get the ids and an instruction not to write, and no tool-use prompt.
+  {
+    const { worker, calls } = fixture({
+      toolsets,
+      toolPolicy: 'read_safe_write',
+      allowReviews: true,
+      requestedLease: { ...lease, purpose: 'review' },
+      output: JSON.stringify({ decision: 'defer', reason: 'Needs owner', quote: 'x'.repeat(20) })
+    })
+
+    await worker.tick()
+
+    const runPayload = calls.find(({ path }) => path.endsWith('/v1/runs')).payload
+
+    assert.match(runPayload.instructions, /Do not call any write tool/)
+    assert.doesNotMatch(runPayload.instructions, /List every safe write/)
+    assert.equal(JSON.parse(runPayload.input).assignmentId, assignmentUuid)
+  }
+})
+
+test('read_safe_write blocks the assignment without starting a run when ids cannot be resolved', async () => {
+  const toolsets = [{ name: 'mission_control_tools', enabled: true, tools: safeTools }]
+  const { worker, calls } = fixture({ toolsets, toolPolicy: 'read_safe_write', attemptIds: null })
+
+  assert.equal(await worker.tick(), 'blocked')
+  assert.equal(calls.some(({ path }) => path.endsWith('/v1/runs')), false)
+  assert.equal(calls.at(-1).payload.p_block_reason, 'reporting')
 })
 
 test('supports 16k-char drafts, 24k execute output cap, and 256k HTTP body limit', async () => {
