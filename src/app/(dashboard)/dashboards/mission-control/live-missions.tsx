@@ -33,11 +33,14 @@ import {
 } from '@/lib/mission-control/missions'
 
 import type { Consult } from '@/lib/mission-control/consults'
+import type { Memory } from '@/lib/mission-control/memories'
 
+import { ProposedMemories } from './components/agent-memory'
 import { ConsultThread } from './components/consult-thread'
 import { MissionGoalRunCard } from './components/mission-goal-run-card'
 import { MissionTraceWaterfall } from './components/mission-trace-waterfall'
 import { useConsults } from './components/use-consults'
+import { useMemories } from './components/use-memories'
 import { useMissionControl } from './mission-control-context'
 import { MissionApprovals } from './mission-approvals'
 import { PlanReview } from './plan-review'
@@ -283,13 +286,17 @@ function AssignmentRow({
   mission,
   highlighted,
   consults,
-  onConsultChanged
+  onConsultChanged,
+  memories,
+  onMemoryChanged
 }: {
   assignment: MissionAssignment
   mission: Mission
   highlighted: boolean
   consults: Consult[]
   onConsultChanged: () => void
+  memories: Memory[]
+  onMemoryChanged: () => void
 }) {
   const { busy, pendingCommand, submitMissionCommand, findLatestAttempt } = useMissionControl()
 
@@ -370,6 +377,7 @@ function AssignmentRow({
       <p className='mc-assignment-instructions'>{assignment.instructions}</p>
 
       <ConsultThread assignmentId={assignment.id} consults={consults} onChanged={onConsultChanged} />
+      <ProposedMemories assignmentId={assignment.id} memories={memories} onChanged={onMemoryChanged} />
 
       <div className='mc-assignment-links'>
         <span>
@@ -1027,6 +1035,7 @@ function MissionWorkflowCanvas({
 function MissionDetail({ mission }: { mission: Mission }) {
   const { busy, submitMissionCommand, refreshAll } = useMissionControl()
   const { consults, reload: reloadConsults } = useConsults(mission.id, `${mission.version}:${mission.updatedAt}`)
+  const { memories, reload: reloadMemories } = useMemories(`${mission.version}:${mission.updatedAt}`)
 
   const [detailDue, setDetailDue] = useState('')
   const [detailPriority, setDetailPriority] = useState<string>(mission.priority)
@@ -1281,6 +1290,8 @@ function MissionDetail({ mission }: { mission: Mission }) {
                 reloadConsults()
                 void refreshAll()
               }}
+              memories={memories}
+              onMemoryChanged={reloadMemories}
             />
           ))}
           <MissionApprovals missionId={mission.id} mission={mission} />
