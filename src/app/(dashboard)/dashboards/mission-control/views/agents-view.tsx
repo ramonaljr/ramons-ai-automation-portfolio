@@ -18,6 +18,7 @@ import { AgentRosterTable } from '../components/agent-roster-table'
 import { useAgentRoster } from '../components/use-agent-roster'
 import { useConsults } from '../components/use-consults'
 import { CapabilitiesSection } from '../components/capabilities-section'
+import { TokenCapitalSection } from '../components/token-capital-section'
 import { WorkerAgentsSection } from '../components/worker-agents-section'
 import { EvalScorecard } from '../components/eval-scorecard'
 import { useMissionControl } from '../mission-control-context'
@@ -193,6 +194,9 @@ export function AgentsView({
 
       {/* Roster: the registry with pause, resume and retire */}
       {rosterAvailable && <AgentRosterTable agents={roster} onChanged={reloadRoster} />}
+
+      {/* Token capital: usage today against each agent's daily budget */}
+      <TokenCapitalSection refreshKey={latestMissionUpdate} />
 
       {/* Worker agents: Nash and Miku, inbox counts and always-on triggers */}
       <WorkerAgentsSection refreshKey={latestMissionUpdate} />

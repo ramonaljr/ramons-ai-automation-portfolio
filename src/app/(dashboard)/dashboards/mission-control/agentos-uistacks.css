@@ -1057,4 +1057,19 @@
     flex-direction: column;
     align-items: flex-start;
   }
+
+/* Token capital section */
+.aos-capital-note {
+  margin: 0 0 0.75rem;
+  font-size: 0.8125rem;
+  color: var(--mc-muted);
+}
+
+.aos-capital-table .aos-capital-bar {
+  min-width: 8rem;
+}
+
+.aos-capital-nobar {
+  color: var(--mc-muted);
+  font-size: 0.75rem;
 }
