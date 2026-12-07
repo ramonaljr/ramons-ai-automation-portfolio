@@ -58,6 +58,10 @@ begin
   select count(*) into v_count from public.mc_tool_calls where assignment_id = v_assignment and char_length(detail) = 300;
   if v_count <> 1 then raise exception 'Detail was not capped at 300 characters'; end if;
 
+  -- The logged profile is the assignee, not the agent's self-reported profile.
+  select count(*) into v_count from public.mc_tool_calls where assignment_id = v_assignment and profile <> 'sales-revenue-ops';
+  if v_count <> 0 then raise exception 'Tool log trusted a self-reported profile'; end if;
+
   -- Unknown tools, extra keys, bad outcomes and foreign assignments are rejected.
   foreach v_rows in array array[
     v_call || '{"tool":"gmail_send"}',

@@ -50,6 +50,7 @@ declare
   v_mission_id uuid;
   v_assignment_id uuid;
   v_detail text;
+  v_assignee text;
   v_id uuid;
 begin
   if p_owner is null or p_credential is null or p_credential !~ '^[a-f0-9]{64}$' then
@@ -89,7 +90,8 @@ begin
   v_assignment_id := (p_call ->> 'assignmentId')::uuid;
   v_detail := pg_catalog.left(pg_catalog.regexp_replace(coalesce(p_call ->> 'detail', ''), '[[:cntrl:]]', ' ', 'g'), 300);
 
-  perform 1
+  -- The logged profile is the assignment's assignee, never the agent's own claim.
+  select a.assignee into v_assignee
   from public.mc_assignments a
   join public.mc_missions m on m.id = a.mission_id
   where a.id = v_assignment_id and a.mission_id = v_mission_id and m.owner = p_owner;
@@ -99,7 +101,7 @@ begin
 
   insert into public.mc_tool_calls (owner, mission_id, assignment_id, profile, tool, args_digest, outcome, detail)
   values (p_owner, v_mission_id, v_assignment_id,
-    pg_catalog.left(p_call ->> 'profile', 64), p_call ->> 'tool', p_call ->> 'argsDigest',
+    pg_catalog.left(v_assignee, 64), p_call ->> 'tool', p_call ->> 'argsDigest',
     p_call ->> 'outcome', nullif(v_detail, ''))
   returning id into v_id;
 
