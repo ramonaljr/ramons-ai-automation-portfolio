@@ -658,3 +658,61 @@
     animation: none;
   }
 }
+
+/* Roster section (agent registry table with lifecycle actions) */
+.aos-roster-scroll {
+  overflow-x: auto;
+}
+
+.aos-roster-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.aos-roster-table th,
+.aos-roster-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--mc-line);
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.aos-roster-table thead th {
+  color: var(--mc-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.aos-roster-table tbody th {
+  color: var(--mc-ink);
+  font-weight: 600;
+}
+
+.aos-roster-table tr[data-status='retired'] {
+  opacity: 0.55;
+}
+
+.aos-roster-mono {
+  color: var(--mc-secondary);
+  font-family: var(--mc-mono);
+  font-size: 0.75rem;
+}
+
+.aos-roster-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.aos-roster-error {
+  margin: 0;
+  padding: 8px 11px;
+  border: 1px solid color-mix(in srgb, var(--mc-warn) 40%, var(--mc-line));
+  border-radius: 8px;
+  color: var(--mc-warn);
+  font-size: 0.8rem;
+}

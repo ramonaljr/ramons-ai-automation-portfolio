@@ -14,6 +14,7 @@ import type { View } from '@/lib/mission-control/views'
 
 import { AgentAvatar } from '../components/agent-avatar'
 import { AgentMapGraph } from '../components/agent-map-graph'
+import { AgentRosterTable } from '../components/agent-roster-table'
 import { useAgentRoster } from '../components/use-agent-roster'
 import { useConsults } from '../components/use-consults'
 import { EvalScorecard } from '../components/eval-scorecard'
@@ -35,7 +36,7 @@ export function AgentsView({
   // Consults between agents follow the mission data: reload whenever any mission changes.
   const latestMissionUpdate = (missionsData?.missions ?? []).reduce((latest, m) => (m.updatedAt > latest ? m.updatedAt : latest), '')
   const { consults } = useConsults(null, latestMissionUpdate)
-  const { agents: roster } = useAgentRoster()
+  const { agents: roster, available: rosterAvailable, reload: reloadRoster } = useAgentRoster()
 
   const summary = useMemo(
     () => computeAgentOsSummary({ missionsData, runtime, overview, roster }),
@@ -187,6 +188,9 @@ export function AgentsView({
           window.setTimeout(() => window.dispatchEvent(new Event('mc-open-missions-tab')), 40)
         }}
       />
+
+      {/* Roster: the registry with pause, resume and retire */}
+      {rosterAvailable && <AgentRosterTable agents={roster} onChanged={reloadRoster} />}
 
       {/* FilterChips Bar */}
       <div className='aos-filter-bar'>
