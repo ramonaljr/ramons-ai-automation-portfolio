@@ -926,7 +926,7 @@ function MissionDetail({ mission }: { mission: Mission }) {
   const [detailPriority, setDetailPriority] = useState<string>(mission.priority)
   const [lifecycleNote, setLifecycleNote] = useState('')
   const [detailTab, setDetailTab] = useState<'steps' | 'timeline'>('steps')
-  const [vizMode, setVizMode] = useState<'canvas' | 'trace' | 'goal'>('canvas')
+  const [vizMode, setVizMode] = useState<'all' | 'canvas' | 'trace' | 'goal'>('all')
   const [highlightedId, setHighlightedId] = useState<string | null>(null)
 
   const events = mission.audit || []
@@ -966,6 +966,9 @@ function MissionDetail({ mission }: { mission: Mission }) {
       </div>
 
       <div className='mc-viz-switcher' role='tablist' aria-label='Mission execution visualizers'>
+        <button type='button' role='tab' aria-selected={vizMode === 'all'} onClick={() => setVizMode('all')}>
+          All
+        </button>
         <button type='button' role='tab' aria-selected={vizMode === 'canvas'} onClick={() => setVizMode('canvas')}>
           Workflow Canvas
         </button>
@@ -977,27 +980,29 @@ function MissionDetail({ mission }: { mission: Mission }) {
         </button>
       </div>
 
-      {vizMode === 'canvas' && (
-        <MissionWorkflowCanvas
-          mission={mission}
-          activeAssignmentId={highlightedId}
-          onSelectAssignment={id => {
-            setDetailTab('steps')
-            setHighlightedId(id)
-          }}
-        />
-      )}
-      {vizMode === 'trace' && <MissionTraceWaterfall mission={mission} />}
-      {vizMode === 'goal' && (
-        <MissionGoalRunCard
-          mission={mission}
-          onSelectAssignment={id => {
-            setDetailTab('steps')
-            setHighlightedId(id)
-            document.getElementById(`assignment-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-          }}
-        />
-      )}
+      <div className='mc-viz-stack'>
+        {(vizMode === 'all' || vizMode === 'canvas') && (
+          <MissionWorkflowCanvas
+            mission={mission}
+            activeAssignmentId={highlightedId}
+            onSelectAssignment={id => {
+              setDetailTab('steps')
+              setHighlightedId(id)
+            }}
+          />
+        )}
+        {(vizMode === 'all' || vizMode === 'goal') && (
+          <MissionGoalRunCard
+            mission={mission}
+            onSelectAssignment={id => {
+              setDetailTab('steps')
+              setHighlightedId(id)
+              document.getElementById(`assignment-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+            }}
+          />
+        )}
+        {(vizMode === 'all' || vizMode === 'trace') && <MissionTraceWaterfall mission={mission} />}
+      </div>
 
       <details className='mc-mission-controls-disclosure'>
         <summary>Mission schedule, priority &amp; lifecycle controls</summary>

@@ -32,6 +32,7 @@ import type { View } from '@/lib/mission-control/views'
 import { getSupabase } from '@/lib/supabase'
 
 import { AgentRadar } from '../components/agent-radar'
+import { MissionGoalRunCard } from '../components/mission-goal-run-card'
 import { useMissionControl } from '../mission-control-context'
 import { SplineTrendChart } from '../telemetry-charts'
 import '../agentos-uistacks.css'
@@ -174,6 +175,9 @@ export function OverviewView({
     missions.find(m => m.status === 'in_progress') ??
     missions.find(m => !['completed', 'canceled'].includes(m.status)) ??
     null
+
+  const spotlightMission =
+    missions.find(m => !['completed', 'canceled'].includes(m.status)) ?? missions[0] ?? null
 
   const maxConcurrent = Math.max(1, runtime?.maxConcurrent ?? runtime?.settings?.maxConcurrent ?? 2)
   const concurrencyPct = Math.min(100, Math.round((summary.activeRunsCount / maxConcurrent) * 100))
@@ -675,6 +679,36 @@ export function OverviewView({
           )}
         </article>
       </section>
+
+      {spotlightMission && (
+        <section className='mc-overview-spotlight' aria-label='Active Mission Spotlight'>
+          <header className='aos-card-head'>
+            <div>
+              <span className='aos-eyebrow'>MISSION SPOTLIGHT</span>
+              <h2>Active Mission Spotlight</h2>
+            </div>
+            <button
+              type='button'
+              className='aos-link-btn'
+              onClick={() => {
+                selectMission(spotlightMission.id)
+                onNavigate('tasks')
+                window.setTimeout(() => window.dispatchEvent(new Event('mc-open-missions-tab')), 40)
+              }}
+            >
+              Open mission <ArrowRight size={13} aria-hidden='true' />
+            </button>
+          </header>
+          <MissionGoalRunCard
+            mission={spotlightMission}
+            onSelectAssignment={() => {
+              selectMission(spotlightMission.id)
+              onNavigate('tasks')
+              window.setTimeout(() => window.dispatchEvent(new Event('mc-open-missions-tab')), 40)
+            }}
+          />
+        </section>
+      )}
 
       {/* UI Stacks Telemetry Grid: RingStats + CompareBars */}
       <section className='aos-telemetry-grid' aria-label='System health and throughput telemetry'>

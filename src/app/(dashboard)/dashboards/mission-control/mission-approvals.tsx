@@ -513,6 +513,80 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
   const pendingActions = (inbox?.actions ?? []).filter(action => action.status === 'pending')
   const historyActions = (inbox?.actions ?? []).filter(action => action.status !== 'pending')
 
+  const recentNonPendingActions = (actionsInbox?.actions ?? [])
+    .filter(action => action.status !== 'pending')
+    .slice()
+    .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
+    .slice(0, 5)
+
+  const gateConnectors = inbox?.connectors ?? []
+  const enabledGateCount = gateConnectors.filter(c => c.enabled).length
+  const totalGateCount = gateConnectors.length
+
+  const renderGateSummary = () => (
+    <div
+      className='mc-receipt-box'
+      aria-label='Recent Verified Dispatches and Gate Policy'
+      style={{ marginTop: 12, textAlign: 'left' }}
+    >
+      <div
+        className='mc-receipt-meta'
+        style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}
+      >
+        <strong style={{ fontSize: '0.84rem' }}>Recent Verified Dispatches &amp; Gate Policy</strong>
+        <span className='mc-pill' data-tone={enabledGateCount > 0 ? 'ok' : 'neutral'}>
+          {enabledGateCount}/{totalGateCount} approval-gated
+        </span>
+      </div>
+      {recentNonPendingActions.length === 0 ? (
+        <p className='mc-note' style={{ margin: 0 }}>
+          No non-pending dispatches recorded yet. All outbound connector actions remain gated for owner approval.
+        </p>
+      ) : (
+        <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 6 }}>
+          {recentNonPendingActions.map(action => {
+            const actionType = action.action_type || 'clickup_kickoff'
+            const connector = getConnector(actionType)
+
+            const typeMeta = actionTypeLabels[actionType] || {
+              label: actionType.replaceAll('_', ' '),
+              tone: 'neutral'
+            }
+
+            const appLabel = connector?.app ? `${connector.app} · ${actionType}` : `${typeMeta.label} · ${actionType}`
+
+            return (
+              <li
+                key={action.id}
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                  fontSize: '0.8rem'
+                }}
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                  <span className='mc-pill' data-status={action.status}>
+                    {action.status.replaceAll('_', ' ')}
+                  </span>
+                  <span className='mc-pill mc-pill-subtle'>{appLabel}</span>
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {action.title}
+                  </span>
+                </span>
+                <time dateTime={action.updated_at} style={{ color: 'var(--mc-muted)', fontSize: '0.75rem' }}>
+                  {new Date(action.updated_at).toLocaleString()}
+                </time>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
+  )
+
   const pendingNonExpired = pendingActions.filter(
     action =>
       new Date(action.expires_at).getTime() > Date.now() && isConnectorEnabled(action.action_type || 'clickup_kickoff')
@@ -693,6 +767,7 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
                   : 'Agent-staged proposals and owner-queued external actions will appear here for authorization.'
               }
             />
+            {renderGateSummary()}
           </div>
         </div>
       )}
@@ -713,6 +788,7 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
                   title='No pending approvals'
                   description='All staged proposals have been resolved. Receipts and history appear below.'
                 />
+                {renderGateSummary()}
               </div>
             ) : (
               <div className='mc-approvals-list'>
