@@ -58,7 +58,8 @@ function fixture({
   memoryContext = null,
   memoryContextMissing = false,
   memoriesOutcome = { ok: true, stored: 1 },
-  rosterEntries = null
+  rosterEntries = null,
+  billingAccepted = null
 } = {}) {
   const calls = []
 
@@ -93,6 +94,7 @@ function fixture({
       if (path.endsWith('_lease')) return Response.json(requestedLease)
       if (path.endsWith('/v1/runs')) return Response.json({ run_id: 'run_hermes123' }, { status: 202 })
       if (path.endsWith('_record_run')) return Response.json(true)
+      if (path.endsWith('_record_billing') && billingAccepted !== null) return Response.json(billingAccepted)
       if (path.endsWith('_finish')) return Response.json(acceptResult)
       if (path.endsWith('_attempt_ids')) return Response.json(attemptIds)
       if (path.endsWith('_replan_context')) return Response.json(replanContext)
@@ -1881,4 +1883,92 @@ test('only a worker agent may propose owner-scoped memory', async () => {
 
   assert.equal(await rejected.worker.tick(), 'submitted')
   assert.equal(rejected.calls.some(({ path }) => path.endsWith('_memories')), false)
+})
+
+// Token capital: the billing source is declared per profile, recorded on every attempt, and a metered
+// source never reaches an agent whose allow_api_fallback is off.
+const billingCalls = calls => calls.filter(({ path }) => path.endsWith('_record_billing')).map(({ payload }) => payload)
+const nashRoster = extra => [rosterEntry('nash', { kind: 'worker', ...extra })]
+
+test('billing defaults to the ChatGPT login, can be set per agent and rejects unknown sources', () => {
+  assert.deepEqual(readConfiguration(env).billing, { default: 'chatgpt_login', perAgent: {} })
+
+  assert.deepEqual(
+    readConfiguration({ ...env, MISSION_CONTROL_HERMES_BILLING: 'other', MISSION_CONTROL_HERMES_BILLING_NASH: 'openai_api' })
+      .billing,
+    { default: 'other', perAgent: { NASH: 'openai_api' } }
+  )
+  assert.throws(() => readConfiguration({ ...env, MISSION_CONTROL_HERMES_BILLING: 'card' }), /billing source/)
+  assert.throws(() => readConfiguration({ ...env, MISSION_CONTROL_HERMES_BILLING_NASH: 'metered' }), /billing source/)
+})
+
+test('each attempt records the ChatGPT login as its billing source before the run starts', async () => {
+  const { worker, calls } = fixture({ rosterEntries: nashRoster(), billingAccepted: true })
+
+  assert.equal(await worker.tick(), 'submitted')
+  assert.deepEqual(billingCalls(calls), [
+    { p_attempt: attemptId, p_billing_source: 'chatgpt_login', p_key: env.MISSION_CONTROL_HERMES_WORKER_KEY }
+  ])
+
+  const order = calls.map(({ path }) => path)
+
+  assert.ok(order.findIndex(path => path.endsWith('_record_billing')) < order.indexOf('/p/mc-nash/v1/runs'))
+})
+
+test('an agent billed on the metered API without the fallback switch is not offered for leasing', async () => {
+  const { worker, calls } = fixture({
+    rosterEntries: nashRoster({ allowApiFallback: false }),
+    extraEnv: { MISSION_CONTROL_HERMES_BILLING_NASH: 'openai_api' },
+    requestedLease: null
+  })
+
+  assert.equal(await worker.tick(), 'idle')
+  assert.deepEqual(calls.find(({ path }) => path.endsWith('_lease')).payload.p_profile_status, { nash: 'unavailable' })
+  assert.equal(calls.some(({ path }) => path.startsWith('/p/')), false)
+
+  // A lease that arrives anyway is never run on the metered source.
+  const forced = fixture({
+    rosterEntries: nashRoster({ allowApiFallback: false }),
+    extraEnv: { MISSION_CONTROL_HERMES_BILLING_NASH: 'openai_api' }
+  })
+
+  await assert.rejects(forced.worker.tick(), /Unexpected leased profile/)
+  assert.equal(forced.calls.some(({ path }) => path.endsWith('/v1/runs')), false)
+})
+
+test('the metered API is used only when the agent allows the fallback', async () => {
+  const { worker, calls } = fixture({
+    rosterEntries: nashRoster({ allowApiFallback: true }),
+    extraEnv: { MISSION_CONTROL_HERMES_BILLING_NASH: 'openai_api' },
+    billingAccepted: true
+  })
+
+  assert.equal(await worker.tick(), 'submitted')
+  assert.equal(billingCalls(calls)[0].p_billing_source, 'openai_api')
+})
+
+test('a billing refusal from the database ends the attempt without starting a run', async () => {
+  const { worker, calls } = fixture({ rosterEntries: nashRoster({ allowApiFallback: true }), billingAccepted: false })
+
+  assert.equal(await worker.tick(), 'blocked')
+  assert.equal(calls.some(({ path }) => path.endsWith('/v1/runs')), false)
+
+  const finish = calls.find(({ path }) => path.endsWith('_finish')).payload
+
+  assert.equal(finish.p_block_reason, 'execution')
+  assert.equal(finish.p_output, null)
+})
+
+test('a database without billing reports still runs a subscription agent but never a metered one', async () => {
+  const subscription = fixture({ rosterEntries: nashRoster() })
+
+  assert.equal(await subscription.worker.tick(), 'submitted')
+
+  const metered = fixture({
+    rosterEntries: nashRoster({ allowApiFallback: true }),
+    extraEnv: { MISSION_CONTROL_HERMES_BILLING_NASH: 'openai_api' }
+  })
+
+  assert.equal(await metered.worker.tick(), 'blocked')
+  assert.equal(metered.calls.some(({ path }) => path.endsWith('/v1/runs')), false)
 })

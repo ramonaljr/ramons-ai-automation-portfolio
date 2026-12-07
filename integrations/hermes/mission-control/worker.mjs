@@ -94,6 +94,28 @@ function apiKeyName(slug) {
   return slug.toUpperCase().replaceAll('-', '_')
 }
 
+// Where a profile's runs are billed. Hermes does not tell the worker, so it is declared: the default
+// is the ChatGPT login (subscription), MISSION_CONTROL_HERMES_BILLING sets another default and
+// MISSION_CONTROL_HERMES_BILLING_<SLUG> overrides one agent. 'openai_api' is the metered source.
+const billingSources = new Set(['chatgpt_login', 'openai_api', 'other'])
+const billingEnvDefault = 'MISSION_CONTROL_HERMES_BILLING'
+const billingEnvPrefix = 'MISSION_CONTROL_HERMES_BILLING_'
+
+function readBilling(env) {
+  const defaultSource = env[billingEnvDefault] || 'chatgpt_login'
+  const perAgent = Object.fromEntries(
+    Object.entries(env)
+      .filter(([name, value]) => name.startsWith(billingEnvPrefix) && value)
+      .map(([name, value]) => [name.slice(billingEnvPrefix.length), value])
+  )
+
+  if (![defaultSource, ...Object.values(perAgent)].every(source => billingSources.has(source))) {
+    throw new Error('Hermes billing source must be chatgpt_login, openai_api or other')
+  }
+
+  return { default: defaultSource, perAgent }
+}
+
 const consultStepPattern = /^consult_[0-9]+$/
 const maxConsultAnswerChars = 8_000
 const proposedActionKeys = new Set(['actionType', 'title', 'destination', 'payload', 'checklist'])
@@ -189,6 +211,7 @@ export function readConfiguration(env) {
     ),
     toolPolicy,
     toolset,
+    billing: readBilling(env),
     allowReviews: env.MISSION_CONTROL_HERMES_AUTO_REVIEW_ENABLED === 'true'
   }
 }
@@ -791,7 +814,34 @@ export function createWorker(config, { fetcher = fetch, wait = delay, now = Date
       : null
   }
 
+  // Token capital: the billing source of a profile, and whether the agent may run on it. A metered
+  // source (the OpenAI API) is only for an agent whose allow_api_fallback is on; every other agent is
+  // never leased on it and is refused again here if a lease still arrives.
+  function billingFor(target) {
+    return config.billing?.perAgent?.[apiKeyName(target.assignee)] ?? config.billing?.default ?? 'chatgpt_login'
+  }
+
+  function meteredRefused(target) {
+    return billingFor(target) === 'openai_api' && target.allowApiFallback !== true
+  }
+
+  // Record where this run is billed, before it starts. The database may refuse (false). An older
+  // database or a failed call never blocks a subscription run, but never lets a metered run through.
+  async function reportBilling(target, lease) {
+    const source = billingFor(target)
+
+    try {
+      return (await rpc('record_billing', { p_attempt: lease.attemptId, p_billing_source: source })) !== false
+    } catch {
+      return source !== 'openai_api'
+    }
+  }
+
   async function execute(target, lease) {
+    if (!(await reportBilling(target, lease)) || meteredRefused(target)) {
+      return { blockReason: 'execution', errorCode: 'execution' }
+    }
+
     const toolsOn = config.toolPolicy === 'read_safe_write'
     let toolIds = null
 
@@ -1064,6 +1114,7 @@ export function createWorker(config, { fetcher = fetch, wait = delay, now = Date
         profile: entry.hermesProfile,
         key,
         kind: entry.kind,
+        allowApiFallback: entry.allowApiFallback === true,
         origin: `${config.runsOrigin}/p/${entry.hermesProfile}`
       })
       if (entry.kind === 'specialist') consult.add(entry.slug)
@@ -1093,7 +1144,10 @@ export function createWorker(config, { fetcher = fetch, wait = delay, now = Date
 
   async function inspectAll() {
     const { targets, unconfigured } = await loadRoster()
-    const inspected = await Promise.all(targets.map(async target => [target.assignee, await inspect(target)]))
+    // A profile billed on the metered API without the fallback switch is not offered for leasing.
+    const inspected = await Promise.all(
+      targets.map(async target => [target.assignee, meteredRefused(target) ? 'unavailable' : await inspect(target)])
+    )
 
     return [...inspected, ...unconfigured.map(slug => [slug, 'unconfigured'])]
   }
