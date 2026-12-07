@@ -18,6 +18,7 @@ import { AgentRosterTable } from '../components/agent-roster-table'
 import { useAgentRoster } from '../components/use-agent-roster'
 import { useConsults } from '../components/use-consults'
 import { CapabilitiesSection } from '../components/capabilities-section'
+import { GovernanceSection } from '../components/governance-section'
 import { TokenCapitalSection } from '../components/token-capital-section'
 import { WorkerAgentsSection } from '../components/worker-agents-section'
 import { EvalScorecard } from '../components/eval-scorecard'
@@ -203,6 +204,9 @@ export function AgentsView({
 
       {/* Capabilities and task agents: catalog, pending spawn requests, pool slots */}
       <CapabilitiesSection refreshKey={latestMissionUpdate} />
+
+      {/* Governance: policy matrix, violations, reviews, kill switches, auto-pause threshold */}
+      <GovernanceSection refreshKey={latestMissionUpdate} />
 
       {/* FilterChips Bar */}
       <div className='aos-filter-bar'>
