@@ -413,29 +413,6 @@
   font-weight: 500;
 }
 
-/* Legacy disclosure */
-.mc-legacy-disclosure {
-  margin-top: 16px;
-  border-top: 1px solid var(--mc-line);
-  padding-top: 12px;
-}
-
-.mc-legacy-disclosure > summary {
-  cursor: pointer;
-  color: var(--mc-muted);
-  font-size: 0.84rem;
-  font-weight: 600;
-  user-select: none;
-}
-
-.mc-legacy-disclosure > summary:hover {
-  color: var(--mc-ink);
-}
-
-.mc-legacy-disclosure-body {
-  margin-top: 12px;
-}
-
 
 /* ==========================================================================
    Command Bar & Bento Telemetry Overview (--mc-* tokens)

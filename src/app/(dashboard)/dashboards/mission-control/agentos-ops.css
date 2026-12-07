@@ -322,34 +322,6 @@
   gap: 16px;
 }
 
-.mc-ops-disclosure {
-  border: 1px solid var(--mc-line);
-  border-radius: 18px;
-  background: var(--mc-surface);
-  overflow: hidden;
-}
-
-.mc-ops-disclosure-summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 18px;
-  font-weight: 600;
-  color: var(--mc-ink);
-  cursor: pointer;
-}
-
-.mc-ops-disclosure-hint {
-  color: var(--mc-muted);
-  font-size: 0.813rem;
-  font-weight: 450;
-}
-
-.mc-ops-disclosure-body {
-  padding: 0 18px 18px;
-}
-
 /* Generic Ops card */
 .mc-ops-card {
   min-width: 0;
@@ -841,7 +813,7 @@
 
 /* Blossom Frosted Glass & Wallpaper Glass integration */
 .mc:not([data-wallpaper='paper'])
-  :is(.mc-ops-header, .mc-ops-kpi, .mc-ops-card, .mc-sched-card, .mc-ops-disclosure, .mc-ops-seg) {
+  :is(.mc-ops-header, .mc-ops-kpi, .mc-ops-card, .mc-sched-card, .mc-ops-seg) {
   background: var(--mc-glass);
   backdrop-filter: blur(22px) saturate(1.35);
   box-shadow: var(--mc-glass-shadow);
@@ -849,7 +821,7 @@
 
 /* AgentOS Obsidian Dark refinements */
 .mc[data-wallpaper='obsidian']
-  :is(.mc-ops-header, .mc-ops-kpi, .mc-ops-card, .mc-sched-card, .mc-ops-disclosure, .mc-ops-seg) {
+  :is(.mc-ops-header, .mc-ops-kpi, .mc-ops-card, .mc-sched-card, .mc-ops-seg) {
   background: color-mix(in srgb, var(--mc-surface) 88%, transparent);
   border-color: var(--mc-line);
   box-shadow: 0 1px 0 rgb(255 255 255 / 4%) inset, 0 18px 40px -22px rgb(0 0 0 / 75%);

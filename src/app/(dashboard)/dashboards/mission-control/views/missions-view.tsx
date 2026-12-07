@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 
-import { KickoffApproval } from '../kickoff-approval'
 import { LiveMissions } from '../live-missions'
 import { MissionApprovals } from '../mission-approvals'
 import { useMissionControl } from '../mission-control-context'
@@ -36,12 +35,6 @@ export function MissionsView() {
             </div>
           </div>
           <MissionApprovals />
-          <details className='mc-legacy-disclosure'>
-            <summary>Legacy v2 sample approval</summary>
-            <div className='mc-legacy-disclosure-body'>
-              <KickoffApproval />
-            </div>
-          </details>
         </section>
       )}
     </div>

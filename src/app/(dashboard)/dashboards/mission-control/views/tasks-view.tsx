@@ -8,7 +8,6 @@ import { missionTemplates, type Mission, type MissionTemplate } from '@/lib/miss
 import type { MissionControlOverview } from '@/lib/mission-control/types'
 
 import { AgentBoard, normalizeKanbanStatus, type AgentBoardTask } from '../agent-board'
-import { KickoffApproval } from '../kickoff-approval'
 import { LiveMissions } from '../live-missions'
 import { MissionApprovals } from '../mission-approvals'
 import { useMissionControl } from '../mission-control-context'
@@ -342,15 +341,6 @@ export function TasksView({
         {subView === 'approvals' && (
           <div className='mc-ops-approvals-stack'>
             <MissionApprovals />
-            <details className='mc-ops-disclosure'>
-              <summary className='mc-ops-disclosure-summary'>
-                <span>ClickUp Kickoff Gate</span>
-                <span className='mc-ops-disclosure-hint'>Legacy delivery checklist approval</span>
-              </summary>
-              <div className='mc-ops-disclosure-body'>
-                <KickoffApproval />
-              </div>
-            </details>
           </div>
         )}
       </div>

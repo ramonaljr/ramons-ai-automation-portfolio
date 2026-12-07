@@ -65,7 +65,7 @@ On the VPS: `bootstrap.sh --extended-roster --prefix mc-` for marketing, qa, eng
 
 ## Phase 6 — Gap 4: live run of every template (after ~2026-12-12)
 
-Unpause dispatch once the ChatGPT login resets. Run each of the 9 templates once with fictional data in the test ClickUp list, plus one custom mission routed by Nash with a consult. Record results in `docs/plans/2026-12-12-mission-control-template-runs.md`. Retire n8n Kickoff v2 if Ramon agrees.
+Unpause dispatch once the ChatGPT login resets. Run each of the 9 templates once with fictional data in the test ClickUp list, plus one custom mission routed by Nash with a consult. Record results in `docs/plans/2026-12-12-mission-control-template-runs.md`. Kickoff v2 is retired (2026-12-07, Ramon): the legacy v2 card and `/api/mission-control/kickoff` routes are removed, migration `20261208001000` revokes the v2 functions, and the n8n v2 workflow `adhxjhDTUJk49SWn` is archived; v3 (`NwHqo0CsTnuHkFH9`) is the only kickoff path.
 
 ## Phase 7 — Agentic SME model (after Phase 6)
 
