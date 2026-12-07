@@ -381,3 +381,11 @@ Dependencies: S1 before all; S2 before S3; S3 before S4 and S5; S4 and S5 indepe
 7. **Departments**: add HR, Workforce, Systems and Security now (as department labels and capability families), or only when a capability exists for them? Recommendation: add the labels now, capabilities when needed.
 8. **Reference note**: the parent plan mentions a memory `agentic-sme-reference-model` that I could not see; if it contains constraints beyond the slide, they should be folded into this spec before review.
 9. **Dashboard scope**: new tabs under existing Mission Control (Roster, Onboarding, People, Capabilities, Capital, Governance) or fold into the existing Agents and Settings views to avoid more tabs?
+
+## Decisions (Ramon, 2026-12-07)
+
+1. **Employees: only Ramon.** No `mc_people` table for now; the worker-agent layer serves Ramon alone.
+2. **Ramon's worker agents: promote Nash and Miku.** No new `mc-w-ramon` profile. `mc-nash` and `mc-miku` become Ramon's persistent worker agents (`kind = 'worker'`, person Ramon): Nash keeps planning/chief-of-staff work, Miku keeps briefs and final reports, and both gain Ramon-scoped memory, inbox and always-on triggers. The live chat bots (`default`, `nash`) stay untouched.
+3. **Task agents: a pool of 4 generic profiles** (`mc-t-1` … `mc-t-4`); pool size is the fleet cap.
+4. **Spawn approval: Ramon approves each spawn request at first**; auto-accept can be switched on per capability later (default off).
+5. **Other open questions take this spec's recommendations:** provisioning stays an owner-run generated script; budgets are tokens-first while on the ChatGPT login, and `allow_api_fallback` defaults to false for new agents; HR, Workforce, Systems and Security are added as department labels only; the new screens fold into the existing Agents and Settings views. The `agentic-sme-reference-model` memory note adds no constraints beyond the slide.
