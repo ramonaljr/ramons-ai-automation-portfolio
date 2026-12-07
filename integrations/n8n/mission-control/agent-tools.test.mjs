@@ -31,6 +31,15 @@ test('MCP workflow exposes exactly the ten tools, bearer-protected and inactive'
   assert.doesNotMatch(JSON.stringify([mcp, wf]), /gmail_send|messages\/send|:send|"DELETE"|sk-|Bearer [A-Za-z0-9]{20}/)
 })
 
+test('runner never reads $env and keeps the tool-log key in a credential', () => {
+  const text = JSON.stringify(wf)
+  assert.doesNotMatch(text, /\$env/)
+  assert.doesNotMatch(text, /p_credential|[a-f0-9]{64}/)
+  const log = wf.nodes.find(n => n.name === 'Log tool call')
+  assert.equal(log.parameters.genericAuthType, 'httpHeaderAuth')
+  assert.match(log.parameters.url, /mc_tool_log_record$/)
+})
+
 test('runner Code nodes enforce the sandbox, draft-only and SSRF rules', () => {
   const code = name => wf.nodes.find(n => n.name === name).parameters.jsCode
   const M = '123e4567-e89b-42d3-a456-426614174001'
@@ -44,8 +53,9 @@ test('runner Code nodes enforce the sandbox, draft-only and SSRF rules', () => {
   }
 
   function run(name, json, { env: e = env, named = {} } = {}) {
-    const fn = new Function('$input', '$env', '$', 'Buffer', code(name))
-    return fn({ first: () => ({ json }) }, e, n => ({ first: () => ({ json: named[n] }) }), Buffer)[0].json
+    const src = code(name).replace(/\/\*MC_CONFIG\*\/[\s\S]*?\/\*END_MC_CONFIG\*\//, JSON.stringify(e))
+    const fn = new Function('$input', '$', 'Buffer', src)
+    return fn({ first: () => ({ json }) }, n => ({ first: () => ({ json: named[n] }) }), Buffer)[0].json
   }
   const call = (tool, args, over = {}) =>
     run(

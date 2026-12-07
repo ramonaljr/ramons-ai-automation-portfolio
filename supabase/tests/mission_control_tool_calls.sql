@@ -117,6 +117,28 @@ begin
   if jsonb_array_length(public.mc_tool_calls_for_assignment(v_assignment)) <> 0 then
     raise exception 'Cross-owner tool call leak';
   end if;
+
+  -- Header path (20261208000500): the key comes only from x-mc-tool-log-key.
+  if not has_function_privilege('anon', 'public.mc_tool_log_record(uuid,jsonb)', 'EXECUTE')
+    or has_function_privilege('authenticated', 'public.mc_tool_log_record(uuid,jsonb)', 'EXECUTE') then
+    raise exception 'Invalid header-path grants';
+  end if;
+  perform set_config('request.headers', '{}', true);
+  begin
+    perform public.mc_tool_log_record(v_owner, v_call);
+    raise exception 'Header path accepted a missing key';
+  exception when sqlstate '28000' then null;
+  end;
+  perform set_config('request.headers', jsonb_build_object('x-mc-tool-log-key', repeat('f', 64))::text, true);
+  begin
+    perform public.mc_tool_log_record(v_owner, v_call);
+    raise exception 'Header path accepted a wrong key';
+  exception when sqlstate '28000' then null;
+  end;
+  perform set_config('request.headers', jsonb_build_object('x-mc-tool-log-key', v_log_key)::text, true);
+  perform public.mc_tool_log_record(v_owner, v_call);
+  select count(*) into v_count from public.mc_tool_calls where assignment_id = v_assignment;
+  if v_count <> 3 then raise exception 'Header path did not log the call'; end if;
 end;
 $test$;
 
