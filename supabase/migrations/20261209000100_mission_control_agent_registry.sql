@@ -103,7 +103,12 @@ create function public.mc_agent_seed_new_user() returns trigger
 language plpgsql security definer set search_path = ''
 as $$
 begin
-  perform public.mc_agent_seed(new.id);
+  -- Never block a sign-up: mc_agent_roster() seeds a missing roster on first read.
+  begin
+    perform public.mc_agent_seed(new.id);
+  exception when others then
+    raise warning 'mc_agent_seed failed for new user: %', sqlerrm;
+  end;
   return new;
 end;
 $$;
