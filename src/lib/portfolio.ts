@@ -27,7 +27,8 @@ export const PROFILE = {
   socials: [
     { label: 'GitHub', href: 'https://github.com/ramonaljr' },
     { label: 'LinkedIn', href: 'https://www.linkedin.com/in/ramon-vallejera-jr-mba-6976a3115' },
-    { label: 'Upwork', href: 'https://www.upwork.com/freelancers/~01b91218e9b141a711' }
+    { label: 'Upwork', href: 'https://www.upwork.com/freelancers/~01b91218e9b141a711' },
+    { label: 'Fiverr', href: 'https://www.fiverr.com/rvallejerajr' }
   ],
 
   /** Served from public/. Swap the file, keep the path. */
