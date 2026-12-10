@@ -371,6 +371,11 @@
   box-shadow: 0 0 0 3px var(--mc-warn-soft);
 }
 
+.mc-op-pill[data-degraded='checking'] .mc-op-dot {
+  background: var(--mc-muted);
+  box-shadow: 0 0 0 3px var(--mc-line);
+}
+
 .mc-op-clock {
   color: var(--mc-muted);
 }
@@ -1079,8 +1084,22 @@
 
   .mc-person-tag,
   .mc-avatar-owner,
-  .mc-op-pill {
+  .mc-op-clock,
+  .mc-apps-word,
+  .mc-brand strong {
     display: none;
+  }
+
+  /* The status pill shrinks to its dot instead of disappearing, so system health stays visible. */
+  .mc-op-pill {
+    min-height: 42px;
+    padding: 0 13px;
+  }
+
+  .mc-brand small {
+    color: var(--mc-ink);
+    font-size: 0.938rem;
+    font-weight: 650;
   }
 
   .mc-top-right {
@@ -1093,14 +1112,9 @@
 }
 
 @media (max-width: 365px) {
-  .mc-brand strong,
-  .mc-nav button svg {
+  .mc-nav button svg,
+  .mc-brand-sub,
+  .mc-switch[href] {
     display: none;
-  }
-
-  .mc-brand small {
-    color: var(--mc-ink);
-    font-size: 0.938rem;
-    font-weight: 650;
   }
 }

@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import {
   Bot,
   CalendarClock,
@@ -13,6 +14,7 @@ import {
   LayoutGrid,
   ListTodo,
   LockKeyhole,
+  LogOut,
   Plug,
   Plus,
   RefreshCw,
@@ -22,9 +24,13 @@ import {
   X
 } from 'lucide-react'
 
+import { rememberDashboard } from '@/lib/dashboard-home'
 import { getSupabase } from '@/lib/supabase'
+import { computeAgentOsSummary } from '@/lib/mission-control/agentos-metrics'
+import { liveConnectorCount } from '@/lib/mission-control/connector-light'
 import type { MissionControlOverview } from '@/lib/mission-control/types'
 import { missionControlSample } from '@/lib/mission-control/sample'
+import { formatClock } from '@/lib/mission-control/time'
 import { parseView, type View } from '@/lib/mission-control/views'
 
 import { type AgentBoardTask } from './agent-board'
@@ -105,12 +111,21 @@ function MissionShellInner({
   const navPillRef = useRef<HTMLSpanElement>(null)
   const sweepRef = useRef<HTMLDivElement>(null)
   const mainRef = useRef<HTMLElement>(null)
+  const router = useRouter()
 
   const openMissionsCount =
     missionsData?.missions.filter(m => !['completed', 'canceled'].includes(m.status)).length ?? 0
 
-  const readyProfilesCount = runtime?.profiles.filter(p => p.lastCheck === 'ready').length ?? 0
-  const enabledConnectorsCount = actionsInbox?.connectors?.filter(c => c.enabled).length ?? 0
+  // Agents online counts working and idle agents the way Overview and Agents do, not raw runtime profiles.
+  const agentSummary = computeAgentOsSummary({ missionsData, runtime, overview })
+  const onlineAgentsCount = agentSummary.activeAgents + agentSummary.idleAgents
+  const totalAgentsCount = agentSummary.collectives.length
+  const enabledConnectorsCount = liveConnectorCount(actionsInbox?.connectors ?? [])
+
+  // Signing in lands on the dashboard used last, so opening Mission Control makes it the next landing page.
+  useEffect(() => {
+    rememberDashboard('mission-control')
+  }, [])
 
   useEffect(() => {
     if (shellRef.current) {
@@ -120,14 +135,7 @@ function MissionShellInner({
 
   useEffect(() => {
     const tick = () => {
-      setClock(
-        new Date().toLocaleTimeString([], {
-          hour12: false,
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit'
-        })
-      )
+      setClock(formatClock(new Date()))
     }
 
     tick()
@@ -159,7 +167,7 @@ function MissionShellInner({
       cancelAnimationFrame(raf)
       window.removeEventListener('resize', movePill)
     }
-  }, [view, openMissionsCount, readyProfilesCount, enabledConnectorsCount])
+  }, [view, openMissionsCount, onlineAgentsCount, enabledConnectorsCount])
 
   useEffect(() => {
     if (!motionEnabled || !mainRef.current) return
@@ -227,16 +235,36 @@ function MissionShellInner({
 
   const badgeFor = (id: View): string | null => {
     if (id === 'tasks' && openMissionsCount > 0) return String(openMissionsCount)
-    if (id === 'agents' && runtime) return `${readyProfilesCount}/${runtime.profiles.length}`
+    if (id === 'agents' && totalAgentsCount > 0) return `${onlineAgentsCount}/${totalAgentsCount}`
 
     return null
   }
 
+  // Until the first live check answers, the header says so instead of claiming everything is fine.
+  const isChecking = !overview && connection === 'Checking connection'
+
   const isDegraded =
-    runtimeUnavailable ||
+    !isChecking &&
+    (runtimeUnavailable ||
     Boolean(overview?.stale) ||
     overview?.status === 'error' ||
-    overview?.status === 'disconnected'
+    overview?.status === 'disconnected')
+
+  const opState = isChecking ? 'checking' : isDegraded ? 'true' : 'false'
+
+  const opLabel = isChecking ? 'CHECKING SYSTEMS' : isDegraded ? 'DEGRADED' : 'ALL SYSTEMS OPERATIONAL'
+
+  const opTitle = isChecking
+    ? 'Checking Hermes and telemetry'
+    : isDegraded
+      ? `Runtime or telemetry degraded · ${connection}`
+      : 'All systems operational'
+
+  async function handleSignOut() {
+    setBrandMenuOpen(false)
+    await getSupabase()?.auth.signOut()
+    router.replace('/login')
+  }
 
   const trimmed = search.trim().toLowerCase()
 
@@ -286,7 +314,15 @@ function MissionShellInner({
             </button>
             {brandMenuOpen ? (
               <div className='mc-brand-drop' role='menu' aria-label='Switch dashboard'>
-                <a role='menuitemradio' aria-checked='false' href='/dashboard' onClick={() => setBrandMenuOpen(false)}>
+                <a
+                  role='menuitemradio'
+                  aria-checked='false'
+                  href='/dashboard'
+                  onClick={() => {
+                    rememberDashboard('client-desk')
+                    setBrandMenuOpen(false)
+                  }}
+                >
                   <span>
                     <strong>Client desk</strong>
                     <small>Projects, Playbook, ROI &amp; Ideas</small>
@@ -307,6 +343,13 @@ function MissionShellInner({
                     <small>AI organization &amp; operations</small>
                   </span>
                   <Check size={15} aria-hidden='true' />
+                </button>
+                <button type='button' role='menuitem' onClick={() => void handleSignOut()}>
+                  <span>
+                    <strong>Sign out</strong>
+                    <small>Ends this session on this device</small>
+                  </span>
+                  <LogOut size={15} aria-hidden='true' />
                 </button>
               </div>
             ) : null}
@@ -344,13 +387,14 @@ function MissionShellInner({
           <div className='mc-top-right'>
             <span
               className='mc-op-pill'
-              data-degraded={isDegraded ? 'true' : 'false'}
+              data-degraded={opState}
               role='status'
-              title={isDegraded ? 'Runtime or telemetry degraded' : 'All systems operational'}
+              title={opTitle}
+              aria-label={opTitle}
             >
               <span className='mc-op-dot' aria-hidden='true' />
               <span className='mc-op-label'>
-                {isDegraded ? 'DEGRADED' : 'ALL SYSTEMS OPERATIONAL'}
+                {opLabel}
                 {clock ? ' ·' : ''}
               </span>
               {clock ? <span className='mc-op-clock'>{clock}</span> : null}
@@ -359,15 +403,15 @@ function MissionShellInner({
               type='button'
               className='mc-cmd-apps-btn'
               onClick={() => setConnectorsOpen(true)}
-              title='View connected n8n apps and webhooks'
+              title='n8n apps that are configured here and active in n8n'
             >
               <Plug size={14} aria-hidden='true' />
-              <span>
-                Apps{' '}
-                {actionsInbox?.connectors?.length
-                  ? `${enabledConnectorsCount}/${actionsInbox.connectors.length}`
-                  : ''}
-              </span>
+              <span className='mc-apps-word'>Apps</span>
+              {actionsInbox?.connectors?.length ? (
+                <span>
+                  {enabledConnectorsCount}/{actionsInbox.connectors.length}
+                </span>
+              ) : null}
             </button>
             <AppearanceSettings
               appearance={appearance}
@@ -381,6 +425,15 @@ function MissionShellInner({
             <Link href='/dashboards' className='mc-switch' aria-label='Switch dashboard' title='Switch dashboard'>
               <LayoutGrid size={18} aria-hidden='true' />
             </Link>
+            <button
+              type='button'
+              className='mc-switch mc-signout'
+              aria-label='Sign out'
+              title='Sign out'
+              onClick={() => void handleSignOut()}
+            >
+              <LogOut size={17} aria-hidden='true' />
+            </button>
             <span className='mc-avatar-owner' aria-hidden='true'>
               RV
             </span>

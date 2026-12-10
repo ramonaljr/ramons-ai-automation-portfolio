@@ -286,6 +286,24 @@
     display: inline;
   }
 
+  /* The glass wallpapers set the nav to position: relative with a more specific selector
+     (appearance.css), which left the tab bar inside the header, overlapping the brand and buttons.
+     This selector outranks it so the bar stays fixed at the bottom on every wallpaper. */
+  .mc.mc-shell[data-wallpaper] .mc-nav {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 30;
+    border-radius: 0;
+    background: var(--mc-surface);
+    box-shadow: 0 -10px 28px -22px rgb(0 0 0 / 45%);
+  }
+
+  /* With the nav out of the header grid, keep the buttons in the right-hand column. */
+  .mc-shell .mc-top-right {
+    grid-column: 3;
+    justify-self: end;
+  }
+
   .mc-shell .mc-content {
     padding-bottom: 84px;
   }

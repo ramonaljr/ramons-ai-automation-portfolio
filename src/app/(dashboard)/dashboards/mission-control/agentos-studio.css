@@ -1074,4 +1074,22 @@
   .mc-wizard-stepper {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  /* Long agent names in the target picker pushed Clear off-screen on phones. */
+  .mc-terminal-controls {
+    flex-wrap: wrap;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .mc-terminal-target {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .mc-terminal-target select {
+    min-width: 0;
+    max-width: 100%;
+    flex: 1 1 auto;
+  }
 }

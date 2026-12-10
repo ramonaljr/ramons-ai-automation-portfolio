@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent } from 'react'
 
+import { lastDashboardPath } from '@/lib/dashboard-home'
 import { getSupabase, supabaseConfigured } from '@/lib/supabase'
 
-// The standalone dashboard is a full page load; the chooser is a Next route.
-const openDashboards = () => window.location.replace('/dashboards')
+// Signing in opens the dashboard used last (Mission Control by default), skipping the chooser. The
+// client desk is a standalone page, so this is a full page load.
+const openDashboards = () => window.location.replace(lastDashboardPath())
 
 // Today's date as YYYY-MM-DD in the visitor's time zone. Read through
 // useSyncExternalStore so the server render (which can't know the visitor's
@@ -107,15 +109,15 @@ export function LoginForm() {
       <div className='rvd-gcard'>
         <div className='rvd-gleft'>
           <span className='rvd-gpill rvd-rise' style={{ '--i': 0 } as CSSProperties}>
-            Ramon Vallejera
+            Private dashboards
           </span>
 
           <div className='rvd-gmid'>
             <h1 className='rvd-rise' style={{ '--i': 1 } as CSSProperties}>
-              Welcome back, Ramon
+              Welcome back
             </h1>
             <p className='rvd-glead rvd-rise' style={{ '--i': 2 } as CSSProperties}>
-              Sign in to open your client desk or Mission Control.
+              Sign in to pick up where you left off.
             </p>
 
             <div className='rvd-gfield rvd-rise' style={{ '--i': 3 } as CSSProperties}>
