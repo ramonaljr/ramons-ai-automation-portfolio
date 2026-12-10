@@ -1,0 +1,341 @@
+.mc-city {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--mc-line);
+  border-radius: 22px;
+  background: var(--mc-surface);
+  color: var(--mc-ink);
+}
+
+.mc-city-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mc-city-head h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.mc-city-head p {
+  max-width: 62ch;
+  margin: 4px 0 0;
+  color: var(--mc-muted);
+  font-size: 0.85rem;
+}
+
+.mc-city-live {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--mc-warn-soft);
+  color: var(--mc-warn);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.mc-city-live[data-live='on'] {
+  background: var(--mc-ok-soft);
+  color: var(--mc-ok);
+}
+
+.mc-city-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+}
+
+.mc-city-district {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--mc-line);
+  border-radius: 18px;
+  background: var(--mc-raised);
+}
+
+.mc-city-district-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.85rem;
+}
+
+.mc-city-district-head span {
+  color: var(--mc-muted);
+}
+
+.mc-city-map {
+  position: relative;
+  height: 170px;
+  overflow: hidden;
+  border: 1px dashed var(--mc-line);
+  border-radius: 14px;
+  background:
+    linear-gradient(var(--mc-line) 1px, transparent 1px) 0 0 / 100% 50%,
+    linear-gradient(90deg, var(--mc-line) 1px, transparent 1px) 0 0 / 33.33% 100%;
+}
+
+.mc-city-spot {
+  position: absolute;
+  color: var(--mc-muted);
+  font-size: 0.65rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.mc-city-spot[data-spot='home'] {
+  bottom: 6px;
+  left: 8px;
+}
+
+.mc-city-spot[data-spot='workshop'] {
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.mc-city-spot[data-spot='gate'] {
+  right: 8px;
+  bottom: 6px;
+}
+
+.mc-city-spot[data-spot='repair'] {
+  bottom: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.mc-city-token {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 2px solid var(--mc-surface);
+  border-radius: 50%;
+  background: var(--mc-muted);
+  color: var(--mc-bg);
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+  transition:
+    left 1.4s ease-in-out,
+    top 1.4s ease-in-out,
+    background-color 0.4s;
+}
+
+.mc-city-token.is-static {
+  position: static;
+  flex: none;
+  transform: none;
+  cursor: default;
+}
+
+.mc-city-token[data-state='working'],
+.mc-city-token[data-state='queued'] {
+  background: var(--mc-ok);
+}
+
+.mc-city-token[data-state='working']:not(.is-static) {
+  animation: mc-city-walk 1.6s ease-in-out infinite;
+}
+
+.mc-city-token[data-state='needs_you'] {
+  background: var(--mc-accent);
+}
+
+.mc-city-token[data-state='blocked'],
+.mc-city-token[data-state='waiting_engine'] {
+  background: var(--mc-warn);
+}
+
+.mc-city-token[data-focus='true'] {
+  outline: 2px solid var(--mc-ink);
+  outline-offset: 2px;
+}
+
+.mc-city-speech {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  display: none;
+  width: max-content;
+  max-width: 180px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--mc-ink);
+  color: var(--mc-bg);
+  font-size: 0.68rem;
+  font-weight: 500;
+  white-space: normal;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.mc-city-token:hover .mc-city-speech,
+.mc-city-token:focus-visible .mc-city-speech,
+.mc-city-token[data-focus='true'] .mc-city-speech {
+  display: block;
+}
+
+@keyframes mc-city-walk {
+  0%,
+  100% {
+    margin-top: 0;
+  }
+
+  50% {
+    margin-top: -4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mc-city-token {
+    transition: none;
+    animation: none !important;
+  }
+}
+
+.mc-city-cards {
+  display: grid;
+  gap: 8px;
+}
+
+.mc-city-card {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--mc-line);
+  border-radius: 12px;
+  background: var(--mc-surface);
+}
+
+.mc-city-card[data-state='needs_you'] {
+  border-color: var(--mc-accent);
+}
+
+.mc-city-card > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mc-city-card > header > div {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.mc-city-card > header strong {
+  font-size: 0.85rem;
+}
+
+.mc-city-card > header span {
+  overflow: hidden;
+  color: var(--mc-muted);
+  font-size: 0.72rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mc-city-pill {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--mc-line);
+  color: var(--mc-secondary);
+  font-size: 0.68rem;
+  font-style: normal;
+  font-weight: 600;
+}
+
+.mc-city-pill[data-state='working'],
+.mc-city-pill[data-state='queued'] {
+  background: var(--mc-ok-soft);
+  color: var(--mc-ok);
+}
+
+.mc-city-pill[data-state='needs_you'] {
+  background: var(--mc-accent-soft);
+  color: var(--mc-accent);
+}
+
+.mc-city-pill[data-state='blocked'],
+.mc-city-pill[data-state='waiting_engine'] {
+  background: var(--mc-warn-soft);
+  color: var(--mc-warn);
+}
+
+.mc-city-bubble,
+.mc-city-mission {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.78rem;
+}
+
+.mc-city-mission {
+  color: var(--mc-muted);
+}
+
+.mc-city-skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mc-city-skills li {
+  padding: 1px 7px;
+  border: 1px solid var(--mc-line);
+  border-radius: 999px;
+  color: var(--mc-secondary);
+  font-size: 0.68rem;
+}
+
+.mc-city-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mc-city-reject {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.mc-city-reject label {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 160px;
+  font-size: 0.72rem;
+}
+
+.mc-city-reject input {
+  padding: 6px 8px;
+  border: 1px solid var(--mc-line);
+  border-radius: 8px;
+  background: var(--mc-bg);
+  color: var(--mc-ink);
+}
+
+.mc-city-error {
+  margin: 0;
+  color: var(--mc-warn);
+  font-size: 0.75rem;
+}

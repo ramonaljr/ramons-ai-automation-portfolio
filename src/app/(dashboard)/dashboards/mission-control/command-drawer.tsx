@@ -35,16 +35,14 @@ export function CommandDrawer({
 }: {
   onNavigateMissions: () => void
 }) {
-  const { missionsData, pendingActionsCount, busy, submitMissionCommand, selectMission } = useMissionControl()
+  const { pulse, busy, submitMissionCommand, selectMission } = useMissionControl()
   const [open, setOpen] = useState(false)
   const [input, setInput] = useState('')
   const [error, setError] = useState('')
 
-  const missions = missionsData?.missions ?? []
-  const allAssignments = missions.flatMap(m => (m.lifecycle === 'active' ? m.assignments : []))
-  const submittedCount = allAssignments.filter(a => a.status === 'submitted').length
-  const blockedCount = allAssignments.filter(a => a.status === 'blocked' || a.status === 'returned').length
-  const approvalsCount = pendingActionsCount ?? 0
+  const submittedCount = pulse.active.review
+  const blockedCount = pulse.active.blocked
+  const approvalsCount = pulse.approvals
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()

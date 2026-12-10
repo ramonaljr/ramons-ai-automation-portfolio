@@ -35,7 +35,7 @@ const deptShortNames: Record<string, string> = {
 }
 
 export function TodayView({ connection, overview }: TodayViewProps) {
-  const { missionsData, runtime, runtimeUnavailable, actionsInbox, pendingActionsCount } = useMissionControl()
+  const { missionsData, runtime, runtimeUnavailable, actionsInbox, pendingActionsCount, pulse } = useMissionControl()
 
   const profiles = runtime?.profiles ?? []
   const maxConcurrent = runtime?.maxConcurrent ?? runtime?.settings?.maxConcurrent ?? 2
@@ -45,12 +45,12 @@ export function TodayView({ connection, overview }: TodayViewProps) {
 
   const missions = missionsData?.missions ?? []
   const allAssignments = missions.flatMap(m => m.assignments.map(a => ({ ...a, mission: m })))
-  const totalTasks = allAssignments.length
-  const acceptedTasks = allAssignments.filter(a => a.status === 'accepted').length
-  const submittedTasks = allAssignments.filter(a => a.status === 'submitted').length
-  const blockedTasks = allAssignments.filter(a => a.status === 'blocked' || a.status === 'returned').length
-  const inProgressTasks = allAssignments.filter(a => a.status === 'in_progress' || a.status === 'ready').length
-  const openMissions = missions.filter(m => !['completed', 'canceled'].includes(m.status)).length
+  const totalTasks = pulse.steps.total
+  const acceptedTasks = pulse.steps.accepted
+  const submittedTasks = pulse.steps.submitted
+  const blockedTasks = pulse.steps.blocked
+  const inProgressTasks = pulse.steps.working
+  const openMissions = pulse.openMissions
 
   const completionPct = totalTasks ? Math.round((acceptedTasks / totalTasks) * 1000) / 10 : 0
   const agentExecutionPct =

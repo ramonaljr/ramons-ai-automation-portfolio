@@ -98,7 +98,9 @@ function MissionShellInner({
   motionEnabled: boolean
   taskDialog: React.RefObject<HTMLDialogElement | null>
 }) {
-  const { missionsData, runtime, runtimeUnavailable, actionsInbox, busy, refreshAll, selectMission } = useMissionControl()
+  const { missionsData, runtime, runtimeUnavailable, actionsInbox, busy, refreshAll, selectMission, pulse } =
+    useMissionControl()
+
   const [search, setSearch] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
   const [connectorsOpen, setConnectorsOpen] = useState(false)
@@ -113,8 +115,7 @@ function MissionShellInner({
   const mainRef = useRef<HTMLElement>(null)
   const router = useRouter()
 
-  const openMissionsCount =
-    missionsData?.missions.filter(m => !['completed', 'canceled'].includes(m.status)).length ?? 0
+  const openMissionsCount = pulse.openMissions
 
   // Agents online counts working and idle agents the way Overview and Agents do, not raw runtime profiles.
   const agentSummary = computeAgentOsSummary({ missionsData, runtime, overview })
