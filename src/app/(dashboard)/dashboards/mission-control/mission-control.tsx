@@ -11,6 +11,7 @@ import {
   ChevronDown,
   Compass,
   CreditCard,
+  Package,
   FileText,
   LayoutGrid,
   ListTodo,
@@ -50,6 +51,7 @@ import { ContentView } from './views/content-view'
 import { OverviewView } from './views/overview-view'
 import { ScheduleView } from './views/schedule-view'
 import { SubscriptionsView } from './views/subscriptions-view'
+import { SuiteView } from './views/suite-view'
 import { TasksView } from './views/tasks-view'
 import './uistacks-bridge.css'
 
@@ -73,7 +75,8 @@ const nav: { id: View; label: string; shortLabel: string; icon: typeof Sun }[] =
   { id: 'schedule', label: 'Schedule', shortLabel: 'Cron', icon: CalendarClock },
   { id: 'content', label: 'Content', shortLabel: 'Docs', icon: FileText },
   { id: 'console', label: 'Console', shortLabel: 'CLI', icon: Terminal },
-  { id: 'subscriptions', label: 'Subscriptions', shortLabel: 'Subs', icon: CreditCard }
+  { id: 'subscriptions', label: 'Subscriptions', shortLabel: 'Subs', icon: CreditCard },
+  { id: 'suite', label: 'Product Suite', shortLabel: 'Suite', icon: Package }
 ]
 
 function MissionShellInner({
@@ -551,6 +554,7 @@ function MissionShellInner({
           {view === 'content' && <ContentView />}
           {view === 'console' && <ConsoleView onNavigate={setView} />}
           {view === 'subscriptions' && <SubscriptionsView />}
+          {view === 'suite' && <SuiteView onNavigate={setView} />}
         </div>
         <footer className='mc-footer'>Ramon AI Automation</footer>
       </main>

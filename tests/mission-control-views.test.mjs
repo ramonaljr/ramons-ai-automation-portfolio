@@ -86,7 +86,7 @@ async function loadPureTsxExports(relativePath) {
 }
 
 test('lists the views in nav order', () => {
-  assert.deepEqual([...VIEWS], ['overview', 'agents', 'tasks', 'schedule', 'content', 'console', 'subscriptions'])
+  assert.deepEqual([...VIEWS], ['overview', 'agents', 'tasks', 'schedule', 'content', 'console', 'subscriptions', 'suite'])
 })
 
 test('reads new view names from the hash', () => {
@@ -110,7 +110,9 @@ test('maps old view names', () => {
     terminal: 'console',
     swarms: 'console',
     subs: 'subscriptions',
-    spend: 'subscriptions'
+    spend: 'subscriptions',
+    products: 'suite',
+    launch: 'suite'
   }
 
   for (const [old, next] of Object.entries(cases)) assert.equal(parseView('#' + old), next)
