@@ -2,6 +2,7 @@ import {
   ACTION_REGISTRY,
   actionConfiguration,
   actionFields,
+  applyN8nActivity,
   buildOutboundActionBody,
   getConnectorStatuses,
   isActionType,
@@ -13,6 +14,7 @@ import {
   verifiedTask,
   type MissionAction
 } from '@/lib/mission-control/actions'
+import { activeN8nWebhookPaths } from '@/lib/mission-control/n8n-activity'
 import { getMissionOwner, privateJson } from '@/lib/mission-control/owner'
 import { callN8n } from '@/lib/n8n'
 
@@ -55,7 +57,7 @@ export async function GET(request: Request) {
     actions: data,
     enabled: Boolean(config?.enabled),
     destination: config?.list ?? null,
-    connectors: getConnectorStatuses()
+    connectors: applyN8nActivity(getConnectorStatuses(), await activeN8nWebhookPaths())
   })
 }
 

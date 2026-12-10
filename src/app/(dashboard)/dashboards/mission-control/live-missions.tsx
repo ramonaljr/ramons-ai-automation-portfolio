@@ -34,11 +34,13 @@ import {
 
 import type { Consult } from '@/lib/mission-control/consults'
 import type { Memory } from '@/lib/mission-control/memories'
+import { formatStamp } from '@/lib/mission-control/time'
 
 import { ProposedMemories } from './components/agent-memory'
 import { ConsultThread } from './components/consult-thread'
 import { MissionGoalRunCard } from './components/mission-goal-run-card'
 import { MissionTraceWaterfall } from './components/mission-trace-waterfall'
+import { SaveToLibraryButton } from './components/save-to-library'
 import { useConsults } from './components/use-consults'
 import { useMemories } from './components/use-memories'
 import { useMissionControl } from './mission-control-context'
@@ -52,7 +54,7 @@ type LiveView = 'today' | 'missions' | 'agents'
 type StatusFilter = 'all' | 'needs_review' | 'blocked' | 'in_progress' | 'completed'
 
 const display = (value: string) => value.replaceAll('_', ' ')
-const formatDate = (value: string | null) => (value ? new Date(value).toLocaleString() : 'Not set')
+const formatDate = (value: string | null) => (value ? formatStamp(value) : 'Not set')
 
 const allTemplates = Array.from(
   new Set([
@@ -405,6 +407,9 @@ function AssignmentRow({
             <p className='mc-artifact-ref'>
               <b>Reference:</b> <code>{assignment.artifact.reference}</code>
             </p>
+          )}
+          {['submitted', 'accepted'].includes(assignment.status) && (
+            <SaveToLibraryButton mission={mission} assignment={assignment} />
           )}
         </div>
       )}

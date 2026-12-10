@@ -12,6 +12,9 @@ export type AgentCollectiveStat = {
   daily7: number[]
   totalRuns: number
   successPct: number
+
+  /** Finished runs behind successPct. With none, the dashboard shows a dash instead of a made-up 100%. */
+  resolvedRuns: number
   modelServed: string | null
   latestAction: string | null
   latestAt: string | null
@@ -204,12 +207,17 @@ function deriveUptimeLabel(
   overview: MissionControlOverview | null | undefined,
   nowMs: number
 ): string {
+  // The header's connection line reads the same overview, so an offline or stale overview wins over a
+  // recent worker poll. Otherwise the Heartbeat could say "live" while the header says "Hermes offline".
+  if (overview?.status === 'error' || overview?.status === 'disconnected') return 'offline'
+  if (overview?.stale) return 'stale'
+
   if (runtime?.status === 'current') {
     return runtime.lastPollAt ? `live · ${relativeTimeShort(runtime.lastPollAt, nowMs)}` : 'live'
   }
 
   if (runtime?.status === 'stale') return 'stale'
-  if (runtime?.status === 'unavailable' || overview?.status === 'error') return 'degraded'
+  if (runtime?.status === 'unavailable') return 'degraded'
 
   if (overview?.status === 'connected') {
     return overview.fetchedAt ? `live · ${relativeTimeShort(overview.fetchedAt, nowMs)}` : 'live'
@@ -468,6 +476,7 @@ export function computeAgentOsSummary({
       daily7: dailyByAgent.get(id) ?? [0, 0, 0, 0, 0, 0, 0],
       totalRuns,
       successPct,
+      resolvedRuns: resolvedAssignments > 0 ? resolvedAssignments : agentAttempts.length,
       modelServed,
       latestAction: latest?.action ?? null,
       latestAt: latest?.at ?? boardAgent?.lastTaskActivityAt ?? null

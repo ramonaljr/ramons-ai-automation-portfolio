@@ -37,6 +37,12 @@ const agentBoardExports = {}
 
 new Function('require', 'exports', agentBoardJs)(() => () => null, agentBoardExports)
 
+const boardSource = await readFile(new URL('../src/lib/mission-control/board.ts', import.meta.url), 'utf8')
+const boardJs = ts.transpileModule(boardSource, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText
+const boardExports = {}
+
+new Function('require', 'exports', boardJs)(require, boardExports)
+
 const sampleSource = await readFile(new URL('../src/lib/mission-control/sample.ts', import.meta.url), 'utf8')
 const sampleJs = ts.transpileModule(sampleSource, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText
 const sampleExports = {}
@@ -69,6 +75,7 @@ async function loadPureTsxExports(relativePath) {
     specifier => {
       if (specifier === '@/lib/mission-control/missions') return missionsExports
       if (specifier === '../agent-board') return agentBoardExports
+      if (specifier === '@/lib/mission-control/board') return boardExports
 
       return stub
     },

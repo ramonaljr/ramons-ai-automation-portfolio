@@ -321,3 +321,24 @@ test('computeAgentOsSummary builds the agent list from the registry roster', () 
   assert.equal(computeAgentOsSummary({ now }).collectives.length, 10)
   assert.equal(computeAgentOsSummary({ roster: [], now }).collectives.length, 10)
 })
+
+test('Heartbeat follows the overview when Hermes is offline or stale, even after a recent worker poll', () => {
+  const now = Date.UTC(2026, 11, 6, 12, 0, 0)
+  const runtime = { status: 'current', lastPollAt: new Date(now - 4_000).toISOString(), maxConcurrent: 2, profiles: [] }
+
+  assert.equal(computeAgentOsSummary({ runtime, overview: { status: 'error' }, now }).uptimeLabel, 'offline')
+  assert.equal(computeAgentOsSummary({ runtime, overview: { status: 'disconnected' }, now }).uptimeLabel, 'offline')
+
+  assert.equal(
+    computeAgentOsSummary({ runtime, overview: { status: 'connected', stale: true, tasks: [], events: [] }, now }).uptimeLabel,
+    'stale'
+  )
+
+  assert.equal(computeAgentOsSummary({ runtime, now }).uptimeLabel, 'live · 4s ago')
+})
+
+test('An agent with no finished runs reports zero resolved runs instead of a made-up success rate', () => {
+  const nash = computeAgentOsSummary({ now: Date.UTC(2026, 11, 6) }).collectives.find(c => c.id === 'nash')
+
+  assert.equal(nash.resolvedRuns, 0)
+})

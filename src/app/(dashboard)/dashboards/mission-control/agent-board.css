@@ -370,3 +370,9 @@
     gap: 5px;
   }
 }
+
+.agent-board-repeat {
+  color: var(--mc-muted, currentColor);
+  font-weight: 600;
+  white-space: nowrap;
+}

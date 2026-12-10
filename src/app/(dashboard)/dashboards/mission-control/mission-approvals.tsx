@@ -21,6 +21,7 @@ import { AlertBanner } from '@/components/ui/alert-banner'
 import { ApprovalRequest, type ApprovalStatus } from '@/components/ui/approval-request'
 import { EmptyState } from '@/components/ui/empty-state'
 import type { Mission } from '@/lib/mission-control/missions'
+import { formatStamp } from '@/lib/mission-control/time'
 import { getSupabase } from '@/lib/supabase'
 
 import { useMissionControl, type ActionsInbox, type ExtendedMissionAction } from './mission-control-context'
@@ -577,7 +578,7 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
                   </span>
                 </span>
                 <time dateTime={action.updated_at} style={{ color: 'var(--mc-muted)', fontSize: '0.75rem' }}>
-                  {new Date(action.updated_at).toLocaleString()}
+                  {formatStamp(action.updated_at)}
                 </time>
               </li>
             )
@@ -956,8 +957,8 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
                         }
                         expiry={
                           expired
-                            ? `Expired ${new Date(action.expires_at).toLocaleString()}`
-                            : `Expires ${new Date(action.expires_at).toLocaleString()}`
+                            ? `Expired ${formatStamp(action.expires_at)}`
+                            : `Expires ${formatStamp(action.expires_at)}`
                         }
                         details={details}
                         icon={getActionIcon(currentActionType)}

@@ -623,6 +623,10 @@
   background: var(--mc-muted);
 }
 
+[data-status='blocked'] > .aos-dot {
+  background: var(--mc-danger, var(--mc-warn));
+}
+
 /* Collective Grid */
 .aos-collective-grid {
   display: grid;

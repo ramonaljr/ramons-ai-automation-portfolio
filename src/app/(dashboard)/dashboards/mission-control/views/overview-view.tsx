@@ -762,7 +762,9 @@ export function OverviewView({
             periods={comparePeriods}
             format={v => Math.round(v).toLocaleString('en-US')}
             describe={({ count, length }) =>
-              `${count} of ${length} days · Peak ${summary.throughput.mostActiveDay} (${summary.throughput.mostActiveCount})`
+              summary.throughput.mostActiveCount > 0
+                ? `${count} of ${length} days · Peak ${summary.throughput.mostActiveDay} (${summary.throughput.mostActiveCount})`
+                : `${count} of ${length} days · No activity yet`
             }
             statLabels={['Biggest day', 'Daily average']}
           />
@@ -798,7 +800,13 @@ export function OverviewView({
             <div className='aos-peak-pill'>
               <Layers size={13} aria-hidden='true' />
               <span>
-                Peak: <b>{summary.throughput.mostActiveDay}</b> ({summary.throughput.mostActiveCount})
+                {summary.throughput.mostActiveCount > 0 ? (
+                  <>
+                    Peak: <b>{summary.throughput.mostActiveDay}</b> ({summary.throughput.mostActiveCount})
+                  </>
+                ) : (
+                  'No activity yet'
+                )}
               </span>
             </div>
           </header>

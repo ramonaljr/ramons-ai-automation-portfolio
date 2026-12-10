@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 
 import type { Mission } from '@/lib/mission-control/missions'
+import { formatStamp } from '@/lib/mission-control/time'
 
 import { useMissionControl } from '../mission-control-context'
 import { ToolCallsList } from './tool-calls-list'
@@ -195,9 +196,9 @@ export function MissionTraceWaterfall({ mission }: { mission: Mission }) {
               <dt>Cost</dt>
               <dd>${selected.cost.toFixed(4)}</dd>
               <dt>Started</dt>
-              <dd>{selected.startMs ? new Date(selected.startMs).toLocaleTimeString() : 'Queued'}</dd>
+              <dd>{selected.startMs ? formatStamp(selected.startMs, true) : 'Queued'}</dd>
               <dt>Finished</dt>
-              <dd>{selected.endMs && selected.endMs !== selected.startMs ? new Date(selected.endMs).toLocaleTimeString() : '—'}</dd>
+              <dd>{selected.endMs && selected.endMs !== selected.startMs ? formatStamp(selected.endMs, true) : '—'}</dd>
             </dl>
             <div
               style={{

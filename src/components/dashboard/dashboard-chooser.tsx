@@ -3,7 +3,9 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 
+import { rememberDashboard } from '@/lib/dashboard-home'
 import { getSupabase } from '@/lib/supabase'
+
 import { DashboardAccess } from './dashboard-access'
 
 const cardStyle: React.CSSProperties = {
@@ -95,7 +97,7 @@ export function DashboardChooser() {
               gap: 18
             }}
           >
-            <a href='/dashboard' style={cardStyle}>
+            <a href='/dashboard' style={cardStyle} onClick={() => rememberDashboard('client-desk')}>
               <div>
                 <span style={{ display: 'block', marginBottom: 8, fontSize: 22, fontWeight: 650 }}>Client Desk</span>
                 <span style={{ color: 'var(--chooser-muted)', fontSize: 14 }}>
@@ -107,7 +109,7 @@ export function DashboardChooser() {
               </span>
             </a>
 
-            <Link href='/dashboards/mission-control' style={cardStyle}>
+            <Link href='/dashboards/mission-control' style={cardStyle} onClick={() => rememberDashboard('mission-control')}>
               <div>
                 <span style={{ display: 'block', marginBottom: 8, fontSize: 22, fontWeight: 650 }}>Mission Control</span>
                 <span style={{ color: 'var(--chooser-muted)', fontSize: 14 }}>

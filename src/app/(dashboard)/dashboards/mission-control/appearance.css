@@ -409,7 +409,7 @@
     animation: mc-drop-in 320ms var(--mc-spring, cubic-bezier(0.16, 1, 0.3, 1)) both;
   }
 
-  .mc[data-motion='on'] .mc-op-pill:not([data-degraded='true']) .mc-op-dot,
+  .mc[data-motion='on'] .mc-op-pill[data-degraded='false'] .mc-op-dot,
   .mc[data-motion='on'] .aos-agent-status-dot[data-status='active'] {
     animation: mc-halo 2.2s ease-out infinite;
   }

@@ -6,6 +6,7 @@ import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, Circle, Loader2, P
 
 import { Progress } from '@/components/ui/progress'
 import type { Mission } from '@/lib/mission-control/missions'
+import { formatStamp } from '@/lib/mission-control/time'
 
 import { useMissionControl } from '../mission-control-context'
 
@@ -174,7 +175,7 @@ export function MissionGoalRunCard({
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingTop: 6, borderTop: '1px solid var(--mc-line)' }}>
           <span style={{ fontSize: '0.78rem', color: 'var(--mc-muted)' }}>
-            Started {new Date(mission.createdAt).toLocaleTimeString()}
+            Started {formatStamp(mission.createdAt)}
           </span>
           {mission.lifecycle === 'active' ? (
             <button

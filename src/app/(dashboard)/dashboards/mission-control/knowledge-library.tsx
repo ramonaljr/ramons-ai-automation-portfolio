@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 
 import { missionAssignees } from '@/lib/mission-control/missions'
 import type { LibraryItem, LibrarySnapshot, LibraryVersion } from '@/lib/mission-control/library'
+import { formatStamp } from '@/lib/mission-control/time'
 import { getSupabase } from '@/lib/supabase'
 
 type LibraryItemWithDepartments = LibraryItem & { departments?: string[] }
@@ -288,7 +289,7 @@ export function KnowledgeLibrary() {
               {selected.versions.map(v => (
                 <div className='mc-live-row' key={v.version}>
                   <span>
-                    v{v.version} · {v.title} · {new Date(v.createdAt).toLocaleString()}
+                    v{v.version} · {v.title} · {formatStamp(v.createdAt)}
                     {v.version === selected.currentVersion ? ' · Current' : ''}
                   </span>
                   <span className='mc-live-actions'>

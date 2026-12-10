@@ -47,10 +47,13 @@ function useReduce() {
   return hydrated && Boolean(prefers);
 }
 
-/** Counts from the last shown number to the new one once `run` is true. */
+/**
+ * Shows the real number from the first paint, then counts from the last shown number to each new one
+ * once `run` is true. Starting at 0 made a ring read 0% beside a KPI that said 90% until it scrolled in.
+ */
 function Rolling({ value, run, format, reduce }: { value: number; run: boolean; format: (v: number) => string; reduce: boolean }) {
-  const [shown, setShown] = useState(0);
-  const from = useRef(0);
+  const [shown, setShown] = useState(value);
+  const from = useRef(value);
   useEffect(() => {
     if (!run) return;
     const controls = animate(from.current, value, {

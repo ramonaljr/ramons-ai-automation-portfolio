@@ -2,6 +2,8 @@
 
 import { useState } from 'react'
 
+import { formatStamp } from '@/lib/mission-control/time'
+
 import './agent-board.css'
 
 export type AgentBoardTask = {
@@ -19,6 +21,9 @@ export type AgentBoardTask = {
   outputSummary?: string
   parents?: string[]
   children?: string[]
+
+  /** How many identical cards (same mission, step title and lane) this one stands for. */
+  repeatCount?: number
 }
 
 type AgentBoardProps = {
@@ -179,7 +184,7 @@ export function AgentBoard({
               {live.stale ? 'Showing the last successful read-only snapshot.' : 'Read-only Hermes snapshot.'}{' '}
               {live.fetchedAt && (
                 <>
-                  Updated <time dateTime={live.fetchedAt}>{new Date(live.fetchedAt).toLocaleString()}</time>.
+                  Updated <time dateTime={live.fetchedAt}>{formatStamp(live.fetchedAt)}</time>.
                 </>
               )}
             </>
@@ -316,7 +321,18 @@ export function AgentBoard({
                               )}
                             </span>
                           )}
-                          <strong>{task.title}</strong>
+                          <strong>
+                            {task.title}
+                            {task.repeatCount && task.repeatCount > 1 ? (
+                              <span
+                                className='agent-board-repeat'
+                                title={`${task.repeatCount} identical steps in this lane`}
+                              >
+                                {' '}
+                                ×{task.repeatCount}
+                              </span>
+                            ) : null}
+                          </strong>
                           <span className='agent-board-description'>{task.description}</span>
                           <span className='agent-board-owner'>
                             <span aria-hidden='true'>{task.owner.charAt(0).toUpperCase()}</span>

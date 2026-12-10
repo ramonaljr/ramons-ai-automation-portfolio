@@ -4,6 +4,8 @@ import { useEffect, useRef } from 'react'
 
 import { Plug, X } from 'lucide-react'
 
+import { liveConnectorCount } from '@/lib/mission-control/connector-light'
+
 import { AutomationFlowCards } from './components/automation-flow-cards'
 import { useMissionControl } from './mission-control-context'
 
@@ -28,7 +30,7 @@ export function ConnectorsModal({
   }, [open])
 
   const connectors = actionsInbox?.connectors ?? []
-  const enabledCount = connectors.filter(c => c.enabled).length
+  const enabledCount = liveConnectorCount(connectors)
 
   return (
     <dialog
@@ -46,7 +48,7 @@ export function ConnectorsModal({
         </button>
         <span className='mc-eyebrow'>N8N MULTI-APP CONNECTORS</span>
         <h2 id='mc-connectors-modal-title'>
-          <Plug size={18} aria-hidden='true' /> Connected Apps ({enabledCount}/{connectors.length})
+          <Plug size={18} aria-hidden='true' /> Live Apps ({enabledCount}/{connectors.length})
         </h2>
         <p className='mc-note'>
           Every outbound app action requires owner approval, a single-use claim token, and a verified read-back receipt.

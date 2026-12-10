@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 
 import { parseRuntimeLimits, type RuntimeDispatchSettings } from '@/lib/mission-control/runtime-limits'
+import { formatStamp } from '@/lib/mission-control/time'
 import { getSupabase } from '@/lib/supabase'
 
 import { useMissionControl } from './mission-control-context'
@@ -198,7 +199,7 @@ export function RuntimeLimits() {
             <strong>Live Hermes Profiles</strong>
             <span className='mc-pill mc-pill-subtle'>
               {runtime?.status ?? 'unavailable'} ·{' '}
-              {runtime?.lastPollAt ? new Date(runtime.lastPollAt).toLocaleTimeString() : 'No poll yet'}
+              {runtime?.lastPollAt ? formatStamp(runtime.lastPollAt, true) : 'No poll yet'}
             </span>
           </div>
           {runtime?.profiles && runtime.profiles.length > 0 ? (

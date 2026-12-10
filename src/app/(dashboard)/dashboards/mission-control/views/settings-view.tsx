@@ -4,6 +4,7 @@ import { useState } from 'react'
 
 import { Radio } from 'lucide-react'
 
+import { connectorLight, liveConnectorCount } from '@/lib/mission-control/connector-light'
 import type { MissionControlOverview } from '@/lib/mission-control/types'
 
 import { KnowledgeLibrary } from '../knowledge-library'
@@ -19,7 +20,7 @@ export function SettingsView({ connection }: SettingsViewProps) {
   const { actionsInbox } = useMissionControl()
   const [tab, setTab] = useState<SettingsTab>('limits')
   const connectors = actionsInbox?.connectors ?? []
-  const enabledCount = connectors.filter(c => c.enabled).length
+  const enabledCount = liveConnectorCount(connectors)
 
   return (
     <div className='mc-tabbed-view'>
@@ -80,8 +81,12 @@ export function SettingsView({ connection }: SettingsViewProps) {
                         <strong>{connector.app}</strong>
                         <p className='mc-connector-label'>{connector.label}</p>
                       </div>
-                      <span className='mc-pill' data-tone={connector.enabled ? 'ok' : 'neutral'}>
-                        {connector.enabled ? 'Enabled' : 'Not configured'}
+                      <span
+                        className='mc-pill'
+                        data-tone={connectorLight(connector).tone}
+                        title={connectorLight(connector).hint}
+                      >
+                        {connectorLight(connector).label}
                       </span>
                     </div>
                     <div className='mc-connector-meta'>

@@ -111,7 +111,7 @@ export function AgentRosterTable({ agents, onChanged }: { agents: AgentRosterEnt
                       <td className='aos-roster-mono'>{row.profile}</td>
                       <td>
                         <span className='aos-status-pill' data-status={row.status === 'paused' ? 'warn' : row.status}>
-                          {row.status}
+                          {row.status === 'active' ? 'enabled' : row.status}
                         </span>
                       </td>
                       <td>

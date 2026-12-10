@@ -7,6 +7,7 @@ import { CalendarClock, Pause, Pencil, Play, Plus, RefreshCw, X, Zap } from 'luc
 import { formatCountdown, relativeTimeShort } from '@/lib/mission-control/agentos-metrics'
 import type { MissionTemplate } from '@/lib/mission-control/missions'
 import type { View } from '@/lib/mission-control/views'
+import { formatStamp } from '@/lib/mission-control/time'
 import { getSupabase } from '@/lib/supabase'
 
 import { AutomationFlowCards } from '../components/automation-flow-cards'
@@ -304,7 +305,7 @@ export function ScheduleView({ onNavigate }: { onNavigate?: (v: View) => void })
 
           <div className='mc-sched-meta'>
             <span>
-              Next: <time dateTime={schedule.next_at}>{new Date(schedule.next_at).toLocaleString()}</time>
+              Next: <time dateTime={schedule.next_at}>{formatStamp(schedule.next_at)}</time>
             </span>
             {schedule.last_at && (
               <span>Last run: {relativeTimeShort(schedule.last_at, nowMs)}</span>
@@ -442,7 +443,7 @@ export function ScheduleView({ onNavigate }: { onNavigate?: (v: View) => void })
             {stats.nextRunIso ? formatCountdown(stats.nextRunIso, nowMs) : 'None'}
           </strong>
           <span className='mc-ops-kpi-sub'>
-            {stats.nextRunIso ? new Date(stats.nextRunIso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'No active jobs'}
+            {stats.nextRunIso ? formatStamp(stats.nextRunIso) : 'No active jobs'}
           </span>
         </article>
       </div>

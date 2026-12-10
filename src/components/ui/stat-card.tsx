@@ -85,9 +85,10 @@ export function StatCard({
   const rootRef = useRef<HTMLDivElement>(null);
   const inView = useInView(rootRef, { once: true, amount: 0.4 });
 
-  // Count up from the last shown number (0 on mount) whenever the card is in view.
-  const [shown, setShown] = useState(0);
-  const from = useRef(0);
+  // Show the real number from the first paint, then count from the last shown number to each new one.
+  // Starting at 0 left KPIs reading 0 beside the real figure until the card scrolled into view.
+  const [shown, setShown] = useState(value);
+  const from = useRef(value);
   useEffect(() => {
     if (!inView) return;
     const controls = animate(from.current, value, {
