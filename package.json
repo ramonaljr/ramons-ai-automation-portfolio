@@ -17,7 +17,8 @@
     "test:mission-control:db": "bash integrations/hermes/mission-control/test-database.sh",
     "test:ideas": "node --test tests/ideas-*.test.mjs",
     "test:ideas:db": "bash scripts/idea-worker/test-database.sh",
-    "test:worker": "node --test scripts/idea-worker/*.test.mjs scripts/seal-dashboard.test.mjs"
+    "test:worker": "node --test scripts/idea-worker/*.test.mjs scripts/seal-dashboard.test.mjs",
+    "secret-scan": "node scripts/secret-scan.mjs"
   },
   "dependencies": {
     "@base-ui/react": "1.6.0",

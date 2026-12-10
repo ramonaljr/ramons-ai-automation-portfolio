@@ -291,7 +291,7 @@ export function toolEntries(switches: Record<string, boolean>): ToolEntry[] {
 }
 
 export function isToolEnabled(id: string, switches: Record<string, boolean>): boolean {
-  return switches[id] ?? true
+  return Object.hasOwn(switches, id) && typeof switches[id] === 'boolean' ? switches[id] : true
 }
 
 export function searchTools<T extends ToolDef>(tools: T[], query: string): T[] {
