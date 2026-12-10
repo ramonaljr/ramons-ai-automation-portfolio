@@ -12,6 +12,7 @@ import { getSupabase } from '@/lib/supabase'
 
 import { AutomationFlowCards } from '../components/automation-flow-cards'
 import { CronTimeline, type CronScheduleItem } from '../components/cron-timeline'
+import { IntakeKeysPanel } from '../components/intake-keys-panel'
 import { useMissionControl } from '../mission-control-context'
 
 type OperationsSettings = {
@@ -492,6 +493,8 @@ export function ScheduleView({ onNavigate }: { onNavigate?: (v: View) => void })
           </section>
         </div>
       )}
+
+      <IntakeKeysPanel />
 
       <section className='mc-ops-card' aria-label='Connected n8n Automation Flows'>
         <div className='mc-sched-group-head' style={{ marginBottom: 12 }}>

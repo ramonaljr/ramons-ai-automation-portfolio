@@ -1,13 +1,17 @@
 import { createClient } from '@supabase/supabase-js'
 
 import { actionConfiguration, getConnectorStatuses, parseAuthorizePayload } from '@/lib/mission-control/actions'
-import { privateJson } from '@/lib/mission-control/owner'
+import { privateJson, tooMany } from '@/lib/mission-control/owner'
+import { consumeRateLimit, requestClientKey } from '@/lib/rate-limit'
 
 export async function POST(request: Request) {
   const cfg = actionConfiguration()
   const owner = process.env.IDEA_OWNER_ID
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  const used = consumeRateLimit(`authorize:${requestClientKey(request)}`, 120, 60_000)
+
+  if (!used.allowed) return tooMany(used.retryAfterSeconds)
 
   if (!cfg?.enabled || !owner || !url || !key) return privateJson({ allowed: false }, 503)
   const text = await request.text()

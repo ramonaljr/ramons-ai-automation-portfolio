@@ -37,6 +37,15 @@ export function consumeRateLimit(key: string, limit: number, windowMs: number, n
   return { allowed: true, remaining: limit - current.count, retryAfterSeconds: 0 }
 }
 
+/** Seconds until the key may try again when it has used up its limit, otherwise 0. Uses nothing up. */
+export function blockedFor(key: string, limit: number, now = Date.now()) {
+  const current = buckets.get(key)
+
+  if (!current || current.resetAt <= now || current.count < limit) return 0
+
+  return Math.max(1, Math.ceil((current.resetAt - now) / 1000))
+}
+
 function pruneExpired(now: number) {
   if (buckets.size <= 1_000) return
 

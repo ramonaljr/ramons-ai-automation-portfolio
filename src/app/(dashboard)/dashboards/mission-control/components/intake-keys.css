@@ -1,0 +1,97 @@
+.mc-intake {
+  display: grid;
+  gap: 12px;
+}
+
+.mc-intake-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.mc-intake-head h3 {
+  margin: 0 0 4px;
+}
+
+.mc-intake-head p {
+  margin: 0;
+  color: var(--mc-secondary);
+  font-size: 0.84rem;
+}
+
+.mc-intake code {
+  overflow-wrap: anywhere;
+  font-family: var(--mc-mono);
+  font-size: 0.8rem;
+}
+
+.mc-intake-fresh {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--mc-ok);
+  border-radius: 12px;
+  background: var(--mc-ok-soft);
+}
+
+.mc-intake-fresh div {
+  display: flex;
+  gap: 8px;
+}
+
+.mc-intake-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.mc-intake-form label {
+  display: grid;
+  gap: 4px;
+  color: var(--mc-muted);
+  font-size: 0.76rem;
+}
+
+.mc-intake-form select,
+.mc-intake-form input {
+  padding: 8px 10px;
+  border: 1px solid var(--mc-line);
+  border-radius: 10px;
+  background: var(--mc-bg);
+  color: var(--mc-ink);
+}
+
+.mc-intake-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mc-intake-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--mc-line);
+  border-radius: 10px;
+}
+
+.mc-intake-list li.is-revoked {
+  opacity: 0.55;
+}
+
+.mc-intake-meta {
+  flex: 1;
+  color: var(--mc-muted);
+  font-size: 0.78rem;
+}
+
+.mc-intake-error {
+  margin: 0;
+  color: var(--mc-warn);
+  font-size: 0.85rem;
+}

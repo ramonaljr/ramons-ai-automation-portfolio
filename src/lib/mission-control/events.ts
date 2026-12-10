@@ -34,3 +34,42 @@ export const businessEventSchema = z
     references: z.array(sourceReference).min(1).max(5)
   })
   .strict()
+
+/** The event sources an intake key can cover, with the event types each one may send. */
+export const intakeSources = [
+  'crm',
+  'clickup',
+  'service',
+  'incident',
+  'billing',
+  'esign',
+  'onboarding',
+  'sales',
+  'support'
+] as const
+
+export type IntakeSource = (typeof intakeSources)[number]
+
+export const intakeKeyCommandSchema = z.discriminatedUnion('action', [
+  z
+    .object({
+      action: z.literal('create'),
+      source: z.enum(intakeSources),
+      label: z
+        .string()
+        .trim()
+        .max(80)
+        .regex(/^[^\u0000-\u001f\u007f]*$/)
+        .optional()
+    })
+    .strict(),
+  z.object({ action: z.literal('revoke'), id: z.uuid() }).strict()
+])
+
+export type IntakeKey = {
+  id: string
+  source: IntakeSource
+  label: string | null
+  createdAt: string
+  revokedAt: string | null
+}
