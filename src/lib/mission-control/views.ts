@@ -1,4 +1,4 @@
-export const VIEWS = ['overview', 'agents', 'tasks', 'schedule', 'content', 'console'] as const
+export const VIEWS = ['overview', 'agents', 'tasks', 'schedule', 'content', 'console', 'subscriptions'] as const
 export type View = (typeof VIEWS)[number]
 
 // Links and events written before the AgentOS layout still name the old views.
@@ -15,7 +15,9 @@ const legacy: Record<string, View> = {
   rhythms: 'schedule',
   library: 'content',
   terminal: 'console',
-  swarms: 'console'
+  swarms: 'console',
+  subs: 'subscriptions',
+  spend: 'subscriptions'
 }
 
 export function parseView(value: string | null | undefined): View {
