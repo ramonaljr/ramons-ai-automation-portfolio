@@ -2,13 +2,14 @@
  * Remembers which private dashboard the owner used last, so signing in lands there directly instead of
  * on the chooser. Mission Control is the default. Stored in this browser only.
  */
-export type DashboardHome = 'client-desk' | 'mission-control'
+export type DashboardHome = 'client-desk' | 'mission-control' | 'pipeline'
 
 const STORAGE_KEY = 'rv:last-dashboard'
 
 const PATHS: Record<DashboardHome, string> = {
   'client-desk': '/dashboard',
-  'mission-control': '/dashboards/mission-control'
+  'mission-control': '/dashboards/mission-control',
+  pipeline: '/dashboards/pipeline'
 }
 
 export function rememberDashboard(home: DashboardHome) {
@@ -23,7 +24,7 @@ export function lastDashboardPath(): string {
   try {
     const stored = window.localStorage.getItem(STORAGE_KEY)
 
-    if (stored === 'client-desk' || stored === 'mission-control') return PATHS[stored]
+    if (stored === 'client-desk' || stored === 'mission-control' || stored === 'pipeline') return PATHS[stored]
   } catch {
     // Fall through to the default.
   }

@@ -143,7 +143,7 @@ export function DashboardChooser() {
               </span>
             </Link>
 
-            <Link href='/dashboards/pipeline' style={cardStyle}>
+            <Link href='/dashboards/pipeline' style={cardStyle} onClick={() => rememberDashboard('pipeline')}>
               <div>
                 <span style={{ display: 'block', marginBottom: 8, fontSize: 22, fontWeight: 650 }}>
                   Leads & Pipeline

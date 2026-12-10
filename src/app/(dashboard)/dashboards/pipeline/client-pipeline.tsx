@@ -18,6 +18,7 @@ import {
   type ClientDeskSnapshot,
   type OutreachRow
 } from '@/lib/client-desk/pipeline'
+import { rememberDashboard } from '@/lib/dashboard-home'
 import { getSupabase } from '@/lib/supabase'
 
 const TABS = [
@@ -82,6 +83,7 @@ export function ClientPipeline() {
   }, [])
 
   useEffect(() => {
+    rememberDashboard('pipeline')
     setTab(tabFromHash())
     void load()
   }, [load])
@@ -123,6 +125,17 @@ export function ClientPipeline() {
             <Link className='cdp-btn' href='/dashboards/mission-control'>
               Mission Control
             </Link>
+            <button
+              type='button'
+              className='cdp-btn'
+              onClick={() => {
+                void getSupabase()
+                  ?.auth.signOut()
+                  .finally(() => window.location.replace('/login'))
+              }}
+            >
+              Sign out
+            </button>
           </nav>
         </header>
 
