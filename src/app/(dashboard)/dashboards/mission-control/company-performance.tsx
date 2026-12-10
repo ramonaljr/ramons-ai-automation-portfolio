@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 
+import { formatStamp } from '@/lib/mission-control/time'
 import { getSupabase } from '@/lib/supabase'
 
 type Risk = {
@@ -160,7 +161,7 @@ export function CompanyPerformance({ brief = false }: { brief?: boolean }) {
                   </a>
                   <span>
                     {r.assignee} · {r.status}
-                    {r.deadline ? ' · Due ' + new Date(r.deadline).toLocaleString() : ''}
+                    {r.deadline ? ' · Due ' + formatStamp(r.deadline) : ''}
                   </span>
                 </div>
               ))

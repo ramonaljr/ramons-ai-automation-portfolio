@@ -14,15 +14,16 @@ import {
   violationLabels,
   type Governance
 } from '@/lib/mission-control/governance'
+import { formatStamp } from '@/lib/mission-control/time'
 
 import { sendGovernanceCommand, useGovernance } from './use-governance'
 
 const feedLimit = 20
 
 function when(value: string): string {
-  const date = new Date(value)
+  const stamp = formatStamp(value)
 
-  return Number.isNaN(date.getTime()) ? '' : date.toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' })
+  return stamp === '—' ? '' : stamp
 }
 
 // Governance: the policy matrix (which agent may use which tool), the violation feed, reviews that are

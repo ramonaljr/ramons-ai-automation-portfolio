@@ -26,6 +26,7 @@ import {
   type MissionTemplate
 } from '@/lib/mission-control/missions'
 import type { View } from '@/lib/mission-control/views'
+import { formatClock } from '@/lib/mission-control/time'
 import { getSupabase } from '@/lib/supabase'
 
 import { useMissionControl } from '../mission-control-context'
@@ -226,7 +227,7 @@ const WIZARD_STEPS = [
 ]
 
 function nowLabel() {
-  return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+  return formatClock(new Date())
 }
 
 function getDeptName(id: string): string {
@@ -434,8 +435,8 @@ export function ConsoleView({ onNavigate }: { onNavigate: (v: View) => void }) {
     {
       id: 'init-1',
       kind: 'system',
-      target: 'ruOS',
-      text: 'AgentOS Console ready. Use /status, /blockers, /approvals for live queries, or /brief, /kickoff, /lead, /outbound, /precall, /proposal, /billing, /support, /campaign, /audit, /recovery, @agent mentions, or any plain-English objective.',
+      target: 'Mission Control',
+      text: 'Mission Control console ready. Use /status, /blockers, /approvals for live queries, or /brief, /kickoff, /lead, /outbound, /precall, /proposal, /billing, /support, /campaign, /audit, /recovery, @agent mentions, or any plain-English objective.',
       timestamp: nowLabel()
     }
   ])
@@ -532,7 +533,7 @@ export function ConsoleView({ onNavigate }: { onNavigate: (v: View) => void }) {
           {
             id: `err-${Date.now()}`,
             kind: 'error',
-            target: 'ruOS',
+            target: 'Mission Control',
             text:
               data.error ||
               data.message ||
@@ -569,7 +570,7 @@ export function ConsoleView({ onNavigate }: { onNavigate: (v: View) => void }) {
         {
           id: `err-${Date.now()}`,
           kind: 'error',
-          target: 'ruOS',
+          target: 'Mission Control',
           text: err instanceof Error ? err.message : 'Console service unavailable.',
           timestamp: nowLabel()
         }
@@ -661,7 +662,7 @@ export function ConsoleView({ onNavigate }: { onNavigate: (v: View) => void }) {
     <div className='mc-studio-view'>
       <header className='mc-studio-head'>
         <div>
-          <span className='mc-studio-eyebrow'>ruOS · COMMAND &amp; ORCHESTRATION</span>
+          <span className='mc-studio-eyebrow'>MISSION CONTROL · COMMAND &amp; ORCHESTRATION</span>
           <h2>AI Console &amp; Deploy Swarm.</h2>
         </div>
 
@@ -720,7 +721,7 @@ export function ConsoleView({ onNavigate }: { onNavigate: (v: View) => void }) {
                     {
                       id: `clr-${Date.now()}`,
                       kind: 'system',
-                      target: 'ruOS',
+                      target: 'Mission Control',
                       text: 'Transcript cleared. Ready for next command.',
                       timestamp: nowLabel()
                     }

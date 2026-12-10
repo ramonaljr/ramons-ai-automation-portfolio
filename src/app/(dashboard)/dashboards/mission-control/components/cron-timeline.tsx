@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 
+import { formatClock } from '@/lib/mission-control/time'
+
 import { getSpringCurve } from '../motion'
 
 export type CronScheduleItem = {
@@ -332,7 +334,7 @@ export function CronTimeline({
                   />
                   <span className='mc-cron-detail-name'>{occ.label}</span>
                   <span className='mc-cron-detail-meta'>
-                    {occ.enabled ? (occ.isDue ? 'Due now' : new Date(occ.atIso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })) : 'Paused'}
+                    {occ.enabled ? (occ.isDue ? 'Due now' : formatClock(occ.atIso, false)) : 'Paused'}
                   </span>
                 </li>
               ))}

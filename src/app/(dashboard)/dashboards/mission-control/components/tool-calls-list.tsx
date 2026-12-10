@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 
 import { parseToolCalls, type ToolCall } from '@/lib/mission-control/tool-calls'
+import { formatStamp } from '@/lib/mission-control/time'
 import { getSupabase } from '@/lib/supabase'
 
 type Loaded = { assignmentId: string; calls: ToolCall[]; failed: boolean }
@@ -59,7 +60,7 @@ export function ToolCallsList({ assignmentId, refreshKey }: { assignmentId: stri
             <li key={call.id} data-outcome={call.outcome}>
               <span className='mc-trace-tools-name'>{call.tool}</span>
               <span className='mc-trace-tools-outcome'>{outcomeLabel[call.outcome]}</span>
-              <span className='mc-trace-tools-time'>{new Date(call.createdAt).toLocaleTimeString()}</span>
+              <span className='mc-trace-tools-time'>{formatStamp(call.createdAt, true)}</span>
               {call.detail && <span className='mc-trace-tools-detail'>{call.detail}</span>}
               <code className='mc-trace-tools-digest' title='SHA-256 of the arguments'>
                 {call.argsDigest.slice(0, 10)}

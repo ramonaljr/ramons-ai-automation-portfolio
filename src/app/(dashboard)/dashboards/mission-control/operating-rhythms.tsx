@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 
+import { formatStamp } from '@/lib/mission-control/time'
 import { getSupabase } from '@/lib/supabase'
 
 type Schedule = {
@@ -116,8 +117,8 @@ export function OperatingRhythms() {
               <strong>{s.template.replaceAll('_', ' ')}</strong>
               <span>
                 {s.enabled ? 'Enabled' : 'Paused'} · Every {s.cadence_days} day(s) · Next{' '}
-                {new Date(s.next_at).toLocaleString()}
-                {s.last_at ? ' · Last run ' + new Date(s.last_at).toLocaleString() : ''}
+                {formatStamp(s.next_at)}
+                {s.last_at ? ' · Last run ' + formatStamp(s.last_at) : ''}
               </span>
               {s.last_mission && <a href={'?mission=' + s.last_mission + '#missions'}>Last mission</a>}
               <button
