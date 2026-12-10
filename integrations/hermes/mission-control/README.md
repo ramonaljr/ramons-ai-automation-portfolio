@@ -36,6 +36,17 @@ Keep board diagnostics and worker diagnostics distinct. The Kanban board shows c
 
 As of 2026-12-07 the extended roster is live on the Hermes host: all ten profiles (`mc-nash`, `mc-miku`, `mc-sales-revenue-ops`, `mc-delivery-client-ops`, `mc-finance-back-office`, `mc-marketing`, `mc-qa`, `mc-engineering-data`, `mc-client-success`, `mc-operations`) exist with prefix `mc-`, each with its own `API_SERVER_KEY` matched in the worker environment, and `worker.mjs --check` reports all ten ready. All run on `openrouter/free`; the five extended profiles have no fallback provider and no paid API key. Dispatch stays paused until the live template runs.
 
+## Fixing a profile that reports `tools_enabled`
+
+`--check` lists `blockedToolsets` for each agent: the names of the toolsets its Hermes profile exposes that the worker's tool policy refuses. On Dec 11 nine of the ten `mc-*` profiles reported `tools_enabled` and only `mc-delivery-client-ops` passed, so the worker leased none of their work.
+
+1. From the repository root on the Hermes host, run `bash integrations/hermes/mission-control/align-agent-toolsets.sh`. It is a dry run: it prints how each `mc-*` profile's `config.yaml` differs from `mc-delivery-client-ops`. It never touches `default`, `nash` or any profile without the `mc-` prefix, and never reads a `.env` file.
+2. If the differences are only toolsets and nothing you want to keep (such as a per-profile model or fallback provider), run it again with `--apply`. Each changed file is backed up as `config.yaml.bak-<timestamp>` first. If a profile has its own model settings, copy only the `api_server` toolset lines by hand instead.
+3. Reload the `mc-*` profiles as the Hermes docs describe. Never `hermes gateway restart`.
+4. Run `node integrations/hermes/mission-control/worker.mjs --check --report`. Each agent should show `passed: true` and an empty `blockedToolsets`.
+
+Keep `MISSION_CONTROL_HERMES_TOOL_POLICY` in the worker environment in step with the profiles: `inference_only` while no MCP tools are attached, `read_safe_write` once `attach-agent-tools.sh` has added `mission_control_tools`.
+
 ## Onboarding a new agent (Phase 7)
 
 New agents are added from **Agents -> Roster -> Add agent** in the dashboard. The wizard saves a draft (role, instructions, tools from the ten approved only, model tier, budget), then generates a provisioning pack: one script you read and run on the Hermes host. Provisioning stays owner-run; Mission Control never reaches the host and the pack holds no secrets.
