@@ -1,0 +1,211 @@
+import { z } from 'zod'
+
+const optionalText = (max: number) => z.string().trim().max(max).optional().nullable()
+
+const optionalDate = z
+  .union([z.iso.date(), z.literal('')])
+  .optional()
+  .nullable()
+
+export const leadStatuses = ['new', 'contacted', 'qualified', 'won', 'lost', 'dismissed'] as const
+
+export const outreachStatuses = [
+  'to_contact',
+  'contacted',
+  'replied',
+  'call_booked',
+  'proposal',
+  'won',
+  'lost',
+  'paused'
+] as const
+
+export const upworkStatuses = ['sent', 'viewed', 'interview', 'hired', 'declined', 'archived'] as const
+
+export const outreachStatusLabels: Record<(typeof outreachStatuses)[number], string> = {
+  to_contact: 'To contact',
+  contacted: 'Contacted',
+  replied: 'Replied',
+  call_booked: 'Call booked',
+  proposal: 'Proposal',
+  won: 'Won',
+  lost: 'Lost',
+  paused: 'Paused'
+}
+
+/** Pipeline stages, in order, built from the outreach tracker's statuses. */
+export const pipelineStages = ['to_contact', 'contacted', 'replied', 'call_booked', 'proposal', 'won'] as const
+
+const count = z.number().int().min(0).max(1000).optional()
+
+export const clientDeskCommandSchema = z.discriminatedUnion('action', [
+  z
+    .object({
+      action: z.literal('lead_add'),
+      name: z.string().trim().min(1).max(160),
+      company: optionalText(160),
+      email: optionalText(254),
+      channel: optionalText(60),
+      note: optionalText(2000)
+    })
+    .strict(),
+  z.object({ action: z.literal('lead_status'), id: z.uuid(), status: z.enum(leadStatuses) }).strict(),
+  z.object({ action: z.literal('lead_to_outreach'), id: z.uuid() }).strict(),
+  z
+    .object({
+      action: z.literal('outreach_save'),
+      id: z.uuid().optional().nullable(),
+      name: z.string().trim().min(1).max(160),
+      relationship: optionalText(120),
+      company: optionalText(160),
+      likelyProblem: optionalText(500),
+      channel: optionalText(60),
+      status: z.enum(outreachStatuses).optional(),
+      lastTouch: optionalDate,
+      nextAction: optionalText(300),
+      nextActionOn: optionalDate
+    })
+    .strict(),
+  z.object({ action: z.literal('outreach_delete'), id: z.uuid() }).strict(),
+  z
+    .object({
+      action: z.literal('scorecard_save'),
+      day: z.iso.date(),
+      outreachSent: count,
+      replies: count,
+      callsBooked: count,
+      proposalsSent: count,
+      upworkProposals: count,
+      note: optionalText(1000)
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal('upwork_save'),
+      id: z.uuid().optional().nullable(),
+      jobTitle: z.string().trim().min(1).max(200),
+      jobUrl: z
+        .union([z.url({ protocol: /^https$/ }).max(500), z.literal('')])
+        .optional()
+        .nullable(),
+      sentOn: optionalDate,
+      connects: z.number().int().min(0).max(500).optional().nullable(),
+      bid: optionalText(60),
+      status: z.enum(upworkStatuses).optional(),
+      note: optionalText(1000)
+    })
+    .strict(),
+  z.object({ action: z.literal('upwork_delete'), id: z.uuid() }).strict()
+])
+
+export type ClientDeskCommand = z.infer<typeof clientDeskCommandSchema>
+
+/** What a lead source (n8n, a form) sends to the Leads inbox. leadKey makes repeats harmless. */
+export const leadIngestSchema = z
+  .object({
+    leadKey: z.string().regex(/^[A-Za-z0-9._:@+-]{1,160}$/),
+    name: z.string().trim().min(1).max(160),
+    company: optionalText(160),
+    email: optionalText(254),
+    source: optionalText(60),
+    channel: optionalText(60),
+    note: optionalText(2000),
+    isSample: z.boolean().optional()
+  })
+  .strict()
+
+export type Lead = {
+  id: string
+  leadKey: string
+  name: string
+  company: string | null
+  email: string | null
+  source: string
+  channel: string | null
+  note: string | null
+  isSample: boolean
+  status: (typeof leadStatuses)[number]
+  receivedAt: string
+  updatedAt: string
+}
+
+export type OutreachRow = {
+  id: string
+  leadId: string | null
+  name: string
+  relationship: string | null
+  company: string | null
+  likelyProblem: string | null
+  channel: string | null
+  status: (typeof outreachStatuses)[number]
+  lastTouch: string | null
+  nextAction: string | null
+  nextActionOn: string | null
+  isSample: boolean
+  updatedAt: string
+}
+
+export type ScorecardDay = {
+  day: string
+  outreachSent: number
+  replies: number
+  callsBooked: number
+  proposalsSent: number
+  upworkProposals: number
+  note: string | null
+}
+
+export type UpworkProposal = {
+  id: string
+  jobTitle: string
+  jobUrl: string | null
+  sentOn: string
+  connects: number | null
+  bid: string | null
+  status: (typeof upworkStatuses)[number]
+  note: string | null
+  updatedAt: string
+}
+
+export type ClientDeskSnapshot = {
+  ingestKeySet: boolean
+  leads: Lead[]
+  outreach: OutreachRow[]
+  scorecard: ScorecardDay[]
+  upwork: UpworkProposal[]
+}
+
+/** Counts outreach rows per pipeline stage, in stage order. */
+export function pipelineCounts(rows: Pick<OutreachRow, 'status'>[]) {
+  return pipelineStages.map(stage => ({
+    stage,
+    label: outreachStatusLabels[stage],
+    count: rows.filter(row => row.status === stage).length
+  }))
+}
+
+/** Outreach rows whose next action is due on or before the given day (YYYY-MM-DD), soonest first. */
+export function dueFollowUps<T extends Pick<OutreachRow, 'nextActionOn' | 'status'>>(rows: T[], today: string) {
+  return rows
+    .filter(row => row.nextActionOn && row.nextActionOn <= today && !['won', 'lost', 'paused'].includes(row.status))
+    .sort((a, b) => (a.nextActionOn ?? '').localeCompare(b.nextActionOn ?? ''))
+}
+
+/** Sums a run of scorecard days into one set of totals. */
+export function scorecardTotals(days: ScorecardDay[]) {
+  return days.reduce(
+    (total, day) => ({
+      outreachSent: total.outreachSent + day.outreachSent,
+      replies: total.replies + day.replies,
+      callsBooked: total.callsBooked + day.callsBooked,
+      proposalsSent: total.proposalsSent + day.proposalsSent,
+      upworkProposals: total.upworkProposals + day.upworkProposals
+    }),
+    { outreachSent: 0, replies: 0, callsBooked: 0, proposalsSent: 0, upworkProposals: 0 }
+  )
+}
+
+/** Today's date in Manila as YYYY-MM-DD. */
+export function manilaToday(now = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(now)
+}

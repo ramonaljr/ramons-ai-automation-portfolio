@@ -61,9 +61,25 @@ export function DashboardChooser() {
         }}
       >
         <div style={{ maxWidth: 1020, margin: '0 auto' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap' }}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'flex-start',
+              gap: 16,
+              flexWrap: 'wrap'
+            }}
+          >
             <div>
-              <p style={{ margin: '0 0 8px', fontSize: 13, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--chooser-muted)' }}>
+              <p
+                style={{
+                  margin: '0 0 8px',
+                  fontSize: 13,
+                  letterSpacing: '0.08em',
+                  textTransform: 'uppercase',
+                  color: 'var(--chooser-muted)'
+                }}
+              >
                 Private Workspaces
               </p>
               <h1 style={{ margin: '0 0 28px', fontSize: 'clamp(28px, 4vw, 40px)', lineHeight: 1.15 }}>
@@ -109,15 +125,35 @@ export function DashboardChooser() {
               </span>
             </a>
 
-            <Link href='/dashboards/mission-control' style={cardStyle} onClick={() => rememberDashboard('mission-control')}>
+            <Link
+              href='/dashboards/mission-control'
+              style={cardStyle}
+              onClick={() => rememberDashboard('mission-control')}
+            >
               <div>
-                <span style={{ display: 'block', marginBottom: 8, fontSize: 22, fontWeight: 650 }}>Mission Control</span>
+                <span style={{ display: 'block', marginBottom: 8, fontSize: 22, fontWeight: 650 }}>
+                  Mission Control
+                </span>
                 <span style={{ color: 'var(--chooser-muted)', fontSize: 14 }}>
                   Private AI organization and business operations
                 </span>
               </div>
               <span style={{ display: 'block', marginTop: 22, color: 'var(--chooser-accent)', fontWeight: 600 }}>
                 Open Mission Control →
+              </span>
+            </Link>
+
+            <Link href='/dashboards/pipeline' style={cardStyle}>
+              <div>
+                <span style={{ display: 'block', marginBottom: 8, fontSize: 22, fontWeight: 650 }}>
+                  Leads & Pipeline
+                </span>
+                <span style={{ color: 'var(--chooser-muted)', fontSize: 14 }}>
+                  Leads inbox, outreach tracker, daily scorecard and Upwork log
+                </span>
+              </div>
+              <span style={{ display: 'block', marginTop: 22, color: 'var(--chooser-accent)', fontWeight: 600 }}>
+                Open Pipeline →
               </span>
             </Link>
           </nav>

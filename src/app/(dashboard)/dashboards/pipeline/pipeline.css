@@ -1,0 +1,222 @@
+.cdp {
+  --cdp-bg: #f6f2ec;
+  --cdp-surface: #fffcf7;
+  --cdp-border: rgba(36, 27, 20, 0.14);
+  --cdp-ink: #241b14;
+  --cdp-muted: #5f5146;
+  --cdp-accent: #af3622;
+  --cdp-good: #2f6b3a;
+  min-height: 100dvh;
+  padding: clamp(16px, 4vw, 48px);
+  background: var(--cdp-bg);
+  color: var(--cdp-ink);
+  font-size: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  .cdp {
+    --cdp-bg: #17120e;
+    --cdp-surface: #211a14;
+    --cdp-border: rgba(246, 242, 236, 0.14);
+    --cdp-ink: #f6f2ec;
+    --cdp-muted: #c2b5a8;
+    --cdp-accent: #df5b44;
+    --cdp-good: #7cc48a;
+  }
+}
+.cdp-wrap {
+  max-width: 1180px;
+  margin: 0 auto;
+}
+.cdp-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+.cdp-head h1 {
+  margin: 0;
+  font-size: clamp(24px, 3.4vw, 34px);
+  line-height: 1.15;
+}
+.cdp-head p {
+  margin: 4px 0 0;
+  color: var(--cdp-muted);
+}
+.cdp-links {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cdp-btn {
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--cdp-border);
+  background: var(--cdp-surface);
+  color: var(--cdp-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.cdp-btn:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
+.cdp-btn--primary {
+  background: var(--cdp-accent);
+  border-color: var(--cdp-accent);
+  color: #fff;
+}
+.cdp-btn--small {
+  min-height: 30px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+.cdp-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.cdp-tab[aria-selected='true'] {
+  background: var(--cdp-ink);
+  color: var(--cdp-bg);
+  border-color: var(--cdp-ink);
+}
+.cdp-card {
+  background: var(--cdp-surface);
+  border: 1px solid var(--cdp-border);
+  border-radius: 16px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+.cdp-card h2 {
+  margin: 0 0 10px;
+  font-size: 17px;
+}
+.cdp-muted {
+  color: var(--cdp-muted);
+}
+.cdp-error {
+  color: var(--cdp-accent);
+  font-weight: 600;
+}
+.cdp-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+.cdp-stat {
+  border: 1px solid var(--cdp-border);
+  border-radius: 12px;
+  padding: 12px;
+}
+.cdp-stat strong {
+  display: block;
+  font-size: 24px;
+}
+.cdp-table-wrap {
+  overflow-x: auto;
+}
+.cdp-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 720px;
+}
+.cdp-table th,
+.cdp-table td {
+  text-align: left;
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--cdp-border);
+  vertical-align: top;
+}
+.cdp-table th {
+  font-size: 12px;
+  color: var(--cdp-muted);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.cdp-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+.cdp-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--cdp-muted);
+  font-weight: 600;
+}
+.cdp-input,
+.cdp-select {
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--cdp-border);
+  background: var(--cdp-bg);
+  color: var(--cdp-ink);
+  font: inherit;
+  font-weight: 400;
+}
+.cdp-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--cdp-border);
+  font-size: 12px;
+}
+.cdp-pill--sample {
+  border-color: var(--cdp-accent);
+  color: var(--cdp-accent);
+}
+.cdp-stages {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+.cdp-stage {
+  border: 1px solid var(--cdp-border);
+  border-radius: 12px;
+  padding: 10px;
+  min-height: 120px;
+}
+.cdp-stage h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  display: flex;
+  justify-content: space-between;
+}
+.cdp-stage ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+.cdp-stage li {
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--cdp-bg);
+  font-size: 13px;
+}
+.cdp-key {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  word-break: break-all;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--cdp-bg);
+}
+.cdp-due {
+  color: var(--cdp-accent);
+  font-weight: 600;
+}
