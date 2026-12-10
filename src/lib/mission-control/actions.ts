@@ -16,7 +16,18 @@ export type ConnectorStatus = {
   app: string
   webhook: string
   enabled: boolean
+
+  /**
+   * Whether the n8n workflow behind this webhook is switched on. null when n8n couldn't be asked
+   * (no N8N_API_KEY, or n8n didn't answer), so the dashboard says "Not verified" instead of "On".
+   */
+  n8nActive?: boolean | null
+
+  /** What the dashboard light shows: live, configured but off in n8n, configured but unchecked, or paused here. */
+  state?: ConnectorLightState
 }
+
+export type ConnectorLightState = 'on' | 'inactive_in_n8n' | 'unverified' | 'paused'
 
 export const ACTION_REGISTRY: Record<
   ActionType,
@@ -339,4 +350,45 @@ export function verifiedConnectorReceipt(data: unknown, action: MissionAction): 
   }
 
   return receiptIdPattern.test(action.id) ? action.id : 'verified'
+}
+
+/** Webhook paths of the webhook trigger nodes in a list of n8n workflows (the shape n8n's public API returns). */
+export function webhookPathsFromWorkflows(workflows: unknown): Set<string> {
+  const paths = new Set<string>()
+
+  if (!Array.isArray(workflows)) return paths
+
+  for (const workflow of workflows) {
+    const nodes = isPlainRecord(workflow) && Array.isArray(workflow.nodes) ? workflow.nodes : []
+
+    for (const node of nodes) {
+      if (!isPlainRecord(node) || node.type !== 'n8n-nodes-base.webhook') continue
+      const parameters = isPlainRecord(node.parameters) ? node.parameters : null
+      const path = typeof parameters?.path === 'string' ? parameters.path.trim().replace(/^\/+/, '') : ''
+
+      if (path) paths.add(path)
+    }
+  }
+
+  return paths
+}
+
+/**
+ * Adds the n8n check to each connector. `activeWebhookPaths` is null when n8n couldn't be asked, which
+ * leaves every configured connector "unverified" rather than claiming it is on.
+ */
+export function applyN8nActivity(connectors: ConnectorStatus[], activeWebhookPaths: Set<string> | null): ConnectorStatus[] {
+  return connectors.map(connector => {
+    const n8nActive = activeWebhookPaths ? activeWebhookPaths.has(connector.webhook) : null
+
+    const state: ConnectorLightState = !connector.enabled
+      ? 'paused'
+      : n8nActive === null
+        ? 'unverified'
+        : n8nActive
+          ? 'on'
+          : 'inactive_in_n8n'
+
+    return { ...connector, n8nActive, state }
+  })
 }

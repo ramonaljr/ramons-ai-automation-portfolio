@@ -4,6 +4,8 @@ import { useState } from 'react'
 
 import { Check, Copy } from 'lucide-react'
 
+import { connectorLight } from '@/lib/mission-control/connector-light'
+
 import { useMissionControl } from '../mission-control-context'
 
 export function AutomationFlowCards({
@@ -45,8 +47,12 @@ export function AutomationFlowCards({
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <strong>{connector.app}</strong>
-                  <span className='mc-pill' data-tone={connector.enabled ? 'ok' : 'neutral'}>
-                    {connector.enabled ? 'On' : 'Paused'}
+                  <span
+                    className='mc-pill'
+                    data-tone={connectorLight(connector).tone}
+                    title={connectorLight(connector).hint}
+                  >
+                    {connectorLight(connector).label}
                   </span>
                 </div>
                 <small style={{ color: 'var(--mc-muted)', fontSize: '0.76rem' }}>

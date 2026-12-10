@@ -454,3 +454,53 @@ test('parseAuthorizePayload handles legacy ClickUp and all 7 typed connectors', 
     { ok: false, status: 400 }
   )
 })
+
+const { applyN8nActivity, getConnectorStatuses: statusesForLights, webhookPathsFromWorkflows } = loadTs(
+  '../src/lib/mission-control/actions.ts'
+)
+
+const { connectorLight, liveConnectorCount } = loadTs('../src/lib/mission-control/connector-light.ts')
+
+test('webhookPathsFromWorkflows reads webhook trigger paths and skips other nodes', () => {
+  const paths = webhookPathsFromWorkflows([
+    {
+      nodes: [
+        { type: 'n8n-nodes-base.webhook', parameters: { path: '/mission-control-gmail-draft-v1' } },
+        { type: 'n8n-nodes-base.set', parameters: { path: 'not-a-webhook' } }
+      ]
+    },
+    { nodes: 'broken' },
+    null
+  ])
+
+  assert.deepEqual([...paths], ['mission-control-gmail-draft-v1'])
+  assert.equal(webhookPathsFromWorkflows(undefined).size, 0)
+})
+
+test('connector lights say On only when the n8n workflow is active', () => {
+  const env = { N8N_WEBHOOK_KEY: 'key', MISSION_CONTROL_MISSION_ACTIONS_ENABLED: 'true', MISSION_CONTROL_MULTI_APP_ACTIONS_ENABLED: 'true' }
+  const connectors = statusesForLights(env)
+  const active = new Set(['mission-control-gmail-draft-v1'])
+  const checked = applyN8nActivity(connectors, active)
+
+  const gmail = checked.find(c => c.actionType === 'email_draft')
+  const crm = checked.find(c => c.actionType === 'crm_update')
+
+  assert.equal(gmail.state, 'on')
+  assert.equal(connectorLight(gmail).label, 'On')
+  assert.equal(crm.state, 'inactive_in_n8n')
+  assert.equal(connectorLight(crm).label, 'Off in n8n')
+  assert.equal(liveConnectorCount(checked), 1)
+})
+
+test('connector lights say Not verified when n8n could not be asked, and Paused when switched off here', () => {
+  const unchecked = applyN8nActivity(statusesForLights({ N8N_WEBHOOK_KEY: 'key', MISSION_CONTROL_MULTI_APP_ACTIONS_ENABLED: 'true' }), null)
+
+  assert.ok(unchecked.filter(c => c.enabled).every(c => c.state === 'unverified' && c.n8nActive === null))
+  assert.equal(liveConnectorCount(unchecked), 0)
+
+  const off = applyN8nActivity(statusesForLights({}), new Set(['mission-control-kickoff-v3']))
+
+  assert.ok(off.every(c => c.state === 'paused'))
+  assert.equal(connectorLight({ enabled: true }).label, 'Not verified')
+})
