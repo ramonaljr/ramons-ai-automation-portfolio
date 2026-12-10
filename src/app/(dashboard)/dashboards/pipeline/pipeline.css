@@ -225,6 +225,9 @@
   cursor: pointer;
   color: var(--cdp-ink-2);
 }
+.cdp-ibtn {
+  text-decoration: none;
+}
 .cdp-ibtn:hover {
   color: var(--cdp-ink);
 }

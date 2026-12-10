@@ -182,6 +182,14 @@ export function DeskHeader() {
         </div>
 
         <div className='cdp-acts'>
+          <Link
+            href='/dashboards/mission-control'
+            className='cdp-ibtn'
+            aria-label='Open Mission Control'
+            title='Open Mission Control'
+          >
+            ⇄
+          </Link>
           <button
             type='button'
             className='cdp-ibtn'
