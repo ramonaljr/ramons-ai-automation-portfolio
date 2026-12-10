@@ -1,0 +1,22 @@
+\set ON_ERROR_STOP 1
+insert into auth.users values ('00000000-0000-0000-0000-000000000001'), ('00000000-0000-0000-0000-000000000002');
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
+select (public.cd_apply('{"action":"set_ingest_key","key":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}'))->>'ingestKeySet';
+select jsonb_array_length(public.cd_apply('{"action":"lead_add","name":"Jo","company":"Acme"}')->'leads');
+reset role;
+set role anon;
+select public.cd_lead_ingest('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa','{"leadKey":"form:1","name":"Ann","source":"tally"}');
+select public.cd_lead_ingest('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa','{"leadKey":"form:1","name":"Ann again"}');
+do $$ begin perform public.cd_lead_ingest('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb','{"leadKey":"x","name":"x"}'); raise exception 'should fail'; exception when insufficient_privilege then raise notice 'bad key refused'; end $$;
+do $$ begin perform public.cd_snapshot(); raise exception 'anon read'; exception when insufficient_privilege then raise notice 'anon snapshot refused'; end $$;
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
+select jsonb_array_length(public.cd_snapshot()->'leads') as leads;
+select public.cd_apply(jsonb_build_object('action','lead_to_outreach','id',(select l->>'id' from jsonb_array_elements(public.cd_snapshot()->'leads') l where l->>'leadKey'='form:1')))->'outreach'->0->>'name';
+select public.cd_apply('{"action":"scorecard_save","day":"2026-12-11","outreachSent":5,"replies":1}')->'scorecard'->0->>'outreachSent';
+select public.cd_apply('{"action":"upwork_save","jobTitle":"n8n build","jobUrl":"https://www.upwork.com/jobs/1","connects":12}')->'upwork'->0->>'jobTitle';
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+select jsonb_array_length(public.cd_snapshot()->'leads') as other_owner_leads;
+do $$ begin perform 1 from public.cd_leads; raise exception 'table readable'; exception when insufficient_privilege then raise notice 'table refused'; end $$;
