@@ -209,3 +209,42 @@ export function scorecardTotals(days: ScorecardDay[]) {
 export function manilaToday(now = new Date()) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(now)
 }
+
+/** Whole days from one YYYY-MM-DD date to another. */
+function daysBetween(from: string, to: string) {
+  const start = Date.parse(`${from}T00:00:00Z`)
+  const end = Date.parse(`${to}T00:00:00Z`)
+
+  if (Number.isNaN(start) || Number.isNaN(end)) return null
+
+  return Math.round((end - start) / 86_400_000)
+}
+
+export const FOLLOW_UP_AFTER_DAYS = 4
+
+/** True for someone marked contacted whose last touch was at least four days ago, with no reply yet. */
+export function needsFollowUp(row: Pick<OutreachRow, 'status' | 'lastTouch'>, today: string) {
+  if (row.status !== 'contacted' || !row.lastTouch) return false
+  const days = daysBetween(row.lastTouch, today)
+
+  return days !== null && days >= FOLLOW_UP_AFTER_DAYS
+}
+
+const clip = (value: string | null, max: number) => (value ?? '').replace(/\s+/g, ' ').trim().slice(0, max)
+
+/** The Hermes prompt for a follow-up draft. It asks for a draft only; nothing is sent from Client Desk. */
+export function followUpPrompt(
+  row: Pick<OutreachRow, 'name' | 'company' | 'relationship' | 'likelyProblem' | 'channel' | 'lastTouch'>
+) {
+  const lines = [
+    'Draft a short, friendly follow-up message for me to review. Do not send anything and do not contact anyone.',
+    `Who: ${clip(row.name, 120)}${row.company ? ` at ${clip(row.company, 120)}` : ''}`,
+    row.relationship ? `How we know each other: ${clip(row.relationship, 200)}` : '',
+    row.likelyProblem ? `What they likely need help with: ${clip(row.likelyProblem, 400)}` : '',
+    row.channel ? `Channel: ${clip(row.channel, 60)}` : '',
+    row.lastTouch ? `I last reached out on ${row.lastTouch} and have not heard back.` : '',
+    'Keep it under 90 words, first person, no pressure, and offer one simple next step.'
+  ]
+
+  return lines.filter(Boolean).join('\n')
+}

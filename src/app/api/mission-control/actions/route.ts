@@ -14,8 +14,10 @@ import {
   verifiedTask,
   type MissionAction
 } from '@/lib/mission-control/actions'
+import { checkConfirmCode, issueConfirmCode } from '@/lib/mission-control/confirm-code'
 import { activeN8nWebhookPaths } from '@/lib/mission-control/n8n-activity'
 import { getMissionOwner, privateJson } from '@/lib/mission-control/owner'
+import { findTool, isToolEnabled, needsConfirmCode, parseSwitches } from '@/lib/mission-control/tool-registry'
 import { callN8n } from '@/lib/n8n'
 
 export const dynamic = 'force-dynamic'
@@ -81,6 +83,16 @@ export async function POST(request: Request) {
   if (['reject', 'revise'].includes(command) && (typeof reason !== 'string' || !reason.trim() || reason.length > 1000))
     return privateJson({ error: 'Give a short reason for this decision.' }, 400)
 
+  // A tool switched off in the Tools registry can't be proposed or approved. Without the switch table every tool is on.
+  const switchedOff = async (actionType: string) => {
+    const { data, error } = await ctx.db.rpc('mc_tool_switches_get')
+
+    return !error && !isToolEnabled(actionType, parseSwitches(data))
+  }
+
+  const offMessage = (actionType: string) =>
+    privateJson({ error: `${findTool(actionType)?.label ?? actionType} is switched off in Tools.` }, 409)
+
   const decide = (operation: string, extra: Record<string, unknown> = {}) =>
     ctx.db.rpc('mc_action_decide', {
       p_key: config.key,
@@ -111,6 +123,8 @@ export async function POST(request: Request) {
     if (!isActionType(resolvedActionType)) {
       return privateJson({ error: 'Invalid action type.' }, 400)
     }
+
+    if (await switchedOff(resolvedActionType)) return offMessage(resolvedActionType)
 
     if (resolvedActionType === 'clickup_kickoff' && !config.list) {
       return privateJson({ error: 'Configure the ClickUp destination first.' }, 503)
@@ -194,6 +208,24 @@ export async function POST(request: Request) {
 
   const write = command === 'approve'
   let claimToken: string | undefined
+
+  if (write && (await switchedOff(actionType))) return offMessage(actionType)
+
+  // Big approvals, such as an invoice or a contract, need the confirm code the server handed out in
+  // the last two minutes for this exact approval. Without one, the reply carries a fresh code to type.
+  if (write && needsConfirmCode(actionType) && action.status === 'pending') {
+    const parts = { owner: ctx.owner, actionId: action.id, revision: action.revision }
+
+    if (!checkConfirmCode(config.key, parts, input.confirmCode, input.confirmExpiresAt)) {
+      return privateJson(
+        {
+          error: 'Type the confirm code to approve this.',
+          confirm: { ...issueConfirmCode(config.key, parts), label: findTool(actionType)?.label ?? appLabel }
+        },
+        428
+      )
+    }
+  }
 
   if (write) {
     if (actionType === 'clickup_kickoff' && action.list_id !== config.list)

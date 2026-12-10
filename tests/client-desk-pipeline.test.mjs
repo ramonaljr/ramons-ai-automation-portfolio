@@ -7,14 +7,25 @@ import ts from 'typescript'
 
 const require = createRequire(import.meta.url)
 const source = readFileSync(new URL('../src/lib/client-desk/pipeline.ts', import.meta.url), 'utf8')
+
 const { outputText } = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
 })
+
 const exports = {}
+
 new Function('exports', 'require', outputText)(exports, require)
 
-const { clientDeskCommandSchema, leadIngestSchema, pipelineCounts, dueFollowUps, scorecardTotals, manilaToday } =
-  exports
+const {
+  clientDeskCommandSchema,
+  leadIngestSchema,
+  pipelineCounts,
+  dueFollowUps,
+  scorecardTotals,
+  manilaToday,
+  needsFollowUp,
+  followUpPrompt
+} = exports
 
 test('lead intake needs a safe leadKey and a name', () => {
   assert.equal(leadIngestSchema.safeParse({ leadKey: 'tally:123', name: 'Ann' }).success, true)
@@ -82,4 +93,28 @@ test('scorecard totals add up and Manila date is used', () => {
 
   assert.deepEqual(totals, { outreachSent: 5, replies: 1, callsBooked: 1, proposalsSent: 1, upworkProposals: 3 })
   assert.equal(manilaToday(new Date('2026-12-10T20:00:00Z')), '2026-12-11')
+})
+
+test('follow-up is due four days after a contacted row went quiet', () => {
+  assert.equal(needsFollowUp({ status: 'contacted', lastTouch: '2026-12-06' }, '2026-12-10'), true)
+  assert.equal(needsFollowUp({ status: 'contacted', lastTouch: '2026-12-07' }, '2026-12-10'), false)
+  assert.equal(needsFollowUp({ status: 'replied', lastTouch: '2026-12-01' }, '2026-12-10'), false)
+  assert.equal(needsFollowUp({ status: 'contacted', lastTouch: null }, '2026-12-10'), false)
+  assert.equal(needsFollowUp({ status: 'contacted', lastTouch: 'not a date' }, '2026-12-10'), false)
+})
+
+test('the follow-up prompt asks for a draft only and stays short', () => {
+  const prompt = followUpPrompt({
+    name: 'Ann   Lee',
+    company: 'Acme',
+    relationship: null,
+    likelyProblem: 'x'.repeat(5000),
+    channel: 'LinkedIn',
+    lastTouch: '2026-12-01'
+  })
+
+  assert.match(prompt, /Do not send anything/)
+  assert.match(prompt, /Ann Lee at Acme/)
+  assert.ok(!prompt.includes('How we know each other'))
+  assert.ok(prompt.length < 3000)
 })

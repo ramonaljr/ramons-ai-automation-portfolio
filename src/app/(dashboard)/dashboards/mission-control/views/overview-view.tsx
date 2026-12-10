@@ -33,6 +33,7 @@ import { getSupabase } from '@/lib/supabase'
 
 import { AgentRadar } from '../components/agent-radar'
 import { MissionGoalRunCard } from '../components/mission-goal-run-card'
+import { postWithConfirm } from '../components/confirm-code'
 import { useMissionControl } from '../mission-control-context'
 import { SplineTrendChart } from '../telemetry-charts'
 import '../agentos-uistacks.css'
@@ -287,23 +288,26 @@ export function OverviewView({
     try {
       const token = (await getSupabase()?.auth.getSession())?.data.session?.access_token
 
-      const response = await fetch('/api/mission-control/actions', {
-        method: 'POST',
-        cache: 'no-store',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {})
-        },
-        body: JSON.stringify({
-          command: 'approve',
-          missionId: item.missionId,
-          actionId: item.actionId,
-          title: item.title,
-          checklist: item.checklist ?? []
+      const result = await postWithConfirm(extra =>
+        fetch('/api/mission-control/actions', {
+          method: 'POST',
+          cache: 'no-store',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {})
+          },
+          body: JSON.stringify({
+            command: 'approve',
+            missionId: item.missionId,
+            actionId: item.actionId,
+            title: item.title,
+            checklist: item.checklist ?? [],
+            ...extra
+          })
         })
-      })
+      )
 
-      if (response.ok) {
+      if (result.ok) {
         setSettledReceipt(`Approved · ${item.title}`)
         await refreshAll()
       }

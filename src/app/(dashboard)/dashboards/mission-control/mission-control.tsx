@@ -38,6 +38,8 @@ import './agentic-patterns.css'
 import { AppearanceSettings, useMissionAppearance } from './appearance'
 import { getSpringCurve, riseElement, runSweep } from './motion'
 import { CommandDrawer } from './command-drawer'
+import { CommandPalette } from './components/command-palette'
+import { ConfirmCodeHost } from './components/confirm-code'
 import { ConnectorsModal } from './connectors-modal'
 import { MissionControlProvider, useMissionControl } from './mission-control-context'
 import { RuntimeLimits } from './runtime-limits'
@@ -555,6 +557,8 @@ function MissionShellInner({
         onOpenSettings={() => setSettingsOpen(true)}
       />
       <CommandDrawer onNavigateMissions={() => setView('tasks')} />
+      <CommandPalette views={nav} onNavigate={setView} />
+      <ConfirmCodeHost />
 
       {selectedTask && (
         <dialog
