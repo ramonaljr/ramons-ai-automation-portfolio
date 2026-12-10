@@ -85,8 +85,8 @@ async function loadPureTsxExports(relativePath) {
   return exportsObj
 }
 
-test('lists the six views in nav order', () => {
-  assert.deepEqual([...VIEWS], ['overview', 'agents', 'tasks', 'schedule', 'content', 'console'])
+test('lists the views in nav order', () => {
+  assert.deepEqual([...VIEWS], ['overview', 'agents', 'tasks', 'schedule', 'content', 'console', 'subscriptions'])
 })
 
 test('reads new view names from the hash', () => {
@@ -108,7 +108,9 @@ test('maps old view names', () => {
     rhythms: 'schedule',
     library: 'content',
     terminal: 'console',
-    swarms: 'console'
+    swarms: 'console',
+    subs: 'subscriptions',
+    spend: 'subscriptions'
   }
 
   for (const [old, next] of Object.entries(cases)) assert.equal(parseView('#' + old), next)
