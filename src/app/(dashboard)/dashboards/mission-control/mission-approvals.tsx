@@ -24,6 +24,7 @@ import type { Mission } from '@/lib/mission-control/missions'
 import { formatStamp } from '@/lib/mission-control/time'
 import { getSupabase } from '@/lib/supabase'
 
+import { isConfirmRequest, requestConfirmCode } from './components/confirm-code'
 import { useMissionControl, type ActionsInbox, type ExtendedMissionAction } from './mission-control-context'
 import './mission-approvals-uistacks.css'
 
@@ -264,6 +265,15 @@ async function exchange(missionId?: string, body?: object) {
   })
 
   const data = await response.json()
+
+  // A big approval (an invoice or a contract) comes back asking for its confirm code; ask once, then resend.
+  if (response.status === 428 && body && isConfirmRequest(data.confirm)) {
+    const typed = await requestConfirmCode(data.confirm)
+
+    if (!typed) throw new Error('Approval canceled. Nothing was sent.')
+
+    return exchange(missionId, { ...body, confirmCode: typed, confirmExpiresAt: data.confirm.expiresAt })
+  }
 
   if (!response.ok) throw new Error(data.error || 'The approval service is unavailable.')
 

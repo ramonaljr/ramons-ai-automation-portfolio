@@ -6,8 +6,10 @@ import Link from 'next/link'
 
 import {
   dueFollowUps,
+  followUpPrompt,
   leadStatuses,
   manilaToday,
+  needsFollowUp,
   outreachStatuses,
   outreachStatusLabels,
   pipelineCounts,
@@ -345,8 +347,25 @@ function LeadsTab({
 
 function OutreachTab({ rows, busy, run }: RunProps & { rows: OutreachRow[] }) {
   const [editing, setEditing] = useState<OutreachRow | null>(null)
+  const [drafting, setDrafting] = useState<string | null>(null)
+  const [draftNote, setDraftNote] = useState<string | null>(null)
   const today = manilaToday()
   const due = dueFollowUps(rows, today)
+
+  // Asks Hermes for a follow-up draft. It only drafts: the text waits in Mission Control for Ramon to read.
+  async function draftFollowUp(row: OutreachRow) {
+    setDrafting(row.id)
+    setDraftNote(null)
+
+    try {
+      await request('/api/mission-control/hub', { action: 'ask', prompt: followUpPrompt(row) })
+      setDraftNote(`Hermes is drafting a follow-up for ${row.name}. Read it under Console, Ask Hermes. Nothing is sent.`)
+    } catch (err) {
+      setDraftNote(err instanceof Error ? err.message : 'Hermes could not take the request.')
+    } finally {
+      setDrafting(null)
+    }
+  }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -382,6 +401,11 @@ function OutreachTab({ rows, busy, run }: RunProps & { rows: OutreachRow[] }) {
             · {due.length} follow-up{due.length === 1 ? '' : 's'} due
           </span>
         </h2>
+        {draftNote && (
+          <p className='cdp-muted' role='status'>
+            {draftNote} <Link href='/dashboards/mission-control#console'>Open Mission Control</Link>
+          </p>
+        )}
         {rows.length === 0 ? (
           <p className='cdp-muted'>Nobody on the list yet. Add someone below or move a lead over from the inbox.</p>
         ) : (
@@ -422,6 +446,18 @@ function OutreachTab({ rows, busy, run }: RunProps & { rows: OutreachRow[] }) {
                         ) : null}
                       </td>
                       <td style={{ whiteSpace: 'nowrap' }}>
+                        {needsFollowUp(row, today) && (
+                          <>
+                            <button
+                              type='button'
+                              className='cdp-btn cdp-btn--small cdp-btn--primary'
+                              disabled={drafting !== null}
+                              onClick={() => void draftFollowUp(row)}
+                            >
+                              {drafting === row.id ? 'Drafting...' : 'Draft follow-up'}
+                            </button>{' '}
+                          </>
+                        )}
                         <button type='button' className='cdp-btn cdp-btn--small' onClick={() => setEditing(row)}>
                           Edit
                         </button>{' '}

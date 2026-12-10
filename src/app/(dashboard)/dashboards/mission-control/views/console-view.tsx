@@ -11,12 +11,14 @@ import {
   ChevronRight,
   Cpu,
   GitBranch,
+  History,
   Layers,
   Play,
   Rocket,
   Sparkles,
   Terminal,
-  Trash2
+  Trash2,
+  Wrench
 } from 'lucide-react'
 
 import {
@@ -30,10 +32,13 @@ import { formatClock } from '@/lib/mission-control/time'
 import { getSupabase } from '@/lib/supabase'
 
 import { useMissionControl } from '../mission-control-context'
+import { onConsoleIntent, takeConsoleIntent } from '../components/console-intent'
 import { HubPanel } from '../components/hub-panel'
+import { RunsPanel } from '../components/runs-panel'
+import { ToolsPanel } from '../components/tools-panel'
 import { MissionDag } from '../mission-dag'
 
-type ConsoleTab = 'hub' | 'console' | 'deploy'
+type ConsoleTab = 'hub' | 'tools' | 'runs' | 'console' | 'deploy'
 
 export type SwarmTopology = 'hierarchical' | 'pipeline' | 'star' | 'mesh'
 export type ConsoleTemplate =
@@ -425,7 +430,18 @@ function extractSnapshotPreview(snapshot: unknown): {
 
 export function ConsoleView({ onNavigate }: { onNavigate: (v: View) => void }) {
   const { missionsData, busy, submitMissionCommand, selectMission, refreshAll } = useMissionControl()
-  const [tab, setTab] = useState<ConsoleTab>('hub')
+  const [initialIntent] = useState(() => takeConsoleIntent())
+  const [tab, setTab] = useState<ConsoleTab>(initialIntent?.tab ?? 'hub')
+  const [openTool, setOpenTool] = useState<string | null>(initialIntent?.tool ?? null)
+
+  useEffect(
+    () =>
+      onConsoleIntent(intent => {
+        setTab(intent.tab)
+        setOpenTool(intent.tool ?? null)
+      }),
+    []
+  )
 
   // AI Console state
   const [target, setTarget] = useState<string>('all')
@@ -681,6 +697,26 @@ export function ConsoleView({ onNavigate }: { onNavigate: (v: View) => void }) {
           <button
             type='button'
             role='tab'
+            aria-selected={tab === 'tools'}
+            className={tab === 'tools' ? 'is-active' : undefined}
+            onClick={() => setTab('tools')}
+          >
+            <Wrench size={15} aria-hidden='true' />
+            Tools
+          </button>
+          <button
+            type='button'
+            role='tab'
+            aria-selected={tab === 'runs'}
+            className={tab === 'runs' ? 'is-active' : undefined}
+            onClick={() => setTab('runs')}
+          >
+            <History size={15} aria-hidden='true' />
+            Runs
+          </button>
+          <button
+            type='button'
+            role='tab'
             aria-selected={tab === 'console'}
             className={tab === 'console' ? 'is-active' : undefined}
             onClick={() => setTab('console')}
@@ -702,6 +738,20 @@ export function ConsoleView({ onNavigate }: { onNavigate: (v: View) => void }) {
       </header>
 
       {tab === 'hub' && <HubPanel />}
+
+      {tab === 'tools' && (
+        <ToolsPanel
+          openTool={openTool}
+          onOpenTool={setOpenTool}
+          onAskHermes={() => setTab('hub')}
+          onOpenApprovals={() => {
+            onNavigate('tasks')
+            window.setTimeout(() => window.dispatchEvent(new Event('mc-open-approvals-tab')), 50)
+          }}
+        />
+      )}
+
+      {tab === 'runs' && <RunsPanel />}
 
       {tab === 'console' && (
         <section className='mc-terminal-shell' aria-label='AI Console terminal'>
