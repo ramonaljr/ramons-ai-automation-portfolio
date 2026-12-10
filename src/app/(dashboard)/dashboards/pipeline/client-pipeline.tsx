@@ -25,6 +25,8 @@ import {
 import { rememberDashboard } from '@/lib/dashboard-home'
 import { getSupabase } from '@/lib/supabase'
 
+import { DeskHeader } from './desk-header'
+
 const TABS = [
   { id: 'leads', label: 'Leads inbox' },
   { id: 'outreach', label: 'Outreach' },
@@ -128,31 +130,14 @@ export function ClientPipeline() {
 
   return (
     <main className='cdp'>
+      <DeskHeader />
       <div className='cdp-wrap'>
         <header className='cdp-head'>
           <div>
+            <p className='cdp-eyebrow'>Client desk · Stage 1, before the discovery call</p>
             <h1>Leads &amp; Pipeline</h1>
             <p>New leads, follow-ups, your daily scorecard and Upwork bids in one place.</p>
           </div>
-          <nav className='cdp-links' aria-label='Dashboards'>
-            <a className='cdp-btn' href='/dashboard'>
-              Client Desk
-            </a>
-            <Link className='cdp-btn' href='/dashboards/mission-control'>
-              Mission Control
-            </Link>
-            <button
-              type='button'
-              className='cdp-btn'
-              onClick={() => {
-                void getSupabase()
-                  ?.auth.signOut()
-                  .finally(() => window.location.replace('/login'))
-              }}
-            >
-              Sign out
-            </button>
-          </nav>
         </header>
 
         {summary ? (
