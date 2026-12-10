@@ -15,6 +15,7 @@ import type { View } from '@/lib/mission-control/views'
 import { AgentAvatar } from '../components/agent-avatar'
 import { AgentMapGraph } from '../components/agent-map-graph'
 import { AgentRosterTable } from '../components/agent-roster-table'
+import { BotCity } from '../components/bot-city'
 import { useAgentRoster } from '../components/use-agent-roster'
 import { useConsults } from '../components/use-consults'
 import { CapabilitiesSection } from '../components/capabilities-section'
@@ -191,6 +192,9 @@ export function AgentsView({
           </div>
         </div>
       </header>
+
+      {/* Bot City: every agent placed by its real state, with Approve and Reject on each card */}
+      {rosterAvailable && <BotCity roster={roster} />}
 
       {/* Interactive SVG Agent & Tool Map + Eval Scorecard */}
       <AgentMapGraph

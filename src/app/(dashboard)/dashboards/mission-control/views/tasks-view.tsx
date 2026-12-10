@@ -65,7 +65,7 @@ export function TasksView({
   liveTasks: AgentBoardTask[]
   onOpenTask: (task: AgentBoardTask) => void
 }) {
-  const { missionsData, pendingDecisionsCount, submitMissionCommand, busy } = useMissionControl()
+  const { missionsData, pulse, liveUpdates, submitMissionCommand, busy } = useMissionControl()
   const [subView, setSubView] = useState<TasksSubView>('kanban')
   const [dialogOpen, setDialogOpen] = useState(false)
 
@@ -110,24 +110,14 @@ export function TasksView({
   }, [activeBoardTasks])
 
   const missionStats = useMemo(() => {
-    const missions = missionsData?.missions ?? []
-    let activeMissions = 0
-    let completedMissions = 0
-
-    for (const mission of missions) {
-      if (mission.status === 'completed' || mission.status === 'canceled') {
-        if (mission.status === 'completed') completedMissions += 1
-      } else {
-        activeMissions += 1
-      }
-    }
+    const completedMissions = (missionsData?.missions ?? []).filter(mission => mission.status === 'completed').length
 
     return {
-      activeMissions,
+      activeMissions: pulse.openMissions,
       completedMissions,
-      totalApprovals: pendingDecisionsCount
+      totalApprovals: pulse.decisions
     }
-  }, [missionsData, pendingDecisionsCount])
+  }, [missionsData, pulse])
 
   useEffect(() => {
     const onOpenCreate = () => setDialogOpen(true)
@@ -328,6 +318,13 @@ export function TasksView({
       </div>
 
       <div className='mc-ops-stage'>
+        {subView === 'kanban' && (
+          <p className='agent-board-live' data-live={liveUpdates ? 'on' : 'off'}>
+            <span aria-hidden='true' />
+            {liveUpdates ? 'Live: cards move as soon as the work changes' : 'Checking for changes every minute'}
+          </p>
+        )}
+
         {subView === 'kanban' && (
           <AgentBoard
             tasks={sampleTasks}

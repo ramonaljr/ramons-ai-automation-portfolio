@@ -1,9 +1,10 @@
 'use client'
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import type { MissionAction } from '@/lib/mission-control/actions'
 import type { MissionsResponse } from '@/lib/mission-control/missions'
+import { buildPulse, type Pulse } from '@/lib/mission-control/pulse'
 import type { HermesAssignmentAttempt, HermesWorkerDiagnostics } from '@/lib/mission-control/types'
 import { getSupabase } from '@/lib/supabase'
 
@@ -57,6 +58,12 @@ type MissionControlContextValue = {
    * missions. Overview, Tasks, Today and the command drawer all read this one number.
    */
   pendingDecisionsCount: number
+
+  /** Every count on the dashboard, from one pass over the same data. */
+  pulse: Pulse
+
+  /** True while the server is pushing changes; false when the page falls back to checking every minute. */
+  liveUpdates: boolean
   selectedMissionId: string
   selectMission: (id: string) => void
   busy: boolean
@@ -92,6 +99,7 @@ export function MissionControlProvider({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false)
   const [pendingCommand, setPendingCommand] = useState<{ action: string; assignmentId?: string } | null>(null)
 
+  const [liveUpdates, setLiveUpdates] = useState(false)
   const busyRef = useRef(false)
   const requestSequence = useRef(0)
   const pendingCreate = useRef<object | null>(null)
@@ -159,9 +167,7 @@ export function MissionControlProvider({ children }: { children: ReactNode }) {
       setActionsInbox(result)
 
       // Counted whether or not connector actions are switched on, the same way Overview lists them.
-      setPendingActionsCount(
-        result.actions.filter(a => a.status === 'pending' && new Date(a.expires_at).getTime() > Date.now()).length
-      )
+      setPendingActionsCount(buildPulse([], result.actions).approvals)
     } catch {
       setPendingActionsCount(null)
     }
@@ -201,7 +207,76 @@ export function MissionControlProvider({ children }: { children: ReactNode }) {
     setSelectedMissionId(new URLSearchParams(window.location.search).get('mission') || '')
     void refreshAll()
 
-    const timer = window.setInterval(() => void refreshAll(), 30_000)
+    // The server pushes a change event when anything on the dashboard changes. If the stream can't be
+    // reached, the page checks once a minute instead until the stream comes back.
+    const controller = new AbortController()
+    let fallback: number | null = null
+    let signature = ''
+    let failures = 0
+
+    const startFallback = () => {
+      setLiveUpdates(false)
+      fallback ??= window.setInterval(() => void refreshAll(), 60_000)
+    }
+
+    const stopFallback = () => {
+      if (fallback !== null) window.clearInterval(fallback)
+      fallback = null
+    }
+
+    const listen = async () => {
+      while (!controller.signal.aborted) {
+        try {
+          const token = await getToken()
+
+          if (!token) throw new Error('Not signed in')
+
+          const response = await fetch(`/api/mission-control/live${signature ? `?since=${signature}` : ''}`, {
+            cache: 'no-store',
+            headers: { Authorization: `Bearer ${token}`, Accept: 'text/event-stream' },
+            signal: controller.signal
+          })
+
+          if (!response.ok || !response.body) throw new Error('Live updates unavailable')
+          const reader = response.body.getReader()
+          const decoder = new TextDecoder()
+          let buffer = ''
+
+          stopFallback()
+          setLiveUpdates(true)
+          failures = 0
+
+          for (;;) {
+            const { value, done } = await reader.read()
+
+            if (done) break
+            buffer += decoder.decode(value, { stream: true })
+            let split = buffer.indexOf('\n\n')
+
+            while (split !== -1) {
+              const block = buffer.slice(0, split)
+
+              buffer = buffer.slice(split + 2)
+              split = buffer.indexOf('\n\n')
+              const event = /^event: (.+)$/m.exec(block)?.[1]
+              const data = /^data: (.+)$/m.exec(block)?.[1]
+              const parsed = data ? (JSON.parse(data) as { signature?: string | null }) : {}
+
+              if (parsed.signature) signature = parsed.signature
+              if (event === 'change') void refreshAll()
+              if (event === 'error') throw new Error('Live updates unavailable')
+            }
+          }
+        } catch {
+          if (controller.signal.aborted) return
+          failures += 1
+          startFallback()
+          await new Promise(resolve => window.setTimeout(resolve, Math.min(60_000, 5_000 * failures)))
+        }
+      }
+    }
+
+    void listen()
 
     const onChanged = () => void refreshAll()
     const onSelected = (event: Event) => setSelectedMissionId(String((event as CustomEvent<unknown>).detail ?? ''))
@@ -211,12 +286,13 @@ export function MissionControlProvider({ children }: { children: ReactNode }) {
     window.addEventListener('mc-mission-selected', onSelected)
 
     return () => {
-      window.clearInterval(timer)
+      controller.abort()
+      stopFallback()
       window.removeEventListener('mc-actions-changed', onChanged)
       window.removeEventListener('mc-missions-changed', onChanged)
       window.removeEventListener('mc-mission-selected', onSelected)
     }
-  }, [refreshAll])
+  }, [getToken, refreshAll])
 
   const selectMission = useCallback((id: string) => {
     setSelectedMissionId(id)
@@ -304,11 +380,12 @@ export function MissionControlProvider({ children }: { children: ReactNode }) {
     [runtime]
   )
 
-  const reviewStepsCount = (missionsData?.missions ?? [])
-    .filter(mission => mission.lifecycle === 'active')
-    .reduce((sum, mission) => sum + mission.assignments.filter(a => a.status === 'submitted').length, 0)
+  const pulse = useMemo(
+    () => buildPulse(missionsData?.missions ?? [], actionsInbox?.actions ?? null),
+    [missionsData, actionsInbox]
+  )
 
-  const pendingDecisionsCount = (pendingActionsCount ?? 0) + reviewStepsCount
+  const pendingDecisionsCount = pulse.decisions
 
   return (
     <MissionControlContext.Provider
@@ -320,6 +397,8 @@ export function MissionControlProvider({ children }: { children: ReactNode }) {
         actionsInbox,
         pendingActionsCount,
         pendingDecisionsCount,
+        pulse,
+        liveUpdates,
         selectedMissionId,
         selectMission,
         busy,

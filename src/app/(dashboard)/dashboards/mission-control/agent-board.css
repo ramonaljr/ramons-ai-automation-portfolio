@@ -376,3 +376,24 @@
   font-weight: 600;
   white-space: nowrap;
 }
+
+.agent-board-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: var(--mc-muted);
+}
+
+.agent-board-live > span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mc-muted);
+}
+
+.agent-board-live[data-live='on'] > span {
+  background: var(--mc-ok);
+  box-shadow: 0 0 0 3px var(--mc-ok-soft);
+}

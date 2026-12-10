@@ -37,6 +37,9 @@ export type AgentRosterEntry = {
   toolAllowlist: string[]
   dailyTokenBudget: number | null
   dailyCostBudgetUsd: number | null
+
+  /** How many steps this agent may run at once (1 to 3), the limit on its sub-runs. */
+  maxConcurrent: number
   configVersion: number
   instructionVersion: number | null
   checkResult: AgentCheckResult | null
@@ -154,6 +157,10 @@ export function parseAgentRoster(value: unknown): AgentRosterEntry[] {
           : [],
         dailyTokenBudget: positiveNumber(row.dailyTokenBudget),
         dailyCostBudgetUsd: positiveNumber(row.dailyCostBudgetUsd),
+        maxConcurrent:
+          Number.isSafeInteger(row.maxConcurrent) && (row.maxConcurrent as number) >= 1
+            ? Math.min(3, row.maxConcurrent as number)
+            : 1,
         configVersion: Number.isSafeInteger(row.configVersion) ? (row.configVersion as number) : 1,
         instructionVersion: Number.isSafeInteger(row.instructionVersion) ? (row.instructionVersion as number) : null,
         checkResult: parseCheckResult(row.checkResult),
