@@ -118,3 +118,26 @@ test('the follow-up prompt asks for a draft only and stays short', () => {
   assert.ok(!prompt.includes('How we know each other'))
   assert.ok(prompt.length < 3000)
 })
+
+test('the desk summary counts what needs Ramon today', () => {
+  const summary = exports.deskSummary(
+    {
+      ingestKeySet: true,
+      leads: [{ status: 'new' }, { status: 'new' }, { status: 'contacted' }],
+      outreach: [
+        { status: 'contacted', nextActionOn: '2026-12-10', lastTouch: '2026-12-01' },
+        { status: 'replied', nextActionOn: '2026-12-12', lastTouch: '2026-12-09' },
+        { status: 'won', nextActionOn: '2026-12-01', lastTouch: '2026-11-01' }
+      ],
+      scorecard: [
+        { day: '2026-12-10', outreachSent: 5, replies: 0, callsBooked: 0, proposalsSent: 0, upworkProposals: 0 },
+        { day: '2026-12-04', outreachSent: 3, replies: 0, callsBooked: 0, proposalsSent: 0, upworkProposals: 0 },
+        { day: '2026-12-03', outreachSent: 9, replies: 0, callsBooked: 0, proposalsSent: 0, upworkProposals: 0 }
+      ],
+      upwork: [{ status: 'sent' }, { status: 'interview' }, { status: 'declined' }]
+    },
+    '2026-12-10'
+  )
+
+  assert.deepEqual(summary, { newLeads: 2, dueToday: 1, needsNudge: 1, openProposals: 2, sentThisWeek: 8 })
+})

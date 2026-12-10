@@ -248,3 +248,27 @@ export function followUpPrompt(
 
   return lines.filter(Boolean).join('\n')
 }
+
+const OPEN_UPWORK = new Set(['sent', 'viewed', 'interview'])
+
+export type DeskSummary = {
+  newLeads: number
+  dueToday: number
+  needsNudge: number
+  openProposals: number
+  sentThisWeek: number
+}
+
+/** What the desk opens on: new leads, follow-ups due, people to nudge, open Upwork bids and the last 7 days. */
+export function deskSummary(snapshot: ClientDeskSnapshot, today: string): DeskSummary {
+  const weekStart = new Date(Date.parse(`${today}T00:00:00Z`) - 6 * 86_400_000).toISOString().slice(0, 10)
+
+  return {
+    newLeads: snapshot.leads.filter(lead => lead.status === 'new').length,
+    dueToday: dueFollowUps(snapshot.outreach, today).length,
+    needsNudge: snapshot.outreach.filter(row => needsFollowUp(row, today)).length,
+    openProposals: snapshot.upwork.filter(item => OPEN_UPWORK.has(item.status)).length,
+    sentThisWeek: scorecardTotals(snapshot.scorecard.filter(day => day.day >= weekStart && day.day <= today))
+      .outreachSent
+  }
+}

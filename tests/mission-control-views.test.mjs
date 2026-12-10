@@ -85,7 +85,7 @@ async function loadPureTsxExports(relativePath) {
   return exportsObj
 }
 
-test('lists the views in nav order', () => {
+test('lists every view', () => {
   assert.deepEqual([...VIEWS], ['overview', 'agents', 'tasks', 'schedule', 'content', 'console', 'subscriptions', 'suite'])
 })
 

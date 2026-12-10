@@ -70,13 +70,13 @@ const tasks: Task[] = missionControlSample.tasks.map(task => ({
 
 const nav: { id: View; label: string; shortLabel: string; icon: typeof Sun }[] = [
   { id: 'overview', label: 'Overview', shortLabel: 'Home', icon: Sun },
-  { id: 'agents', label: 'Agents', shortLabel: 'Agents', icon: Bot },
   { id: 'tasks', label: 'Tasks', shortLabel: 'Tasks', icon: ListTodo },
-  { id: 'schedule', label: 'Schedule', shortLabel: 'Cron', icon: CalendarClock },
+  { id: 'console', label: 'Hermes', shortLabel: 'Hermes', icon: Terminal },
+  { id: 'agents', label: 'Agents', shortLabel: 'Agents', icon: Bot },
+  { id: 'schedule', label: 'Schedule', shortLabel: 'Plan', icon: CalendarClock },
   { id: 'content', label: 'Content', shortLabel: 'Docs', icon: FileText },
-  { id: 'console', label: 'Console', shortLabel: 'CLI', icon: Terminal },
-  { id: 'subscriptions', label: 'Subscriptions', shortLabel: 'Subs', icon: CreditCard },
-  { id: 'suite', label: 'Product Suite', shortLabel: 'Suite', icon: Package }
+  { id: 'suite', label: 'Product Suite', shortLabel: 'Suite', icon: Package },
+  { id: 'subscriptions', label: 'Subscriptions', shortLabel: 'Subs', icon: CreditCard }
 ]
 
 function MissionShellInner({

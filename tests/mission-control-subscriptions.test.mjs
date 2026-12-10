@@ -144,3 +144,29 @@ test('stored rows use minor units and a deduplicated cover list', () => {
   assert.equal(subs.parseRate('abc'), subs.DEFAULT_USD_RATE)
   assert.equal(subs.parseRate('57.5'), 57.5)
 })
+
+test('renewals count days in Manila time, not UTC', () => {
+  const due = subs.parseSubscriptions([
+    {
+      id: 'm',
+      name: 'Due today',
+      amountMinor: 100,
+      currency: 'PHP',
+      cadence: 'monthly',
+      covers: ['music'],
+      renewsOn: '2026-12-11'
+    }
+  ])
+
+  // 06:00 on Dec 11 in Manila is still Dec 10 in UTC.
+  const summary = subs.summarize(due, 58, new Date('2026-12-10T22:00:00Z'))
+
+  assert.equal(summary.renewingSoon[0].inDays, 0)
+})
+
+test('amounts under one centavo are refused before they reach the database', () => {
+  const base = { name: 'X', currency: 'PHP', cadence: 'monthly', covers: ['music'] }
+
+  assert.equal(subs.subscriptionInputSchema.safeParse({ ...base, amount: 0.004 }).success, false)
+  assert.equal(subs.subscriptionInputSchema.safeParse({ ...base, amount: 0.01 }).success, true)
+})

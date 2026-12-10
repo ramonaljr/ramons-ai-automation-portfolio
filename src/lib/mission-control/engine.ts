@@ -154,7 +154,10 @@ export function usageFromCapital(
 /** The run as the Hub shows it: steps with their output, and the event log after a cursor. */
 export function toRunView(mission: MissionLike, afterEventId?: string | null): RunView {
   const audit = [...mission.audit].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
-  const start = afterEventId ? audit.findIndex(event => event.id === afterEventId) + 1 : 0
+
+  // A cursor that is no longer in the audit sends nothing again, so the page never shows a step twice.
+  const found = afterEventId ? audit.findIndex(event => event.id === afterEventId) : -1
+  const start = !afterEventId ? 0 : found === -1 ? audit.length : found + 1
 
   return {
     id: mission.id,

@@ -67,6 +67,14 @@ test('bad input is refused', () => {
   assert.equal(suite.suiteProjectInputSchema.safeParse({ ...base, extra: 1 }).success, false)
   assert.equal(suite.suiteProjectInputSchema.safeParse({ ...base, name: 'a\u0000b' }).success, false)
   assert.equal(suite.suiteCommandSchema.safeParse({ action: 'step', projectId: 'nope', step: 'build' }).success, false)
+  assert.equal(
+    suite.suiteCommandSchema.safeParse({
+      action: 'spend',
+      projectId: '00000000-0000-4000-8000-000000000000',
+      amount: 0.004
+    }).success,
+    false
+  )
 })
 
 test('the spend cap is checked before a spend', () => {

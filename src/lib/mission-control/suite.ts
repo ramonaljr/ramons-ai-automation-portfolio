@@ -87,7 +87,7 @@ export const suiteCommandSchema = z.discriminatedUnion('action', [
     .object({
       action: z.literal('spend'),
       projectId: z.uuid(),
-      amount: z.number().positive().max(10_000_000),
+      amount: z.number().min(0.01).max(10_000_000),
       note: plainText(120).nullable().optional()
     })
     .strict(),

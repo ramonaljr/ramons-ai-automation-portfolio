@@ -74,7 +74,7 @@ export const subscriptionInputSchema = z
   .object({
     id: z.uuid().optional(),
     name: plainText(80).pipe(z.string().min(1)),
-    amount: z.number().positive().max(10_000_000),
+    amount: z.number().min(0.01).max(10_000_000),
     currency: z.enum(SUB_CURRENCIES),
     cadence: z.enum(SUB_CADENCES),
     covers: z.array(z.enum(SUB_COVERS)).min(1).max(4),
@@ -179,10 +179,11 @@ export function findOverlaps(subs: Subscription[], usdRate: number): Overlap[] {
     .sort((a, b) => b.monthlyPesoMinor - a.monthlyPesoMinor)
 }
 
+/** Whole days from today in Manila, where Ramon is, to a YYYY-MM-DD date. */
 function daysUntil(date: string, now: Date): number {
-  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(now)
 
-  return Math.round((Date.parse(`${date}T00:00:00Z`) - today) / 86_400_000)
+  return Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000)
 }
 
 export type SubscriptionSummary = {
