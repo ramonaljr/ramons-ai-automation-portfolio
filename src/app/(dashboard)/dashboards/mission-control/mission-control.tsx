@@ -30,6 +30,7 @@ import { rememberDashboard } from '@/lib/dashboard-home'
 import { getSupabase } from '@/lib/supabase'
 import { computeAgentOsSummary } from '@/lib/mission-control/agentos-metrics'
 import { liveConnectorCount } from '@/lib/mission-control/connector-light'
+import { boardDownLabel, parseWorkerPollStatus } from '@/lib/mission-control/connection'
 import type { MissionControlOverview } from '@/lib/mission-control/types'
 import { missionControlSample } from '@/lib/mission-control/sample'
 import { formatClock } from '@/lib/mission-control/time'
@@ -776,7 +777,17 @@ export function MissionControl() {
         if (active) {
           if (data.status === 'error' || data.status === 'disconnected') {
             setOverview(previous => (previous?.source === 'hermes' ? { ...previous, stale: true } : data))
-            setConnection('Hermes offline')
+
+            // The board bridge is down, but the worker may still be polling, so ask it before saying Hermes is offline.
+            const worker = await fetch('/api/mission-control/runtime', {
+              headers: token ? { Authorization: `Bearer ${token}` } : {},
+              cache: 'no-store',
+              signal: controller.signal
+            })
+              .then(result => (result.ok ? result.json() : null))
+              .catch(() => null)
+
+            if (active) setConnection(boardDownLabel(parseWorkerPollStatus(worker)))
           } else {
             setOverview(data)
             setConnection(
