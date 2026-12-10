@@ -1,0 +1,154 @@
+.mc-brain {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding: 18px;
+  border: 1px solid var(--mc-line);
+  border-radius: 22px;
+  background: var(--mc-surface);
+  color: var(--mc-ink);
+}
+
+.mc-brain-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mc-brain-head h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.mc-brain-head p,
+.mc-brain-empty,
+.mc-brain-meta {
+  margin: 4px 0 0;
+  color: var(--mc-muted);
+  font-size: 0.82rem;
+}
+
+.mc-brain-head button,
+.mc-brain-add button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border: 1px solid var(--mc-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--mc-ink);
+  cursor: pointer;
+}
+
+.mc-brain-head button:disabled,
+.mc-brain-add button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.mc-brain-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--mc-line);
+  border-radius: 12px;
+}
+
+.mc-brain-search input,
+.mc-brain-add input,
+.mc-brain-add select {
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--mc-ink);
+  font: inherit;
+  outline: none;
+}
+
+.mc-brain-search input {
+  flex: 1;
+}
+
+.mc-brain-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mc-brain-topics button {
+  padding: 4px 10px;
+  border: 1px solid var(--mc-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--mc-muted);
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.mc-brain-topics button.is-active {
+  border-color: var(--mc-accent);
+  color: var(--mc-accent);
+}
+
+.mc-brain-notes {
+  display: grid;
+  gap: 6px;
+  max-height: 420px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.mc-brain-notes > li > button {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--mc-line);
+  border-radius: 12px;
+  background: var(--mc-bg);
+  color: var(--mc-ink);
+  font-size: 0.85rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mc-brain-notes > li > button span {
+  flex: none;
+  color: var(--mc-muted);
+  font-size: 0.75rem;
+}
+
+.mc-brain-open {
+  padding: 8px 12px;
+  font-size: 0.85rem;
+}
+
+.mc-brain-open p {
+  margin: 0 0 6px;
+}
+
+.mc-brain-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 12px;
+  border: 1px solid var(--mc-line);
+  border-radius: 12px;
+}
+
+.mc-brain-add input {
+  flex: 1;
+}
+
+@media (max-width: 760px) {
+  .mc-brain-head {
+    flex-direction: column;
+  }
+}

@@ -218,3 +218,19 @@
     grid-template-columns: 1fr;
   }
 }
+
+.mc-hub-brain summary {
+  cursor: pointer;
+  color: var(--mc-muted);
+  font-size: 0.8rem;
+}
+
+.mc-hub-brain ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 0.82rem;
+}
+
+.mc-hub-brain span {
+  color: var(--mc-muted);
+}

@@ -1,9 +1,10 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { Send, Square } from 'lucide-react'
 
+import { buildBrain, runBrain } from '@/lib/mission-control/brain'
 import {
   HUB_PROMPT_MAX,
   type EngineState,
@@ -13,6 +14,8 @@ import {
 } from '@/lib/mission-control/engine'
 import { formatClock } from '@/lib/mission-control/time'
 import { getSupabase } from '@/lib/supabase'
+
+import { useMemories } from './use-memories'
 
 import './hub-panel.css'
 
@@ -100,6 +103,13 @@ export function HubPanel() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const watch = useRef<AbortController | null>(null)
+  const { memories } = useMemories(run ? `${run.id}:${run.done}` : '')
+
+  const brain = useMemo(() => {
+    if (!run) return null
+
+    return runBrain(buildBrain(memories).notes, { id: run.id, createdAt: run.createdAt, engagementId: null })
+  }, [memories, run])
 
   const load = useCallback(async () => {
     try {
@@ -299,6 +309,22 @@ export function HubPanel() {
               {step.output ? <pre>{step.output}</pre> : !run.done && <em>Waiting for Hermes...</em>}
             </div>
           ))}
+          {brain && (
+            <details className='mc-hub-brain'>
+              <summary>
+                Brain: read {brain.read.length} notes before, proposed {brain.written.length} after
+              </summary>
+              {brain.written.length > 0 && (
+                <ul>
+                  {brain.written.map(item => (
+                    <li key={item.id}>
+                      {item.content} <span>({item.status})</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </details>
+          )}
           {events.length > 0 && (
             <ol className='mc-hub-events'>
               {events.map(item => (
