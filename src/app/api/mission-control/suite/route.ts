@@ -50,6 +50,8 @@ export async function POST(request: Request) {
     const { data, error } = await ctx.db.rpc('mc_suite_project_save', { p_project: toStoredProject(command.project) })
 
     if (error?.code === 'P0001') return privateJson({ error: 'You can keep up to 50 projects.' }, 409)
+    if (error?.code === '22023' || error?.code === '23514')
+      return privateJson({ error: 'Check the fields and try again.' }, 400)
     if (error?.code === 'P0002') return privateJson({ error: 'That project was not found.' }, 404)
     if (error) return privateJson({ error: 'The Product Suite is not set up yet, or it could not be saved.' }, 503)
 
@@ -75,6 +77,8 @@ export async function POST(request: Request) {
     if (error?.code === 'P0001')
       return privateJson({ error: 'That would go over the spend cap. Raise the cap first if you mean to.' }, 409)
     if (error?.code === 'P0002') return privateJson({ error: 'That project was not found.' }, 404)
+    if (error?.code === '22023' || error?.code === '23514')
+      return privateJson({ error: 'Check the amount and try again.' }, 400)
     if (error) return privateJson({ error: 'Could not log the spend.' }, 503)
 
     return privateJson({ spend: data }, 201)

@@ -33,6 +33,7 @@ import { getSupabase } from '@/lib/supabase'
 
 import { AgentRadar } from '../components/agent-radar'
 import { MissionGoalRunCard } from '../components/mission-goal-run-card'
+import { MoneyStrip } from '../components/money-strip'
 import { postWithConfirm } from '../components/confirm-code'
 import { useMissionControl } from '../mission-control-context'
 import { SplineTrendChart } from '../telemetry-charts'
@@ -717,6 +718,8 @@ export function OverviewView({
           )}
         </article>
       </section>
+
+      <MoneyStrip onNavigate={onNavigate} />
 
       {spotlightMission && (
         <section className='mc-overview-spotlight' aria-label='Active Mission Spotlight'>

@@ -1,10 +1,12 @@
 'use client'
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 
 import Link from 'next/link'
 
 import {
+  FOLLOW_UP_AFTER_DAYS,
+  deskSummary,
   dueFollowUps,
   followUpPrompt,
   leadStatuses,
@@ -107,6 +109,18 @@ export function ClientPipeline() {
     }
   }, [])
 
+  const summary = useMemo(() => (snapshot ? deskSummary(snapshot, manilaToday()) : null), [snapshot])
+
+  // Each tab shows how many items in it need Ramon, so the busy tab is visible at a glance.
+  const tabCount = (id: TabId) => {
+    if (!summary) return 0
+    if (id === 'leads') return summary.newLeads
+    if (id === 'outreach') return summary.dueToday + summary.needsNudge
+    if (id === 'upwork') return summary.openProposals
+
+    return 0
+  }
+
   function choose(next: TabId) {
     setTab(next)
     window.history.replaceState(null, '', '#' + next)
@@ -117,8 +131,8 @@ export function ClientPipeline() {
       <div className='cdp-wrap'>
         <header className='cdp-head'>
           <div>
-            <h1>Client Desk · Pipeline</h1>
-            <p>Leads, outreach, the daily scorecard and Upwork proposals in one place.</p>
+            <h1>Leads &amp; Pipeline</h1>
+            <p>New leads, follow-ups, your daily scorecard and Upwork bids in one place.</p>
           </div>
           <nav className='cdp-links' aria-label='Dashboards'>
             <a className='cdp-btn' href='/dashboard'>
@@ -141,6 +155,41 @@ export function ClientPipeline() {
           </nav>
         </header>
 
+        {summary ? (
+          <section className='cdp-today' aria-label='Today'>
+            <button type='button' className='cdp-today-item' onClick={() => choose('leads')}>
+              <strong>{summary.newLeads}</strong>
+              <span>New {summary.newLeads === 1 ? 'lead' : 'leads'}</span>
+            </button>
+            <button
+              type='button'
+              className='cdp-today-item'
+              data-alert={summary.dueToday > 0 ? 'true' : undefined}
+              onClick={() => choose('outreach')}
+            >
+              <strong>{summary.dueToday}</strong>
+              <span>Follow-ups due</span>
+            </button>
+            <button
+              type='button'
+              className='cdp-today-item'
+              data-alert={summary.needsNudge > 0 ? 'true' : undefined}
+              onClick={() => choose('outreach')}
+            >
+              <strong>{summary.needsNudge}</strong>
+              <span>No reply in {FOLLOW_UP_AFTER_DAYS}+ days</span>
+            </button>
+            <button type='button' className='cdp-today-item' onClick={() => choose('upwork')}>
+              <strong>{summary.openProposals}</strong>
+              <span>Open Upwork bids</span>
+            </button>
+            <button type='button' className='cdp-today-item' onClick={() => choose('scorecard')}>
+              <strong>{summary.sentThisWeek}</strong>
+              <span>Sent in 7 days</span>
+            </button>
+          </section>
+        ) : null}
+
         <div className='cdp-tabs' role='tablist' aria-label='Pipeline sections'>
           {TABS.map(item => (
             <button
@@ -152,6 +201,7 @@ export function ClientPipeline() {
               onClick={() => choose(item.id)}
             >
               {item.label}
+              {tabCount(item.id) > 0 ? <span className='cdp-tab-count'>{tabCount(item.id)}</span> : null}
             </button>
           ))}
         </div>
@@ -359,7 +409,9 @@ function OutreachTab({ rows, busy, run }: RunProps & { rows: OutreachRow[] }) {
 
     try {
       await request('/api/mission-control/hub', { action: 'ask', prompt: followUpPrompt(row) })
-      setDraftNote(`Hermes is drafting a follow-up for ${row.name}. Read it under Console, Ask Hermes. Nothing is sent.`)
+      setDraftNote(
+        `Hermes is drafting a follow-up for ${row.name}. Read it under Console, Ask Hermes. Nothing is sent.`
+      )
     } catch (err) {
       setDraftNote(err instanceof Error ? err.message : 'Hermes could not take the request.')
     } finally {

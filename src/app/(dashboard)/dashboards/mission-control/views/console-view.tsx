@@ -679,8 +679,8 @@ export function ConsoleView({ onNavigate }: { onNavigate: (v: View) => void }) {
     <div className='mc-studio-view'>
       <header className='mc-studio-head'>
         <div>
-          <span className='mc-studio-eyebrow'>MISSION CONTROL · COMMAND &amp; ORCHESTRATION</span>
-          <h2>AI Console &amp; Deploy Swarm.</h2>
+          <span className='mc-studio-eyebrow'>MISSION CONTROL · HERMES</span>
+          <h2>Ask Hermes, switch tools and see every run.</h2>
         </div>
 
         <div className='mc-console-toggle' role='tablist' aria-label='Console mode'>

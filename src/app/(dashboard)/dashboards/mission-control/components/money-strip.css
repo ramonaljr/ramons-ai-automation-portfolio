@@ -1,0 +1,51 @@
+.mc-money {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px;
+  padding: 12px;
+}
+
+.mc-money-block {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  padding: 12px 36px 12px 14px;
+  border: 1px solid var(--mc-line);
+  border-radius: 14px;
+  background: transparent;
+  color: var(--mc-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mc-money-block:hover,
+.mc-money-block:focus-visible {
+  border-color: var(--mc-accent);
+}
+
+.mc-money-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--mc-muted);
+  font-size: 0.76rem;
+}
+
+.mc-money-block strong {
+  font-size: 1.05rem;
+}
+
+.mc-money-meta {
+  color: var(--mc-secondary);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.mc-money-go {
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  color: var(--mc-muted);
+  transform: translateY(-50%);
+}

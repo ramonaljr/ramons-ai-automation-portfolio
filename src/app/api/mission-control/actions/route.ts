@@ -84,10 +84,23 @@ export async function POST(request: Request) {
     return privateJson({ error: 'Give a short reason for this decision.' }, 400)
 
   // A tool switched off in the Tools registry can't be proposed or approved. Without the switch table every tool is on.
-  const switchedOff = async (actionType: string) => {
+  // Tools are on when the switch table hasn't been added yet. Any other read error refuses the step,
+  // so a tool switched off can't slip through on a timeout.
+  const toolState = async (actionType: string): Promise<'on' | 'off' | 'unknown'> => {
     const { data, error } = await ctx.db.rpc('mc_tool_switches_get')
 
-    return !error && !isToolEnabled(actionType, parseSwitches(data))
+    if (error) return ['42883', '42P01', 'PGRST202'].includes(error.code ?? '') ? 'on' : 'unknown'
+
+    return isToolEnabled(actionType, parseSwitches(data)) ? 'on' : 'off'
+  }
+
+  const blockedTool = async (actionType: string) => {
+    const state = await toolState(actionType)
+
+    if (state === 'off') return offMessage(actionType)
+    if (state === 'unknown') return privateJson({ error: 'Tool switches could not be read. Try again.' }, 503)
+
+    return null
   }
 
   const offMessage = (actionType: string) =>
@@ -124,7 +137,9 @@ export async function POST(request: Request) {
       return privateJson({ error: 'Invalid action type.' }, 400)
     }
 
-    if (await switchedOff(resolvedActionType)) return offMessage(resolvedActionType)
+    const toolBlock = await blockedTool(resolvedActionType)
+
+    if (toolBlock) return toolBlock
 
     if (resolvedActionType === 'clickup_kickoff' && !config.list) {
       return privateJson({ error: 'Configure the ClickUp destination first.' }, 503)
@@ -209,7 +224,9 @@ export async function POST(request: Request) {
   const write = command === 'approve'
   let claimToken: string | undefined
 
-  if (write && (await switchedOff(actionType))) return offMessage(actionType)
+  const toolBlock = write ? await blockedTool(actionType) : null
+
+  if (toolBlock) return toolBlock
 
   // Big approvals, such as an invoice or a contract, need the confirm code the server handed out in
   // the last two minutes for this exact approval. Without one, the reply carries a fresh code to type.

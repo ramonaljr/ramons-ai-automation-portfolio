@@ -68,6 +68,8 @@ export async function POST(request: Request) {
   const { data, error } = await ctx.db.rpc('mc_subscription_save', { p_item: toStoredSubscription(command.item) })
 
   if (error?.code === 'P0001') return privateJson({ error: 'You can keep up to 100 subscriptions.' }, 409)
+  if (error?.code === '22023' || error?.code === '23514')
+    return privateJson({ error: 'Check the fields and try again.' }, 400)
   if (error?.code === 'P0002') return privateJson({ error: 'That subscription was not found.' }, 404)
   if (error) return privateJson({ error: 'Subscriptions are not set up yet, or it could not be saved.' }, 503)
 

@@ -113,6 +113,7 @@ test('the run view returns output and only events after the cursor', () => {
     toRunView(mission, 'e1').events.map(e => e.id),
     ['e2']
   )
+  assert.deepEqual(toRunView(mission, 'gone').events, [])
   assert.equal(toRunView({ ...mission, status: 'completed' }).done, true)
   assert.equal(toRunView({ ...mission, lifecycle: 'canceled' }).done, true)
   assert.notEqual(runFingerprint(all), runFingerprint(toRunView({ ...mission, version: 4 })))

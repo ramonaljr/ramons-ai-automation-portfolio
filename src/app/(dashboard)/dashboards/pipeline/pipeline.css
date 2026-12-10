@@ -220,3 +220,50 @@
   color: var(--cdp-accent);
   font-weight: 600;
 }
+
+.cdp-today {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.cdp-today-item {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--cdp-border);
+  border-radius: 14px;
+  background: var(--cdp-surface);
+  color: var(--cdp-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cdp-today-item:hover,
+.cdp-today-item:focus-visible {
+  border-color: var(--cdp-ink);
+}
+.cdp-today-item strong {
+  font-size: 1.5rem;
+  line-height: 1.1;
+}
+.cdp-today-item span {
+  color: var(--cdp-muted);
+  font-size: 0.82rem;
+}
+.cdp-today-item[data-alert='true'] strong {
+  color: var(--cdp-accent);
+}
+.cdp-tab-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--cdp-accent);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+}

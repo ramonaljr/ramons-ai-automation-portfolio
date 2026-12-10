@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js'
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
 
 import { blockedFor, consumeRateLimit, requestClientKey } from '@/lib/rate-limit'
@@ -24,21 +24,25 @@ export function tooMany(retryAfterSeconds: number) {
 // owner, with a lower limit for changes than for reads.
 export const OWNER_LIMITS = { failures: 20, reads: 600, writes: 120, windowMs: 60_000, failureWindowMs: 10 * 60_000 }
 
-export async function getMissionOwner(request: Request) {
+export type MissionOwnerAccess =
+  | { response: NextResponse; db?: undefined; owner?: undefined }
+  | { response?: undefined; db: SupabaseClient; owner: string }
+
+export async function getMissionOwner(request: Request): Promise<MissionOwnerAccess> {
   const token = /^Bearer\s+(.+)$/i.exec(request.headers.get('authorization') ?? '')?.[1]
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
   const owner = process.env.IDEA_OWNER_ID
 
+  // A blocked address only stops callers who fail to sign in. The owner's own valid token still gets
+  // through, so someone sharing or spoofing that address can't lock the owner out.
   const failureKey = `owner-fail:${requestClientKey(request)}`
   const wait = blockedFor(failureKey, OWNER_LIMITS.failures)
 
-  if (wait) return { response: tooMany(wait) }
-
   const fail = (response: NextResponse) => {
-    consumeRateLimit(failureKey, OWNER_LIMITS.failures, OWNER_LIMITS.failureWindowMs)
+    if (!wait) consumeRateLimit(failureKey, OWNER_LIMITS.failures, OWNER_LIMITS.failureWindowMs)
 
-    return { response }
+    return { response: wait ? tooMany(wait) : response }
   }
 
   if (!token) return fail(privateJson({ error: 'Sign in to Mission Control.' }, 401))

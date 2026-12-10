@@ -405,7 +405,7 @@ export function AgentsView({
                 variant='first-use'
                 title='No workload recorded yet'
                 description='Launch a mission or deploy a swarm to see workload share by department.'
-                primaryAction={{ label: 'Deploy in Console', onClick: () => onNavigate('console') }}
+                primaryAction={{ label: 'Deploy from Hermes', onClick: () => onNavigate('console') }}
               />
             </div>
           ) : (

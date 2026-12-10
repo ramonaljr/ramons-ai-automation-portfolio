@@ -14,6 +14,9 @@ const POLL_MS = 2_000
 const WINDOW_MS = 25_000
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
+// Mission event ids are bigint identities, sent as text.
+const eventId = /^\d{1,19}$/
+
 export async function GET(request: Request) {
   const access = await getMissionOwner(request)
 
@@ -23,7 +26,7 @@ export async function GET(request: Request) {
   const runId = url.searchParams.get('run') ?? ''
   const after = url.searchParams.get('after')
 
-  if (!uuid.test(runId) || (after !== null && !uuid.test(after))) {
+  if (!uuid.test(runId) || (after !== null && !eventId.test(after))) {
     return privateJson({ error: 'A run id is required.' }, 400)
   }
 
@@ -46,6 +49,7 @@ export async function GET(request: Request) {
       const started = Date.now()
       let cursor = after
       let last = ''
+      let finished = false
 
       try {
         while (!request.signal.aborted && Date.now() - started < WINDOW_MS) {
@@ -60,13 +64,14 @@ export async function GET(request: Request) {
 
           if (run.done) {
             send('end', { done: true })
+            finished = true
             break
           }
 
           await new Promise(resolve => setTimeout(resolve, POLL_MS))
         }
 
-        if (!request.signal.aborted && Date.now() - started >= WINDOW_MS) send('end', { done: false, after: cursor })
+        if (!finished && !request.signal.aborted) send('end', { done: false, after: cursor })
       } catch {
         send('error', { error: 'The run could not be read.' })
       } finally {
