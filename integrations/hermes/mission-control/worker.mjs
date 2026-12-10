@@ -794,7 +794,14 @@ export function createWorker(config, { fetcher = fetch, wait = delay, now = Date
   // to judge the profile against and `allowlist` the tools it must expose through the MCP toolset (or
   // null when the caller does not care).
   async function probe(target, { toolPolicy, toolset, allowlist }) {
-    const result = { reachable: false, toolsetsOk: false, toolPolicyOk: false, allowlistMatches: false, model: null }
+    const result = {
+      reachable: false,
+      toolsetsOk: false,
+      toolPolicyOk: false,
+      allowlistMatches: false,
+      model: null,
+      blockedToolsets: []
+    }
 
     try {
       const [capabilities, toolsetReply, health] = await Promise.all([
@@ -825,18 +832,27 @@ export function createWorker(config, { fetcher = fetch, wait = delay, now = Date
       if (!Array.isArray(toolsets)) return result
       result.toolsetsOk = true
 
+      let blocked
+
       if (toolPolicy === 'read_safe_write') {
-        result.toolPolicyOk = !toolsets.some(group => !isAllowedReadSafeWriteGroup(group, toolset))
+        blocked = toolsets.filter(group => !isAllowedReadSafeWriteGroup(group, toolset))
       } else if (toolPolicy === 'read_only_tools') {
-        result.toolPolicyOk = !toolsets.some(group => !isAllowedReadOnlyGroup(group))
+        blocked = toolsets.filter(group => !isAllowedReadOnlyGroup(group))
       } else {
         // Inference-only profiles may expose disabled toolsets or no toolsets.
         // Any effective tool or an unfamiliar response prevents dispatch.
-        result.toolPolicyOk = !toolsets.some(
+        blocked = toolsets.filter(
           group =>
             group?.enabled !== false && !(group?.enabled === true && Array.isArray(group.tools) && !group.tools.length)
         )
       }
+
+      result.toolPolicyOk = blocked.length === 0
+
+      // Names only, so the owner can see which toolsets to switch off on the host. Never tool payloads.
+      result.blockedToolsets = blocked
+        .map(group => (isPlainObject(group) && typeof group.name === 'string' ? group.name.slice(0, 64) : '(unnamed)'))
+        .slice(0, 40)
 
       if (allowlist) {
         const group = toolsets.find(entry => isPlainObject(entry) && entry.enabled === true && entry.name === toolset)
@@ -850,7 +866,14 @@ export function createWorker(config, { fetcher = fetch, wait = delay, now = Date
 
       return result
     } catch {
-      return { reachable: false, toolsetsOk: false, toolPolicyOk: false, allowlistMatches: false, model: null }
+      return {
+        reachable: false,
+        toolsetsOk: false,
+        toolPolicyOk: false,
+        allowlistMatches: false,
+        model: null,
+        blockedToolsets: []
+      }
     }
   }
 

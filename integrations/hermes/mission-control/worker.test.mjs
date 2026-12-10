@@ -1682,6 +1682,7 @@ test('--check emits one result per agent with a fixed shape and no secrets', asy
     toolPolicyOk: true,
     allowlistMatches: true,
     model: 'openrouter/free',
+    blockedToolsets: [],
     passed: true
   })
   assert.equal(JSON.stringify(report).includes('fake-research-desk-key'), false)
@@ -1726,6 +1727,10 @@ test('--check judges a tool-less agent as inference_only and flags any enabled t
   assert.equal(result.passed, false)
   assert.equal(result.toolPolicyOk, false)
   assert.equal(result.allowlistMatches, false)
+
+  // The check names the toolset to switch off, so the owner can fix the host profile.
+  assert.equal(result.blockedToolsets.length, 1)
+  assert.equal(typeof result.blockedToolsets[0], 'string')
 })
 
 test('--check reports a missing key as unconfigured without calling Hermes, and skips malformed rows', async () => {

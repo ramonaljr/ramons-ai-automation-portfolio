@@ -60,3 +60,7 @@ dashboard-src/
 # Private workflow exports and Supabase CLI connection metadata.
 /workflows/n8n/Mission Control - Private/
 /supabase/.temp/
+
+# Playwright
+/test-results/
+/playwright-report/
