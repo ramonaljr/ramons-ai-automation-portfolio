@@ -1,0 +1,220 @@
+.mc-hub {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--mc-line);
+  border-radius: 22px;
+  background: var(--mc-surface);
+  color: var(--mc-ink);
+}
+
+.mc-hub-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mc-hub-head h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.mc-hub-head p {
+  margin: 4px 0 0;
+  color: var(--mc-muted);
+  font-size: 0.85rem;
+}
+
+.mc-hub-state {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--mc-warn-soft);
+  color: var(--mc-warn);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.mc-hub-state.is-ready {
+  background: var(--mc-ok-soft);
+  color: var(--mc-ok);
+}
+
+.mc-hub-usage {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.mc-hub-usage > div {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px 14px;
+  overflow: hidden;
+  border: 1px solid var(--mc-line);
+  border-radius: 14px;
+}
+
+.mc-hub-usage span {
+  color: var(--mc-muted);
+  font-size: 0.75rem;
+}
+
+.mc-hub-usage strong {
+  font-size: 0.9rem;
+}
+
+.mc-hub-usage i {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 4px;
+  background: var(--mc-accent);
+}
+
+.mc-hub-form {
+  display: grid;
+  gap: 8px;
+}
+
+.mc-hub-form textarea {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--mc-line);
+  border-radius: 14px;
+  background: var(--mc-bg);
+  color: var(--mc-ink);
+  font: inherit;
+  resize: vertical;
+}
+
+.mc-hub-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.mc-hub-actions > span {
+  margin-right: auto;
+  color: var(--mc-muted);
+  font-size: 0.75rem;
+}
+
+.mc-hub-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--mc-accent);
+  color: var(--mc-accent-ink, #fff);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mc-hub-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.mc-hub-actions .mc-hub-stop {
+  border: 1px solid var(--mc-line);
+  background: transparent;
+  color: var(--mc-ink);
+}
+
+.mc-hub-error {
+  margin: 0;
+  color: var(--mc-warn);
+  font-size: 0.85rem;
+}
+
+.mc-hub-run {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--mc-line);
+  border-radius: 16px;
+  background: var(--mc-bg);
+}
+
+.mc-hub-run > header {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mc-hub-status {
+  color: var(--mc-muted);
+  font-size: 0.8rem;
+  text-transform: capitalize;
+}
+
+.mc-hub-step {
+  display: grid;
+  gap: 6px;
+  font-size: 0.85rem;
+}
+
+.mc-hub-step > span {
+  color: var(--mc-muted);
+}
+
+.mc-hub-step pre {
+  margin: 0;
+  max-height: 360px;
+  overflow: auto;
+  font-family: var(--mc-body, inherit);
+  white-space: pre-wrap;
+}
+
+.mc-hub-events {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--mc-muted);
+  font-size: 0.78rem;
+}
+
+.mc-hub-events time {
+  font-family: var(--mc-mono, monospace);
+}
+
+.mc-hub-recent summary {
+  cursor: pointer;
+  color: var(--mc-muted);
+  font-size: 0.85rem;
+}
+
+.mc-hub-recent ul {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mc-hub-recent li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.85rem;
+}
+
+.mc-hub-recent button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mc-accent);
+  text-align: left;
+  cursor: pointer;
+}
+
+@media (max-width: 760px) {
+  .mc-hub-usage {
+    grid-template-columns: 1fr;
+  }
+}
