@@ -117,7 +117,7 @@ export function DashboardChooser() {
               <div>
                 <span style={{ display: 'block', marginBottom: 8, fontSize: 22, fontWeight: 650 }}>Client Desk</span>
                 <span style={{ color: 'var(--chooser-muted)', fontSize: 14 }}>
-                  Client engagements, Playbook, ROI calculator, and Ideas
+                  Leads and pipeline, client engagements, Playbook, ROI calculator, and Ideas
                 </span>
               </div>
               <span style={{ display: 'block', marginTop: 22, color: 'var(--chooser-accent)', fontWeight: 600 }}>
@@ -140,20 +140,6 @@ export function DashboardChooser() {
               </div>
               <span style={{ display: 'block', marginTop: 22, color: 'var(--chooser-accent)', fontWeight: 600 }}>
                 Open Mission Control →
-              </span>
-            </Link>
-
-            <Link href='/dashboards/pipeline' style={cardStyle} onClick={() => rememberDashboard('pipeline')}>
-              <div>
-                <span style={{ display: 'block', marginBottom: 8, fontSize: 22, fontWeight: 650 }}>
-                  Leads & Pipeline
-                </span>
-                <span style={{ color: 'var(--chooser-muted)', fontSize: 14 }}>
-                  Leads inbox, outreach tracker, daily scorecard and Upwork log
-                </span>
-              </div>
-              <span style={{ display: 'block', marginTop: 22, color: 'var(--chooser-accent)', fontWeight: 600 }}>
-                Open Pipeline →
               </span>
             </Link>
           </nav>

@@ -26,16 +26,6 @@ const switchDashboard = `
   link.style.textDecoration = 'none'
   link.textContent = '⇄'
   signOut.before(link)
-
-  const pipeline = document.createElement('a')
-  pipeline.id = 'rv-pipeline'
-  pipeline.href = '/dashboards/pipeline'
-  pipeline.className = 'ibtn'
-  pipeline.title = 'Leads and pipeline'
-  pipeline.setAttribute('aria-label', 'Leads and pipeline')
-  pipeline.style.textDecoration = 'none'
-  pipeline.textContent = '◎'
-  link.before(pipeline)
 })()
 `
 

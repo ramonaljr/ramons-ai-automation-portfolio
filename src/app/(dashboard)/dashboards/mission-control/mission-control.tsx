@@ -335,21 +335,7 @@ function MissionShellInner({
                 >
                   <span>
                     <strong>Client desk</strong>
-                    <small>Projects, Playbook, ROI &amp; Ideas</small>
-                  </span>
-                </a>
-                <a
-                  role='menuitemradio'
-                  aria-checked='false'
-                  href='/dashboards/pipeline'
-                  onClick={() => {
-                    rememberDashboard('pipeline')
-                    setBrandMenuOpen(false)
-                  }}
-                >
-                  <span>
-                    <strong>Leads &amp; Pipeline</strong>
-                    <small>Leads inbox, outreach, scorecard &amp; Upwork</small>
+                    <small>Leads, Projects, Playbook, ROI &amp; Ideas</small>
                   </span>
                 </a>
                 <button

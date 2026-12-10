@@ -1079,6 +1079,7 @@ html.walled #v-ideas .iprice{background:var(--glass-2)}
 <div id="wall" aria-hidden="true"></div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-ld" viewBox="0 0 24 24"><path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/></symbol>
   <symbol id="i-ov" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></symbol>
   <symbol id="i-pb" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="m8 12 3 3 5-6"/></symbol>
   <symbol id="i-pj" viewBox="0 0 24 24"><path d="M3.5 7.5A2.5 2.5 0 0 1 6 5h3.6l2 2.2H18a2.5 2.5 0 0 1 2.5 2.5v7.8A2.5 2.5 0 0 1 18 20H6a2.5 2.5 0 0 1-2.5-2.5z"/></symbol>
@@ -1138,7 +1139,7 @@ html.walled #v-ideas .iprice{background:var(--glass-2)}
       </button>
       <div class="brand-drop" id="brand-dropdown" role="menu" aria-label="Switch dashboard" hidden>
         <a role="menuitemradio" aria-checked="true" href="#overview" data-brand-current>
-          <span class="bd-txt"><b>Client desk</b><small>Projects, Playbook, ROI &amp; Ideas</small></span>
+          <span class="bd-txt"><b>Client desk</b><small>Leads, Projects, Playbook, ROI &amp; Ideas</small></span>
           <span class="bd-chk" aria-hidden="true">✓</span>
         </a>
         <a role="menuitemradio" aria-checked="false" href="/dashboards/mission-control">
@@ -1148,6 +1149,7 @@ html.walled #v-ideas .iprice{background:var(--glass-2)}
     </div>
     <div class="navwrap"><nav class="nav" id="nav" aria-label="Sections">
       <span class="pill" aria-hidden="true"></span>
+      <a href="/dashboards/pipeline" id="nav-leads" title="Leads &amp; Pipeline"><svg class="i"><use href="#i-ld"/></svg><span class="lbl">Leads</span></a>
       <a href="#overview" data-tab="overview" title="Overview"><svg class="i"><use href="#i-ov"/></svg><span class="lbl">Overview</span></a>
       <a href="#projects" data-tab="projects" title="Projects"><svg class="i"><use href="#i-pj"/></svg><span class="lbl">Projects</span></a>
       <a href="#playbook" data-tab="playbook" title="Playbook"><svg class="i"><use href="#i-pb"/></svg><span class="lbl">Playbook</span></a>
@@ -1938,6 +1940,18 @@ html.walled #v-ideas .iprice{background:var(--glass-2)}
     });
     var cur = drop.querySelector("[data-brand-current]");
     if (cur) cur.addEventListener("click", function () { setOpen(false); });
+  })();
+  // Leads & Pipeline is the desk's first stage but has its own page. Its tab is a plain link, so it opens that
+  // page before the desk's section switcher can treat it as one of the in-page sections.
+  (function () {
+    var leads = document.getElementById("nav-leads");
+    if (!leads) return;
+    leads.addEventListener("click", function (e) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      window.location.href = "/dashboards/pipeline";
+    }, true);
   })();
 })();
 </script>
