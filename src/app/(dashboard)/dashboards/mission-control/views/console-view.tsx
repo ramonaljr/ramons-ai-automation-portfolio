@@ -30,9 +30,10 @@ import { formatClock } from '@/lib/mission-control/time'
 import { getSupabase } from '@/lib/supabase'
 
 import { useMissionControl } from '../mission-control-context'
+import { HubPanel } from '../components/hub-panel'
 import { MissionDag } from '../mission-dag'
 
-type ConsoleTab = 'console' | 'deploy'
+type ConsoleTab = 'hub' | 'console' | 'deploy'
 
 export type SwarmTopology = 'hierarchical' | 'pipeline' | 'star' | 'mesh'
 export type ConsoleTemplate =
@@ -424,7 +425,7 @@ function extractSnapshotPreview(snapshot: unknown): {
 
 export function ConsoleView({ onNavigate }: { onNavigate: (v: View) => void }) {
   const { missionsData, busy, submitMissionCommand, selectMission, refreshAll } = useMissionControl()
-  const [tab, setTab] = useState<ConsoleTab>('console')
+  const [tab, setTab] = useState<ConsoleTab>('hub')
 
   // AI Console state
   const [target, setTarget] = useState<string>('all')
@@ -670,6 +671,16 @@ export function ConsoleView({ onNavigate }: { onNavigate: (v: View) => void }) {
           <button
             type='button'
             role='tab'
+            aria-selected={tab === 'hub'}
+            className={tab === 'hub' ? 'is-active' : undefined}
+            onClick={() => setTab('hub')}
+          >
+            <Sparkles size={15} aria-hidden='true' />
+            Ask Hermes
+          </button>
+          <button
+            type='button'
+            role='tab'
             aria-selected={tab === 'console'}
             className={tab === 'console' ? 'is-active' : undefined}
             onClick={() => setTab('console')}
@@ -689,6 +700,8 @@ export function ConsoleView({ onNavigate }: { onNavigate: (v: View) => void }) {
           </button>
         </div>
       </header>
+
+      {tab === 'hub' && <HubPanel />}
 
       {tab === 'console' && (
         <section className='mc-terminal-shell' aria-label='AI Console terminal'>
