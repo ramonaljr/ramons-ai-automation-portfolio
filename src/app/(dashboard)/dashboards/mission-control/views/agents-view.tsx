@@ -93,6 +93,18 @@ export function AgentsView({
     ]
   }, [enrichedCollectives])
 
+  // The header strip counts the same board status the filter chips use, so the two never disagree.
+  const statusCounts = useMemo(() => {
+    const countOf = (...states: string[]) => enrichedCollectives.filter(c => states.includes(c.boardStatus)).length
+
+    return {
+      working: countOf('working'),
+      idle: countOf('idle'),
+      attention: countOf('blocked', 'error'),
+      dormant: countOf('dormant')
+    }
+  }, [enrichedCollectives])
+
   const filteredCollectives = useMemo(() => {
     if (statusFilter.length === 0) return enrichedCollectives
 
@@ -124,11 +136,11 @@ export function AgentsView({
   }, [summary.collectives])
 
   const avgSuccessRate = useMemo(() => {
-    const active = summary.collectives.filter(c => c.totalRuns > 0)
+    const finished = summary.collectives.filter(c => c.resolvedRuns > 0)
 
-    if (active.length === 0) return 100
+    if (finished.length === 0) return null
 
-    return Math.round(active.reduce((sum, c) => sum + c.successPct, 0) / active.length)
+    return Math.round(finished.reduce((sum, c) => sum + c.successPct, 0) / finished.length)
   }, [summary.collectives])
 
   const filteredLogs = useMemo(() => {
@@ -157,17 +169,24 @@ export function AgentsView({
         <div className='aos-status-strip' aria-label='Collective status summary'>
           <div className='aos-strip-pill' data-status='active'>
             <span className='aos-dot' aria-hidden='true' />
-            <strong>{summary.activeAgents}</strong>
-            <span>Active</span>
+            <strong>{statusCounts.working}</strong>
+            <span>Working</span>
           </div>
           <div className='aos-strip-pill' data-status='idle'>
             <span className='aos-dot' aria-hidden='true' />
-            <strong>{summary.idleAgents}</strong>
+            <strong>{statusCounts.idle}</strong>
             <span>Idle</span>
           </div>
+          {statusCounts.attention > 0 ? (
+            <div className='aos-strip-pill' data-status='blocked'>
+              <span className='aos-dot' aria-hidden='true' />
+              <strong>{statusCounts.attention}</strong>
+              <span>Blocked</span>
+            </div>
+          ) : null}
           <div className='aos-strip-pill' data-status='dormant'>
             <span className='aos-dot' aria-hidden='true' />
-            <strong>{summary.dormantAgents}</strong>
+            <strong>{statusCounts.dormant}</strong>
             <span>Dormant</span>
           </div>
         </div>
@@ -245,7 +264,7 @@ export function AgentsView({
             const maxDaily = Math.max(1, ...agent.daily7)
 
             const progressTone =
-              agent.totalRuns === 0
+              agent.resolvedRuns === 0
                 ? 'default'
                 : agent.successPct >= 80
                   ? 'success'
@@ -301,14 +320,14 @@ export function AgentsView({
                 <Progress
                   className='aos-agent-progress'
                   size='sm'
-                  value={agent.totalSteps > 0 ? agent.acceptedSteps : agent.totalRuns > 0 ? agent.successPct : 0}
+                  value={agent.totalSteps > 0 ? agent.acceptedSteps : agent.resolvedRuns > 0 ? agent.successPct : 0}
                   max={agent.totalSteps > 0 ? agent.totalSteps : 100}
                   tone={progressTone}
                   label={agent.currentStepTitle || 'Run success'}
                   valueText={
                     agent.totalSteps > 0
                       ? `${agent.acceptedSteps} of ${agent.totalSteps}`
-                      : agent.totalRuns > 0
+                      : agent.resolvedRuns > 0
                         ? `${agent.successPct}% · ${agent.totalRuns} runs`
                         : 'Standby'
                   }
@@ -321,7 +340,7 @@ export function AgentsView({
                   </div>
                   <div>
                     <dt>Success</dt>
-                    <dd>{agent.successPct}%</dd>
+                    <dd>{agent.resolvedRuns > 0 ? `${agent.successPct}%` : '—'}</dd>
                   </div>
                   <div>
                     <dt>Model</dt>
@@ -359,8 +378,8 @@ export function AgentsView({
           </article>
           <article className='aos-mini-stat'>
             <span>Success Rate</span>
-            <strong>{avgSuccessRate}%</strong>
-            <small>Collective average</small>
+            <strong>{avgSuccessRate === null ? '—' : `${avgSuccessRate}%`}</strong>
+            <small>{avgSuccessRate === null ? 'No finished runs yet' : 'Collective average'}</small>
           </article>
         </div>
 

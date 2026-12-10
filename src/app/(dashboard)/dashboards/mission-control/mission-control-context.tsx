@@ -51,6 +51,12 @@ type MissionControlContextValue = {
   runtimeUnavailable: boolean
   actionsInbox: ActionsInbox | null
   pendingActionsCount: number | null
+
+  /**
+   * Everything waiting on the owner: pending, unexpired connector approvals plus submitted steps in active
+   * missions. Overview, Tasks, Today and the command drawer all read this one number.
+   */
+  pendingDecisionsCount: number
   selectedMissionId: string
   selectMission: (id: string) => void
   busy: boolean
@@ -151,12 +157,10 @@ export function MissionControlProvider({ children }: { children: ReactNode }) {
       const result = (await response.json()) as ActionsInbox
 
       setActionsInbox(result)
+
+      // Counted whether or not connector actions are switched on, the same way Overview lists them.
       setPendingActionsCount(
-        result.enabled
-          ? result.actions.filter(
-              a => a.status === 'pending' && new Date(a.expires_at).getTime() > Date.now()
-            ).length
-          : null
+        result.actions.filter(a => a.status === 'pending' && new Date(a.expires_at).getTime() > Date.now()).length
       )
     } catch {
       setPendingActionsCount(null)
@@ -300,6 +304,12 @@ export function MissionControlProvider({ children }: { children: ReactNode }) {
     [runtime]
   )
 
+  const reviewStepsCount = (missionsData?.missions ?? [])
+    .filter(mission => mission.lifecycle === 'active')
+    .reduce((sum, mission) => sum + mission.assignments.filter(a => a.status === 'submitted').length, 0)
+
+  const pendingDecisionsCount = (pendingActionsCount ?? 0) + reviewStepsCount
+
   return (
     <MissionControlContext.Provider
       value={{
@@ -309,6 +319,7 @@ export function MissionControlProvider({ children }: { children: ReactNode }) {
         runtimeUnavailable,
         actionsInbox,
         pendingActionsCount,
+        pendingDecisionsCount,
         selectedMissionId,
         selectMission,
         busy,

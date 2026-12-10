@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { GitBranch, Kanban, Plus, ShieldCheck, X } from 'lucide-react'
 
+import { collapseRepeatedTasks } from '@/lib/mission-control/board'
 import { missionTemplates, type Mission, type MissionTemplate } from '@/lib/mission-control/missions'
 import type { MissionControlOverview } from '@/lib/mission-control/types'
 
@@ -14,10 +15,6 @@ import { useMissionControl } from '../mission-control-context'
 
 type TasksSubView = 'kanban' | 'missions' | 'approvals'
 type Priority = 'low' | 'normal' | 'high' | 'urgent'
-
-const PENDING_STATUSES = new Set(['backlog', 'todo', 'blocked', 'triage', 'to do', 'ready'])
-const IN_PROGRESS_STATUSES = new Set(['in_progress', 'review', 'running', 'in progress', 'needs review'])
-const DONE_STATUSES = new Set(['done', 'archived', 'completed'])
 
 export function mapMissionsToBoardTasks(missions: Mission[]): AgentBoardTask[] {
   const tasks: AgentBoardTask[] = []
@@ -49,7 +46,7 @@ export function mapMissionsToBoardTasks(missions: Mission[]): AgentBoardTask[] {
     }
   }
 
-  return tasks
+  return collapseRepeatedTasks(tasks, normalizeKanbanStatus)
 }
 
 const CREATION_TEMPLATES: { value: MissionTemplate; label: string }[] = missionTemplates.map(template => ({
@@ -68,7 +65,7 @@ export function TasksView({
   liveTasks: AgentBoardTask[]
   onOpenTask: (task: AgentBoardTask) => void
 }) {
-  const { missionsData, pendingActionsCount, submitMissionCommand, busy } = useMissionControl()
+  const { missionsData, pendingDecisionsCount, submitMissionCommand, busy } = useMissionControl()
   const [subView, setSubView] = useState<TasksSubView>('kanban')
   const [dialogOpen, setDialogOpen] = useState(false)
 
@@ -95,28 +92,27 @@ export function TasksView({
     [missionBoardTasks, overview?.status, liveTasks, sampleTasks]
   )
 
+  // Counts come from the board's own lanes, so each pill matches the column it names.
   const boardCounts = useMemo(() => {
-    let pending = 0
-    let inProgress = 0
-    let done = 0
+    const counts = { pending: 0, inProgress: 0, blocked: 0, review: 0, done: 0 }
 
     for (const task of activeBoardTasks) {
-      const normalized = task.status.toLowerCase()
+      const lane = normalizeKanbanStatus(task.status)
 
-      if (DONE_STATUSES.has(normalized)) done += 1
-      else if (IN_PROGRESS_STATUSES.has(normalized)) inProgress += 1
-      else if (PENDING_STATUSES.has(normalized)) pending += 1
-      else pending += 1
+      if (lane === 'done') counts.done += 1
+      else if (lane === 'in_progress') counts.inProgress += 1
+      else if (lane === 'review') counts.review += 1
+      else if (lane === 'blocked') counts.blocked += 1
+      else counts.pending += 1
     }
 
-    return { pending, inProgress, done, total: activeBoardTasks.length }
+    return { ...counts, total: activeBoardTasks.length }
   }, [activeBoardTasks])
 
   const missionStats = useMemo(() => {
     const missions = missionsData?.missions ?? []
     let activeMissions = 0
     let completedMissions = 0
-    let reviewAssignments = 0
 
     for (const mission of missions) {
       if (mission.status === 'completed' || mission.status === 'canceled') {
@@ -124,18 +120,14 @@ export function TasksView({
       } else {
         activeMissions += 1
       }
-
-      for (const assignment of mission.assignments) {
-        if (assignment.status === 'submitted') reviewAssignments += 1
-      }
     }
 
     return {
       activeMissions,
       completedMissions,
-      totalApprovals: (pendingActionsCount ?? 0) + reviewAssignments
+      totalApprovals: pendingDecisionsCount
     }
-  }, [missionsData, pendingActionsCount])
+  }, [missionsData, pendingDecisionsCount])
 
   useEffect(() => {
     const onOpenCreate = () => setDialogOpen(true)
@@ -218,11 +210,21 @@ export function TasksView({
           <div className='mc-ops-status-pills' aria-label='Task status summary'>
             <span className='mc-ops-pill mc-ops-pill-warn'>
               <i aria-hidden='true' />
-              {boardCounts.pending} Pending
+              {boardCounts.pending} To Do
             </span>
             <span className='mc-ops-pill mc-ops-pill-info'>
               <i aria-hidden='true' />
               {boardCounts.inProgress} In Progress
+            </span>
+            {boardCounts.blocked > 0 ? (
+              <span className='mc-ops-pill mc-ops-pill-warn'>
+                <i aria-hidden='true' />
+                {boardCounts.blocked} Blocked
+              </span>
+            ) : null}
+            <span className='mc-ops-pill mc-ops-pill-info'>
+              <i aria-hidden='true' />
+              {boardCounts.review} Needs Review
             </span>
             <span className='mc-ops-pill mc-ops-pill-ok'>
               <i aria-hidden='true' />
