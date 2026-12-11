@@ -14,6 +14,7 @@ import {
   Table2
 } from 'lucide-react'
 
+import { agentTitle } from '@/lib/mission-control/agent-identity'
 import type { AgentOsSummary } from '@/lib/mission-control/agentos-metrics'
 import { summarizeConsultPairs, type Consult } from '@/lib/mission-control/consults'
 import { connectorLight } from '@/lib/mission-control/connector-light'
@@ -37,9 +38,9 @@ const DEPT_CONNECTORS: Record<string, string[]> = {
 }
 
 // Layout preference for the map only. Which agents appear comes from the registry roster; an agent
-// the roster adds that is not listed here follows these in roster order.
+// the roster adds that is not listed here follows these in roster order. Nash (Chief of Staff) and
+// Miku (Orchestrator) sit in the command column: Nash refines the request, Miku routes the work.
 const AGENT_ORDER = [
-  'miku',
   'qa',
   'operations',
   'delivery-client-ops',
@@ -89,6 +90,7 @@ function ToolIcon({ actionType, size = 15 }: { actionType: string; size?: number
 export function AgentMapGraph({
   collectives,
   leadId = 'nash',
+  orchestratorId = 'miku',
   connectors,
   consults = [],
   selectedAgentId,
@@ -96,6 +98,7 @@ export function AgentMapGraph({
 }: {
   collectives: CollectiveSummary[]
   leadId?: string
+  orchestratorId?: string
   connectors: ConnectorStatus[]
   consults?: Consult[]
   selectedAgentId: string | null
@@ -142,8 +145,16 @@ export function AgentMapGraph({
     [collectives, leadId]
   )
 
+  const orchestrator = useMemo(
+    () => collectives.find(c => c.id === orchestratorId && c.id !== lead?.id) ?? null,
+    [collectives, lead?.id, orchestratorId]
+  )
+
+  // Who the department agents hang from: Miku when she is on the roster, otherwise Nash.
+  const router = orchestrator ?? lead
+
   const middleAgents = useMemo(() => {
-    const rest = collectives.filter(c => c.id !== lead?.id)
+    const rest = collectives.filter(c => c.id !== lead?.id && c.id !== orchestrator?.id)
 
     return [...rest].sort((a, b) => {
       const ia = AGENT_ORDER.indexOf(a.id)
@@ -155,7 +166,7 @@ export function AgentMapGraph({
 
       return 0
     })
-  }, [collectives, lead?.id])
+  }, [collectives, lead?.id, orchestrator?.id])
 
   const consultPairs = useMemo(() => summarizeConsultPairs(consults), [consults])
 
@@ -191,7 +202,13 @@ export function AgentMapGraph({
     const agentX = padX + nodeW + colGap
     const toolX = stageW - padX - nodeW
 
-    const leadPos = lead ? { x: leadX, y: bodyTop + (contentH - nodeH) / 2 } : null
+    // Command column: Nash above Miku, joined by the hand-off edge, centred on the agent column.
+    const chainGap = 40
+    const commandH = orchestrator ? nodeH * 2 + chainGap : nodeH
+    const commandTop = bodyTop + (contentH - commandH) / 2
+    const leadPos = lead ? { x: leadX, y: commandTop } : null
+    const orchestratorPos = orchestrator ? { x: leadX, y: commandTop + (lead ? nodeH + chainGap : 0) } : null
+    const routerPos = orchestrator ? orchestratorPos : leadPos
 
     const agentColH = middleAgents.length * nodeH + Math.max(0, middleAgents.length - 1) * rowGap
     const agentStartY = bodyTop + (contentH - agentColH) / 2
@@ -219,20 +236,37 @@ export function AgentMapGraph({
       consult?: { count: number; open: number; labelX: number; labelY: number }
     }[] = []
 
-    if (lead && leadPos) {
+    if (lead && leadPos && orchestrator && orchestratorPos) {
+      const x = leadPos.x + nodeW / 2
+      const y1 = leadPos.y + nodeH
+      const y2 = orchestratorPos.y
+
+      edges.push({
+        id: `${lead.id}->${orchestrator.id}`,
+        from: lead.id,
+        to: orchestrator.id,
+        d: `M ${x} ${y1} L ${x} ${y2}`,
+        x1: x,
+        y1,
+        x2: x,
+        y2
+      })
+    }
+
+    if (router && routerPos) {
       for (const a of middleAgents) {
         const pos = agentPos.get(a.id)
 
         if (!pos) continue
-        const x1 = leadPos.x + nodeW
-        const y1 = leadPos.y + nodeH / 2
+        const x1 = routerPos.x + nodeW
+        const y1 = routerPos.y + nodeH / 2
         const x2 = pos.x
         const y2 = pos.y + nodeH / 2
         const dx = (x2 - x1) * 0.5
 
         edges.push({
-          id: `${lead.id}->${a.id}`,
-          from: lead.id,
+          id: `${router.id}->${a.id}`,
+          from: router.id,
           to: a.id,
           d: `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`,
           x1,
@@ -277,14 +311,15 @@ export function AgentMapGraph({
     // Consult edges: one per asking -> asked pair, drawn as dashed arcs on the lower half of the
     // node sides so they never overlap the routing edges. Between two agents the arc bulges into
     // the gap on the left of the agent column.
-    const nodePos = (id: string) => (id === lead?.id ? leadPos : agentPos.get(id))
+    const nodePos = (id: string) =>
+      id === lead?.id ? leadPos : id === orchestrator?.id ? orchestratorPos : agentPos.get(id)
 
     for (const pair of consultPairs) {
       const from = nodePos(pair.from)
       const to = nodePos(pair.to)
 
       if (!from || !to || pair.from === pair.to) continue
-      const fromIsLead = pair.from === lead?.id
+      const fromIsLead = pair.from === lead?.id || pair.from === orchestrator?.id
       const y1 = from.y + nodeH / 2 + 12
       const y2 = to.y + nodeH / 2 + 12
 
@@ -332,11 +367,12 @@ export function AgentMapGraph({
       agentX,
       toolX,
       leadPos,
+      orchestratorPos,
       agentPos,
       toolPos,
       edges
     }
-  }, [consultPairs, containerWidth, lead, middleAgents, toolNodes])
+  }, [consultPairs, containerWidth, lead, middleAgents, orchestrator, router, toolNodes])
 
   const activeNodeKey = selectedTool ?? selectedAgentId ?? hoveredNodeKey
 
@@ -351,10 +387,11 @@ export function AgentMapGraph({
 
     if (lead && activeNodeKey !== lead.id && set.size > 1) {
       set.add(lead.id)
+      if (orchestrator) set.add(orchestrator.id)
     }
 
     return set
-  }, [activeNodeKey, layout.edges, lead])
+  }, [activeNodeKey, layout.edges, lead, orchestrator])
 
   const inspectedNode = useMemo(() => {
     const nameOf = (id: string) => collectives.find(c => c.id === id)?.name ?? id
@@ -391,15 +428,31 @@ export function AgentMapGraph({
 
     if (!agent) return null
 
-    if (agent.id === lead?.id) {
+    if (agent.id === lead?.id && orchestrator) {
       return {
         kind: 'lead' as NodeKind,
         id: agent.id,
-        title: agent.name,
-        subtitle: `${agent.department} · ${agent.modelServed || 'Standby'}`,
+        title: agentTitle(agent.id, agent.name, agent.department),
+        subtitle: `Reviews and sharpens your request · ${agent.modelServed || 'Standby'}`,
+        status: agent.status,
+        detail: agent.latestAction || 'Ready to review your next request',
+        connections: [
+          { label: `Hands the refined brief to ${orchestrator.name}`, meta: orchestrator.status },
+          ...consultConnections(agent.id)
+        ]
+      }
+    }
+
+    if (agent.id === router?.id) {
+      return {
+        kind: 'lead' as NodeKind,
+        id: agent.id,
+        title: agentTitle(agent.id, agent.name, agent.department),
+        subtitle: `Plans missions and routes the work · ${agent.modelServed || 'Standby'}`,
         status: agent.status,
         detail: agent.latestAction || 'Ready for mission dispatch',
         connections: [
+          ...(orchestrator && lead ? [{ label: `Gets the brief from ${lead.name}`, meta: lead.status }] : []),
           ...middleAgents.map(dept => ({
             label: `Routes to ${dept.name}`,
             meta: `${dept.totalRuns} runs · ${dept.status}`
@@ -414,17 +467,17 @@ export function AgentMapGraph({
     return {
       kind: 'agent' as NodeKind,
       id: agent.id,
-      title: agent.name,
+      title: agentTitle(agent.id, agent.name, agent.department),
       subtitle: `${agent.department} · ${agent.modelServed || 'Hermes'}`,
       status: agent.status,
       detail: agent.latestAction || 'Standing by for mission assignment',
       connections: [
-        ...(lead ? [{ label: `Orchestrated by ${lead.name}`, meta: lead.status }] : []),
+        ...(router ? [{ label: `Orchestrated by ${router.name}`, meta: router.status }] : []),
         ...linked.map(t => ({ label: `Calls ${t.app}`, meta: connectorLight(t).label })),
         ...consultConnections(agent.id)
       ]
     }
-  }, [collectives, consultPairs, lead, middleAgents, selectedAgentId, selectedTool, toolNodes])
+  }, [collectives, consultPairs, lead, middleAgents, orchestrator, router, selectedAgentId, selectedTool, toolNodes])
 
   const totalCalls = collectives.reduce((sum, c) => sum + c.totalRuns, 0)
 
@@ -446,8 +499,8 @@ export function AgentMapGraph({
       <div ref={wrapRef} className='mc-map-canvas-wrap'>
         <div className='mc-map-svg-stage' style={{ width: layout.stageW, height: layout.stageH }}>
           <div className='mc-map-col-label' style={{ left: layout.leadX, width: layout.nodeW }}>
-            <span>LEAD</span>
-            <b>{lead ? 1 : 0}</b>
+            <span>COMMAND</span>
+            <b>{(lead ? 1 : 0) + (orchestrator ? 1 : 0)}</b>
           </div>
           <div className='mc-map-col-label' style={{ left: layout.agentX, width: layout.nodeW }}>
             <span>AGENTS</span>
@@ -503,28 +556,41 @@ export function AgentMapGraph({
             })}
           </svg>
 
-          {lead && layout.leadPos && (
-            <button
-              type='button'
-              className='mc-map-node'
-              style={{ left: layout.leadPos.x, top: layout.leadPos.y, width: layout.nodeW, height: layout.nodeH }}
-              data-highlighted={activeNodeKey ? highlightedNodes.has(lead.id) : undefined}
-              data-dimmed={activeNodeKey && !highlightedNodes.has(lead.id) ? 'true' : undefined}
-              onMouseEnter={() => setHoveredNodeKey(lead.id)}
-              onMouseLeave={() => setHoveredNodeKey(prev => (prev === lead.id ? null : prev))}
-              onClick={() => {
-                setSelectedTool(null)
-                onSelectAgent(selectedAgentId === lead.id ? null : lead.id)
-              }}
-            >
-              <AgentAvatar id={lead.id} size={30} />
-              <span className='mc-map-node-copy'>
-                <strong>{lead.name}</strong>
-                <span>Orchestrator · {lead.totalRuns} runs</span>
-              </span>
-              <span className='mc-map-status-dot' data-status={lead.status} aria-hidden='true' />
-            </button>
-          )}
+          {[
+            lead && layout.leadPos ? { agent: lead, pos: layout.leadPos } : null,
+            orchestrator && layout.orchestratorPos ? { agent: orchestrator, pos: layout.orchestratorPos } : null
+          ].map(node => {
+            if (!node) return null
+            const { agent, pos } = node
+            const title = agentTitle(agent.id, agent.name, agent.department)
+
+            return (
+              <button
+                key={agent.id}
+                type='button'
+                className='mc-map-node'
+                style={{ left: pos.x, top: pos.y, width: layout.nodeW, height: layout.nodeH }}
+                title={title}
+                data-highlighted={activeNodeKey ? highlightedNodes.has(agent.id) : undefined}
+                data-dimmed={activeNodeKey && !highlightedNodes.has(agent.id) ? 'true' : undefined}
+                onMouseEnter={() => setHoveredNodeKey(agent.id)}
+                onMouseLeave={() => setHoveredNodeKey(prev => (prev === agent.id ? null : prev))}
+                onClick={() => {
+                  setSelectedTool(null)
+                  onSelectAgent(selectedAgentId === agent.id ? null : agent.id)
+                }}
+              >
+                <AgentAvatar id={agent.id} size={30} />
+                <span className='mc-map-node-copy'>
+                  <strong>{title}</strong>
+                  <span>
+                    {agent.status} · {agent.totalRuns} runs
+                  </span>
+                </span>
+                <span className='mc-map-status-dot' data-status={agent.status} aria-hidden='true' />
+              </button>
+            )
+          })}
 
           {middleAgents.map(agent => {
             const pos = layout.agentPos.get(agent.id)
@@ -538,6 +604,7 @@ export function AgentMapGraph({
                 type='button'
                 className='mc-map-node'
                 style={{ left: pos.x, top: pos.y, width: layout.nodeW, height: layout.nodeH }}
+                title={agentTitle(agent.id, agent.name, agent.department)}
                 data-highlighted={highlighted ? 'true' : undefined}
                 data-dimmed={activeNodeKey && !highlighted ? 'true' : undefined}
                 onMouseEnter={() => setHoveredNodeKey(agent.id)}
@@ -549,8 +616,10 @@ export function AgentMapGraph({
               >
                 <AgentAvatar id={agent.id} size={30} />
                 <span className='mc-map-node-copy'>
-                  <strong>{agent.name}</strong>
-                  <span>{agent.status} · {agent.totalRuns} runs</span>
+                  <strong>{agentTitle(agent.id, agent.name, agent.department)}</strong>
+                  <span>
+                    {agent.status} · {agent.totalRuns} runs
+                  </span>
                 </span>
                 <span className='mc-map-status-dot' data-status={agent.status} aria-hidden='true' />
               </button>

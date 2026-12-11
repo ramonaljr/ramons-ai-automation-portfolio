@@ -1,3 +1,4 @@
+import { agentPosition, defaultAgentName } from './agent-identity'
 import { visibleRoster, type AgentRosterEntry } from './agents'
 import { missionAssignees } from './missions'
 import type { Mission, MissionAssignment, MissionsResponse } from './missions'
@@ -68,21 +69,14 @@ export type AgentOsSummary = {
 const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
 const MS_PER_DAY = 86_400_000
 
-const ASSIGNEE_LABELS: Record<string, string> = {
-  nash: 'Nash',
-  miku: 'Miku',
-  'sales-revenue-ops': 'Sales & Revenue Ops',
-  'delivery-client-ops': 'Delivery & Client Ops',
-  'finance-back-office': 'Finance & Back Office',
-  marketing: 'Marketing',
-  'client-success': 'Client Success',
-  'engineering-data': 'Engineering & Data',
-  qa: 'QA',
-  operations: 'Operations'
+function formatAgentDepartment(id: string): string {
+  return agentPosition(id) || formatAgentName(id)
 }
 
 function formatAgentName(id: string): string {
-  if (Object.hasOwn(ASSIGNEE_LABELS, id)) return ASSIGNEE_LABELS[id]
+  const known = defaultAgentName(id)
+
+  if (known) return known
 
   return id
     .split(/[-_]+/)
@@ -311,7 +305,7 @@ export function computeAgentOsSummary({
 
   const addKnownId = (id: string | undefined | null) => {
     if (!id || departmentById.has(id)) return
-    departmentById.set(id, formatAgentName(id))
+    departmentById.set(id, formatAgentDepartment(id))
     knownIds.push(id)
   }
 
@@ -420,7 +414,7 @@ export function computeAgentOsSummary({
 
   // Build collectives
   const collectives: AgentCollectiveStat[] = knownIds.map(id => {
-    const department = departmentById.get(id) ?? formatAgentName(id)
+    const department = departmentById.get(id) ?? formatAgentDepartment(id)
     const runtimeProfile = runtimeByProfile.get(id)
     const boardAgent = boardAgentByProfile.get(id)
     const agentAssignments = assignmentsByAssignee.get(id) ?? []

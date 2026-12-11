@@ -1,6 +1,21 @@
 -- Run after the Mission Control migrations including 20261209000400. Test data is rolled back.
 begin;
 
+-- Nash (Chief of Staff) refines the request first; this stands in for his submitted brief, which the
+-- control plane accepts at once and so releases Miku's route_plan step.
+create function pg_temp.nash_brief(p_mission uuid) returns void
+language plpgsql as $nb$
+begin
+  update public.mc_assignments set status = 'submitted', version = version + 1,
+    artifact = '{"kind":"note","reference":"Chief of Staff brief","summary":"Goal: plan it. Deliverables: an internal plan."}'::jsonb
+  where mission_id = p_mission and step_key = 'prompt_review' and status = 'ready';
+  if not found then raise exception 'No prompt review to finish'; end if;
+  if (select status from public.mc_assignments where mission_id = p_mission and step_key = 'route_plan') <> 'ready' then
+    raise exception 'Nash''s brief did not release route_plan';
+  end if;
+end $nb$;
+
+
 -- Simulates the worker leasing an assignment: in progress, with a running attempt for its version.
 create function pg_temp.lease(p_assignment uuid, p_purpose text default 'assignment') returns uuid
 language plpgsql as $f$
@@ -25,6 +40,7 @@ begin
   perform public.mc_mission_apply(jsonb_build_object('action', 'create', 'template', 'custom_mission',
     'requestId', gen_random_uuid(), 'title', p_title, 'objective', 'Plan it'));
   select id into strict v_m from public.mc_missions where owner = p_owner and title = p_title;
+  perform pg_temp.nash_brief(v_m);
   select id into strict v_rp from public.mc_assignments where mission_id = v_m and step_key = 'route_plan';
   v_attempt := pg_temp.lease(v_rp);
   if not public.mc_worker_finish(p_key, v_attempt,

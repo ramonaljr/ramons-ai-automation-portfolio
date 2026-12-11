@@ -1,6 +1,21 @@
 -- Run after the Mission Control migrations including 20261208000200. Test data is rolled back.
 begin;
 
+-- Nash (Chief of Staff) refines the request first; this stands in for his submitted brief, which the
+-- control plane accepts at once and so releases Miku's route_plan step.
+create function pg_temp.nash_brief(p_mission uuid) returns void
+language plpgsql as $nb$
+begin
+  update public.mc_assignments set status = 'submitted', version = version + 1,
+    artifact = '{"kind":"note","reference":"Chief of Staff brief","summary":"Goal: plan it. Deliverables: an internal plan."}'::jsonb
+  where mission_id = p_mission and step_key = 'prompt_review' and status = 'ready';
+  if not found then raise exception 'No prompt review to finish'; end if;
+  if (select status from public.mc_assignments where mission_id = p_mission and step_key = 'route_plan') <> 'ready' then
+    raise exception 'Nash''s brief did not release route_plan';
+  end if;
+end $nb$;
+
+
 -- Simulates the Hermes worker: no session, a leased attempt, then mc_worker_finish with the output.
 create function pg_temp.worker_submit(p_key text, p_assignment uuid, p_output text) returns boolean
 language plpgsql as $f$
@@ -79,13 +94,23 @@ begin
 
   -- Auto-accept OFF: a valid plan submitted by the worker waits for the owner.
   v_m := pg_temp.new_mission(v_owner, 'Off');
-  select id into strict v_rp from public.mc_assignments where mission_id = v_m and step_key = 'route_plan';
-  if (select count(*) from public.mc_assignments where mission_id = v_m) <> 1 then
-    raise exception 'Custom mission must start with only route_plan';
+  -- A custom mission starts with Nash's prompt review (ready) and Miku's plan waiting on it.
+  if (select count(*) from public.mc_assignments where mission_id = v_m) <> 2
+    or not exists (select 1 from public.mc_assignments where mission_id = v_m and step_key = 'prompt_review'
+      and assignee = 'nash' and status = 'ready' and position = 1)
+    or not exists (select 1 from public.mc_assignments where mission_id = v_m and step_key = 'route_plan'
+      and assignee = 'miku' and status = 'waiting' and position = 2) then
+    raise exception 'Custom mission must start with prompt_review (Nash) then route_plan (Miku)';
   end if;
+  perform pg_temp.nash_brief(v_m);
+  if not exists (select 1 from public.mc_mission_events where mission_id = v_m and action = 'prompt_reviewed')
+    or (select status from public.mc_assignments where mission_id = v_m and step_key = 'prompt_review') <> 'accepted' then
+    raise exception 'Nash''s brief was not accepted and audited';
+  end if;
+  select id into strict v_rp from public.mc_assignments where mission_id = v_m and step_key = 'route_plan';
   if not pg_temp.worker_submit(v_key, v_rp, v_plan_ok) then raise exception 'Worker finish refused'; end if;
   select status into v_status from public.mc_assignments where id = v_rp;
-  if v_status <> 'submitted' or (select count(*) from public.mc_assignments where mission_id = v_m) <> 1
+  if v_status <> 'submitted' or (select count(*) from public.mc_assignments where mission_id = v_m) <> 2
     or exists (select 1 from public.mc_mission_events where mission_id = v_m and action like 'auto_accept%') then
     raise exception 'Auto-accept off must leave the plan for the owner (status %)', v_status;
   end if;
@@ -95,11 +120,14 @@ begin
   v_result := public.mc_hermes_routing_save(true);
   if (v_result ->> 'autoAcceptRoutePlan')::boolean is not true then raise exception 'Owner could not enable auto-accept'; end if;
   v_m := pg_temp.new_mission(v_owner, 'On');
+  perform pg_temp.nash_brief(v_m);
   select id into strict v_rp from public.mc_assignments where mission_id = v_m and step_key = 'route_plan';
   if not pg_temp.worker_submit(v_key, v_rp, v_plan_ok) then raise exception 'Worker finish refused'; end if;
   select status into v_status from public.mc_assignments where id = v_rp;
   if v_status <> 'accepted'
-    or (select count(*) from public.mc_assignments where mission_id = v_m) <> 4
+    or (select count(*) from public.mc_assignments where mission_id = v_m) <> 5
+    or (select position from public.mc_assignments where mission_id = v_m and step_key = 'planned_1') <> 3
+    or (select position from public.mc_assignments where mission_id = v_m and step_key = 'final_report') <> 5
     or not exists (select 1 from public.mc_mission_events where mission_id = v_m and action = 'auto_accepted_plan' and assignment_id = v_rp)
     or not exists (select 1 from public.mc_mission_events where mission_id = v_m and action = 'plan_materialized')
     or (select status from public.mc_assignments where mission_id = v_m and step_key = 'planned_1') <> 'ready'
@@ -126,11 +154,12 @@ begin
     'not json'
   ] loop
     v_m := pg_temp.new_mission(v_owner, 'Bad plan');
+    perform pg_temp.nash_brief(v_m);
     select id into strict v_rp from public.mc_assignments where mission_id = v_m and step_key = 'route_plan';
     perform pg_temp.worker_submit(v_key, v_rp, v_bad);
     select status into v_status from public.mc_assignments where id = v_rp;
     if v_status <> 'submitted'
-      or (select count(*) from public.mc_assignments where mission_id = v_m) <> 1
+      or (select count(*) from public.mc_assignments where mission_id = v_m) <> 2
       or not exists (select 1 from public.mc_mission_events where mission_id = v_m and action = 'auto_accept_declined'
         and note like 'Auto-accept declined: %Owner review is required.')
       or exists (select 1 from public.mc_mission_events where mission_id = v_m and action = 'auto_accepted_plan') then
@@ -143,6 +172,7 @@ begin
   -- unchanged: the owner can still accept it under the original rules.
   perform set_config('request.jwt.claim.sub', v_owner::text, true);
   v_m := pg_temp.new_mission(v_owner, 'Owner review');
+  perform pg_temp.nash_brief(v_m);
   select id into strict v_rp from public.mc_assignments where mission_id = v_m and step_key = 'route_plan';
   update public.mc_assignments set status = 'in_progress', version = version + 1 where id = v_rp;
   perform public.mc_mission_apply(jsonb_build_object('action', 'submit', 'missionId', v_m, 'assignmentId', v_rp,
@@ -155,7 +185,7 @@ begin
   select version into v_version from public.mc_assignments where id = v_rp;
   perform public.mc_mission_apply(jsonb_build_object('action', 'accept', 'missionId', v_m, 'assignmentId', v_rp,
     'expectedVersion', v_version));
-  if (select count(*) from public.mc_assignments where mission_id = v_m) <> 3 then
+  if (select count(*) from public.mc_assignments where mission_id = v_m) <> 4 then
     raise exception 'Owner acceptance stopped working';
   end if;
 end
@@ -178,6 +208,7 @@ begin
   insert into public.mc_worker_keys(owner, key_digest) values (v_owner, sha256(convert_to(v_key, 'UTF8')));
 
   v_m := pg_temp.new_mission(v_owner, 'Replan');
+  perform pg_temp.nash_brief(v_m);
   select id into strict v_rp from public.mc_assignments where mission_id = v_m and step_key = 'route_plan';
   update public.mc_assignments set status = 'submitted', version = version + 1,
     artifact = jsonb_build_object('kind', 'note', 'reference', 'test', 'summary', v_plan) where id = v_rp;
@@ -216,7 +247,7 @@ begin
   perform public.mc_request_replan(jsonb_build_object('missionId', v_m, 'assignmentId', v_p2,
     'expectedVersion', (select version from public.mc_assignments where id = v_p2)));
   select id into strict v_replan from public.mc_assignments where mission_id = v_m and step_key = 'replan';
-  if (select assignee || status from public.mc_assignments where id = v_replan) <> 'nashready'
+  if (select assignee || status from public.mc_assignments where id = v_replan) <> 'mikuready'
     or (select reason from public.mc_replans where mission_id = v_m) <> 'No access to the CRM export'
     or not exists (select 1 from public.mc_assignment_dependencies where assignment_id = v_final and prerequisite_id = v_replan) then
     raise exception 'Replan assignment was not set up correctly';
@@ -326,6 +357,7 @@ begin
   values (v_owner, sha256(convert_to(v_key, 'UTF8')), true);
 
   v_m := pg_temp.new_mission(v_owner, 'Auto replan');
+  perform pg_temp.nash_brief(v_m);
   select id into strict v_rp from public.mc_assignments where mission_id = v_m and step_key = 'route_plan';
   perform pg_temp.worker_submit(v_key, v_rp, v_plan);
   select id into strict v_p1 from public.mc_assignments where mission_id = v_m and step_key = 'planned_1';

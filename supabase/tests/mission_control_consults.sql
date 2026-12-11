@@ -1,6 +1,21 @@
 -- Run after the Mission Control migrations including 20261208000300. Test data is rolled back.
 begin;
 
+-- Nash (Chief of Staff) refines the request first; this stands in for his submitted brief, which the
+-- control plane accepts at once and so releases Miku's route_plan step.
+create function pg_temp.nash_brief(p_mission uuid) returns void
+language plpgsql as $nb$
+begin
+  update public.mc_assignments set status = 'submitted', version = version + 1,
+    artifact = '{"kind":"note","reference":"Chief of Staff brief","summary":"Goal: plan it. Deliverables: an internal plan."}'::jsonb
+  where mission_id = p_mission and step_key = 'prompt_review' and status = 'ready';
+  if not found then raise exception 'No prompt review to finish'; end if;
+  if (select status from public.mc_assignments where mission_id = p_mission and step_key = 'route_plan') <> 'ready' then
+    raise exception 'Nash''s brief did not release route_plan';
+  end if;
+end $nb$;
+
+
 -- Simulates the worker leasing an assignment: the assignment goes in progress (unless it already is)
 -- and a running attempt with a run id exists for its current version.
 create function pg_temp.lease(p_assignment uuid, p_purpose text default 'assignment') returns uuid
@@ -34,6 +49,7 @@ language plpgsql as $f$
 declare v_m uuid; v_rp uuid; v_attempt uuid;
 begin
   v_m := pg_temp.new_mission(p_owner, p_title);
+  perform pg_temp.nash_brief(v_m);
   select id into strict v_rp from public.mc_assignments where mission_id = v_m and step_key = 'route_plan';
   v_attempt := pg_temp.lease(v_rp);
   if not public.mc_worker_finish(p_key, v_attempt,
@@ -255,6 +271,7 @@ begin
   declare v_m2 uuid; v_rp2 uuid;
   begin
     v_m2 := pg_temp.new_mission(v_owner, 'Planning step');
+    perform pg_temp.nash_brief(v_m2);
     select id into strict v_rp2 from public.mc_assignments where mission_id = v_m2 and step_key = 'route_plan';
     v_result := public.mc_worker_consult(v_key, pg_temp.lease(v_rp2), 'qa', v_q);
     if (v_result ->> 'ok')::boolean is not false or v_result ->> 'reason' <> 'planning_steps_cannot_consult' then

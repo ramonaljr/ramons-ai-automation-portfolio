@@ -16,7 +16,7 @@ type DrawerTemplate =
   | 'support_triage'
 
 const slashShortcuts: { cmd: string; template: DrawerTemplate; label: string; placeholder: string }[] = [
-  { cmd: '/mission', template: 'custom_mission', label: 'Nash plans it', placeholder: 'Describe the outcome and Nash proposes the steps' },
+  { cmd: '/mission', template: 'custom_mission', label: 'Nash briefs, Miku plans', placeholder: 'Describe the outcome; Nash sharpens it and Miku plans the steps' },
   { cmd: '/brief', template: 'founder_brief', label: 'Founder brief', placeholder: 'Daily executive brief' },
   { cmd: '/kickoff', template: 'client_kickoff', label: 'Client kickoff', placeholder: 'Kickoff for Acme Corp' },
   { cmd: '/lead', template: 'lead_review', label: 'Lead review', placeholder: 'Qualify inbound lead' },
@@ -87,7 +87,7 @@ export function CommandDrawer({
         className='mc-fab'
         aria-label='Open Chief of Staff command drawer'
         aria-expanded={open}
-        title='Nash · Quick Command'
+        title='Nash, Chief of Staff · Quick Command'
         onClick={() => setOpen(true)}
       >
         <Compass size={22} aria-hidden='true' />
@@ -135,7 +135,7 @@ export function CommandDrawer({
 
             <div className='mc-drawer-chips'>
               <p className='mc-note'>
-                <Sparkles size={13} aria-hidden='true' /> Pick a slash command or type any objective for Nash to plan:
+                <Sparkles size={13} aria-hidden='true' /> Pick a slash command or type any objective. Nash sharpens it, then Miku plans it:
               </p>
               <div className='mc-drawer-chip-list'>
                 {slashShortcuts.map(s => (

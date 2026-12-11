@@ -1,8 +1,9 @@
 import { z } from 'zod'
 
+import { agentName } from './agent-identity'
 import { isUuid } from './consults'
 
-// Ramon's persistent worker agents (Nash and Miku): the inbox, the always-on triggers routed to them
+// Ramon's persistent worker agents (Nash, Chief of Staff, and Miku, Orchestrator): the inbox, the always-on triggers routed to them
 // and the shared owner memory. The database (mc_worker_agents_overview) owns the numbers; this file
 // only validates what the dashboard renders and what the routing route accepts.
 
@@ -71,7 +72,7 @@ export function parseWorkerAgentsOverview(value: unknown): WorkerAgentsOverview 
     agents.push({
       id: row.id,
       slug: row.slug,
-      displayName: row.displayName.slice(0, 80),
+      displayName: agentName(row.slug, row.displayName).slice(0, 80),
       status: typeof row.status === 'string' ? row.status : 'draft',
       inboxOpen: count(row.inboxOpen),
       schedules: parseList(row.schedules, parseSchedule),

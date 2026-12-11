@@ -1,5 +1,6 @@
 'use client'
 
+import { agentTitle } from '@/lib/mission-control/agent-identity'
 import { triggerSummary } from '@/lib/mission-control/worker-agents'
 
 import { useWorkerAgents } from './use-worker-agents'
@@ -37,7 +38,7 @@ export function WorkerAgentsSection({ refreshKey }: { refreshKey: string }) {
 
           return (
             <li key={agent.id} className='aos-worker-row' data-status={agent.status}>
-              <strong>{agent.displayName}</strong>
+              <strong>{agentTitle(agent.slug, agent.displayName)}</strong>
               <span className='aos-status-pill' data-status={agent.status === 'paused' ? 'warn' : agent.status}>
                 {agent.status}
               </span>
