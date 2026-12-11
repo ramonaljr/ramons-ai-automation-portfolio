@@ -164,12 +164,41 @@
   color: var(--mc-muted);
 }
 
-.mc-hub-step pre {
+.mc-hub-answer {
   margin: 0;
   max-height: 360px;
   overflow: auto;
-  font-family: var(--mc-body, inherit);
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.mc-hub-plan {
+  display: grid;
+  gap: 6px;
+}
+
+.mc-hub-plan > p {
+  margin: 0;
+  color: var(--mc-muted);
+}
+
+.mc-hub-plan ol {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 20px;
+}
+
+.mc-hub-plan li span {
+  color: var(--mc-muted);
+}
+
+.mc-hub-plan li small {
+  display: block;
+  margin-top: 2px;
+  color: var(--mc-muted);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 
 .mc-hub-events {

@@ -20,7 +20,14 @@ import { getSupabase } from '@/lib/supabase'
 
 import './subscriptions.css'
 
-type Snapshot = { items: Subscription[]; usdRate: number; rateSet: boolean; available: boolean }
+type Snapshot = {
+  items: Subscription[]
+  usdRate: number
+  rateSet: boolean
+  liveRate?: number | null
+  liveRateDay?: string | null
+  available: boolean
+}
 
 async function call<T>(body?: object): Promise<T> {
   const token = (await getSupabase()?.auth.getSession())?.data.session?.access_token
@@ -450,7 +457,23 @@ export function SubscriptionsView() {
           <button type='submit' className='mc-ops-ghost-btn' disabled={busy}>
             Save rate
           </button>
-          {!snapshot.rateSet && <span>Using ₱{DEFAULT_USD_RATE} until you save your own rate.</span>}
+          {snapshot.liveRate ? (
+            <button
+              type='button'
+              className='mc-ops-ghost-btn'
+              disabled={busy || (snapshot.rateSet && snapshot.usdRate === snapshot.liveRate)}
+              onClick={() => void run({ action: 'rate', usdRate: snapshot.liveRate as number }, 'Saved today\'s rate.')}
+            >
+              Use today&apos;s ₱{snapshot.liveRate}
+            </button>
+          ) : null}
+          {!snapshot.rateSet && (
+            <span>
+              {snapshot.liveRate
+                ? `Using today's rate, ₱${snapshot.liveRate}${snapshot.liveRateDay ? ` (${snapshot.liveRateDay})` : ''}, until you save your own.`
+                : `Using ₱${DEFAULT_USD_RATE} until you save your own rate.`}
+            </span>
+          )}
         </form>
       )}
     </section>

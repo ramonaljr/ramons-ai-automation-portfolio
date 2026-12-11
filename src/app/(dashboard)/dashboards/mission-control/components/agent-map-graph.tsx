@@ -16,6 +16,7 @@ import {
 
 import type { AgentOsSummary } from '@/lib/mission-control/agentos-metrics'
 import { summarizeConsultPairs, type Consult } from '@/lib/mission-control/consults'
+import { connectorLight } from '@/lib/mission-control/connector-light'
 
 import type { ConnectorStatus } from '../mission-control-context'
 import { AgentAvatar } from './agent-avatar'
@@ -379,7 +380,7 @@ export function AgentMapGraph({
           id: tool.actionType,
           title: tool.app || tool.label,
           subtitle: tool.label,
-          status: tool.enabled ? 'Enabled' : 'Disabled',
+          status: connectorLight(tool).label,
           detail: tool.webhook,
           connections: callers.map(c => ({ label: `Called by ${c.name}`, meta: `${c.totalRuns} runs` }))
         }
@@ -419,7 +420,7 @@ export function AgentMapGraph({
       detail: agent.latestAction || 'Standing by for mission assignment',
       connections: [
         ...(lead ? [{ label: `Orchestrated by ${lead.name}`, meta: lead.status }] : []),
-        ...linked.map(t => ({ label: `Calls ${t.app}`, meta: t.enabled ? 'Enabled' : 'Off' })),
+        ...linked.map(t => ({ label: `Calls ${t.app}`, meta: connectorLight(t).label })),
         ...consultConnections(agent.id)
       ]
     }
@@ -433,7 +434,7 @@ export function AgentMapGraph({
         <div>
           <span className='aos-eyebrow'>AGENT MAP</span>
           <h2>
-            {collectives.length} agents · {toolNodes.filter(t => t.enabled).length}/{toolNodes.length} tools active
+            {collectives.length} agents · {toolNodes.filter(t => connectorLight(t).state === 'on').length}/{toolNodes.length} tools live
           </h2>
         </div>
         <span className='mc-pill mc-pill-subtle'>
@@ -582,11 +583,11 @@ export function AgentMapGraph({
                 </span>
                 <span className='mc-map-node-copy'>
                   <strong>{tool.app}</strong>
-                  <span>{tool.enabled ? 'Connected' : 'Disabled'}</span>
+                  <span title={connectorLight(tool).hint}>{connectorLight(tool).label}</span>
                 </span>
                 <span
                   className='mc-map-status-dot'
-                  data-status={tool.enabled ? 'enabled' : 'disabled'}
+                  data-status={connectorLight(tool).state === 'on' ? 'enabled' : 'disabled'}
                   aria-hidden='true'
                 />
               </button>

@@ -12,6 +12,8 @@ import {
   type RunEvent,
   type RunView
 } from '@/lib/mission-control/engine'
+import { describeHubOutput } from '@/lib/mission-control/hub-output'
+import { missionAssignees } from '@/lib/mission-control/missions'
 import { formatClock } from '@/lib/mission-control/time'
 import { getSupabase } from '@/lib/supabase'
 
@@ -33,6 +35,39 @@ const stateNote: Record<EngineState, string> = {
   paused: 'Questions wait until you turn on "Accept new leases" in Settings.',
   offline: 'The worker on your server is not checking in, so questions wait in the queue until it is back.',
   not_configured: 'The Hermes worker has not been set up yet.'
+}
+
+const departmentFor = (profile: string) => missionAssignees.find(a => a.id === profile)?.department ?? profile
+
+function StepOutput({ output, status, done }: { output: string | null | undefined; status: string; done: boolean }) {
+  const view = describeHubOutput(output)
+
+  if (!view) {
+    if (status === 'blocked') return <em>Hermes answered in a form Mission Control couldn&apos;t read. Ask again in other words.</em>
+
+    return done ? null : <em>Waiting for Hermes...</em>
+  }
+
+  if (view.kind === 'text') return <p className='mc-hub-answer'>{view.text}</p>
+
+  return (
+    <div className='mc-hub-plan'>
+      <p>
+        {view.valid
+          ? `Proposed plan, ${view.steps.length} step${view.steps.length === 1 ? '' : 's'}. Accept or return it under Waiting on you.`
+          : 'Proposed plan. Hermes wrote it in a broken format, so it can only be returned, not accepted.'}
+      </p>
+      <ol>
+        {view.steps.map((step, index) => (
+          <li key={`${index}-${step.title}`}>
+            <strong>{step.title}</strong>
+            {step.profile && <span> · {departmentFor(step.profile)}</span>}
+            {step.instructions && <small>{step.instructions}</small>}
+          </li>
+        ))}
+      </ol>
+    </div>
+  )
 }
 
 function percent(used: number, limit: number | null): number {
@@ -306,7 +341,7 @@ export function HubPanel() {
               <span>
                 {step.title} · @{step.assignee} · {step.status.replace('_', ' ')}
               </span>
-              {step.output ? <pre>{step.output}</pre> : !run.done && <em>Waiting for Hermes...</em>}
+              <StepOutput output={step.output} status={step.status} done={run.done} />
             </div>
           ))}
           {brain && (

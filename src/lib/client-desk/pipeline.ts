@@ -67,6 +67,9 @@ export const clientDeskCommandSchema = z.discriminatedUnion('action', [
     })
     .strict(),
   z.object({ action: z.literal('outreach_delete'), id: z.uuid() }).strict(),
+  z.object({ action: z.literal('lead_delete'), id: z.uuid() }).strict(),
+  z.object({ action: z.literal('lead_to_client'), id: z.uuid() }).strict(),
+  z.object({ action: z.literal('outreach_to_client'), id: z.uuid() }).strict(),
   z
     .object({
       action: z.literal('scorecard_save'),
@@ -125,6 +128,9 @@ export type Lead = {
   note: string | null
   isSample: boolean
   status: (typeof leadStatuses)[number]
+
+  /** The Client Desk client made from this lead, if any. */
+  engagementId?: string | null
   receivedAt: string
   updatedAt: string
 }
@@ -142,6 +148,9 @@ export type OutreachRow = {
   nextAction: string | null
   nextActionOn: string | null
   isSample: boolean
+
+  /** The Client Desk client made from this row, if any. */
+  engagementId?: string | null
   updatedAt: string
 }
 
@@ -270,5 +279,19 @@ export function deskSummary(snapshot: ClientDeskSnapshot, today: string): DeskSu
     openProposals: snapshot.upwork.filter(item => OPEN_UPWORK.has(item.status)).length,
     sentThisWeek: scorecardTotals(snapshot.scorecard.filter(day => day.day >= weekStart && day.day <= today))
       .outreachSent
+  }
+}
+
+/** The kickoff mission Mission Control starts for a client made from a won lead. */
+export function kickoffCommand(row: { name: string; company: string | null; engagementId: string }, requestId: string) {
+  const who = row.company?.trim() || row.name
+
+  return {
+    action: 'create' as const,
+    requestId,
+    template: 'client_kickoff' as const,
+    engagementId: row.engagementId,
+    title: `Client kickoff · ${who}`.slice(0, 200),
+    sourceContext: `Won lead from Client Desk: ${row.name}${row.company ? ` (${row.company})` : ''}`.slice(0, 3000)
   }
 }

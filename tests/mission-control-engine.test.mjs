@@ -50,9 +50,9 @@ test('usage totals every agent and uses the dispatch settings as the limit', () 
     day: '2026-12-11',
     ownerCeiling: { dailyTokenBudget: 5, dailyCostBudgetUsd: 1 },
     agents: [
-      { tokens: 100, costUsd: 0.1, runs: 2 },
-      { tokens: 50, costUsd: 0.2, runs: 1 },
-      { tokens: -5, costUsd: 'x', runs: null }
+      { slug: 'nash', today: { tokens: 100, costUsd: 0.1, runs: 2 } },
+      { slug: 'qa', today: { tokens: 50, costUsd: 0.2, runs: 1 } },
+      { slug: 'ops', today: { tokens: -5, costUsd: 'x', runs: null } }
     ]
   }
 
