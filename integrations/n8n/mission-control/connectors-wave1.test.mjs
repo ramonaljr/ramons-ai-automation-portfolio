@@ -50,7 +50,7 @@ function evalExpr(expr, json, lookup, env = {}) {
   return new Function('$json', '$', '$env', 'return (' + expr.slice(3, -2) + ')')(json, lookup, env)
 }
 
-async function executeGraph(def, startNode, initialInput, httpHandler, env = {}) {
+async function executeGraph(def, startNode, initialInput, httpHandler, env = { MISSION_CONTROL_BASE_URL: ownerBaseUrl }) {
   const nodes = Object.fromEntries(def.nodes.map(n => [n.name, n]))
   const state = {}
 
@@ -150,6 +150,14 @@ test('all 5 Wave 1 workflows meet portable Mission Control security and config c
     )
 
     assert.ok(raw.includes('CONFIGURE_MISSION_CONTROL_BASE_URL'), `${spec.file} must use configurable owner base URL`)
+
+    for (const node of def.nodes) {
+      assert.equal(
+        /\b(?:b|p|payload|evt|body)\.ownerBaseUrl\b/.test(node.parameters?.jsCode ?? ''),
+        false,
+        `${spec.file} node ${node.name} must not take the owner base URL from the request`
+      )
+    }
 
     for (const pattern of forbiddenPatterns) {
       assert.equal(pattern.test(raw), false, `${spec.file} contains forbidden hardcoded pattern ${pattern}`)
@@ -319,7 +327,7 @@ test('qbo-stripe-invoice-v1 handles canonical invoice_draft dispatch (client/amo
 
       assert.fail(`Unexpected HTTP node ${node}`)
     },
-    { QBO_REALM_ID: '9130350000' }
+    { QBO_REALM_ID: '9130350000', MISSION_CONTROL_BASE_URL: ownerBaseUrl }
   )
 
   assertCanonicalReceipt(canonicalRes, 'invoice_draft', 'qbo+stripe')
@@ -598,7 +606,7 @@ test('google-drive-sheets-v1 routes canonical drive_artifact and sheet_row paylo
 
       assert.fail(`Unexpected HTTP node ${node}`)
     },
-    { GOOGLE_SHEET_ID: '1SheetId1234567890' }
+    { GOOGLE_SHEET_ID: '1SheetId1234567890', MISSION_CONTROL_BASE_URL: ownerBaseUrl }
   )
 
   assertCanonicalReceipt(csvRowRes, 'sheet_row', 'google_sheets')
@@ -635,7 +643,7 @@ test('google-drive-sheets-v1 routes canonical drive_artifact and sheet_row paylo
 
       assert.fail(`Unexpected HTTP node ${node}`)
     },
-    { GOOGLE_SHEET_ID: '1SheetId1234567890' }
+    { GOOGLE_SHEET_ID: '1SheetId1234567890', MISSION_CONTROL_BASE_URL: ownerBaseUrl }
   )
 
   assertCanonicalReceipt(jsonStringRowRes, 'sheet_row', 'google_sheets')

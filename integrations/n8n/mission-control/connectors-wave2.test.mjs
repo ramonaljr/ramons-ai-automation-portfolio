@@ -15,16 +15,17 @@ const wave2Files = [
 const load = file => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'))
 const nodeMap = def => Object.fromEntries(def.nodes.map(n => [n.name, n]))
 
-const runCode = (node, input, context = {}) => {
+const runCode = (node, input, context = {}, env = { MISSION_CONTROL_BASE_URL: 'https://example.invalid' }) => {
   const get = key => ({
     first: () => ({ json: context[key] }),
     all: () => [{ json: context[key] }]
   })
 
-  return new Function('$input', '$', '$runIndex', node.parameters.jsCode)(
+  return new Function('$input', '$', '$runIndex', '$env', node.parameters.jsCode)(
     { first: () => ({ json: input }) },
     get,
-    0
+    0,
+    env
   ).map(x => x.json)
 }
 
@@ -54,6 +55,14 @@ test('all Wave 2 workflows follow portable n8n conventions and contain no hardco
     assert.equal(def.settings.saveExecutionProgress, false, `${file} saveExecutionProgress`)
 
     assert.ok(!/ramonvallejera\.com/i.test(raw), `${file} must not hardcode personal domain`)
+
+    for (const node of def.nodes) {
+      assert.equal(
+        /\b(?:b|p|payload|evt|body)\.ownerBaseUrl\b/.test(node.parameters?.jsCode ?? ''),
+        false,
+        `${file} node ${node.name} must not take the owner base URL from the request`
+      )
+    }
     assert.ok(!/\b(sk_(live|test)_[A-Za-z0-9]{10,}|xox[baprs]-[A-Za-z0-9-]{10,}|ghp_[A-Za-z0-9]{10,})\b/.test(raw))
     assert.ok(!/Bearer\s+[A-Za-z0-9._-]{20,}/i.test(raw))
 

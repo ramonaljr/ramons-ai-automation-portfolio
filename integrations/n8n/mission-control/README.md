@@ -48,7 +48,7 @@ Every outbound connector accepts the canonical dispatch envelope from `POST /api
   "operationId": "<uuid>",
   "claimToken": "<uuid>",
   "actionType": "email_draft | invoice_draft | crm_update | drive_artifact | sheet_row | slack_brief | contract_send",
-  "ownerBaseUrl": "https://your-mission-control-domain.example",
+  "ownerBaseUrl": "https://your-mission-control-domain.example (ignored by the connectors; they use MISSION_CONTROL_BASE_URL)",
   "listId": "external",
   "title": "Human-readable action title",
   "checklist": [],
@@ -98,7 +98,7 @@ Set these in your deployment environment (`.env.local` or hosting provider):
 
 ### n8n Instance
 Set these variables in n8n (**Settings -> Variables** or process environment):
-- `MISSION_CONTROL_BASE_URL`: e.g. `https://your-mission-control-domain.example` (no trailing slash). Used by all authorize and event-intake HTTP nodes.
+- `MISSION_CONTROL_BASE_URL`: e.g. `https://your-mission-control-domain.example` (no trailing slash). Used by all authorize and event-intake HTTP nodes. It is required: the connectors ignore any `ownerBaseUrl` sent in the request, so a caller holding the webhook key can't point the approval check at another server. If your n8n blocks `$env` access in nodes, replace `CONFIGURE_MISSION_CONTROL_BASE_URL` in each Validate or Normalize node with your site's address instead.
 - Optional connector defaults when omitted from action payloads: `QBO_REALM_ID`, `AIRTABLE_BASE_ID`, `AIRTABLE_TABLE_ID`, `GOOGLE_DRIVE_PARENT_FOLDER_ID`, `GOOGLE_SHEET_ID`, `SLACK_CHANNEL_ID`.
 
 ## 2. Import Workflows into n8n
