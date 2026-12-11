@@ -31,7 +31,9 @@ const ICONS: Record<string, React.ReactNode> = {
       <rect x='13.5' y='13.5' width='7' height='7' rx='2' />
     </>
   ),
-  pj: <path d='M3.5 7.5A2.5 2.5 0 0 1 6 5h3.6l2 2.2H18a2.5 2.5 0 0 1 2.5 2.5v7.8A2.5 2.5 0 0 1 18 20H6a2.5 2.5 0 0 1-2.5-2.5z' />,
+  pj: (
+    <path d='M3.5 7.5A2.5 2.5 0 0 1 6 5h3.6l2 2.2H18a2.5 2.5 0 0 1 2.5 2.5v7.8A2.5 2.5 0 0 1 18 20H6a2.5 2.5 0 0 1-2.5-2.5z' />
+  ),
   pb: (
     <>
       <rect x='3.5' y='3.5' width='17' height='17' rx='4' />
@@ -70,8 +72,12 @@ const ICONS: Record<string, React.ReactNode> = {
       <path d='M14 3v5h5M9 13h6M9 17h4' />
     </>
   ),
-  id: (
-    <path d='M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V17h5v-1.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z' />
+  id: <path d='M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V17h5v-1.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z' />,
+  set: (
+    <>
+      <circle cx='12' cy='12' r='3' />
+      <path d='M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z' />
+    </>
   ),
   lock: (
     <>
@@ -182,6 +188,14 @@ export function DeskHeader() {
         </div>
 
         <div className='cdp-acts'>
+          <a
+            href='/dashboard#overview'
+            className='cdp-ibtn'
+            aria-label='Wallpaper and glass settings, on Client Desk Overview'
+            title='Wallpaper and glass settings (opens Client Desk; the gear there changes this page too)'
+          >
+            <Icon name='set' />
+          </a>
           <Link
             href='/dashboards/mission-control'
             className='cdp-ibtn'

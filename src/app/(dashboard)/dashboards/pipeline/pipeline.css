@@ -21,8 +21,9 @@
   font: 15px/1.55 var(--cdp-body);
   -webkit-font-smoothing: antialiased;
 }
+/* Dark follows the desk's glass tint: Smoked dark forces it, Frosted light turns it off, Match system follows the OS. */
 @media (prefers-color-scheme: dark) {
-  .cdp {
+  .cdp:not([data-theme='light']) {
     --cdp-bg: #12110f;
     --cdp-surface: #1c1a17;
     --cdp-surface-2: #26231f;
@@ -35,6 +36,19 @@
     --cdp-good: #86c9a5;
     --cdp-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 14px 34px -16px rgba(0, 0, 0, 0.6);
   }
+}
+.cdp[data-theme='dark'] {
+  --cdp-bg: #12110f;
+  --cdp-surface: #1c1a17;
+  --cdp-surface-2: #26231f;
+  --cdp-border: #34302a;
+  --cdp-ink: #f7f5f2;
+  --cdp-ink-2: #cbc5be;
+  --cdp-muted: #9c958e;
+  --cdp-accent: #e38b64;
+  --cdp-accent-soft: #3a2219;
+  --cdp-good: #86c9a5;
+  --cdp-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 14px 34px -16px rgba(0, 0, 0, 0.6);
 }
 .cdp-wrap,
 .cdp-top-wrap {
@@ -549,4 +563,81 @@
   color: #fff;
   font-size: 0.7rem;
   font-weight: 700;
+}
+
+/* ---------- wallpaper + glass, from the desk's Settings: wallpaper and glass ---------- */
+.cdp.cdp--walled {
+  position: relative;
+  isolation: isolate;
+  --cdp-glass: color-mix(in oklab, var(--cdp-surface) calc(var(--frost, 0.62) * 100%), transparent);
+  --cdp-glass-2: color-mix(in oklab, var(--cdp-surface-2) calc(var(--frost, 0.62) * 100%), transparent);
+  --cdp-gf: blur(var(--gblur, 28px)) saturate(1.45);
+  --cdp-border: color-mix(in oklab, var(--cdp-ink) 14%, transparent);
+}
+.cdp-wall {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--cdp-bg) center / cover no-repeat;
+}
+.cdp-wall::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 6, 5, var(--wdim, 0.12));
+}
+.cdp--walled .cdp-top {
+  background: transparent;
+  backdrop-filter: none;
+}
+.cdp--walled .cdp-brand,
+.cdp--walled .cdp-brand:hover {
+  padding: 4px 10px 4px 4px;
+  background: var(--cdp-surface);
+  box-shadow: var(--cdp-shadow);
+}
+.cdp--walled :is(.cdp-nav, .cdp-ibtn, .cdp-head, .cdp-tabs, .cdp-card, .cdp-today-item:not(:first-child)) {
+  position: relative;
+  background: var(--cdp-glass);
+  backdrop-filter: var(--cdp-gf);
+  box-shadow:
+    0 1px 0 color-mix(in oklab, #fff 40%, transparent) inset,
+    0 18px 40px -20px rgba(10, 5, 2, 0.45);
+}
+.cdp--walled :is(.cdp-nav, .cdp-head, .cdp-tabs, .cdp-card, .cdp-today-item)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.75) 0%,
+    rgba(255, 255, 255, 0.3) 18%,
+    rgba(255, 255, 255, 0.05) 55%,
+    rgba(255, 255, 255, 0.28) 100%
+  );
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+.cdp--walled .cdp-today-item:first-child {
+  position: relative;
+  background: color-mix(in oklab, var(--cdp-ink) 82%, transparent);
+  backdrop-filter: var(--cdp-gf);
+}
+/* The page title sits in its own glass card, like the desk's view headers, so it reads over any photo. */
+.cdp--walled .cdp-head {
+  padding: 22px 26px;
+  border-radius: 28px;
+}
+.cdp--walled :is(.cdp-stat, .cdp-stage, .cdp-btn:not(.cdp-btn--primary)) {
+  background: var(--cdp-glass-2);
+}
+.cdp--walled .cdp-stage li {
+  background: var(--cdp-glass);
+}
+.cdp--walled :is(.cdp-input, .cdp-select, .cdp-key) {
+  background: color-mix(in oklab, var(--cdp-bg) 70%, transparent);
 }

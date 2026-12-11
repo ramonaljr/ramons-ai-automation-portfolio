@@ -26,6 +26,7 @@ import { rememberDashboard } from '@/lib/dashboard-home'
 import { getSupabase } from '@/lib/supabase'
 
 import { DeskHeader } from './desk-header'
+import { useDeskLook } from './desk-look'
 
 const TABS = [
   { id: 'leads', label: 'Leads inbox' },
@@ -78,6 +79,7 @@ export function ClientPipeline() {
   const [snapshot, setSnapshot] = useState<ClientDeskSnapshot | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const look = useDeskLook()
 
   const load = useCallback(async () => {
     try {
@@ -129,7 +131,14 @@ export function ClientPipeline() {
   }
 
   return (
-    <main className='cdp'>
+    <main className={look.wallUrl ? 'cdp cdp--walled' : 'cdp'} data-theme={look.theme} style={look.style}>
+      {look.wallUrl ? (
+        <div
+          className='cdp-wall'
+          aria-hidden='true'
+          style={{ backgroundImage: `url(${JSON.stringify(look.wallUrl)})` }}
+        />
+      ) : null}
       <DeskHeader />
       <div className='cdp-wrap'>
         <header className='cdp-head'>
