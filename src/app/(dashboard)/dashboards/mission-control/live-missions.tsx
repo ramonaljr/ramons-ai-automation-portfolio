@@ -450,7 +450,7 @@ function AssignmentRow({
                 <option value=''>Select profile</option>
                 {missionAssignees.map(profile => (
                   <option key={profile.id} value={profile.id}>
-                    {profile.department} · {profile.id}
+                    {profile.name}, {profile.department}
                   </option>
                 ))}
               </select>
@@ -548,7 +548,7 @@ function AssignmentRow({
             type='button'
             className='mc-btn-secondary'
             disabled={busy}
-            title='Nash may revise the steps that have not started. One replan per mission.'
+            title='Miku may revise the steps that have not started. One replan per mission.'
             onClick={() =>
               void submitMissionCommand({
                 action: 'replan',
@@ -558,7 +558,7 @@ function AssignmentRow({
               })
             }
           >
-            <Compass size={14} aria-hidden='true' /> Ask Nash to replan
+            <Compass size={14} aria-hidden='true' /> Ask Miku to replan
           </button>
         )}
 
@@ -658,6 +658,7 @@ function AssignmentRow({
                 summary={assignment.artifact?.summary || ''}
                 busy={busy}
                 kind={assignment.key === 'replan' ? 'replan' : 'route_plan'}
+                assignee={assignment.assignee}
                 onAccept={() =>
                   void submitMissionCommand({
                     action: 'accept',
@@ -1536,7 +1537,8 @@ export function LiveMissions({ view }: { view: LiveView }) {
                   separate from worker health.
                 </p>
                 {runtime?.profiles.map(profile => {
-                  const dept = missionAssignees.find(a => a.id === profile.profile)?.department || profile.profile
+                  const found = missionAssignees.find(a => a.id === profile.profile)
+                  const dept = found ? `${found.name}, ${found.department}` : profile.profile
 
                   return (
                     <div className='mc-live-row' key={profile.profile}>

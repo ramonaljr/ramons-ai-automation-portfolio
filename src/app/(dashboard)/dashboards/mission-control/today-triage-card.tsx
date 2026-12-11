@@ -187,6 +187,7 @@ export function TodayTriageCard({
                     summary={assignment.artifact.summary}
                     busy={busy}
                     kind={assignment.key === 'replan' ? 'replan' : 'route_plan'}
+                    assignee={assignment.assignee}
                     onAccept={() =>
                       void submitMissionCommand({
                         action: 'accept',

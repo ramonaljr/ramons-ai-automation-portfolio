@@ -64,7 +64,7 @@ export function RoutingSettings() {
 
   return (
     <section className='mc-panel mc-live-section' aria-labelledby='mc-routing-settings'>
-      <h3 id='mc-routing-settings'>Nash plan routing</h3>
+      <h3 id='mc-routing-settings'>Miku plan routing</h3>
       {error && <p role='alert'>{error}</p>}
       {autoAccept === null ? (
         busy && <p role='status'>Loading routing settings…</p>
@@ -77,12 +77,13 @@ export function RoutingSettings() {
               disabled={busy}
               onChange={event => void change(event.target.checked)}
             />{' '}
-            Accept Nash’s plan automatically when it passes validation
+            Accept Miku’s plan automatically when it passes validation
           </span>
         </label>
       )}
       <p className='mc-note'>
-        Off by default: you review each plan and replan. When on, the database accepts a plan only if every profile is
+        Nash, Chief of Staff, first sharpens your request into a brief; Miku, Orchestrator, plans from it. Off by
+        default: you review each plan and replan. When on, the database accepts a plan only if every profile is
         on the internal roster, it has 1 to 5 steps, titles and instructions stay within their limits, and each step
         depends only on earlier steps. Anything else waits for you. A plan never authorizes an external action, and
         every review, approval and outbound gate still applies.

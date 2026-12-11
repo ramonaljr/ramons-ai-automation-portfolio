@@ -21,16 +21,16 @@ export const missionTemplates = [
 ] as const
 
 export const missionAssignees = [
-  { id: 'nash', department: 'Chief of Staff' },
-  { id: 'miku', department: 'Executive Office' },
-  { id: 'sales-revenue-ops', department: 'Sales & Revenue Ops' },
-  { id: 'delivery-client-ops', department: 'Delivery & Client Operations' },
-  { id: 'finance-back-office', department: 'Finance & Back Office' },
-  { id: 'marketing', department: 'Marketing' },
-  { id: 'client-success', department: 'Client Success' },
-  { id: 'engineering-data', department: 'Engineering & Data' },
-  { id: 'qa', department: 'Quality Assurance' },
-  { id: 'operations', department: 'Operations' }
+  { id: 'nash', name: 'Nash', department: 'Chief of Staff' },
+  { id: 'miku', name: 'Miku', department: 'Orchestrator' },
+  { id: 'sales-revenue-ops', name: 'Nami', department: 'Sales & Revenue Ops' },
+  { id: 'delivery-client-ops', name: 'Eren', department: 'Delivery & Client Operations' },
+  { id: 'finance-back-office', name: 'Mikasa', department: 'Finance & Back Office' },
+  { id: 'marketing', name: 'Gojo', department: 'Marketing' },
+  { id: 'client-success', name: 'Luffy', department: 'Client Success' },
+  { id: 'engineering-data', name: 'Hange', department: 'Engineering & Data' },
+  { id: 'qa', name: 'Levi', department: 'Quality Assurance' },
+  { id: 'operations', name: 'Erwin', department: 'Operations' }
 ] as const
 
 const assigneeIds = missionAssignees.map(assignee => assignee.id)

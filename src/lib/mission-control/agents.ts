@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { agentDepartment, agentName } from './agent-identity'
 import { isUuid } from './consults'
 
 export type AgentKind = 'worker' | 'task' | 'specialist'
@@ -145,8 +146,8 @@ export function parseAgentRoster(value: unknown): AgentRosterEntry[] {
         id: row.id,
         slug: row.slug,
         kind: row.kind as AgentKind,
-        displayName: row.displayName.slice(0, 80),
-        department: row.department.slice(0, 80),
+        displayName: agentName(row.slug, row.displayName).slice(0, 80),
+        department: agentDepartment(row.slug, row.department).slice(0, 80),
         hermesProfile: row.hermesProfile.slice(0, 60),
         toolPolicy: typeof row.toolPolicy === 'string' ? row.toolPolicy : 'inference_only',
         allowApiFallback: row.allowApiFallback === true,

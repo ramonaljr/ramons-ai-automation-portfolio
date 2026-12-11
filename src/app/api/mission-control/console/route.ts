@@ -187,7 +187,10 @@ export async function POST(request: Request) {
     const mentioned = mentionMatch[1].toLowerCase()
 
     const found = missionAssignees.find(
-      a => a.id.toLowerCase() === mentioned || a.department.toLowerCase().startsWith(mentioned)
+      a =>
+        a.id.toLowerCase() === mentioned ||
+        a.name.toLowerCase() === mentioned ||
+        a.department.toLowerCase().startsWith(mentioned)
     )
 
     if (found) {
@@ -232,7 +235,11 @@ export async function POST(request: Request) {
   const targetLabel =
     effectiveTarget === 'all'
       ? 'All Agents'
-      : (missionAssignees.find(a => a.id === effectiveTarget)?.department ?? effectiveTarget)
+      : (() => {
+          const found = missionAssignees.find(a => a.id === effectiveTarget)
+
+          return found ? `${found.name}, ${found.department}` : effectiveTarget
+        })()
 
   const missionCommand = missionCommandSchema.safeParse({
     action: 'create',

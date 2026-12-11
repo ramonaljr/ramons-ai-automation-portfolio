@@ -89,7 +89,7 @@ export function AgentRosterTable({ agents, onChanged }: { agents: AgentRosterEnt
                 <tr>
                   <th scope='col'>Name</th>
                   <th scope='col'>Kind</th>
-                  <th scope='col'>Department</th>
+                  <th scope='col'>Position</th>
                   <th scope='col'>Profile</th>
                   <th scope='col'>Status</th>
                   <th scope='col'>Last event</th>
