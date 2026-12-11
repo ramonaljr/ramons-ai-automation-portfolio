@@ -328,7 +328,7 @@ export function BotCity({
         <div>
           <h2 id='mc-city-title'>Bot City</h2>
           <p>
-            Your agents&apos; office. Drag to turn, click inside and scroll to zoom, click an agent to see what it is
+            Your agents&apos; office. Drag to turn, click inside and scroll to zoom, and click anyone to see what they are
             doing.
           </p>
         </div>
