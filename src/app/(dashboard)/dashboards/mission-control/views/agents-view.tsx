@@ -155,6 +155,12 @@ export function AgentsView({
 
   const selectedAgent = summary.collectives.find(c => c.id === selectedAgentId) ?? null
 
+  function openMission(missionId: string) {
+    selectMission(missionId)
+    onNavigate('tasks')
+    window.setTimeout(() => window.dispatchEvent(new Event('mc-open-missions-tab')), 40)
+  }
+
   return (
     <div className='aos-agents'>
       {/* Header with Active / Idle / Dormant counter strip */}
@@ -193,8 +199,8 @@ export function AgentsView({
         </div>
       </header>
 
-      {/* Bot City: every agent placed by its real state, with Approve and Reject on each card */}
-      {rosterAvailable && <BotCity roster={roster} />}
+      {/* Bot City: a 3D office where every agent stands where its real state puts it */}
+      {rosterAvailable && <BotCity roster={roster} onOpenMission={openMission} />}
 
       {/* Interactive SVG Agent & Tool Map + Eval Scorecard */}
       <AgentMapGraph
@@ -209,11 +215,7 @@ export function AgentsView({
       <EvalScorecard
         missions={missionsData?.missions ?? []}
         collectives={summary.collectives}
-        onOpenMission={missionId => {
-          selectMission(missionId)
-          onNavigate('tasks')
-          window.setTimeout(() => window.dispatchEvent(new Event('mc-open-missions-tab')), 40)
-        }}
+        onOpenMission={openMission}
       />
 
       {/* Roster: the registry with pause, resume and retire */}

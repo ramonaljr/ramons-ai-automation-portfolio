@@ -1,42 +1,76 @@
 'use client'
 
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 
-import { Check, Loader2, Undo2 } from 'lucide-react'
+import dynamic from 'next/dynamic'
+
+import { Check, Crosshair, ExternalLink, Loader2, Undo2, X } from 'lucide-react'
 
 import type { AgentRosterEntry } from '@/lib/mission-control/agents'
-import { buildCity, spotPosition, type CityAgent, type CitySpot } from '@/lib/mission-control/bot-city'
+import { buildCity, type CityAgent } from '@/lib/mission-control/bot-city'
+import { officeCounts, officeLayout, stateColors } from '@/lib/mission-control/bot-office'
 
 import { useMissionControl } from '../mission-control-context'
 import './bot-city.css'
 
-const spotLabels: Record<CitySpot, string> = {
-  home: 'Home',
-  workshop: 'Workshop',
-  gate: 'Your desk',
-  repair: 'Repair shop'
-}
+// three.js only runs in the browser, so the office loads after the rest of the page.
+const BotOfficeScene = dynamic(() => import('./bot-office-scene'), {
+  ssr: false,
+  loading: () => <div className='mc-office-loading'>Opening the office…</div>
+})
 
 const stateLabels: Record<CityAgent['state'], string> = {
-  idle: 'Idle',
+  idle: 'In the lounge',
   queued: 'Up next',
   working: 'Working',
   waiting_engine: 'Waiting for Hermes',
   needs_you: 'Needs you',
-  blocked: 'Blocked',
+  blocked: 'Stuck',
   paused: 'Paused'
 }
 
-function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map(part => part[0]?.toUpperCase() ?? '')
-    .join('')
+function canDraw3d() {
+  try {
+    const canvas = document.createElement('canvas')
+
+    return Boolean(canvas.getContext('webgl2') ?? canvas.getContext('webgl'))
+  } catch {
+    return false
+  }
 }
 
-function AgentCard({ agent }: { agent: CityAgent }) {
+function useReducedMotion() {
+  const [reduced, setReduced] = useState(false)
+
+  useEffect(() => {
+    const query = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const update = () => setReduced(query.matches)
+
+    update()
+    query.addEventListener('change', update)
+
+    return () => query.removeEventListener('change', update)
+  }, [])
+
+  return reduced
+}
+
+/** The panel for the agent you clicked: what it is doing, and Approve or Send back when a step waits on you. */
+function AgentPanel({
+  agent,
+  room,
+  following,
+  onFollow,
+  onClose,
+  onOpenMission
+}: {
+  agent: CityAgent
+  room: string
+  following: boolean | null
+  onFollow: () => void
+  onClose: () => void
+  onOpenMission?: (missionId: string) => void
+}) {
   const { submitMissionCommand, busy, pendingCommand } = useMissionControl()
   const [rejecting, setRejecting] = useState(false)
   const [note, setNote] = useState('')
@@ -80,55 +114,63 @@ function AgentCard({ agent }: { agent: CityAgent }) {
   }
 
   return (
-    <article className='mc-city-card' data-state={agent.state} id={`city-agent-${agent.slug}`}>
+    <aside className='mc-office-panel' aria-label={`${agent.name} details`}>
       <header>
-        <span className='mc-city-token is-static' data-state={agent.state} aria-hidden='true'>
-          {initials(agent.name)}
-        </span>
+        <span className='mc-office-dot' style={{ background: stateColors[agent.state] }} aria-hidden='true' />
         <div>
           <strong>{agent.name}</strong>
           <span>
-            {agent.job} · {agent.engine} · up to {agent.maxAtOnce} at once
+            {room} · {stateLabels[agent.state]}
           </span>
         </div>
-        <em className='mc-city-pill' data-state={agent.state}>
-          {stateLabels[agent.state]}
-        </em>
+        <button type='button' className='mc-office-icon' onClick={onClose} aria-label='Close'>
+          <X size={15} aria-hidden='true' />
+        </button>
       </header>
 
-      <p className='mc-city-bubble'>{agent.bubble}</p>
-      {step && <p className='mc-city-mission'>Mission: {step.missionTitle}</p>}
+      <p className='mc-office-bubble'>{agent.bubble}</p>
 
-      {agent.skills.length > 0 ? (
-        <ul className='mc-city-skills' aria-label='Skills'>
-          {agent.skills.map(skill => (
-            <li key={skill}>{skill}</li>
-          ))}
-        </ul>
-      ) : (
-        <p className='mc-city-mission'>Thinks only, no tools</p>
+      {step && (
+        <dl className='mc-office-facts'>
+          <div>
+            <dt>Step</dt>
+            <dd>{step.title}</dd>
+          </div>
+          <div>
+            <dt>Mission</dt>
+            <dd>{step.missionTitle}</dd>
+          </div>
+          {agent.openSteps > 1 && (
+            <div>
+              <dt>Also open</dt>
+              <dd>
+                {agent.openSteps - 1} more step{agent.openSteps > 2 ? 's' : ''}
+              </dd>
+            </div>
+          )}
+        </dl>
       )}
 
       {agent.state === 'needs_you' && step && (
-        <div className='mc-city-actions'>
+        <div className='mc-office-actions'>
           <button type='button' className='mc-btn-primary' disabled={busy} onClick={() => void approve()}>
             {mine && pendingCommand?.action === 'accept' ? (
               <Loader2 size={14} className='mc-spin' aria-hidden='true' />
             ) : (
               <Check size={14} aria-hidden='true' />
             )}{' '}
-            Approve
+            Approve this step
           </button>
           {step.canReturn && (
             <button type='button' className='mc-btn-secondary' disabled={busy} onClick={() => setRejecting(v => !v)}>
-              <Undo2 size={14} aria-hidden='true' /> Reject
+              <Undo2 size={14} aria-hidden='true' /> Send back
             </button>
           )}
         </div>
       )}
 
       {rejecting && (
-        <form className='mc-city-reject' onSubmit={event => void reject(event)}>
+        <form className='mc-office-reject' onSubmit={event => void reject(event)}>
           <label>
             <span>What should {agent.name} change?</span>
             <input value={note} maxLength={1000} onChange={event => setNote(event.target.value)} autoFocus />
@@ -140,100 +182,158 @@ function AgentCard({ agent }: { agent: CityAgent }) {
       )}
 
       {error && (
-        <p className='mc-city-error' role='alert'>
+        <p className='mc-office-error' role='alert'>
           {error}
         </p>
       )}
-    </article>
+
+      <div className='mc-office-links'>
+        {following !== null && (
+          <button type='button' className='mc-office-link' aria-pressed={following} onClick={onFollow}>
+            <Crosshair size={13} aria-hidden='true' /> {following ? 'Following' : 'Follow'}
+          </button>
+        )}
+        {step && onOpenMission && (
+          <button type='button' className='mc-office-link' onClick={() => onOpenMission(step.missionId)}>
+            <ExternalLink size={13} aria-hidden='true' /> Open mission
+          </button>
+        )}
+      </div>
+    </aside>
   )
 }
 
-export function BotCity({ roster }: { roster: AgentRosterEntry[] }) {
+export function BotCity({
+  roster,
+  onOpenMission
+}: {
+  roster: AgentRosterEntry[]
+  onOpenMission?: (missionId: string) => void
+}) {
   const { missionsData, runtime, liveUpdates } = useMissionControl()
-  const [focus, setFocus] = useState<string | null>(null)
+  const [selected, setSelected] = useState<string | null>(null)
+  const [following, setFollowing] = useState(true)
+  const [webgl, setWebgl] = useState<boolean | null>(null)
+  const reducedMotion = useReducedMotion()
   const engineOnline = runtime?.status === 'current'
+
+  useEffect(() => setWebgl(canDraw3d()), [])
 
   const districts = useMemo(
     () => buildCity({ roster, missions: missionsData?.missions ?? [], engineOnline }),
     [roster, missionsData, engineOnline]
   )
 
+  const layout = useMemo(() => officeLayout(districts), [districts])
+  const counts = useMemo(() => officeCounts(layout), [layout])
+
+  const { agents, roomOf } = useMemo(() => {
+    const byslug = new Map<string, CityAgent>()
+    const rooms = new Map<string, string>()
+
+    for (const district of districts) {
+      for (const agent of district.agents) {
+        byslug.set(agent.slug, agent)
+        rooms.set(agent.slug, district.name)
+      }
+    }
+
+    return { agents: byslug, roomOf: rooms }
+  }, [districts])
+
+  // The agents that need something from you, so you can jump to them without hunting the floor.
+  const waiting = useMemo(
+    () => Array.from(agents.values()).filter(agent => agent.state === 'needs_you' || agent.state === 'blocked'),
+    [agents]
+  )
+
   if (districts.length === 0) return null
+
+  const selectedAgent = selected ? (agents.get(selected) ?? null) : null
+
+  function pick(slug: string | null) {
+    setSelected(slug)
+    if (slug) setFollowing(true)
+  }
+
+  const panel = selectedAgent && (
+    <AgentPanel
+      key={selectedAgent.slug}
+      agent={selectedAgent}
+      room={roomOf.get(selectedAgent.slug) ?? ''}
+      following={webgl ? following : null}
+      onFollow={() => setFollowing(v => !v)}
+      onClose={() => pick(null)}
+      onOpenMission={onOpenMission}
+    />
+  )
 
   return (
     <section className='mc-city' aria-labelledby='mc-city-title'>
       <header className='mc-city-head'>
         <div>
           <h2 id='mc-city-title'>Bot City</h2>
-          <p>
-            Each department is a district. Agents walk to the workshop while they work, to your desk when a step waits
-            on you, and to the repair shop when they are stuck.
-          </p>
+          <p>Your agents&apos; office. Drag to turn, scroll to zoom, click an agent to see what it is doing.</p>
         </div>
-        <span className='mc-city-live' data-live={liveUpdates ? 'on' : 'off'}>
-          {engineOnline ? 'Hermes online' : 'Hermes offline'} · {liveUpdates ? 'live' : 'checking every minute'}
-        </span>
+        {waiting.length > 0 && (
+          <div className='mc-office-waiting' role='group' aria-label='Agents waiting'>
+            {waiting.map(agent => (
+              <button
+                key={agent.slug}
+                type='button'
+                data-state={agent.state}
+                aria-pressed={selected === agent.slug}
+                onClick={() => pick(agent.slug)}
+              >
+                {agent.name} · {stateLabels[agent.state].toLowerCase()}
+              </button>
+            ))}
+          </div>
+        )}
       </header>
 
-      <div className='mc-city-grid'>
-        {districts.map(district => {
-          const bySpot = new Map<CitySpot, number>()
+      {webgl === false ? (
+        <div className='mc-office-fallback'>
+          <p>This browser can&apos;t draw the 3D office, so here is where everyone is.</p>
+          <ul>
+            {Array.from(agents.values()).map(agent => (
+              <li key={agent.slug}>
+                <button type='button' onClick={() => pick(agent.slug)}>
+                  <span className='mc-office-dot' style={{ background: stateColors[agent.state] }} aria-hidden='true' />
+                  {agent.name} · {stateLabels[agent.state]}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {panel}
+        </div>
+      ) : (
+        <div className='mc-office-stage'>
+          {webgl && (
+            <BotOfficeScene
+              layout={layout}
+              agents={agents}
+              engineOnline={engineOnline}
+              selected={selectedAgent ? selectedAgent.slug : null}
+              following={following && Boolean(selectedAgent)}
+              reducedMotion={reducedMotion}
+              onSelect={pick}
+            />
+          )}
+          {panel}
+        </div>
+      )}
 
-          return (
-            <div key={district.id} className='mc-city-district'>
-              <div className='mc-city-district-head'>
-                <strong>{district.name}</strong>
-                <span>{district.engine} district</span>
-              </div>
-
-              <div className='mc-city-map' role='group' aria-label={`${district.name} map`}>
-                {(Object.keys(spotLabels) as CitySpot[]).map(spot => (
-                  <span key={spot} className='mc-city-spot' data-spot={spot}>
-                    {spotLabels[spot]}
-                  </span>
-                ))}
-
-                {district.agents.map(agent => {
-                  const index = bySpot.get(agent.spot) ?? 0
-
-                  bySpot.set(agent.spot, index + 1)
-                  const at = spotPosition(agent.spot, index)
-
-                  return (
-                    <button
-                      key={agent.slug}
-                      type='button'
-                      className='mc-city-token'
-                      data-state={agent.state}
-                      data-focus={focus === agent.slug ? 'true' : undefined}
-                      style={{ left: `${at.x}%`, top: `${at.y}%` }}
-                      title={`${agent.name}: ${agent.bubble}`}
-                      aria-label={`${agent.name}, ${stateLabels[agent.state]}. ${agent.bubble}`}
-                      onClick={() => {
-                        setFocus(agent.slug)
-                        document
-                          .getElementById(`city-agent-${agent.slug}`)
-                          ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-                      }}
-                    >
-                      {initials(agent.name)}
-                      {agent.state !== 'idle' && agent.state !== 'paused' && (
-                        <span className='mc-city-speech'>{agent.bubble}</span>
-                      )}
-                    </button>
-                  )
-                })}
-              </div>
-
-              <div className='mc-city-cards'>
-                {district.agents.map(agent => (
-                  <AgentCard key={agent.slug} agent={agent} />
-                ))}
-              </div>
-            </div>
-          )
-        })}
-      </div>
+      <footer className='mc-office-status' aria-live='polite'>
+        <span className='mc-office-conn' data-on={engineOnline ? 'true' : 'false'}>
+          {engineOnline ? 'Hermes online' : 'Hermes offline'}
+        </span>
+        <span>{counts.atDesk} at desks</span>
+        <span>{counts.lounge} in the lounge</span>
+        <span data-attention={counts.yourDesk > 0 ? 'true' : undefined}>{counts.yourDesk} at your desk</span>
+        <span data-attention={counts.helpDesk > 0 ? 'true' : undefined}>{counts.helpDesk} at the help desk</span>
+        <span className='mc-office-live'>{liveUpdates ? 'Live' : 'Checking every minute'}</span>
+      </footer>
     </section>
   )
 }

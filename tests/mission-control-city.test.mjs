@@ -211,3 +211,126 @@ test('spots spread agents apart and stay on the map', () => {
   assert.equal(districtId('Sales & Revenue Ops'), 'sales-revenue-ops')
   assert.equal(districtId('***'), 'general')
 })
+
+const { officeLayout, officeRoute, officeCounts, lineSpot } = load('bot-office.ts')
+
+const cityAgent = (slug, state) => ({
+  slug,
+  name: slug,
+  job: 'Dept',
+  engine: 'Hermes',
+  skills: [],
+  maxAtOnce: 1,
+  state,
+  spot: 'home',
+  bubble: '',
+  step: null,
+  openSteps: 0
+})
+
+const district = (id, states) => ({
+  id,
+  name: id,
+  engine: 'Hermes',
+  agents: states.map((state, i) => cityAgent(`${id}-${i}`, state))
+})
+
+const insideRoom = (room, p) => Math.abs(p.x - room.x) <= room.w / 2 && Math.abs(p.z - room.z) <= room.d / 2
+
+test('the office gives every department a room and every agent a desk', () => {
+  const districts = [
+    district('sales', ['working', 'idle', 'needs_you']),
+    district('ops', ['blocked', 'queued']),
+    district('finance', ['paused']),
+    district('marketing', ['waiting_engine', 'working', 'working', 'working', 'working', 'working', 'working', 'idle'])
+  ]
+
+  const layout = officeLayout(districts)
+
+  assert.equal(layout.rooms.length, 4)
+  assert.equal(layout.placements.length, 14)
+
+  // Rooms never overlap and all sit behind the hall.
+  for (const a of layout.rooms) {
+    assert.ok(a.z + a.d / 2 < layout.hall.z - layout.hall.d / 2)
+
+    for (const b of layout.rooms) {
+      if (a === b) continue
+      const apart = Math.abs(a.x - b.x) >= (a.w + b.w) / 2 || Math.abs(a.z - b.z) >= (a.d + b.d) / 2
+
+      assert.ok(apart, `${a.id} overlaps ${b.id}`)
+    }
+
+    // Desks stay inside their room and don't share a spot.
+    const spots = new Set(a.desks.map(d => `${d.x},${d.z}`))
+
+    assert.equal(spots.size, a.desks.length)
+    for (const desk of a.desks) assert.ok(insideRoom(a, desk), `${desk.slug} desk outside ${a.id}`)
+  }
+
+  const at = slug => layout.placements.find(p => p.slug === slug)
+
+  assert.equal(at('sales-0').pose, 'sit')
+  assert.equal(at('sales-1').pose, 'lounge')
+  assert.ok(insideRoom(layout.rooms[0], at('sales-1')))
+  assert.equal(at('finance-0').pose, 'sit')
+
+  // Waiting on you: in the hall by your desk. Stuck: by the help desk.
+  assert.equal(at('sales-2').pose, 'stand')
+  assert.ok(Math.abs(at('sales-2').x - layout.review.x) < 3 && at('sales-2').z > layout.review.z)
+  assert.ok(Math.abs(at('ops-0').x - layout.help.x) < 3 && at('ops-0').z > layout.help.z)
+
+  // No two agents stand on the same spot.
+  const taken = new Set(layout.placements.map(p => `${p.x},${p.z}`))
+
+  assert.equal(taken.size, layout.placements.length)
+  assert.deepEqual(officeCounts(layout), { atDesk: 10, lounge: 2, yourDesk: 1, helpDesk: 1 })
+})
+
+test('the same data always draws the same office', () => {
+  const districts = [district('sales', ['working', 'idle']), district('ops', ['needs_you'])]
+
+  assert.deepEqual(officeLayout(districts), officeLayout(districts))
+  assert.equal(officeLayout([]).placements.length, 0)
+})
+
+test('lines at a counter spread out and never stack', () => {
+  const counter = { x: 0, z: 3 }
+  const spots = Array.from({ length: 12 }, (_, i) => lineSpot(counter, i))
+
+  assert.equal(new Set(spots.map(s => `${s.x},${s.z}`)).size, 12)
+  for (const s of spots) assert.ok(s.z > counter.z)
+})
+
+test('agents walk out of their room through the front and down an aisle', () => {
+  const districts = ['a', 'b', 'c', 'd', 'e'].map(id => district(id, ['working']))
+  const layout = officeLayout(districts)
+  const back = layout.rooms[3]
+
+  assert.equal(back.row, 1)
+  const desk = layout.placements[3]
+  const route = officeRoute(layout, 3, desk, layout.review)
+
+  assert.deepEqual(route.at(-1), layout.review)
+  assert.ok(route.length >= 4)
+
+  // Every waypoint before the hall stays out of the other rooms.
+  for (const p of route.slice(0, -1)) {
+    for (const room of layout.rooms) {
+      if (room === back) continue
+      assert.ok(!insideRoom(room, p), `waypoint ${p.x},${p.z} cuts through ${room.id}`)
+    }
+  }
+
+  // The way back in ends at the desk, and moves inside one room are direct.
+  const home = officeRoute(layout, 3, layout.review, { x: desk.x, z: desk.z })
+
+  assert.deepEqual(home.at(-1), { x: desk.x, z: desk.z })
+  assert.ok(home.length >= 4)
+  assert.equal(officeRoute(layout, 3, desk, back.lounge[0]).length, 1)
+
+  // Front-row rooms open straight onto the hall.
+  const front = officeRoute(layout, 0, layout.placements[0], layout.review)
+
+  assert.ok(front.length <= 3)
+})
