@@ -30,7 +30,7 @@ import { rememberDashboard } from '@/lib/dashboard-home'
 import { getSupabase } from '@/lib/supabase'
 import { computeAgentOsSummary } from '@/lib/mission-control/agentos-metrics'
 import { liveConnectorCount } from '@/lib/mission-control/connector-light'
-import { boardDownLabel, parseWorkerPollStatus } from '@/lib/mission-control/connection'
+import { boardDownLabel, boardOnlyDown, parseWorkerPollStatus } from '@/lib/mission-control/connection'
 import type { MissionControlOverview } from '@/lib/mission-control/types'
 import { missionControlSample } from '@/lib/mission-control/sample'
 import { formatClock } from '@/lib/mission-control/time'
@@ -255,6 +255,7 @@ function MissionShellInner({
 
   const isDegraded =
     !isChecking &&
+    !(!runtimeUnavailable && boardOnlyDown(overview, runtime)) &&
     (runtimeUnavailable ||
     Boolean(overview?.stale) ||
     overview?.status === 'error' ||

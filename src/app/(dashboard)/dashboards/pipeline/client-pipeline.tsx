@@ -9,6 +9,7 @@ import {
   deskSummary,
   dueFollowUps,
   followUpPrompt,
+  kickoffCommand,
   leadStatuses,
   manilaToday,
   needsFollowUp,
@@ -219,6 +220,76 @@ export function ClientPipeline() {
 
 type RunProps = { busy: boolean; run: (command: ClientDeskCommand) => Promise<boolean> }
 
+// A won lead becomes a Client Desk client in one press. Once it is a client, a kickoff can be started in
+// Mission Control, which plans the work with Hermes; anything that leaves the building still waits for approval.
+function ClientActions({
+  row,
+  kind,
+  busy,
+  run
+}: RunProps & {
+  row: { id: string; name: string; company: string | null; status: string; engagementId?: string | null }
+  kind: 'lead' | 'outreach'
+}) {
+  const [kickoff, setKickoff] = useState<'idle' | 'starting' | 'started' | string>('idle')
+
+  if (!row.engagementId) {
+    if (row.status === 'lost' || row.status === 'dismissed') return null
+
+    return (
+      <button
+        type='button'
+        className='cdp-btn cdp-btn--small'
+        disabled={busy}
+        onClick={() => {
+          if (window.confirm(`Mark ${row.name} as won and add them as a client in Client Desk?`))
+            void run({ action: kind === 'lead' ? 'lead_to_client' : 'outreach_to_client', id: row.id })
+        }}
+      >
+        Make client
+      </button>
+    )
+  }
+
+  async function startKickoff(engagementId: string) {
+    if (!window.confirm(`Start a client kickoff in Mission Control for ${row.company || row.name}? Hermes plans the work; nothing is sent without your approval.`))
+      return
+    setKickoff('starting')
+
+    try {
+      await request('/api/mission-control/missions', kickoffCommand({ ...row, engagementId }, crypto.randomUUID()))
+      setKickoff('started')
+    } catch (problem) {
+      setKickoff(problem instanceof Error ? problem.message : 'The kickoff did not start.')
+    }
+  }
+
+  return (
+    <span className='cdp-client-actions'>
+      <a className='cdp-btn cdp-btn--small' href='/dashboard#projects'>
+        Client made
+      </a>{' '}
+      {kickoff === 'started' ? (
+        <a className='cdp-btn cdp-btn--small cdp-btn--primary' href='/dashboards/mission-control#tasks'>
+          Kickoff started
+        </a>
+      ) : (
+        <button
+          type='button'
+          className='cdp-btn cdp-btn--small cdp-btn--primary'
+          disabled={kickoff === 'starting'}
+          onClick={() => void startKickoff(row.engagementId as string)}
+        >
+          {kickoff === 'starting' ? 'Starting...' : 'Start kickoff'}
+        </button>
+      )}
+      {kickoff !== 'idle' && kickoff !== 'starting' && kickoff !== 'started' ? (
+        <span className='cdp-error'> {kickoff}</span>
+      ) : null}
+    </span>
+  )
+}
+
 function SampleTag({ show }: { show: boolean }) {
   return show ? <span className='cdp-pill cdp-pill--sample'>Sample</span> : null
 }
@@ -327,6 +398,18 @@ function LeadsTab({
                         onClick={() => void run({ action: 'lead_to_outreach', id: lead.id })}
                       >
                         Add to outreach
+                      </button>{' '}
+                      <ClientActions row={lead} kind='lead' busy={busy} run={run} />{' '}
+                      <button
+                        type='button'
+                        className='cdp-btn cdp-btn--small'
+                        disabled={busy}
+                        onClick={() => {
+                          if (window.confirm(`Delete ${lead.name} from the Leads inbox? This can't be undone.`))
+                            void run({ action: 'lead_delete', id: lead.id })
+                        }}
+                      >
+                        Delete
                       </button>
                     </td>
                   </tr>
@@ -504,6 +587,7 @@ function OutreachTab({ rows, busy, run }: RunProps & { rows: OutreachRow[] }) {
                             </button>{' '}
                           </>
                         )}
+                        <ClientActions row={row} kind='outreach' busy={busy} run={run} />{' '}
                         <button type='button' className='cdp-btn cdp-btn--small' onClick={() => setEditing(row)}>
                           Edit
                         </button>{' '}

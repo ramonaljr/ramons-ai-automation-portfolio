@@ -1,3 +1,4 @@
+import { liveUsdPhp } from '@/lib/mission-control/fx'
 import { getMissionOwner, privateJson } from '@/lib/mission-control/owner'
 import {
   parseRate,
@@ -15,13 +16,18 @@ export async function GET(request: Request) {
   const ctx = await getMissionOwner(request)
 
   if (ctx.response) return ctx.response
-  const { data, error } = await ctx.db.rpc('mc_subscriptions_get')
+  const [{ data, error }, live] = await Promise.all([ctx.db.rpc('mc_subscriptions_get'), liveUsdPhp()])
   const record = (data ?? {}) as { items?: unknown; usdRate?: unknown }
+  const rateSet = !error && record.usdRate != null
 
   return privateJson({
     items: error ? [] : parseSubscriptions(record.items),
-    usdRate: parseRate(record.usdRate),
-    rateSet: !error && record.usdRate != null,
+
+    // A rate the owner saved wins; otherwise today's reference rate, then the built-in fallback.
+    usdRate: rateSet ? parseRate(record.usdRate) : (live?.rate ?? parseRate(null)),
+    rateSet,
+    liveRate: live?.rate ?? null,
+    liveRateDay: live?.day ?? null,
     available: !error
   })
 }

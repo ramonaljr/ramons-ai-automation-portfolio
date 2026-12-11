@@ -132,9 +132,14 @@ export function usageFromCapital(
   for (const value of agents) {
     const agent = value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
 
-    tokens += num(agent.tokens)
-    costUsd += num(agent.costUsd)
-    runs += Math.trunc(num(agent.runs))
+
+    // mc_agent_capital() puts each agent's usage for the day under "today".
+    const today =
+      agent.today && typeof agent.today === 'object' ? (agent.today as Record<string, unknown>) : agent
+
+    tokens += num(today.tokens)
+    costUsd += num(today.costUsd)
+    runs += Math.trunc(num(today.runs))
   }
 
   const ceiling =

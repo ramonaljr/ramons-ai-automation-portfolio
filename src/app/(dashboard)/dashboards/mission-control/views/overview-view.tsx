@@ -36,6 +36,7 @@ import { MissionGoalRunCard } from '../components/mission-goal-run-card'
 import { MoneyStrip } from '../components/money-strip'
 import { postWithConfirm } from '../components/confirm-code'
 import { useMissionControl } from '../mission-control-context'
+import { boardOnlyDown } from '@/lib/mission-control/connection'
 import { SplineTrendChart } from '../telemetry-charts'
 import '../agentos-uistacks.css'
 
@@ -204,19 +205,19 @@ export function OverviewView({
   const openMissionsCount = missions.filter(m => !['completed', 'canceled'].includes(m.status)).length
   const activeMissionsPct = missions.length > 0 ? Math.min(100, Math.round((openMissionsCount / missions.length) * 100)) : 0
 
+  // A missing Kanban board view is not an outage while the worker is checking in.
+  const boardOnly = !runtimeUnavailable && boardOnlyDown(overview, runtime)
+
   const isDegraded =
     runtimeUnavailable ||
     runtime?.status === 'unavailable' ||
     runtime?.status === 'stale' ||
-    Boolean(overview?.stale) ||
-    overview?.status === 'error' ||
-    overview?.status === 'disconnected'
+    (!boardOnly && (Boolean(overview?.stale) || overview?.status === 'error' || overview?.status === 'disconnected'))
 
   const isHardOffline =
     runtimeUnavailable ||
     runtime?.status === 'unavailable' ||
-    overview?.status === 'error' ||
-    overview?.status === 'disconnected'
+    (!boardOnly && (overview?.status === 'error' || overview?.status === 'disconnected'))
 
   const waitingItems = useMemo(() => {
     const items: {
@@ -471,6 +472,7 @@ export function OverviewView({
           <AgentRadar
             collectives={summary.collectives}
             activeCount={summary.activeAgents}
+            onlineCount={summary.activeAgents + summary.idleAgents}
             totalCount={summary.collectives.length}
           />
         </div>

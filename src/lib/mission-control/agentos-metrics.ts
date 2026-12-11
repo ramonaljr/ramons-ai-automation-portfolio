@@ -207,14 +207,13 @@ function deriveUptimeLabel(
   overview: MissionControlOverview | null | undefined,
   nowMs: number
 ): string {
-  // The header's connection line reads the same overview, so an offline or stale overview wins over a
-  // recent worker poll. Otherwise the Heartbeat could say "live" while the header says "Hermes offline".
-  if (overview?.status === 'error' || overview?.status === 'disconnected') return 'offline'
-  if (overview?.stale) return 'stale'
-
+  // The worker's own check-in is the heartbeat. The board view going missing doesn't stop it.
   if (runtime?.status === 'current') {
     return runtime.lastPollAt ? `live · ${relativeTimeShort(runtime.lastPollAt, nowMs)}` : 'live'
   }
+
+  if (overview?.status === 'error' || overview?.status === 'disconnected') return 'offline'
+  if (overview?.stale) return 'stale'
 
   if (runtime?.status === 'stale') return 'stale'
   if (runtime?.status === 'unavailable') return 'degraded'

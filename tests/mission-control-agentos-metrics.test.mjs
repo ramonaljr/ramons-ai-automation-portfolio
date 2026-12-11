@@ -322,19 +322,21 @@ test('computeAgentOsSummary builds the agent list from the registry roster', () 
   assert.equal(computeAgentOsSummary({ roster: [], now }).collectives.length, 10)
 })
 
-test('Heartbeat follows the overview when Hermes is offline or stale, even after a recent worker poll', () => {
+test('Heartbeat follows the worker check-in; the board view going missing does not make it offline', () => {
   const now = Date.UTC(2026, 11, 6, 12, 0, 0)
   const runtime = { status: 'current', lastPollAt: new Date(now - 4_000).toISOString(), maxConcurrent: 2, profiles: [] }
 
-  assert.equal(computeAgentOsSummary({ runtime, overview: { status: 'error' }, now }).uptimeLabel, 'offline')
-  assert.equal(computeAgentOsSummary({ runtime, overview: { status: 'disconnected' }, now }).uptimeLabel, 'offline')
+  assert.equal(computeAgentOsSummary({ runtime, overview: { status: 'error' }, now }).uptimeLabel, 'live · 4s ago')
+  assert.equal(computeAgentOsSummary({ runtime, overview: { status: 'disconnected' }, now }).uptimeLabel, 'live · 4s ago')
+  assert.equal(computeAgentOsSummary({ runtime, now }).uptimeLabel, 'live · 4s ago')
 
+  const stale = { ...runtime, status: 'stale' }
+
+  assert.equal(computeAgentOsSummary({ runtime: stale, overview: { status: 'error' }, now }).uptimeLabel, 'offline')
   assert.equal(
-    computeAgentOsSummary({ runtime, overview: { status: 'connected', stale: true, tasks: [], events: [] }, now }).uptimeLabel,
+    computeAgentOsSummary({ runtime: stale, overview: { status: 'connected', stale: true, tasks: [], events: [] }, now }).uptimeLabel,
     'stale'
   )
-
-  assert.equal(computeAgentOsSummary({ runtime, now }).uptimeLabel, 'live · 4s ago')
 })
 
 test('An agent with no finished runs reports zero resolved runs instead of a made-up success rate', () => {

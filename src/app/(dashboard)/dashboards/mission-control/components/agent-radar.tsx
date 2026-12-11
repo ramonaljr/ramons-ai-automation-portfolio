@@ -17,10 +17,12 @@ const statusColorMap: Record<RadarCollectiveNode['status'], string> = {
 export function AgentRadar({
   collectives,
   activeCount,
+  onlineCount,
   totalCount
 }: {
   collectives: RadarCollectiveNode[]
   activeCount?: number
+  onlineCount?: number
   totalCount?: number
 }) {
   const sweepId = useId()
@@ -30,6 +32,7 @@ export function AgentRadar({
   const rings = [28, 54, 80, 98]
   const total = totalCount ?? collectives.length
   const active = activeCount ?? collectives.filter(c => c.status === 'active').length
+  const online = onlineCount ?? collectives.filter(c => c.status === 'active' || c.status === 'idle').length
 
   // Place collective nodes deterministically on the outer/middle rings
   const nodes = collectives.map((c, idx) => {
@@ -110,12 +113,12 @@ export function AgentRadar({
 
         {/* Center core */}
         <circle cx={cx} cy={cy} r='16' fill='var(--mc-surface)' stroke='var(--mc-line)' strokeWidth='1.5' />
-        <circle cx={cx} cy={cy} r='5' fill={active > 0 ? 'var(--mc-ok)' : 'var(--mc-warn)'} />
+        <circle cx={cx} cy={cy} r='5' fill={online > 0 ? 'var(--mc-ok)' : 'var(--mc-warn)'} />
       </svg>
       <div className='aos-radar-caption'>
         <span>COLLECTIVE RADAR</span>
         <strong>
-          {active}/{total} online
+          {online}/{total} online{active > 0 ? ` · ${active} working` : ''}
         </strong>
       </div>
     </div>
