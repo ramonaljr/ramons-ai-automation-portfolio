@@ -5,6 +5,21 @@
 -- 8 scheduled workflows, and swarmConfig dynamic DAGs.
 begin;
 
+-- Nash (Chief of Staff) refines the request first; this stands in for his submitted brief, which the
+-- control plane accepts at once and so releases Miku's route_plan step.
+create function pg_temp.nash_brief(p_mission uuid) returns void
+language plpgsql as $nb$
+begin
+  update public.mc_assignments set status = 'submitted', version = version + 1,
+    artifact = '{"kind":"note","reference":"Chief of Staff brief","summary":"Goal: plan it. Deliverables: an internal plan."}'::jsonb
+  where mission_id = p_mission and step_key = 'prompt_review' and status = 'ready';
+  if not found then raise exception 'No prompt review to finish'; end if;
+  if (select status from public.mc_assignments where mission_id = p_mission and step_key = 'route_plan') <> 'ready' then
+    raise exception 'Nash''s brief did not release route_plan';
+  end if;
+end $nb$;
+
+
 do $test$
 declare
   v_owner uuid := gen_random_uuid();
@@ -274,6 +289,7 @@ begin
   ));
   select id into strict v_mission_custom from public.mc_missions
   where owner = v_owner and title = 'Custom Final Report Reviewer Test';
+  perform pg_temp.nash_brief(v_mission_custom);
   select id into strict v_assignment from public.mc_assignments where mission_id = v_mission_custom and step_key = 'route_plan';
   perform public.mc_mission_apply(jsonb_build_object(
     'action', 'submit', 'missionId', v_mission_custom, 'assignmentId', v_assignment,
