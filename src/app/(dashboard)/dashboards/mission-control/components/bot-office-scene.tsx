@@ -318,6 +318,7 @@ function Character({
 
     return () => {
       positions.delete(agent.slug)
+      document.body.style.cursor = ''
     }
   }, [agent.slug, positions])
 
@@ -393,9 +394,10 @@ function Character({
     })
 
     if (ring.current) {
-      const pulse = agent.state === 'needs_you' || agent.state === 'blocked' ? 0.5 + 0.5 * Math.sin(t * 4) : 0.6
+      const urgent = agent.state === 'needs_you' || agent.state === 'blocked'
+      const pulse = urgent && !reducedMotion ? 0.5 + 0.5 * Math.sin(t * 4) : 0.6
 
-      ring.current.emissiveIntensity = (selected ? 1.4 : 0.6 + pulse * 0.6) * (motion || 1)
+      ring.current.emissiveIntensity = selected ? 1.4 : 0.6 + pulse * 0.6
     }
   })
 
@@ -490,14 +492,20 @@ function Character({
 
 /* ------------------------------------------------------------------ Camera */
 
+export type CameraRequest = { id: number; kind: 'zoom-in' | 'zoom-out' | 'reset' }
+
 function CameraRig({
   layout,
   follow,
-  positions
+  positions,
+  request,
+  touchLocked
 }: {
   layout: OfficeLayout
   follow: string | null
   positions: Positions
+  request: CameraRequest | null
+  touchLocked: boolean
 }) {
   const controls = useThree(state => state.controls) as unknown as {
     target: THREE.Vector3
@@ -507,14 +515,23 @@ function CameraRig({
   } | null
   const camera = useThree(state => state.camera)
   const size = useThree(state => state.size)
+  const gl = useThree(state => state.gl)
   const fitted = useRef('')
-  const goal = useRef(new THREE.Vector3(layout.center.x, 0, layout.center.z))
+  const goal = useRef(new THREE.Vector3())
+  const handled = useRef(0)
 
-  // Fit the whole floor in view when the office or the panel size changes.
+  // While the camera is locked on a phone, a swipe over the office scrolls the page instead.
   useEffect(() => {
+    gl.domElement.style.touchAction = touchLocked ? 'pan-y' : 'none'
+  }, [gl, touchLocked, controls])
+
+  // Fit the whole floor in view when the office or the panel size changes, or on Reset view.
+  useEffect(() => {
+    const reset = request?.kind === 'reset' && request.id !== handled.current
     const key = `${layout.width}x${layout.depth}@${size.width}x${size.height}`
 
-    if (!controls || fitted.current === key) return
+    if (!controls || (fitted.current === key && !reset)) return
+    if (reset) handled.current = request.id
     fitted.current = key
     const span = layout.width + layout.depth
     const zoom = Math.max(6, Math.min(size.width / (span * 0.78), size.height / (span * 0.45 + 3)))
@@ -527,11 +544,19 @@ function CameraRig({
     controls.minZoom = zoom * 0.6
     controls.maxZoom = zoom * 4
     controls.update()
-  }, [camera, controls, layout, size.width, size.height])
+  }, [camera, controls, layout, size.width, size.height, request])
 
+  // The zoom buttons, for when the scroll wheel is left to the page.
   useEffect(() => {
-    if (!follow) goal.current.set(layout.center.x, 0, layout.center.z)
-  }, [follow, layout])
+    if (!controls || !request || request.kind === 'reset' || request.id === handled.current) return
+    handled.current = request.id
+    const ortho = camera as THREE.OrthographicCamera
+    const factor = request.kind === 'zoom-in' ? 1.25 : 0.8
+
+    ortho.zoom = Math.min(controls.maxZoom, Math.max(controls.minZoom, ortho.zoom * factor))
+    ortho.updateProjectionMatrix()
+    controls.update()
+  }, [camera, controls, request])
 
   // Keep the camera on the agent you picked as it walks, the way you would follow someone around.
   useFrame(() => {
@@ -559,6 +584,16 @@ export type BotOfficeSceneProps = {
   selected: string | null
   following: boolean
   reducedMotion: boolean
+
+  /** False while the office is scrolled out of view or the tab is hidden: drawing stops. */
+  active: boolean
+
+  /** The scroll wheel zooms only after you click into the office, so it never traps page scrolling. */
+  wheelZoom: boolean
+
+  /** On touch screens the camera stays still until you unlock it, so swipes scroll the page. */
+  touchLocked: boolean
+  cameraRequest: CameraRequest | null
   onSelect: (slug: string | null) => void
 }
 
@@ -569,6 +604,10 @@ export default function BotOfficeScene({
   selected,
   following,
   reducedMotion,
+  active,
+  wheelZoom,
+  touchLocked,
+  cameraRequest,
   onSelect
 }: BotOfficeSceneProps) {
   const positions = useMemo<Positions>(() => new Map(), [])
@@ -587,6 +626,7 @@ export default function BotOfficeScene({
     <Canvas
       orthographic
       dpr={[1, 1.75]}
+      frameloop={active ? 'always' : 'never'}
       camera={{ position: [22, 22, 22], zoom: 20, near: -200, far: 400 }}
       gl={{ antialias: true, alpha: true }}
       onPointerMissed={() => onSelect(null)}
@@ -641,12 +681,20 @@ export default function BotOfficeScene({
 
       <OrbitControls
         makeDefault
+        enabled={!touchLocked}
+        enableZoom={wheelZoom}
         enableDamping
         minPolarAngle={0.45}
         maxPolarAngle={1.15}
         screenSpacePanning
       />
-      <CameraRig layout={layout} follow={following ? selected : null} positions={positions} />
+      <CameraRig
+        layout={layout}
+        follow={following ? selected : null}
+        positions={positions}
+        request={cameraRequest}
+        touchLocked={touchLocked}
+      />
     </Canvas>
   )
 }

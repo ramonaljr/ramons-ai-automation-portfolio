@@ -364,3 +364,69 @@
     max-height: 55%;
   }
 }
+
+/* Go to an agent: keyboard access to everyone on the floor */
+.mc-office-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mc-office-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--mc-muted);
+  font-size: 0.78rem;
+}
+
+.mc-office-jump select {
+  max-width: 220px;
+  padding: 5px 8px;
+  border: 1px solid var(--mc-line);
+  border-radius: 8px;
+  background: var(--mc-raised);
+  color: var(--mc-ink);
+  font-size: 0.8rem;
+}
+
+/* Camera buttons over the office */
+.mc-office-camera {
+  position: absolute;
+  z-index: 25;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mc-office-camera button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 32px;
+  height: 32px;
+  border: 1px solid #334155;
+  border-radius: 9px;
+  background: rgb(13 16 24 / 82%);
+  color: #e2e8f0;
+  cursor: pointer;
+}
+
+.mc-office-camera button:hover {
+  border-color: #64748b;
+}
+
+.mc-office-camera button.is-wide {
+  width: auto;
+  padding: 0 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.mc-office-camera button[aria-pressed='true'] {
+  border-color: #4ade80;
+  color: #4ade80;
+}

@@ -4,13 +4,14 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 
 import dynamic from 'next/dynamic'
 
-import { Check, Crosshair, ExternalLink, Loader2, Undo2, X } from 'lucide-react'
+import { Check, Crosshair, ExternalLink, Hand, Loader2, Maximize2, Minus, Plus, Undo2, X } from 'lucide-react'
 
 import type { AgentRosterEntry } from '@/lib/mission-control/agents'
 import { buildCity, type CityAgent } from '@/lib/mission-control/bot-city'
 import { officeCounts, officeLayout, stateColors } from '@/lib/mission-control/bot-office'
 
 import { useMissionControl } from '../mission-control-context'
+import type { CameraRequest } from './bot-office-scene'
 import './bot-city.css'
 
 // three.js only runs in the browser, so the office loads after the rest of the page.
@@ -53,6 +54,48 @@ function useReducedMotion() {
   }, [])
 
   return reduced
+}
+
+function useCoarsePointer() {
+  const [coarse, setCoarse] = useState(false)
+
+  useEffect(() => {
+    const query = window.matchMedia('(pointer: coarse)')
+    const update = () => setCoarse(query.matches)
+
+    update()
+    query.addEventListener('change', update)
+
+    return () => query.removeEventListener('change', update)
+  }, [])
+
+  return coarse
+}
+
+/** True while the element is on screen and the tab is showing, so the office only draws when seen. */
+function useOnScreen(element: HTMLElement | null) {
+  const [inView, setInView] = useState(true)
+  const [tabShown, setTabShown] = useState(true)
+
+  useEffect(() => {
+    if (!element || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), { threshold: 0.05 })
+
+    observer.observe(element)
+
+    return () => observer.disconnect()
+  }, [element])
+
+  useEffect(() => {
+    const update = () => setTabShown(document.visibilityState !== 'hidden')
+
+    update()
+    document.addEventListener('visibilitychange', update)
+
+    return () => document.removeEventListener('visibilitychange', update)
+  }, [])
+
+  return inView && tabShown
 }
 
 /** The panel for the agent you clicked: what it is doing, and Approve or Send back when a step waits on you. */
@@ -214,7 +257,13 @@ export function BotCity({
   const [selected, setSelected] = useState<string | null>(null)
   const [following, setFollowing] = useState(true)
   const [webgl, setWebgl] = useState<boolean | null>(null)
+  const [wheelZoom, setWheelZoom] = useState(false)
+  const [touchUnlocked, setTouchUnlocked] = useState(false)
+  const [cameraRequest, setCameraRequest] = useState<CameraRequest | null>(null)
+  const [stage, setStage] = useState<HTMLDivElement | null>(null)
   const reducedMotion = useReducedMotion()
+  const coarse = useCoarsePointer()
+  const onScreen = useOnScreen(stage)
   const engineOnline = runtime?.status === 'current'
 
   useEffect(() => setWebgl(canDraw3d()), [])
@@ -256,6 +305,11 @@ export function BotCity({
     if (slug) setFollowing(true)
   }
 
+  function camera(kind: CameraRequest['kind']) {
+    if (kind === 'reset') setFollowing(false)
+    setCameraRequest(prev => ({ id: (prev?.id ?? 0) + 1, kind }))
+  }
+
   const panel = selectedAgent && (
     <AgentPanel
       key={selectedAgent.slug}
@@ -273,7 +327,27 @@ export function BotCity({
       <header className='mc-city-head'>
         <div>
           <h2 id='mc-city-title'>Bot City</h2>
-          <p>Your agents&apos; office. Drag to turn, scroll to zoom, click an agent to see what it is doing.</p>
+          <p>
+            Your agents&apos; office. Drag to turn, click inside and scroll to zoom, click an agent to see what it is
+            doing.
+          </p>
+        </div>
+        <div className='mc-office-tools'>
+          <label className='mc-office-jump'>
+            <span>Go to</span>
+            <select value={selected ?? ''} onChange={event => pick(event.target.value || null)}>
+              <option value=''>Pick an agent</option>
+              {districts.map(district => (
+                <optgroup key={district.id} label={district.name}>
+                  {district.agents.map(agent => (
+                    <option key={agent.slug} value={agent.slug}>
+                      {agent.name} · {stateLabels[agent.state]}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </label>
         </div>
         {waiting.length > 0 && (
           <div className='mc-office-waiting' role='group' aria-label='Agents waiting'>
@@ -308,7 +382,16 @@ export function BotCity({
           {panel}
         </div>
       ) : (
-        <div className='mc-office-stage'>
+        <div
+          ref={setStage}
+          className='mc-office-stage'
+          onPointerDown={event => {
+            if (event.pointerType === 'mouse') setWheelZoom(true)
+          }}
+          onPointerLeave={event => {
+            if (event.pointerType === 'mouse') setWheelZoom(false)
+          }}
+        >
           {webgl && (
             <BotOfficeScene
               layout={layout}
@@ -317,14 +400,41 @@ export function BotCity({
               selected={selectedAgent ? selectedAgent.slug : null}
               following={following && Boolean(selectedAgent)}
               reducedMotion={reducedMotion}
+              active={onScreen}
+              wheelZoom={wheelZoom || (coarse && touchUnlocked)}
+              touchLocked={coarse && !touchUnlocked}
+              cameraRequest={cameraRequest}
               onSelect={pick}
             />
+          )}
+          {webgl && (
+            <div className='mc-office-camera' role='group' aria-label='Camera'>
+              <button type='button' onClick={() => camera('zoom-in')} aria-label='Zoom in'>
+                <Plus size={15} aria-hidden='true' />
+              </button>
+              <button type='button' onClick={() => camera('zoom-out')} aria-label='Zoom out'>
+                <Minus size={15} aria-hidden='true' />
+              </button>
+              <button type='button' onClick={() => camera('reset')} aria-label='Show the whole office'>
+                <Maximize2 size={14} aria-hidden='true' />
+              </button>
+              {coarse && (
+                <button
+                  type='button'
+                  aria-pressed={touchUnlocked}
+                  onClick={() => setTouchUnlocked(v => !v)}
+                  className='is-wide'
+                >
+                  <Hand size={14} aria-hidden='true' /> {touchUnlocked ? 'Done' : 'Move camera'}
+                </button>
+              )}
+            </div>
           )}
           {panel}
         </div>
       )}
 
-      <footer className='mc-office-status' aria-live='polite'>
+      <footer className='mc-office-status'>
         <span className='mc-office-conn' data-on={engineOnline ? 'true' : 'false'}>
           {engineOnline ? 'Hermes online' : 'Hermes offline'}
         </span>
