@@ -50,8 +50,7 @@
   --cdp-good: #86c9a5;
   --cdp-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 14px 34px -16px rgba(0, 0, 0, 0.6);
 }
-.cdp-wrap,
-.cdp-top-wrap {
+.cdp-wrap {
   max-width: 1320px;
   margin: 0 auto;
   padding-inline: max(16px, env(safe-area-inset-left, 0px));
@@ -59,222 +58,9 @@
 .cdp-wrap {
   padding-bottom: 48px;
 }
-
-/* ---------- header: same as Client Desk ---------- */
-.cdp-i {
-  width: 18px;
-  height: 18px;
-  flex: none;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.7;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.cdp-top {
-  position: sticky;
-  top: 0;
-  z-index: 30;
-  background: color-mix(in oklab, var(--cdp-bg) 86%, transparent);
-  backdrop-filter: blur(14px) saturate(1.2);
-}
-.cdp-top-wrap {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 16px;
-  padding-block: 14px;
-}
-.cdp-brand-menu {
-  position: relative;
-  min-width: 0;
-}
-.cdp-brand {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  border: 0;
-  background: none;
-  padding: 4px 8px 4px 4px;
-  border-radius: 14px;
-  cursor: pointer;
-  text-align: left;
-  color: var(--cdp-ink);
-  font: inherit;
-}
-.cdp-brand:hover {
-  background: var(--cdp-surface-2);
-}
-.cdp-logo {
-  width: 38px;
-  height: 38px;
-  flex: none;
-}
-.cdp-brand-txt {
-  min-width: 0;
-}
-.cdp-brand b {
-  display: block;
-  font-weight: 600;
-  font-size: 15px;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-}
-.cdp-brand-sub {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12.5px;
-  color: var(--cdp-muted);
-}
-.cdp-chev {
-  width: 12px;
-  height: 12px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-}
-.cdp-brand-drop {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 0;
-  min-width: 250px;
-  padding: 6px;
-  border-radius: 16px;
-  background: var(--cdp-surface);
-  border: 1px solid var(--cdp-border);
-  box-shadow: var(--cdp-shadow);
-  z-index: 60;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.cdp-brand-drop a {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  text-decoration: none;
-  color: var(--cdp-ink);
-}
-.cdp-brand-drop a:hover {
-  background: var(--cdp-surface-2);
-}
-.cdp-brand-drop a[aria-checked='true'] {
-  background: var(--cdp-accent-soft);
-}
-.cdp-brand-drop b {
-  display: block;
-  font-size: 14px;
-  font-weight: 600;
-}
-.cdp-brand-drop small {
-  font-size: 12px;
-  color: var(--cdp-muted);
-}
-.cdp-chk {
-  color: var(--cdp-accent);
-  font-weight: 700;
-  font-size: 13px;
-}
-.cdp-navwrap {
-  display: flex;
-  justify-content: center;
-  min-width: 0;
-}
-.cdp-nav {
-  display: flex;
-  gap: 2px;
-  padding: 5px;
-  border-radius: 999px;
-  background: var(--cdp-surface);
-  box-shadow: var(--cdp-shadow);
-  overflow-x: auto;
-  scrollbar-width: none;
-  max-width: 100%;
-}
-.cdp-nav::-webkit-scrollbar {
-  display: none;
-}
-.cdp-nav a {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 13px;
-  border-radius: 999px;
-  text-decoration: none;
-  color: var(--cdp-ink-2);
-  font-weight: 500;
-  font-size: 14px;
-  white-space: nowrap;
-}
-.cdp-nav a:hover:not([aria-current]) {
-  color: var(--cdp-ink);
-}
-.cdp-nav a[aria-current='page'] {
-  background: var(--cdp-ink);
-  color: var(--cdp-bg);
-  padding: 9px 14px;
-}
-.cdp-nav a:not([aria-current]) .cdp-lbl {
-  display: none;
-}
-.cdp-acts {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.cdp-ibtn {
-  display: inline-grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  border: 0;
-  background: var(--cdp-surface);
-  box-shadow: var(--cdp-shadow);
-  cursor: pointer;
-  color: var(--cdp-ink-2);
-}
-.cdp-ibtn {
-  text-decoration: none;
-}
-.cdp-ibtn:hover {
-  color: var(--cdp-ink);
-}
-.cdp-avatar {
-  display: inline-grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: var(--cdp-ink);
-  color: var(--cdp-bg);
-  font-weight: 600;
-  font-size: 13px;
-  letter-spacing: 0.02em;
-}
-@media (max-width: 1180px) {
-  .cdp-nav a[aria-current='page'] .cdp-lbl {
-    display: none;
-  }
-  .cdp-nav a[aria-current='page'] {
-    padding: 10px 13px;
-  }
-}
-@media (max-width: 760px) {
-  .cdp-top-wrap {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 10px;
-  }
-  .cdp-navwrap {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    justify-content: flex-start;
-  }
+/* Shown inside Client Desk's frame, under the desk's own header: the page starts where that header ends. */
+.cdp--embed .cdp-wrap {
+  padding-top: var(--cdp-embed-top, 76px);
 }
 
 /* ---------- page head ---------- */
@@ -586,17 +372,7 @@
   inset: 0;
   background: rgba(8, 6, 5, var(--wdim, 0.12));
 }
-.cdp--walled .cdp-top {
-  background: transparent;
-  backdrop-filter: none;
-}
-.cdp--walled .cdp-brand,
-.cdp--walled .cdp-brand:hover {
-  padding: 4px 10px 4px 4px;
-  background: var(--cdp-surface);
-  box-shadow: var(--cdp-shadow);
-}
-.cdp--walled :is(.cdp-nav, .cdp-ibtn, .cdp-head, .cdp-tabs, .cdp-card, .cdp-today-item:not(:first-child)) {
+.cdp--walled :is(.cdp-head, .cdp-tabs, .cdp-card, .cdp-today-item:not(:first-child)) {
   position: relative;
   background: var(--cdp-glass);
   backdrop-filter: var(--cdp-gf);
@@ -604,7 +380,7 @@
     0 1px 0 color-mix(in oklab, #fff 40%, transparent) inset,
     0 18px 40px -20px rgba(10, 5, 2, 0.45);
 }
-.cdp--walled :is(.cdp-nav, .cdp-head, .cdp-tabs, .cdp-card, .cdp-today-item)::after {
+.cdp--walled :is(.cdp-head, .cdp-tabs, .cdp-card, .cdp-today-item)::after {
   content: '';
   position: absolute;
   inset: 0;

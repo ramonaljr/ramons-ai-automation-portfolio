@@ -149,6 +149,21 @@ test('every page and API reply carries the security headers', async () => {
   }
 })
 
+test('only Leads & Pipeline may sit in a frame, and only inside this site', async () => {
+  const rules = await config.headers()
+  const index = source => rules.findIndex(rule => rule.source === source)
+  const headers = rules[index('/dashboards/pipeline')]?.headers ?? []
+  const value = key => headers.find(h => h.key === key)?.value ?? ''
+
+  // Later rules win for the same header, so this one has to come after the /dashboards rules it narrows.
+  assert.ok(index('/dashboards/pipeline') > index('/dashboards/:path*'))
+  assert.match(value('Content-Security-Policy'), /frame-ancestors 'self'/)
+  assert.doesNotMatch(value('Content-Security-Policy'), /frame-ancestors 'none'/)
+  assert.match(value('Content-Security-Policy'), /object-src 'none'/)
+  assert.equal(value('X-Frame-Options'), 'SAMEORIGIN')
+  assert.match(value('X-Robots-Tag'), /noindex/)
+})
+
 test('the secret scan catches common keys and lets ordinary code through', async () => {
   const scan = await import('../scripts/secret-scan.mjs')
 

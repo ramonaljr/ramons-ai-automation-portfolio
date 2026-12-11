@@ -1,8 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-
-import Link from 'next/link'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 
 import {
   FOLLOW_UP_AFTER_DAYS,
@@ -23,10 +21,9 @@ import {
   type ClientDeskSnapshot,
   type OutreachRow
 } from '@/lib/client-desk/pipeline'
-import { rememberDashboard } from '@/lib/dashboard-home'
 import { getSupabase } from '@/lib/supabase'
 
-import { DeskHeader } from './desk-header'
+import { useDeskEmbed } from './desk-embed'
 import { useDeskLook } from './desk-look'
 
 const TABS = [
@@ -81,8 +78,11 @@ export function ClientPipeline() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const look = useDeskLook()
+  const loadedAt = useRef(0)
 
   const load = useCallback(async () => {
+    loadedAt.current = Date.now()
+
     try {
       setSnapshot(await request<ClientDeskSnapshot>('/api/client-desk'))
       setError('')
@@ -91,8 +91,14 @@ export function ClientPipeline() {
     }
   }, [])
 
+  // Coming back to the tab refreshes the numbers quietly, keeping what is on screen until the new ones arrive.
+  const onShown = useCallback(() => {
+    if (Date.now() - loadedAt.current > 30_000) void load()
+  }, [load])
+
+  const embed = useDeskEmbed(onShown)
+
   useEffect(() => {
-    rememberDashboard('pipeline')
     setTab(tabFromHash())
     void load()
   }, [load])
@@ -131,8 +137,15 @@ export function ClientPipeline() {
     window.history.replaceState(null, '', '#' + next)
   }
 
+  // Until the desk frame is confirmed the page shows nothing: opened on its own it is about to go to the desk.
+  if (!embed.ready) return null
+
   return (
-    <main className={look.wallUrl ? 'cdp cdp--walled' : 'cdp'} data-theme={look.theme} style={look.style}>
+    <main
+      className={look.wallUrl ? 'cdp cdp--walled cdp--embed' : 'cdp cdp--embed'}
+      data-theme={look.theme}
+      style={{ ...look.style, '--cdp-embed-top': `${embed.top}px` } as CSSProperties}
+    >
       {look.wallUrl ? (
         <div
           className='cdp-wall'
@@ -140,7 +153,6 @@ export function ClientPipeline() {
           style={{ backgroundImage: `url(${JSON.stringify(look.wallUrl)})` }}
         />
       ) : null}
-      <DeskHeader />
       <div className='cdp-wrap'>
         <header className='cdp-head'>
           <div>
@@ -266,11 +278,11 @@ function ClientActions({
 
   return (
     <span className='cdp-client-actions'>
-      <a className='cdp-btn cdp-btn--small' href='/dashboard#projects'>
+      <a className='cdp-btn cdp-btn--small' href='/dashboard#projects' target='_top'>
         Client made
       </a>{' '}
       {kickoff === 'started' ? (
-        <a className='cdp-btn cdp-btn--small cdp-btn--primary' href='/dashboards/mission-control#tasks'>
+        <a className='cdp-btn cdp-btn--small cdp-btn--primary' href='/dashboards/mission-control#tasks' target='_top'>
           Kickoff started
         </a>
       ) : (
@@ -532,7 +544,9 @@ function OutreachTab({ rows, busy, run }: RunProps & { rows: OutreachRow[] }) {
         </h2>
         {draftNote && (
           <p className='cdp-muted' role='status'>
-            {draftNote} <Link href='/dashboards/mission-control#console'>Open Mission Control</Link>
+            {draftNote} <a href='/dashboards/mission-control#console' target='_top'>
+              Open Mission Control
+            </a>
           </p>
         )}
         {rows.length === 0 ? (
