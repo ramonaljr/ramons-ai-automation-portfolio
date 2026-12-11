@@ -57,6 +57,17 @@ export const DASHBOARDS_CSP =
 
 const LEGACY_CSP = "frame-ancestors 'none'; object-src 'none'"
 
+// Leads & Pipeline is shown inside Client Desk (/dashboard), so only that page may sit in a frame, and only on
+// this site's own pages.
+export const PIPELINE_CSP = DASHBOARDS_CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'")
+
+const PIPELINE_HEADERS = [
+  ...BASE_PRIVATE_HEADERS.map(header =>
+    header.key === 'X-Frame-Options' ? { key: 'X-Frame-Options', value: 'SAMEORIGIN' } : header
+  ),
+  { key: 'Content-Security-Policy', value: PIPELINE_CSP }
+]
+
 const nextConfig: NextConfig = {
   basePath: process.env.BASEPATH ?? '',
   reactStrictMode: true,
@@ -73,6 +84,9 @@ const nextConfig: NextConfig = {
     { source: '/dashboard', headers: [...BASE_PRIVATE_HEADERS, { key: 'Content-Security-Policy', value: LEGACY_CSP }] },
     { source: '/dashboards/:path*', headers: [...BASE_PRIVATE_HEADERS, { key: 'Content-Security-Policy', value: DASHBOARDS_CSP }] },
     { source: '/dashboards', headers: [...BASE_PRIVATE_HEADERS, { key: 'Content-Security-Policy', value: DASHBOARDS_CSP }] },
+
+    // After the /dashboards rules on purpose: for the same header, the later rule wins.
+    { source: '/dashboards/pipeline', headers: PIPELINE_HEADERS },
     { source: '/login', headers: [...BASE_PRIVATE_HEADERS, { key: 'Content-Security-Policy', value: DASHBOARDS_CSP }] }
   ],
 

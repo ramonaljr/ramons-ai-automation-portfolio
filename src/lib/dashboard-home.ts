@@ -9,7 +9,9 @@ const STORAGE_KEY = 'rv:last-dashboard'
 const PATHS: Record<DashboardHome, string> = {
   'client-desk': '/dashboard',
   'mission-control': '/dashboards/mission-control',
-  pipeline: '/dashboards/pipeline'
+
+  // Leads & Pipeline is a tab of Client Desk.
+  pipeline: '/dashboard#leads'
 }
 
 export function rememberDashboard(home: DashboardHome) {

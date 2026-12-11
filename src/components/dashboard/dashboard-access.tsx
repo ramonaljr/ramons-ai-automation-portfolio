@@ -4,6 +4,21 @@ import { useEffect, useState, type ReactNode } from 'react'
 
 import { getSupabase } from '@/lib/supabase'
 
+// A page shown inside Client Desk's frame sends the whole window to sign in, not just the frame.
+function toLogin() {
+  try {
+    if (window.top && window.top !== window && window.top.location.origin === window.location.origin) {
+      window.top.location.replace('/login')
+
+      return
+    }
+  } catch {
+    // A frame from another site: fall back to this window.
+  }
+
+  window.location.replace('/login')
+}
+
 /** Keep private dashboard UI hidden until the existing Supabase session is confirmed. */
 export function DashboardAccess({ children, ownerOnly = false }: { children: ReactNode; ownerOnly?: boolean }) {
   const [error, setError] = useState('')
@@ -16,7 +31,7 @@ export function DashboardAccess({ children, ownerOnly = false }: { children: Rea
     const supabase = getSupabase()
 
     if (!supabase) {
-      window.location.replace('/login')
+      toLogin()
 
       return
     }
@@ -27,7 +42,7 @@ export function DashboardAccess({ children, ownerOnly = false }: { children: Rea
       if (!token) {
         version++
         setAllowed(false)
-        window.location.replace('/login')
+        toLogin()
 
         return
       }
@@ -60,7 +75,7 @@ export function DashboardAccess({ children, ownerOnly = false }: { children: Rea
         }
 
         if (response.status === 401) {
-          window.location.replace('/login')
+          toLogin()
 
           return
         }
