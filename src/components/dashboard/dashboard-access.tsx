@@ -106,7 +106,9 @@ export function DashboardAccess({ children, ownerOnly = false }: { children: Rea
     return (
       <main>
         <p role='alert'>{error}</p>
-        <a href='/dashboards'>Return to dashboards</a> · <button onClick={() => window.location.reload()}>Retry</button>
+        <a href='/dashboards' target='_top'>
+          Return to dashboards
+        </a> · <button onClick={() => window.location.reload()}>Retry</button>
       </main>
     )
   if (!allowed) return <main aria-busy='true' aria-label='Checking sign-in' />
