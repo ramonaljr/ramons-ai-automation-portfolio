@@ -632,7 +632,7 @@
   padding: 22px 26px;
   border-radius: 28px;
 }
-.cdp--walled :is(.cdp-stat, .cdp-stage, .cdp-btn:not(.cdp-btn--primary)) {
+.cdp--walled :is(.cdp-stat, .cdp-stage, .cdp-btn:not(.cdp-btn--primary, .cdp-tab)) {
   background: var(--cdp-glass-2);
 }
 .cdp--walled .cdp-stage li {
