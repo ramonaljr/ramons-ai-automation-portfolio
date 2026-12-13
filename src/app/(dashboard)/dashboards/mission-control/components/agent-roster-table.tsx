@@ -50,7 +50,6 @@ export function AgentRosterTable({ agents, onChanged }: { agents: AgentRosterEnt
       <section className='aos-card aos-roster' aria-label='Agent roster'>
         <header className='aos-card-head'>
           <div>
-            <span className='aos-eyebrow'>REGISTRY</span>
             <h2>Roster</h2>
           </div>
           <div className='aos-roster-actions'>

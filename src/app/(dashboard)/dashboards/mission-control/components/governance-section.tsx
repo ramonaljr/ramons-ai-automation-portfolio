@@ -104,7 +104,7 @@ function GovernanceBody({
     <section className='aos-card aos-gov' aria-label='Governance'>
       <header className='aos-card-head'>
         <div>
-          <span className='aos-eyebrow'>POLICY · LAST 7 DAYS</span>
+          <span className='aos-eyebrow'>Policy · last 7 days</span>
           <h2>Governance</h2>
         </div>
         <span className='aos-count-badge' title='Violations in the last seven days'>

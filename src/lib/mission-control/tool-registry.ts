@@ -375,3 +375,11 @@ export function matchPalette(items: PaletteItem[], query: string, limit = 12): P
 
   return [...starts, ...contains].slice(0, limit)
 }
+
+/**
+ * Agent tools only work once the n8n tools server is attached to the Hermes profiles; a profile that
+ * has them reports `tools_enabled` on its check. The switch is permission, this is whether it can run.
+ */
+export function agentToolsConnected(profiles: { lastCheck: string | null }[] | undefined): boolean {
+  return (profiles ?? []).some(profile => profile.lastCheck === 'tools_enabled')
+}

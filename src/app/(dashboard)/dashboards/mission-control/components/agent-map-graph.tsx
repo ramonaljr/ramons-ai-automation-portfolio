@@ -485,7 +485,7 @@ export function AgentMapGraph({
     <section className='mc-map-panel' aria-label='Interactive Agent and Tool Map'>
       <div className='mc-map-header'>
         <div>
-          <span className='aos-eyebrow'>AGENT MAP</span>
+          <span className='aos-eyebrow'>Agent map</span>
           <h2>
             {collectives.length} agents · {toolNodes.filter(t => connectorLight(t).state === 'on').length}/{toolNodes.length} tools live
           </h2>
@@ -687,7 +687,7 @@ export function AgentMapGraph({
             <span style={{ fontSize: '0.82rem', color: 'var(--mc-ink)' }}>{inspectedNode.detail}</span>
           </div>
           <div className='mc-map-conn-list'>
-            <span className='aos-eyebrow'>CONNECTIONS ({inspectedNode.connections.length})</span>
+            <span className='aos-eyebrow'>Connections ({inspectedNode.connections.length})</span>
             <div className={inspectedNode.connections.length > 4 ? 'mc-map-conn-grid' : 'mc-map-conn-stack'}>
               {inspectedNode.connections.map((conn, idx) => (
                 <div key={idx} className='mc-map-conn-row'>

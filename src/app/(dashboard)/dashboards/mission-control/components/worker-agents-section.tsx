@@ -22,7 +22,7 @@ export function WorkerAgentsSection({ refreshKey }: { refreshKey: string }) {
     <section className='aos-card aos-workers' aria-label='Worker agents'>
       <header className='aos-card-head'>
         <div>
-          <span className='aos-eyebrow'>PERSISTENT</span>
+          <span className='aos-eyebrow'>Always on</span>
           <h2>Worker agents</h2>
         </div>
         <span className='aos-count-badge'>{overview.agents.length}</span>

@@ -22,7 +22,7 @@ export function TokenCapitalSection({ refreshKey }: { refreshKey: string }) {
     <section className='aos-card aos-capital' aria-label='Token capital'>
       <header className='aos-card-head'>
         <div>
-          <span className='aos-eyebrow'>BUDGETS · UTC DAY {capital.day ?? ''}</span>
+          <span className='aos-eyebrow'>Budgets · UTC day {capital.day ?? ''}</span>
           <h2>Token capital</h2>
         </div>
         <span className='aos-count-badge'>{formatTokens(summary.tokensToday)} used today</span>

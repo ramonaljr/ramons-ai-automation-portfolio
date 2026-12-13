@@ -95,7 +95,7 @@ export function MissionGoalRunCard({
         {nextStep && (
           <div className='mc-goal-next-box'>
             <div>
-              <span className='aos-eyebrow'>NEXT STEP</span>
+              <span className='aos-eyebrow'>Next step</span>
               <strong style={{ display: 'block', fontSize: '0.88rem' }}>{nextStep.title}</strong>
               <span style={{ fontSize: '0.76rem', color: 'var(--mc-muted)' }}>{nextStep.department}</span>
             </div>
@@ -129,7 +129,7 @@ export function MissionGoalRunCard({
       <section className='mc-run-card' aria-label='Mission Run Card'>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
           <div>
-            <span className='aos-eyebrow'>RUN RAIL · {mission.template.replaceAll('_', ' ')}</span>
+            <span className='aos-eyebrow'>Step log · {mission.template.replaceAll('_', ' ')}</span>
             <strong style={{ display: 'block', fontSize: '0.96rem' }}>Step execution log</strong>
           </div>
           <button

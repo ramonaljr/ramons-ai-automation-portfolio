@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 
-import { Check, Plus, X } from 'lucide-react'
+import { Plus } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -13,7 +13,6 @@ import {
   capabilityDepartments,
   capabilityTools,
   poolUsage,
-  startedByLabel,
   toolLabel,
   type Capability,
   type CapabilityCommand
@@ -85,7 +84,7 @@ export function CapabilitiesSection({ refreshKey }: { refreshKey: string }) {
     <section className='aos-card aos-capabilities' aria-label='Capabilities and task agents'>
       <header className='aos-card-head'>
         <div>
-          <span className='aos-eyebrow'>ON DEMAND</span>
+          <span className='aos-eyebrow'>On demand</span>
           <h2>Capabilities &amp; task agents</h2>
         </div>
         <div className='aos-roster-actions'>
@@ -200,44 +199,13 @@ export function CapabilitiesSection({ refreshKey }: { refreshKey: string }) {
       )}
 
       <h3 className='aos-cap-heading'>Waiting for your approval</h3>
-      {overview.requests.length === 0 ? (
-        <p className='aos-workers-note'>No task agent is waiting for approval.</p>
-      ) : (
-        <ul className='aos-workers-list'>
-          {overview.requests.map(request => (
-            <li key={request.id} className='aos-cap-request'>
-              <div className='aos-cap-request-body'>
-                <strong>{request.capabilityTitle}</strong>
-                <span className='aos-cap-meta'>
-                  {startedByLabel(request.startedBy, request.requestedBy)} asked, in {request.missionTitle}
-                </span>
-                <p className='aos-cap-instruction'>{request.instruction}</p>
-              </div>
-              <div className='aos-roster-actions'>
-                <Button
-                  type='button'
-                  size='xs'
-                  disabled={busyId === request.id}
-                  onClick={() => void run(request.id, { action: 'decide', runId: request.id, approve: true })}
-                >
-                  <Check aria-hidden='true' />
-                  Approve
-                </Button>
-                <Button
-                  type='button'
-                  size='xs'
-                  variant='outline'
-                  disabled={busyId === request.id}
-                  onClick={() => void run(request.id, { action: 'decide', runId: request.id, approve: false })}
-                >
-                  <X aria-hidden='true' />
-                  Decline
-                </Button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+      {/* One inbox: requests are approved from Waiting on you on the Overview, not here as well. */}
+      <p className='aos-workers-note'>
+        {overview.requests.length === 0
+          ? 'No task agent is waiting for approval.'
+          : `${overview.requests.length} task agent${overview.requests.length === 1 ? ' is' : 's are'} waiting for approval. `}
+        {overview.requests.length > 0 && <a href='#overview'>Open Waiting on you</a>}
+      </p>
 
       <h3 className='aos-cap-heading'>Pool</h3>
       <ul className='aos-cap-pool'>

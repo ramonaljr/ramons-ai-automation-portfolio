@@ -31,6 +31,7 @@ import { getSupabase } from '@/lib/supabase'
 import { computeAgentOsSummary } from '@/lib/mission-control/agentos-metrics'
 import { liveConnectorCount } from '@/lib/mission-control/connector-light'
 import { boardDownLabel, boardOnlyDown, parseWorkerPollStatus } from '@/lib/mission-control/connection'
+import { blockedOpenMissions } from '@/lib/mission-control/missions'
 import type { MissionControlOverview } from '@/lib/mission-control/types'
 import { missionControlSample } from '@/lib/mission-control/sample'
 import { formatClock } from '@/lib/mission-control/time'
@@ -44,6 +45,7 @@ import { CommandDrawer } from './command-drawer'
 import { CommandPalette } from './components/command-palette'
 import { ConfirmCodeHost } from './components/confirm-code'
 import { ConnectorsModal } from './connectors-modal'
+import { NavMore } from './components/nav-more'
 import { MissionControlProvider, useMissionControl } from './mission-control-context'
 import { RuntimeLimits } from './runtime-limits'
 import { AgentsView } from './views/agents-view'
@@ -74,10 +76,14 @@ const nav: { id: View; label: string; shortLabel: string; icon: typeof Sun }[] =
   { id: 'tasks', label: 'Tasks', shortLabel: 'Tasks', icon: ListTodo },
   { id: 'console', label: 'Hermes', shortLabel: 'Hermes', icon: Terminal },
   { id: 'agents', label: 'Agents', shortLabel: 'Agents', icon: Bot },
-  { id: 'schedule', label: 'Schedule', shortLabel: 'Plan', icon: CalendarClock },
-  { id: 'content', label: 'Content', shortLabel: 'Docs', icon: FileText },
-  { id: 'suite', label: 'Product Suite', shortLabel: 'Suite', icon: Package },
-  { id: 'subscriptions', label: 'Subscriptions', shortLabel: 'Subs', icon: CreditCard }
+  { id: 'schedule', label: 'Schedule', shortLabel: 'Plan', icon: CalendarClock }
+]
+
+// Opened less often: grouped under "More" so the bar above can show every label.
+const moreNav: { id: View; label: string; icon: typeof Sun }[] = [
+  { id: 'content', label: 'Content', icon: FileText },
+  { id: 'suite', label: 'Product Suite', icon: Package },
+  { id: 'subscriptions', label: 'Subscriptions', icon: CreditCard }
 ]
 
 function MissionShellInner({
@@ -261,15 +267,34 @@ function MissionShellInner({
     overview?.status === 'error' ||
     overview?.status === 'disconnected')
 
-  const opState = isChecking ? 'checking' : isDegraded ? 'true' : 'false'
+  // Systems can be up while work has stopped: blocked missions keep the pill from saying all is well.
+  const blockedCount = blockedOpenMissions(missionsData?.missions ?? []).length
+  const needsAttention = !isChecking && !isDegraded && blockedCount > 0
 
-  const opLabel = isChecking ? 'CHECKING SYSTEMS' : isDegraded ? 'DEGRADED' : 'ALL SYSTEMS OPERATIONAL'
+  const opState = isChecking ? 'checking' : isDegraded ? 'true' : needsAttention ? 'attention' : 'false'
+
+  const opLabel = isChecking
+    ? 'CHECKING SYSTEMS'
+    : isDegraded
+      ? 'DEGRADED'
+      : needsAttention
+        ? `${blockedCount} MISSION${blockedCount === 1 ? '' : 'S'} BLOCKED`
+        : 'ALL SYSTEMS OPERATIONAL'
 
   const opTitle = isChecking
     ? 'Checking Hermes and telemetry'
     : isDegraded
       ? `Runtime or telemetry degraded · ${connection}`
-      : 'All systems operational'
+      : needsAttention
+        ? `Systems are up, but ${blockedCount} open mission${blockedCount === 1 ? ' is' : 's are'} blocked and need you`
+        : 'All systems operational'
+
+  function openInbox() {
+    setView('overview')
+
+    // Wait for the overview to render, then bring the inbox into view.
+    window.setTimeout(() => document.getElementById('mc-inbox')?.scrollIntoView({ block: 'start' }), 60)
+  }
 
   async function handleSignOut() {
     setBrandMenuOpen(false)
@@ -392,24 +417,18 @@ function MissionShellInner({
                   </button>
                 )
               })}
+              <NavMore
+                items={moreNav}
+                view={view}
+                onSelect={id => {
+                  setView(id)
+                  setSelectedTask(null)
+                }}
+              />
             </nav>
           </div>
 
           <div className='mc-top-right'>
-            <span
-              className='mc-op-pill'
-              data-degraded={opState}
-              role='status'
-              title={opTitle}
-              aria-label={opTitle}
-            >
-              <span className='mc-op-dot' aria-hidden='true' />
-              <span className='mc-op-label'>
-                {opLabel}
-                {clock ? ' ·' : ''}
-              </span>
-              {clock ? <span className='mc-op-clock'>{clock}</span> : null}
-            </span>
             <button
               type='button'
               className='mc-cmd-apps-btn'
@@ -460,8 +479,38 @@ function MissionShellInner({
             <span className='mc-private-label'>Private workspace</span>
             <span className='mc-private-short'>Private</span>
           </span>
-          <span className='mc-status' data-live={overview?.source === 'hermes' && !overview.stale} role='status'>
-            <span aria-hidden='true' /> {connection}
+          {/* System state lives here, beside the connection, so the top bar has room for labelled nav. */}
+          <span className='mc-workspace-state'>
+          {needsAttention ? (
+
+            // Blocked work is a place to go, not just a status: the pill opens the inbox.
+            <button
+              type='button'
+              className='mc-op-pill'
+              data-degraded={opState}
+              title={`${opTitle}. Open Waiting on you.`}
+              onClick={openInbox}
+            >
+              <span className='mc-op-dot' aria-hidden='true' />
+              <span className='mc-op-label'>
+                {opLabel}
+                {clock ? ' ·' : ''}
+              </span>
+              {clock ? <span className='mc-op-clock'>{clock}</span> : null}
+            </button>
+          ) : (
+            <span className='mc-op-pill' data-degraded={opState} role='status' title={opTitle} aria-label={opTitle}>
+              <span className='mc-op-dot' aria-hidden='true' />
+              <span className='mc-op-label'>
+                {opLabel}
+                {clock ? ' ·' : ''}
+              </span>
+              {clock ? <span className='mc-op-clock'>{clock}</span> : null}
+            </span>
+          )}
+            <span className='mc-status' data-live={overview?.source === 'hermes' && !overview.stale} role='status'>
+              <span aria-hidden='true' /> {connection}
+            </span>
           </span>
         </div>
 
