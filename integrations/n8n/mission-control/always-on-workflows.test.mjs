@@ -246,6 +246,9 @@ test('outbox dispatcher: an empty claim ends quietly and an unreadable claim sto
 
   assert.deepEqual(runCode(nodes['Split urgent items'], [{ claimToken, mode: 'urgent', items: [] }], named), [])
   assert.deepEqual(runCode(nodes['Build digest'], [{ claimToken, mode: 'digest', items: [] }], named), [])
+  // What the live route answers when nothing is queued.
+  assert.deepEqual(runCode(nodes['Split urgent items'], [{ claimToken: null, mode: 'urgent', items: [] }], named), [])
+  assert.deepEqual(runCode(nodes['Build digest'], [{ claimToken: null, mode: 'digest', items: [] }], named), [])
   assert.throws(() => runCode(nodes['Split urgent items'], [{ error: 'Invalid intake credential.' }], named), /not readable/)
   assert.throws(() => runCode(nodes['Build digest'], [{ claimToken: 'x', items: [] }], named), /not readable/)
 })
