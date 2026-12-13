@@ -1,5 +1,7 @@
+import { ALWAYS_ON_UNAVAILABLE, isMissingRpc, type HubMode } from './always-on'
 import {
   askTitle,
+  DIRECT_ANSWER_TEMPLATE,
   engineState,
   holdMessage,
   hubSource,
@@ -15,8 +17,8 @@ import type { Mission, MissionsResponse } from './missions'
 import type { getMissionOwner } from './owner'
 import { parseRuntimeLimits } from './runtime-limits'
 
-// The one engine adapter: start, read (what the stream sends), stop and usage, all through the
-// owner's database functions. Hermes itself is reached only by the worker on the VPS.
+// The one engine adapter: start, queue (always-on inbox), read (what the stream sends), stop and usage,
+// all through the owner's database functions. Hermes itself is reached only by the worker on the VPS.
 
 type OwnerDb = Extract<Awaited<ReturnType<typeof getMissionOwner>>, { db: unknown }>['db']
 
@@ -71,11 +73,20 @@ export async function recentRuns(db: OwnerDb, limit = 8): Promise<RunView[]> {
     .map(mission => toRunView(mission))
 }
 
-export async function startRun(db: OwnerDb, prompt: string): Promise<RunView> {
+async function refuseOverLimit(db: OwnerDb) {
   const { usage } = await engineUsage(db)
   const hold = limitHold(usage)
 
   if (hold) throw new EngineError(holdMessage(hold), 409)
+}
+
+/**
+ * Starts a run at once (the inbox switch is off). `answer` is the one-step direct answer; `plan` is
+ * today's custom mission (Nash brief, Miku plan) and stays the default, so other callers such as the
+ * Suite keep their behaviour.
+ */
+export async function startRun(db: OwnerDb, prompt: string, mode: HubMode = 'plan'): Promise<RunView> {
+  await refuseOverLimit(db)
 
   const requestId = crypto.randomUUID()
   const source = hubSource(requestId)
@@ -84,7 +95,7 @@ export async function startRun(db: OwnerDb, prompt: string): Promise<RunView> {
     p_command: {
       action: 'create',
       requestId,
-      template: 'custom_mission',
+      template: mode === 'answer' ? DIRECT_ANSWER_TEMPLATE : 'custom_mission',
       title: askTitle(prompt),
       objective: prompt,
       sourceContext: source
@@ -99,6 +110,61 @@ export async function startRun(db: OwnerDb, prompt: string): Promise<RunView> {
   if (!mission) throw new EngineError('The run was saved but could not be read back.', 503)
 
   return toRunView(mission)
+}
+
+export type HubSettings = { available: boolean; inboxEnabled: boolean }
+
+/**
+ * The inbox switch for Ask Hermes. Before the always-on database update is applied the function is
+ * missing: `available` is false and the Hub keeps today's path. Any other read failure also keeps the
+ * direct path, which works with the switch in either position.
+ */
+export async function hubSettings(db: OwnerDb): Promise<HubSettings> {
+  const { data, error } = await db.rpc('mc_always_on_settings')
+
+  if (error) return { available: !isMissingRpc(error), inboxEnabled: false }
+
+  const settings = data && typeof data === 'object' ? (data as { inboxEnabled?: unknown }) : {}
+
+  return { available: true, inboxEnabled: settings.inboxEnabled === true }
+}
+
+export type QueuedAsk = { inboxId: string; notBefore: string | null }
+
+/**
+ * Writes the question to the inbox (the switch is on). Returns null when the database says the inbox
+ * is off after all, so the route can start the run directly instead.
+ */
+export async function submitHub(db: OwnerDb, prompt: string, mode: HubMode): Promise<QueuedAsk | null> {
+  await refuseOverLimit(db)
+
+  const { data, error } = await db.rpc('mc_inbox_submit_hub', { p_prompt: prompt, p_mode: mode })
+
+  if (error?.code === '42501') return null
+  if (isMissingRpc(error)) throw new EngineError(ALWAYS_ON_UNAVAILABLE, 503)
+  if (error?.code === '22023') throw new EngineError('That question could not be queued.', 400)
+  if (error || !data) throw new EngineError('The inbox is unavailable.', 503)
+
+  return data as QueuedAsk
+}
+
+export type InboxItemState = { id: string; status: string; missionId: string | null; note: string | null }
+
+/** What Ask Hermes polls after queueing: the inbox row, and the run once the worker made its mission. */
+export async function readInboxRun(db: OwnerDb, inboxId: string): Promise<{ inbox: InboxItemState; run?: RunView }> {
+  const { data, error } = await db.rpc('mc_inbox_item', { p_id: inboxId })
+
+  if (error?.code === 'P0002') throw new EngineError('That question was not found.', 404)
+  if (isMissingRpc(error)) throw new EngineError(ALWAYS_ON_UNAVAILABLE, 503)
+  if (error || !data) throw new EngineError('The inbox is unavailable.', 503)
+
+  const inbox = data as InboxItemState
+
+  if (!inbox.missionId) return { inbox }
+
+  const mission = (await snapshot(db)).missions.find(m => m.id === inbox.missionId)
+
+  return mission ? { inbox, run: toRunView(mission) } : { inbox }
 }
 
 async function findRun(db: OwnerDb, runId: string): Promise<Mission> {

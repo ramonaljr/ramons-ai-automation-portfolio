@@ -1,7 +1,8 @@
 // The Hub's engine contract. Hermes is the only engine: it holds the AI keys on the VPS, and the
 // Mission Control worker leases each step to it. The website never calls a model itself; it starts a
-// run by creating a one-step custom mission, reads the run back from the mission record, and stops it
-// by cancelling the mission. This file holds the pure parts so they can be tested without a database.
+// run by creating a mission (a one-step direct answer, or a custom mission to plan), reads the run
+// back from the mission record, and stops it by cancelling the mission. This file holds the pure parts
+// so they can be tested without a database.
 
 export const HUB_SOURCE_PREFIX = 'Hub ask · '
 export const HUB_PROMPT_MAX = 3000
@@ -80,7 +81,14 @@ export function hubSource(requestId: string): string {
   return `${HUB_SOURCE_PREFIX}${requestId}`
 }
 
-export function isHubRun(mission: { sourceContext: string | null }): boolean {
+/** The one-step template a quick question uses (Nash answers; the answer is accepted automatically). */
+export const DIRECT_ANSWER_TEMPLATE = 'direct_answer'
+
+// A run started from the Hub carries the "Hub ask" source line. A direct answer is always a Hub run,
+// also when the always-on inbox made it from several batched questions.
+export function isHubRun(mission: { sourceContext: string | null; template?: string }): boolean {
+  if (mission.template === DIRECT_ANSWER_TEMPLATE) return true
+
   return typeof mission.sourceContext === 'string' && mission.sourceContext.startsWith(HUB_SOURCE_PREFIX)
 }
 
