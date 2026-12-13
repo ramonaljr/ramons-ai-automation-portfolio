@@ -1153,61 +1153,6 @@ button.mc-op-pill {
   }
 }
 
-/* Labelled navigation: wide screens show every label, not just the open view's. The rarer views
-   sit under "More" and the status pill sits in the strip below, so five items plus More fit from
-   1440px up. Narrower screens keep icons with tooltips. */
-@media (min-width: 1440px) {
-  .mc-nav button:not([aria-current='page']) :is(.mc-nav-label, .mc-nav-badge) {
-    display: inline;
-  }
-
-  .mc-nav button,
-  .mc-nav button:not([aria-current='page']),
-  .mc-nav button[aria-current='page'] {
-    gap: 6px;
-    padding-inline: 11px;
-  }
-}
-
-.mc-nav-menu {
-  position: fixed;
-  z-index: 60;
-  display: grid;
-  min-width: 200px;
-  gap: 2px;
-  padding: 6px;
-  border: 1px solid var(--mc-line);
-  border-radius: 14px;
-  background: var(--mc-surface);
-  box-shadow: 0 18px 40px -18px rgb(0 0 0 / 40%);
-}
-
-.mc-nav-menu button {
-  display: flex;
-  min-height: 40px;
-  align-items: center;
-  gap: 10px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--mc-ink);
-  font: inherit;
-  font-size: 0.875rem;
-  text-align: left;
-  cursor: pointer;
-}
-
-.mc-nav-menu button:hover,
-.mc-nav-menu button:focus-visible {
-  background: var(--mc-hover, var(--mc-raised));
-}
-
-.mc-nav-menu button[aria-checked='true'] {
-  color: var(--mc-accent);
-  font-weight: 650;
-}
-
 .mc-workspace-state {
   display: inline-flex;
   flex-wrap: wrap;

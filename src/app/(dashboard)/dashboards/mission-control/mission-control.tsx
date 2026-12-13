@@ -45,7 +45,6 @@ import { CommandDrawer } from './command-drawer'
 import { CommandPalette } from './components/command-palette'
 import { ConfirmCodeHost } from './components/confirm-code'
 import { ConnectorsModal } from './connectors-modal'
-import { NavMore } from './components/nav-more'
 import { MissionControlProvider, useMissionControl } from './mission-control-context'
 import { RuntimeLimits } from './runtime-limits'
 import { AgentsView } from './views/agents-view'
@@ -71,19 +70,16 @@ const tasks: Task[] = missionControlSample.tasks.map(task => ({
 }))
 
 
+// Every view sits in the bar, as on the Client Desk: only the open tab shows its label on desktop.
 const nav: { id: View; label: string; shortLabel: string; icon: typeof Sun }[] = [
   { id: 'overview', label: 'Overview', shortLabel: 'Home', icon: Sun },
   { id: 'tasks', label: 'Tasks', shortLabel: 'Tasks', icon: ListTodo },
   { id: 'console', label: 'Hermes', shortLabel: 'Hermes', icon: Terminal },
   { id: 'agents', label: 'Agents', shortLabel: 'Agents', icon: Bot },
-  { id: 'schedule', label: 'Schedule', shortLabel: 'Plan', icon: CalendarClock }
-]
-
-// Opened less often: grouped under "More" so the bar above can show every label.
-const moreNav: { id: View; label: string; icon: typeof Sun }[] = [
-  { id: 'content', label: 'Content', icon: FileText },
-  { id: 'suite', label: 'Product Suite', icon: Package },
-  { id: 'subscriptions', label: 'Subscriptions', icon: CreditCard }
+  { id: 'schedule', label: 'Schedule', shortLabel: 'Plan', icon: CalendarClock },
+  { id: 'content', label: 'Content', shortLabel: 'Docs', icon: FileText },
+  { id: 'suite', label: 'Product Suite', shortLabel: 'Suite', icon: Package },
+  { id: 'subscriptions', label: 'Subscriptions', shortLabel: 'Subs', icon: CreditCard }
 ]
 
 function MissionShellInner({
@@ -171,6 +167,13 @@ function MissionShellInner({
       if (!active) return
       pill.style.left = `${active.offsetLeft}px`
       pill.style.width = `${active.offsetWidth}px`
+
+      // Like the Client Desk: when the bar is narrower than its tabs, bring the open one into view.
+      if (nav.scrollWidth > nav.clientWidth) {
+        const left = active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2
+
+        nav.scrollTo({ left, behavior: reducedMotion ? 'auto' : 'smooth' })
+      }
     }
 
     movePill()
@@ -183,7 +186,7 @@ function MissionShellInner({
       cancelAnimationFrame(raf)
       window.removeEventListener('resize', movePill)
     }
-  }, [view, openMissionsCount, onlineAgentsCount, enabledConnectorsCount])
+  }, [view, openMissionsCount, onlineAgentsCount, enabledConnectorsCount, reducedMotion])
 
   useEffect(() => {
     if (!motionEnabled || !mainRef.current) return
@@ -425,14 +428,6 @@ function MissionShellInner({
                   </button>
                 )
               })}
-              <NavMore
-                items={moreNav}
-                view={view}
-                onSelect={id => {
-                  setView(id)
-                  setSelectedTask(null)
-                }}
-              />
             </nav>
           </div>
 

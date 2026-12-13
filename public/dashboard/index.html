@@ -1173,8 +1173,8 @@ html.walled #v-ideas .iprice{background:var(--glass-2)}
     </div>
     <div class="navwrap"><nav class="nav" id="nav" aria-label="Sections">
       <span class="pill" aria-hidden="true"></span>
-      <a href="#leads" id="nav-leads" title="Leads &amp; Pipeline"><svg class="i"><use href="#i-ld"/></svg><span class="lbl">Leads</span></a>
       <a href="#overview" data-tab="overview" title="Overview"><svg class="i"><use href="#i-ov"/></svg><span class="lbl">Overview</span></a>
+      <a href="#leads" id="nav-leads" title="Leads &amp; Pipeline"><svg class="i"><use href="#i-ld"/></svg><span class="lbl">Leads</span></a>
       <a href="#projects" data-tab="projects" title="Projects"><svg class="i"><use href="#i-pj"/></svg><span class="lbl">Projects</span></a>
       <a href="#playbook" data-tab="playbook" title="Playbook"><svg class="i"><use href="#i-pb"/></svg><span class="lbl">Playbook</span></a>
       <a href="#timeline" data-tab="timeline" title="Timeline"><svg class="i"><use href="#i-tl"/></svg><span class="lbl">Timeline</span></a>
@@ -1968,7 +1968,7 @@ html.walled #v-ideas .iprice{background:var(--glass-2)}
     var cur = drop.querySelector("[data-brand-current]");
     if (cur) cur.addEventListener("click", function () { setOpen(false); });
   })();
-  // Leads & Pipeline is the desk's first tab. The desk's own router only knows its in-page sections, so this
+  // Leads & Pipeline is the desk's second tab, after Overview. The desk's own router only knows its in-page sections, so this
   // handles #leads: it shows the Leads page (kept loaded in a frame) in place of the sections, marks the Leads tab,
   // and steps aside for any other tab. Neither page reloads on a switch.
   (function () {

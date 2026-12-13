@@ -245,7 +245,8 @@
     display: grid;
     width: 100%;
     max-width: none;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
     gap: 0;
     padding: 0 0 env(safe-area-inset-bottom);
     overflow: visible;
