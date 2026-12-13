@@ -32,10 +32,13 @@ import type { View } from '@/lib/mission-control/views'
 import { getSupabase } from '@/lib/supabase'
 
 import { AgentRadar } from '../components/agent-radar'
+import { InboxPanel } from '../components/inbox-panel'
 import { MissionGoalRunCard } from '../components/mission-goal-run-card'
 import { MoneyStrip } from '../components/money-strip'
+import { OutboxPanel } from '../components/outbox-panel'
 import { postWithConfirm } from '../components/confirm-code'
 import { sendCapabilityCommand, useCapabilities } from '../components/use-capabilities'
+import { useWaitingOnYou, WaitingOnYouPanel } from '../components/waiting-on-you'
 import { useMissionControl } from '../mission-control-context'
 import { boardOnlyDown } from '@/lib/mission-control/connection'
 import { SplineTrendChart } from '../telemetry-charts'
@@ -128,6 +131,12 @@ export function OverviewView({
   )
 
   const missions = useMemo(() => missionsData?.missions ?? [], [missionsData])
+
+  // The Waiting on you queue (questions, approvals, reviews) answers from the always-on API; until it does
+  // (503 before the database update), the older card below stays open as it was.
+  const waitingQueue = useWaitingOnYou()
+  const queueLive = waitingQueue.status === 'ready'
+  const alwaysOnRefreshKey = useMemo(() => missions.map(m => `${m.id}:${m.version}`).join(','), [missions])
 
   const liveRuns = useMemo(() => {
     const runs: {
@@ -502,6 +511,119 @@ export function OverviewView({
     )
   }
 
+  // The older queue: approvals with quick approve, reviews, blocked steps and task-agent requests. Blocked
+  // steps and task agents are only listed here, so it stays; once the new Waiting on you queue answers, it
+  // folds away under it.
+  const legacyList =
+    waitingItems.length === 0 ? (
+      <div className='aos-ops-empty'>
+        <EmptyState
+          size='sm'
+          variant='first-use'
+          title='Nothing waiting on you'
+          description='Approvals, results to review, blocked steps and task-agent requests all land here.'
+        />
+      </div>
+    ) : (
+      <div className='aos-ops-list'>
+        {waitingItems.map(item => (
+          <div key={item.id} className='aos-ops-item' style={{ cursor: 'default' }}>
+            <span className='aos-ops-kind' data-kind={item.kind}>
+              {item.kindLabel}
+            </span>
+            <div className='aos-ops-body'>
+              <strong>{item.title}</strong>
+              <span>{item.subtitle} · {item.meta}</span>
+              {item.kind === 'blocked' && (
+                <span className='aos-ops-reason'>{item.reason || 'No reason recorded. Open the mission to see the run.'}</span>
+              )}
+              {item.kind === 'task_agent' && item.reason && <span className='aos-ops-reason'>{item.reason}</span>}
+            </div>
+            <div className='aos-ops-right'>
+              {item.kind === 'blocked' && item.canRetry && item.assignmentId && item.assignmentVersion && (
+                <button
+                  type='button'
+                  className='mc-inline-approve-btn'
+                  disabled={busy}
+                  onClick={() =>
+                    void submitMissionCommand({
+                      action: 'retry',
+                      missionId: item.missionId,
+                      assignmentId: item.assignmentId,
+                      expectedVersion: item.assignmentVersion,
+                      note: item.reason
+                        ? `Retried from Waiting on you after: ${item.reason}`.slice(0, 3000)
+                        : 'Retried from Waiting on you.'
+                    })
+                  }
+                >
+                  {pendingCommand?.action === 'retry' && pendingCommand.assignmentId === item.assignmentId
+                    ? 'Retrying…'
+                    : 'Retry'}
+                </button>
+              )}
+              {item.kind === 'task_agent' && item.runId && (
+                <>
+                  <button
+                    type='button'
+                    className='mc-inline-approve-btn'
+                    disabled={decidingId === item.runId}
+                    onClick={() => void decideTaskAgent(item.runId as string, true)}
+                  >
+                    Approve
+                  </button>
+                  <button
+                    type='button'
+                    className='mc-inline-open-btn'
+                    disabled={decidingId === item.runId}
+                    onClick={() => void decideTaskAgent(item.runId as string, false)}
+                  >
+                    Decline
+                  </button>
+                </>
+              )}
+              {item.canQuickApprove && (
+                <button
+                  type='button'
+                  className='mc-inline-approve-btn'
+                  disabled={approvingId === item.actionId}
+                  onClick={() => void quickApproveAction(item)}
+                >
+                  {approvingId === item.actionId ? 'Approving…' : 'Approve'}
+                </button>
+              )}
+              {item.kind === 'review' && item.assignmentId && item.assignmentVersion && (
+                <button
+                  type='button'
+                  className='mc-inline-approve-btn'
+                  disabled={busy}
+                  onClick={() =>
+                    void submitMissionCommand({
+                      action: 'accept',
+                      missionId: item.missionId,
+                      assignmentId: item.assignmentId,
+                      expectedVersion: item.assignmentVersion
+                    })
+                  }
+                >
+                  {pendingCommand?.action === 'accept' && pendingCommand.assignmentId === item.assignmentId
+                    ? 'Accepting…'
+                    : 'Accept'}
+                </button>
+              )}
+              <button
+                type='button'
+                className='mc-inline-open-btn'
+                onClick={() => jumpToMission(item.missionId, item.kind === 'approval' ? 'approvals' : 'missions')}
+              >
+                {item.kind === 'review' ? 'Review / return' : item.kind === 'blocked' ? 'Open / cancel' : 'Open'}
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+    )
+
   return (
     <div className='aos-overview'>
       {isDegraded && (
@@ -590,126 +712,28 @@ export function OverviewView({
         </div>
       </section>
 
+      <WaitingOnYouPanel onOpenMission={jumpToMission} />
+
       {/* 2-Column Operational Strip: Waiting on you + Live runs */}
       <section className='aos-ops-strip' aria-label='Operational queue and live runs'>
         <article className='aos-card' id='mc-inbox'>
           <header className='aos-card-head'>
             <div>
-              <span className='aos-eyebrow'>Needs you</span>
-              <h2>Waiting on you</h2>
+              <span className='aos-eyebrow'>{queueLive ? 'Also needs you' : 'Needs you'}</span>
+              <h2>{queueLive ? 'Approvals and blocked steps' : 'Waiting on you'}</h2>
             </div>
             <button type='button' className='aos-link-btn' onClick={() => onNavigate('tasks')}>
               {waitingItems.length} pending <ArrowRight size={13} aria-hidden='true' />
             </button>
           </header>
 
-          {waitingItems.length === 0 ? (
-            <div className='aos-ops-empty'>
-              <EmptyState
-                size='sm'
-                variant='first-use'
-                title='Nothing waiting on you'
-                description='Approvals, results to review, blocked steps and task-agent requests all land here.'
-              />
-            </div>
+          {queueLive ? (
+            <details className='mc-ao-legacy'>
+              <summary>Show approvals, reviews, blocked steps and task-agent requests ({waitingItems.length})</summary>
+              {legacyList}
+            </details>
           ) : (
-            <div className='aos-ops-list'>
-              {waitingItems.map(item => (
-                <div key={item.id} className='aos-ops-item' style={{ cursor: 'default' }}>
-                  <span className='aos-ops-kind' data-kind={item.kind}>
-                    {item.kindLabel}
-                  </span>
-                  <div className='aos-ops-body'>
-                    <strong>{item.title}</strong>
-                    <span>{item.subtitle} · {item.meta}</span>
-                    {item.kind === 'blocked' && (
-                      <span className='aos-ops-reason'>{item.reason || 'No reason recorded. Open the mission to see the run.'}</span>
-                    )}
-                    {item.kind === 'task_agent' && item.reason && <span className='aos-ops-reason'>{item.reason}</span>}
-                  </div>
-                  <div className='aos-ops-right'>
-                    {item.kind === 'blocked' && item.canRetry && item.assignmentId && item.assignmentVersion && (
-                      <button
-                        type='button'
-                        className='mc-inline-approve-btn'
-                        disabled={busy}
-                        onClick={() =>
-                          void submitMissionCommand({
-                            action: 'retry',
-                            missionId: item.missionId,
-                            assignmentId: item.assignmentId,
-                            expectedVersion: item.assignmentVersion,
-                            note: item.reason
-                              ? `Retried from Waiting on you after: ${item.reason}`.slice(0, 3000)
-                              : 'Retried from Waiting on you.'
-                          })
-                        }
-                      >
-                        {pendingCommand?.action === 'retry' && pendingCommand.assignmentId === item.assignmentId
-                          ? 'Retrying…'
-                          : 'Retry'}
-                      </button>
-                    )}
-                    {item.kind === 'task_agent' && item.runId && (
-                      <>
-                        <button
-                          type='button'
-                          className='mc-inline-approve-btn'
-                          disabled={decidingId === item.runId}
-                          onClick={() => void decideTaskAgent(item.runId as string, true)}
-                        >
-                          Approve
-                        </button>
-                        <button
-                          type='button'
-                          className='mc-inline-open-btn'
-                          disabled={decidingId === item.runId}
-                          onClick={() => void decideTaskAgent(item.runId as string, false)}
-                        >
-                          Decline
-                        </button>
-                      </>
-                    )}
-                    {item.canQuickApprove && (
-                      <button
-                        type='button'
-                        className='mc-inline-approve-btn'
-                        disabled={approvingId === item.actionId}
-                        onClick={() => void quickApproveAction(item)}
-                      >
-                        {approvingId === item.actionId ? 'Approving…' : 'Approve'}
-                      </button>
-                    )}
-                    {item.kind === 'review' && item.assignmentId && item.assignmentVersion && (
-                      <button
-                        type='button'
-                        className='mc-inline-approve-btn'
-                        disabled={busy}
-                        onClick={() =>
-                          void submitMissionCommand({
-                            action: 'accept',
-                            missionId: item.missionId,
-                            assignmentId: item.assignmentId,
-                            expectedVersion: item.assignmentVersion
-                          })
-                        }
-                      >
-                        {pendingCommand?.action === 'accept' && pendingCommand.assignmentId === item.assignmentId
-                          ? 'Accepting…'
-                          : 'Accept'}
-                      </button>
-                    )}
-                    <button
-                      type='button'
-                      className='mc-inline-open-btn'
-                      onClick={() => jumpToMission(item.missionId, item.kind === 'approval' ? 'approvals' : 'missions')}
-                    >
-                      {item.kind === 'review' ? 'Review / return' : item.kind === 'blocked' ? 'Open / cancel' : 'Open'}
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
+            legacyList
           )}
           {settledReceipt && (
             <div className='mc-settled-receipt' role='status'>
@@ -816,6 +840,11 @@ export function OverviewView({
             </div>
           )}
         </article>
+      </section>
+
+      <section className='mc-ao-strip' aria-label='Event inbox and outbox'>
+        <InboxPanel refreshKey={alwaysOnRefreshKey} onOpenMission={missionId => jumpToMission(missionId)} />
+        <OutboxPanel refreshKey={alwaysOnRefreshKey} />
       </section>
 
       <MoneyStrip onNavigate={onNavigate} />

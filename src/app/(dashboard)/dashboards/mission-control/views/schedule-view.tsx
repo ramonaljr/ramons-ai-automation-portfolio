@@ -10,9 +10,11 @@ import type { View } from '@/lib/mission-control/views'
 import { formatStamp } from '@/lib/mission-control/time'
 import { getSupabase } from '@/lib/supabase'
 
+import { AlwaysOnSettingsPanel } from '../components/always-on-settings'
 import { AutomationFlowCards } from '../components/automation-flow-cards'
 import { CronTimeline, type CronScheduleItem } from '../components/cron-timeline'
 import { IntakeKeysPanel } from '../components/intake-keys-panel'
+import { TimersPanel } from '../components/timers-panel'
 import { useMissionControl } from '../mission-control-context'
 
 type OperationsSettings = {
@@ -494,7 +496,11 @@ export function ScheduleView({ onNavigate }: { onNavigate?: (v: View) => void })
         </div>
       )}
 
+      <TimersPanel refreshKey={missionsData?.missions.map(m => `${m.id}:${m.version}`).join(',') ?? ''} />
+
       <IntakeKeysPanel />
+
+      <AlwaysOnSettingsPanel />
 
       <section className='mc-ops-card' aria-label='Connected n8n Automation Flows'>
         <div className='mc-sched-group-head' style={{ marginBottom: 12 }}>

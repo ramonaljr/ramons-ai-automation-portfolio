@@ -44,6 +44,7 @@ import { getSpringCurve, riseElement, runSweep } from './motion'
 import { CommandDrawer } from './command-drawer'
 import { CommandPalette } from './components/command-palette'
 import { ConfirmCodeHost } from './components/confirm-code'
+import { useWaitingOnYou } from './components/waiting-on-you'
 import { ConnectorsModal } from './connectors-modal'
 import { MissionControlProvider, useMissionControl } from './mission-control-context'
 import { RuntimeLimits } from './runtime-limits'
@@ -127,6 +128,11 @@ function MissionShellInner({
   const router = useRouter()
 
   const openMissionsCount = pulse.openMissions
+
+  // The header count is the Waiting on you queue's own count once that queue answers; before the always-on
+  // database update it falls back to the pending decisions the dashboard already counts.
+  const waitingQueue = useWaitingOnYou()
+  const waitingCount = waitingQueue.status === 'ready' ? (waitingQueue.data?.count ?? 0) : pulse.decisions
 
   // Agents online counts working and idle agents the way Overview and Agents do, not raw runtime profiles.
   const agentSummary = computeAgentOsSummary({ missionsData, runtime, overview })
@@ -295,8 +301,14 @@ function MissionShellInner({
   function openInbox() {
     setView('overview')
 
-    // Wait for the overview to render, then bring the inbox into view.
-    window.setTimeout(() => document.getElementById('mc-inbox')?.scrollIntoView({ block: 'start' }), 60)
+    // Wait for the overview to render, then bring the queue into view (the older card when the queue is not on).
+    window.setTimeout(
+      () =>
+        (document.getElementById('mc-waiting') ?? document.getElementById('mc-inbox'))?.scrollIntoView({
+          block: 'start'
+        }),
+      60
+    )
   }
 
   async function handleSignOut() {
@@ -484,6 +496,16 @@ function MissionShellInner({
           </span>
           {/* System state lives here, beside the connection, so the top bar has room for labelled nav. */}
           <span className='mc-workspace-state'>
+          {waitingCount > 0 && (
+            <button
+              type='button'
+              className='mc-waiting-pill'
+              title='Open Waiting on you on the Overview'
+              onClick={openInbox}
+            >
+              {waitingCount} waiting on you
+            </button>
+          )}
           {needsAttention ? (
 
             // Blocked work is a place to go, not just a status: the pill opens the inbox.
