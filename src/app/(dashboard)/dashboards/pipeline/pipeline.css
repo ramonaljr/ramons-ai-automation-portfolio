@@ -417,3 +417,120 @@
 .cdp--walled :is(.cdp-input, .cdp-select, .cdp-key) {
   background: color-mix(in oklab, var(--cdp-bg) 70%, transparent);
 }
+
+/* ---------- always-on: Hermes on leads, and per client Waiting on you, notes and history ---------- */
+.cdp-ao-line {
+  margin: 0 0 10px;
+  font-size: 13px;
+}
+.cdp-ao-lead {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin-top: 2px;
+}
+.cdp-ao-chip {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--cdp-border);
+  background: var(--cdp-surface-2);
+  color: var(--cdp-ink-2);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.cdp-ao-chip:hover,
+.cdp-ao-chip:focus-visible {
+  border-color: var(--cdp-muted);
+}
+/* A ready draft waits on Ramon, so it takes the accent; done reads as good; failed as a problem. */
+.cdp-ao-chip[data-state='draft_ready'] {
+  border-color: var(--cdp-accent);
+  background: var(--cdp-accent-soft);
+  color: var(--cdp-accent);
+}
+.cdp-ao-chip[data-state='done'] {
+  border-color: var(--cdp-good);
+  color: var(--cdp-good);
+}
+.cdp-ao-chip[data-state='failed'] {
+  border-color: var(--cdp-accent);
+  color: var(--cdp-accent);
+  font-weight: 600;
+}
+.cdp-ao-follow {
+  font-size: 12px;
+  color: var(--cdp-muted);
+  white-space: nowrap;
+}
+.cdp-ao-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+.cdp-ao-block {
+  border-radius: 20px;
+  padding: 14px 16px;
+  background: var(--cdp-surface-2);
+  min-width: 0;
+}
+.cdp-ao-block h3 {
+  margin: 0 0 10px;
+  font-size: 16px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cdp-ao-block .cdp-ao-line {
+  margin: 0;
+}
+.cdp-ao-count {
+  font-family: var(--cdp-mono);
+  font-size: 13px;
+  color: var(--cdp-muted);
+  font-variant-numeric: tabular-nums;
+}
+.cdp-ao-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+.cdp-ao-list li {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--cdp-surface);
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+.cdp-ao-list li[data-status='proposed'] {
+  border: 1px dashed var(--cdp-border);
+}
+.cdp-ao-list .cdp-pill[data-status='failed'] {
+  border-color: var(--cdp-accent);
+  color: var(--cdp-accent);
+}
+.cdp-ao-list .cdp-pill[data-status='sent'] {
+  border-color: var(--cdp-good);
+  color: var(--cdp-good);
+}
+.cdp-ao-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.cdp--walled .cdp-ao-block {
+  background: var(--cdp-glass-2);
+}
+.cdp--walled :is(.cdp-ao-list li, .cdp-ao-chip) {
+  background: var(--cdp-glass);
+}
+.cdp--walled .cdp-ao-chip[data-state='draft_ready'] {
+  background: var(--cdp-accent-soft);
+}
