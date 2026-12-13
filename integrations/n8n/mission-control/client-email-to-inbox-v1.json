@@ -1,0 +1,119 @@
+{
+  "name": "Mission Control · Client email to inbox v1",
+  "nodes": [
+    {
+      "name": "Gmail client label",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.2,
+      "id": "c6600001-0001-4000-8000-000000000001",
+      "position": [
+        0,
+        100
+      ],
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": true,
+        "filters": {
+          "q": "label:Clients -from:me",
+          "includeSpamTrash": false,
+          "includeDrafts": false
+        },
+        "options": {}
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "CONFIGURE_GMAIL_CREDENTIAL_ID",
+          "name": "CONFIGURE_GMAIL_OAUTH2"
+        }
+      }
+    },
+    {
+      "name": "Build inbox event",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "c6600001-0001-4000-8000-000000000002",
+      "position": [
+        240,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Sends who wrote and the subject line only. The message body and Gmail's snippet never leave n8n.\nconst cleanRef = v => String(v || '').replace(/[^A-Za-z0-9_.:@/-]/g, '_').replace(/^[^A-Za-z0-9]+/, '').slice(0, 190);\nconst cleanLine = v => String(v ?? '').replace(/[\\u0000-\\u001f\\u007f]+/g, ' ').replace(/\\s+/g, ' ').trim();\nconst header = (m, name) => {\n  const list = Array.isArray(m.payload?.headers) ? m.payload.headers : (Array.isArray(m.headers) ? m.headers : []);\n  const hit = list.find(h => h && typeof h.name === 'string' && h.name.toLowerCase() === name);\n  return hit && typeof hit.value === 'string' ? hit.value : '';\n};\nconst pick = (...values) => values.find(v => typeof v === 'string' && v.trim()) || '';\nreturn $input.all().map(item => {\n  const m = item.json || {};\n  const messageId = cleanRef(m.id || m.messageId);\n  const threadId = cleanRef(m.threadId);\n  if (!messageId || !threadId) throw new Error('Gmail message without a message id or thread id');\n  const from = cleanLine(pick(m.From, typeof m.from === 'string' ? m.from : m.from?.text, header(m, 'from'))) || 'unknown sender';\n  const subject = cleanLine(pick(m.Subject, m.subject, header(m, 'subject'))) || '(no subject)';\n  const ms = Number(m.internalDate);\n  let at = Number.isFinite(ms) && ms > 0 ? new Date(ms) : new Date(Date.parse(pick(m.date, m.Date, header(m, 'date'))));\n  if (Number.isNaN(at.getTime()) || at.getTime() > Date.now()) at = new Date();\n  return {\n    json: {\n      kind: 'client_email.received',\n      eventId: 'gmail:' + messageId,\n      occurredAt: at.toISOString(),\n      summary: ('Email from ' + from + ': ' + subject).slice(0, 1200),\n      payload: { messageId, threadId, from: from.slice(0, 300), subject: subject.slice(0, 300) }\n    }\n  };\n});"
+      }
+    },
+    {
+      "name": "Send client_email.received to inbox",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "c6600001-0001-4000-8000-000000000003",
+      "position": [
+        480,
+        100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.MISSION_CONTROL_BASE_URL || 'https://CONFIGURE_OWNER_BASE_URL') + '/api/mission-control/inbox' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ kind: $json.kind, eventId: $json.eventId, occurredAt: $json.occurredAt, summary: $json.summary, payload: $json.payload }) }}"
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "CONFIGURE_MISSION_CONTROL_SUPPORT_INTAKE_BEARER_CREDENTIAL_ID",
+          "name": "Mission Control Support Intake Bearer"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "Gmail client label": {
+      "main": [
+        [
+          {
+            "node": "Build inbox event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build inbox event": {
+      "main": [
+        [
+          {
+            "node": "Send client_email.received to inbox",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  }
+}

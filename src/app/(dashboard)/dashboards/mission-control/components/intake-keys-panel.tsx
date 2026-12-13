@@ -36,7 +36,8 @@ const sourceLabel: Record<IntakeSource, string> = {
   esign: 'E-signature',
   onboarding: 'Onboarding forms',
   sales: 'Sales calls',
-  support: 'Support tickets'
+  support: 'Support tickets',
+  outbox: 'Outbox dispatcher (n8n)'
 }
 
 /** Owner panel to make and revoke the keys n8n and other apps use to send business events. */

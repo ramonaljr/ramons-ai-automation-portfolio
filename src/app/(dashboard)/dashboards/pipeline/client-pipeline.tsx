@@ -23,6 +23,8 @@ import {
 } from '@/lib/client-desk/pipeline'
 import { getSupabase } from '@/lib/supabase'
 
+import { ClientsTab, LeadStateChip, LeadStatesNote, useDeskAlwaysOn, type DeskAlwaysOn } from './client-always-on'
+import { deskClients } from './desk-always-on'
 import { useDeskEmbed } from './desk-embed'
 import { useDeskLook } from './desk-look'
 
@@ -30,6 +32,7 @@ const TABS = [
   { id: 'leads', label: 'Leads inbox' },
   { id: 'outreach', label: 'Outreach' },
   { id: 'pipeline', label: 'Pipeline' },
+  { id: 'clients', label: 'Clients' },
   { id: 'scorecard', label: 'Scorecard' },
   { id: 'upwork', label: 'Upwork log' }
 ] as const
@@ -77,8 +80,10 @@ export function ClientPipeline() {
   const [snapshot, setSnapshot] = useState<ClientDeskSnapshot | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [version, setVersion] = useState(0)
   const look = useDeskLook()
   const loadedAt = useRef(0)
+  const alwaysOn = useDeskAlwaysOn(version)
 
   const load = useCallback(async () => {
     loadedAt.current = Date.now()
@@ -89,6 +94,9 @@ export function ClientPipeline() {
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : 'Client Desk is unavailable right now.')
     }
+
+    // Hermes's lead states, Waiting on you and the outbox refresh with the desk's own numbers.
+    setVersion(current => current + 1)
   }, [])
 
   // Coming back to the tab refreshes the numbers quietly, keeping what is on screen until the new ones arrive.
@@ -121,6 +129,9 @@ export function ClientPipeline() {
   }, [])
 
   const summary = useMemo(() => (snapshot ? deskSummary(snapshot, manilaToday()) : null), [snapshot])
+  const waitingItems = alwaysOn.waiting.state === 'ok' ? alwaysOn.waiting.data : null
+
+  const clients = useMemo(() => (snapshot ? deskClients(snapshot, waitingItems ?? []) : []), [snapshot, waitingItems])
 
   // Each tab shows how many items in it need Ramon, so the busy tab is visible at a glance.
   const tabCount = (id: TabId) => {
@@ -128,6 +139,7 @@ export function ClientPipeline() {
     if (id === 'leads') return summary.newLeads
     if (id === 'outreach') return summary.dueToday + summary.needsNudge
     if (id === 'upwork') return summary.openProposals
+    if (id === 'clients') return waitingItems?.filter(item => item.engagementId !== null).length ?? 0
 
     return 0
   }
@@ -220,9 +232,14 @@ export function ClientPipeline() {
         ) : null}
         {!snapshot && !error ? <p className='cdp-muted'>Loading…</p> : null}
 
-        {snapshot && tab === 'leads' ? <LeadsTab snapshot={snapshot} busy={busy} run={run} onKeyMade={load} /> : null}
-        {snapshot && tab === 'outreach' ? <OutreachTab rows={snapshot.outreach} busy={busy} run={run} /> : null}
+        {snapshot && tab === 'leads' ? (
+          <LeadsTab snapshot={snapshot} busy={busy} run={run} onKeyMade={load} leadStates={alwaysOn.leadStates} />
+        ) : null}
+        {snapshot && tab === 'outreach' ? (
+          <OutreachTab rows={snapshot.outreach} busy={busy} run={run} leadStates={alwaysOn.leadStates} />
+        ) : null}
         {snapshot && tab === 'pipeline' ? <PipelineTab rows={snapshot.outreach} /> : null}
+        {snapshot && tab === 'clients' ? <ClientsTab clients={clients} data={alwaysOn} /> : null}
         {snapshot && tab === 'scorecard' ? <ScorecardTab snapshot={snapshot} busy={busy} run={run} /> : null}
         {snapshot && tab === 'upwork' ? <UpworkTab snapshot={snapshot} busy={busy} run={run} /> : null}
       </div>
@@ -310,11 +327,14 @@ function LeadsTab({
   snapshot,
   busy,
   run,
-  onKeyMade
-}: RunProps & { snapshot: ClientDeskSnapshot; onKeyMade: () => void }) {
+  onKeyMade,
+  leadStates
+}: RunProps & { snapshot: ClientDeskSnapshot; onKeyMade: () => void; leadStates: DeskAlwaysOn['leadStates'] }) {
   const [newKey, setNewKey] = useState('')
   const [keyError, setKeyError] = useState('')
   const fresh = snapshot.leads.filter(lead => lead.status === 'new').length
+  // The Hermes column shows only once lead states load; until then one muted line says why.
+  const states = leadStates.state === 'ok' ? leadStates.data : null
 
   async function addLead(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -353,6 +373,7 @@ function LeadsTab({
         <h2>
           Leads inbox <span className='cdp-muted'>· {fresh} new</span>
         </h2>
+        {snapshot.leads.length > 0 ? <LeadStatesNote states={leadStates} /> : null}
         {snapshot.leads.length === 0 ? (
           <p className='cdp-muted'>No leads yet. Add one below, or connect a form or n8n flow with the inbox key.</p>
         ) : (
@@ -365,6 +386,7 @@ function LeadsTab({
                   <th>Source</th>
                   <th>Note</th>
                   <th>Status</th>
+                  {states ? <th>Hermes</th> : null}
                   <th />
                 </tr>
               </thead>
@@ -402,6 +424,11 @@ function LeadsTab({
                         ))}
                       </select>
                     </td>
+                    {states ? (
+                      <td>
+                        <LeadStateChip state={states[lead.id]} />
+                      </td>
+                    ) : null}
                     <td>
                       <button
                         type='button'
@@ -484,7 +511,12 @@ function LeadsTab({
   )
 }
 
-function OutreachTab({ rows, busy, run }: RunProps & { rows: OutreachRow[] }) {
+function OutreachTab({
+  rows,
+  busy,
+  run,
+  leadStates
+}: RunProps & { rows: OutreachRow[]; leadStates: DeskAlwaysOn['leadStates'] }) {
   const [editing, setEditing] = useState<OutreachRow | null>(null)
   const [drafting, setDrafting] = useState<string | null>(null)
   const [draftNote, setDraftNote] = useState<string | null>(null)
@@ -575,6 +607,11 @@ function OutreachTab({ rows, busy, run }: RunProps & { rows: OutreachRow[] }) {
                     <tr key={row.id}>
                       <td>
                         {row.name} <SampleTag show={row.isSample} />
+                        {row.leadId && leadStates.state === 'ok' ? (
+                          <div>
+                            <LeadStateChip state={leadStates.data[row.leadId]} />
+                          </div>
+                        ) : null}
                       </td>
                       <td>{row.relationship ?? ''}</td>
                       <td>{row.company ?? ''}</td>

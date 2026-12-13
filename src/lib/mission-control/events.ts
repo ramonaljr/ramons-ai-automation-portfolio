@@ -35,7 +35,10 @@ export const businessEventSchema = z
   })
   .strict()
 
-/** The event sources an intake key can cover, with the event types each one may send. */
+/**
+ * The event sources an intake key can cover, with the event types each one may send. An `outbox` key
+ * sends no events: the n8n Outbox dispatcher uses it to claim and mark notifications.
+ */
 export const intakeSources = [
   'crm',
   'clickup',
@@ -45,7 +48,8 @@ export const intakeSources = [
   'esign',
   'onboarding',
   'sales',
-  'support'
+  'support',
+  'outbox'
 ] as const
 
 export type IntakeSource = (typeof intakeSources)[number]

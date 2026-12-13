@@ -10,6 +10,7 @@ import { missionAssignees } from '@/lib/mission-control/missions'
 import { getSupabase } from '@/lib/supabase'
 
 import { BrainSection } from '../components/brain-section'
+import { MemoryLayersView } from '../components/memory-layers'
 import { AgentMemoryRail } from '../components/agent-memory'
 import { MarkdownView } from '../components/markdown-view'
 import { useMissionControl } from '../mission-control-context'
@@ -404,6 +405,8 @@ export function ContentView() {
       )}
 
       <BrainSection refreshKey={missionsData?.missions.map(m => `${m.id}:${m.version}`).join(',') ?? ''} />
+
+      <MemoryLayersView refreshKey={missionsData?.missions.map(m => `${m.id}:${m.version}`).join(',') ?? ''} />
 
       <div className='mc-content-split'>
         <aside className='mc-content-sidebar' aria-label='Agent Memory filters and list'>

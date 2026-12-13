@@ -40,6 +40,18 @@ const lease = {
   }
 }
 
+// A database function the fixture database does not have, a failing one and a refusing one.
+const missing = Symbol('missing')
+const failing = Object.freeze({ httpStatus: 500, body: { message: 'boom' } })
+const refusing = Object.freeze({ httpStatus: 409, body: { code: 'MC409', message: 'already asked twice' } })
+
+function rpcReply(value) {
+  if (value === missing) return Response.json({ code: 'PGRST202' }, { status: 404 })
+  if (value?.httpStatus) return Response.json(value.body, { status: value.httpStatus })
+
+  return Response.json(value)
+}
+
 function fixture({
   toolsets = [],
   toolPolicy,
@@ -61,7 +73,14 @@ function fixture({
   capabilityCatalog = [],
   spawnOutcome = { ok: true, created: 1, autoAccepted: 0, skipped: [] },
   rosterEntries = null,
-  billingAccepted = null
+  billingAccepted = null,
+  inboxOutcome = missing,
+  timersOutcome = missing,
+  layeredContext = missing,
+  askOutcome = { requestId: '623e4567-e89b-42d3-a456-426614174006' },
+  followUpOutcome = { timerId: '723e4567-e89b-42d3-a456-426614174007', dueAt: '2026-12-20T00:00:00Z' },
+  progressOutcome = true,
+  outboxOutcome = { ok: true }
 } = {}) {
   const calls = []
 
@@ -94,6 +113,13 @@ function fixture({
       if (path.endsWith('_tick_schedules'))
         return versionMissing ? Response.json({ code: 'PGRST202' }, { status: 404 }) : Response.json(null)
       if (path.endsWith('_lease')) return Response.json(requestedLease)
+      if (path.endsWith('_process_inbox')) return rpcReply(inboxOutcome)
+      if (path.endsWith('_tick_timers')) return rpcReply(timersOutcome)
+      if (path.endsWith('_layered_context')) return rpcReply(layeredContext)
+      if (path.endsWith('_ask_owner')) return rpcReply(askOutcome)
+      if (path.endsWith('_follow_up')) return rpcReply(followUpOutcome)
+      if (path.endsWith('_progress')) return rpcReply(progressOutcome)
+      if (path.endsWith('_outbox')) return rpcReply(outboxOutcome)
       if (path.endsWith('/v1/runs')) return Response.json({ run_id: 'run_hermes123' }, { status: 202 })
       if (path.endsWith('_record_run')) return Response.json(true)
       if (path.endsWith('_record_billing') && billingAccepted !== null) return Response.json(billingAccepted)
@@ -323,6 +349,7 @@ test('categorizes 429, 401, and 502 admission errors without leaking raw provide
         if (path.endsWith('_finish')) return Response.json(true)
         if (path.endsWith('_consult_context')) return Response.json(null)
         if (path.endsWith('_memory_context')) return Response.json(null)
+        if (/_(layered_context|process_inbox|tick_timers)$/.test(path)) return Response.json({ code: 'PGRST202' }, { status: 404 })
         throw new Error('Unexpected fixture request')
       }
     })
@@ -372,6 +399,7 @@ test('extracts and sanitizes model_served and passes p_model to record_run', asy
         if (path.endsWith('_finish')) return Response.json(true)
         if (path.endsWith('_consult_context')) return Response.json(null)
         if (path.endsWith('_memory_context')) return Response.json(null)
+        if (/_(layered_context|process_inbox|tick_timers)$/.test(path)) return Response.json({ code: 'PGRST202' }, { status: 404 })
         if (path.endsWith('/v1/runs/run_hermes123'))
           return Response.json({
             run_id: 'run_hermes123',
@@ -467,6 +495,7 @@ test('concurrent dispatcher runs multiple profiles in parallel, refills slots im
       if (path.endsWith('_record_run')) return Response.json(true)
       if (path.endsWith('_consult_context')) return Response.json(null)
       if (path.endsWith('_memory_context')) return Response.json(null)
+      if (/_(layered_context|process_inbox|tick_timers)$/.test(path)) return Response.json({ code: 'PGRST202' }, { status: 404 })
 
       if (path.endsWith('/v1/runs/run_nash') || path.endsWith('/v1/runs/run_miku') || path.endsWith('/v1/runs/run_qa')) {
         const profile = path.split('/')[2]
@@ -847,6 +876,7 @@ test('supports 16k-char drafts, 24k execute output cap, and 256k HTTP body limit
         if (path.endsWith('_finish')) return Response.json(true)
         if (path.endsWith('_consult_context')) return Response.json(null)
         if (path.endsWith('_memory_context')) return Response.json(null)
+        if (/_(layered_context|process_inbox|tick_timers)$/.test(path)) return Response.json({ code: 'PGRST202' }, { status: 404 })
         if (path.endsWith('/v1/runs/run_hermes123'))
           return Response.json({
             run_id: 'run_hermes123',
@@ -2202,4 +2232,467 @@ test('a database without billing reports still runs a subscription agent but nev
 
   assert.equal(await metered.worker.tick(), 'blocked')
   assert.equal(metered.calls.some(({ path }) => path.endsWith('/v1/runs')), false)
+})
+
+// Always-on build: inbox and timers each cycle, layered memory, pausing to ask Ramon, follow-ups,
+// progress notes, notifications and direct answers.
+const paths = calls => calls.map(({ path }) => path)
+const called = (calls, name) => calls.some(({ path }) => path.endsWith(`_${name}`))
+const callTo = (calls, name) => calls.find(({ path }) => path.endsWith(`_${name}`))
+const runCall = calls => calls.find(({ path }) => path === '/p/nash/v1/runs')
+
+test('each tick fires timers, then processes the inbox, after the schedules and before the lease', async () => {
+  const { worker, calls } = fixture({ inboxOutcome: { processed: 0, missions: [] }, timersOutcome: 0 })
+
+  assert.equal(await worker.tick(), 'submitted')
+  const order = paths(calls)
+  const at = name => order.findIndex(path => path.endsWith(`_${name}`))
+
+  assert.ok(at('tick_schedules') < at('tick_timers'))
+  assert.ok(at('tick_timers') < at('process_inbox'))
+  assert.ok(at('process_inbox') < at('lease'))
+  assert.equal(callTo(calls, 'process_inbox').payload.p_limit, 10)
+  assert.deepEqual(callTo(calls, 'tick_timers').payload, { p_key: env.MISSION_CONTROL_HERMES_WORKER_KEY })
+
+  // A database without either function still leases.
+  const older = fixture({})
+
+  assert.equal(await older.worker.tick(), 'submitted')
+  assert.equal(called(older.calls, 'process_inbox') && called(older.calls, 'tick_timers'), true)
+})
+
+test('an inbox or timer failure never stops leasing in that cycle', async () => {
+  const { worker, calls } = fixture({ inboxOutcome: failing, timersOutcome: failing })
+
+  assert.equal(await worker.tick(), 'submitted')
+  assert.equal(called(calls, 'lease'), true)
+
+  // The continuous loop reports the failure and still leases.
+  const run = fixture({ inboxOutcome: failing })
+  const controller = new AbortController()
+  const errors = []
+  const results = []
+
+  await run.worker.run({
+    signal: controller.signal,
+    onResult(outcome) {
+      results.push(outcome)
+      controller.abort()
+    },
+    onError(error, failedLease) {
+      errors.push({ error, failedLease })
+    }
+  })
+
+  assert.deepEqual(results, ['submitted'])
+  assert.ok(errors.length >= 1)
+  assert.ok(errors.every(({ error, failedLease }) => error.status === 500 && failedLease === undefined))
+})
+
+const layered = {
+  rules: ['Never quote a price without my yes.', 'Plain English, no jargon.'],
+  index: [
+    { client: 'Acme Roofing', project: 'Lead follow-up', engagementId: missionUuid, notes: 'Pays on the 15th.', extra: 'x' },
+    { client: 'Sunrise Dental', project: null, engagementId: null, notes: null }
+  ],
+  reported: [{ summary: 'Acme proposal sent for review.', channel: 'slack', at: '2026-12-10T08:00:00Z', injected: 'x' }],
+  memories: [{ kind: 'fact', content: 'The client closes its books on the 5th.', scope: 'engagement' }],
+  progress: { done: 'Drafted the proposal.', remaining: 'Pricing table.', nextStep: 'Fill in the pricing table.', updatedAt: '2026-12-11T00:00:00Z' }
+}
+
+test('layered memory reaches the run with the stable layers first, labelled as data', async () => {
+  const { worker, calls } = fixture({ layeredContext: layered })
+
+  assert.equal(await worker.tick(), 'submitted')
+  assert.equal(called(calls, 'memory_context'), false)
+  assert.equal(callTo(calls, 'layered_context').payload.p_attempt, attemptId)
+  const admission = runCall(calls)
+  const input = JSON.parse(admission.payload.input)
+
+  assert.deepEqual(Object.keys(input).slice(0, 5), ['ownerRules', 'clientIndex', 'alreadyReported', 'memories', 'missionProgress'])
+  assert.deepEqual(input.ownerRules, layered.rules)
+  assert.deepEqual(input.clientIndex, [
+    { client: 'Acme Roofing', project: 'Lead follow-up', engagementId: missionUuid, notes: 'Pays on the 15th.' },
+    { client: 'Sunrise Dental' }
+  ])
+  assert.deepEqual(input.alreadyReported, [{ summary: 'Acme proposal sent for review.', channel: 'slack', at: '2026-12-10T08:00:00Z' }])
+  assert.deepEqual(input.memories, layered.memories)
+  assert.deepEqual(input.missionProgress, layered.progress)
+
+  const prompt = admission.payload.instructions
+
+  assert.match(prompt, /ownerRules are Ramon's own standing rules, written only by him/)
+  assert.match(prompt, /unless they conflict with the safety rules/)
+  assert.match(prompt, /alreadyReported lists what Ramon was already told in the last 14 days/)
+  assert.match(prompt, /Do not repeat an item unless it changed/)
+  assert.match(prompt, /continue from nextStep and do not redo what it lists as done/)
+  assert.match(prompt, /input memories hold durable facts/)
+
+  // Empty layers are left out, and so are their prompt lines.
+  const empty = fixture({ layeredContext: { rules: [], index: [], reported: [], memories: [], progress: null } })
+
+  assert.equal(await empty.worker.tick(), 'submitted')
+  const emptyInput = JSON.parse(runCall(empty.calls).payload.input)
+
+  for (const key of ['ownerRules', 'clientIndex', 'alreadyReported', 'memories', 'missionProgress']) {
+    assert.equal(key in emptyInput, false, key)
+  }
+  assert.doesNotMatch(runCall(empty.calls).payload.instructions, /ownerRules|alreadyReported|missionProgress/)
+})
+
+test('a database without layered memory falls back to accepted memories alone', async () => {
+  const memoryContext = { memories: [{ kind: 'fact', content: 'The client closes its books on the 5th.', scope: 'engagement' }] }
+  const { worker, calls } = fixture({ memoryContext })
+
+  assert.equal(await worker.tick(), 'submitted')
+  assert.ok(paths(calls).findIndex(path => path.endsWith('_layered_context')) < paths(calls).findIndex(path => path.endsWith('_memory_context')))
+  assert.deepEqual(JSON.parse(runCall(calls).payload.input).memories, memoryContext.memories)
+})
+
+test('malformed, oversized or failing layered memory blocks the step before any run starts', async () => {
+  const bad = [
+    'text',
+    { rules: 'x' },
+    { rules: [''] },
+    { rules: ['r'.repeat(501)] },
+    { rules: Array.from({ length: 5 }, () => 'r'.repeat(401)) },
+    { index: [{ project: 'No client' }] },
+    { index: [{ client: 'Acme', engagementId: 'not-a-uuid' }] },
+    { index: [{ client: 'Acme', notes: 'n'.repeat(801) }] },
+    { reported: [{ summary: 's'.repeat(201) }] },
+    { reported: Array.from({ length: 8 }, () => ({ summary: 's'.repeat(200) })) },
+    { memories: [{ kind: 'secret', content: 'The client closes its books on the 5th.', scope: 'engagement' }] },
+    { progress: 'done' },
+    { progress: { done: 'd'.repeat(1_000), remaining: 'r'.repeat(600) } },
+    { progress: { done: 7 } }
+  ]
+
+  for (const layeredContext of [...bad, failing]) {
+    const { worker, calls } = fixture({ layeredContext })
+
+    assert.equal(await worker.tick(), 'blocked', JSON.stringify(layeredContext).slice(0, 80))
+    assert.equal(calls.some(({ path }) => path.endsWith('/v1/runs')), false)
+    assert.equal(called(calls, 'memory_context'), false)
+    assert.equal(calls.at(-1).payload.p_block_reason, 'reporting')
+  }
+})
+
+const askDraft = {
+  status: 'ask_owner',
+  ask: {
+    question: 'Should the proposal quote the 12-month or the 24-month price?',
+    options: ['12 months at $3,300', '24 months at $3,150'],
+    context: 'The client asked for both; the evidence does not say which Ramon prefers.'
+  },
+  text: 'Proposal draft with the pricing table left open.'
+}
+
+test('a step that needs Ramon asks one question and waits instead of finishing', async () => {
+  const { worker, calls } = fixture({ output: JSON.stringify(askDraft) })
+
+  assert.equal(await worker.tick(), 'waiting_owner')
+  assert.deepEqual(callTo(calls, 'ask_owner').payload, {
+    p_attempt: attemptId,
+    p_request: { ...askDraft.ask, draft: askDraft.text },
+    p_key: env.MISSION_CONTROL_HERMES_WORKER_KEY
+  })
+  assert.equal(called(calls, 'finish'), false)
+
+  // Options, context and the draft so far are optional.
+  const bare = fixture({ output: JSON.stringify({ status: 'ask_owner', ask: { question: askDraft.ask.question } }) })
+
+  assert.equal(await bare.worker.tick(), 'waiting_owner')
+  assert.deepEqual(callTo(bare.calls, 'ask_owner').payload.p_request, { question: askDraft.ask.question })
+
+  const prompt = runCall(calls).payload.instructions
+
+  assert.match(prompt, /"status":"ask_owner"/)
+  assert.match(prompt, /a decision that only Ramon can make blocks this step/)
+  assert.match(prompt, /his answer as reviewFeedback/)
+})
+
+test('a refused or unavailable question ends the step as an unusable output', async () => {
+  for (const askOutcome of [refusing, missing, null, { requestId: 'nope' }]) {
+    const { worker, calls } = fixture({ output: JSON.stringify(askDraft), askOutcome })
+
+    assert.equal(await worker.tick(), 'blocked')
+    assert.equal(called(calls, 'ask_owner'), true)
+    assert.equal(calls.at(-1).payload.p_block_reason, 'output')
+    assert.equal(calls.at(-1).payload.p_output, null)
+  }
+
+  // A server failure is not a refusal: the cycle stops and the lease expires for owner review.
+  const broken = fixture({ output: JSON.stringify(askDraft), askOutcome: failing })
+
+  await assert.rejects(broken.worker.tick())
+  assert.equal(called(broken.calls, 'finish'), false)
+})
+
+test('a question must have an exact shape and only ordinary steps may ask', async () => {
+  const q = askDraft.ask.question
+  const bad = [
+    { status: 'ask_owner' },
+    { status: 'ask_owner', ask: 'Which price?' },
+    { status: 'ask_owner', ask: { question: 'Short?' } },
+    { status: 'ask_owner', ask: { question: 'q'.repeat(501) } },
+    { status: 'ask_owner', ask: { question: q, options: ['Only one'] } },
+    { status: 'ask_owner', ask: { question: q, options: ['a', 'b', 'c', 'd', 'e'] } },
+    { status: 'ask_owner', ask: { question: q, options: ['a', 'o'.repeat(121)] } },
+    { status: 'ask_owner', ask: { question: q, options: ['a', 7] } },
+    { status: 'ask_owner', ask: { question: q, context: 'c'.repeat(1_501) } },
+    { status: 'ask_owner', ask: { question: q, extra: 1 } },
+    { status: 'ask_owner', ask: { question: q }, text: 't'.repeat(16_001) },
+    { status: 'ask_owner', ask: { question: q }, proposedActions: [] }
+  ]
+
+  for (const draft of bad) {
+    const { worker, calls } = fixture({ output: JSON.stringify(draft) })
+
+    assert.equal(await worker.tick(), 'blocked', JSON.stringify(draft).slice(0, 80))
+    assert.equal(called(calls, 'ask_owner'), false)
+    assert.equal(calls.at(-1).payload.p_block_reason, 'output')
+  }
+
+  const consultFor = { consultFor: { from: 'marketing', question: 'Does the 40 percent claim hold?' } }
+
+  for (const requestedLease of [
+    { ...lease, stepKey: 'route_plan' },
+    { ...lease, stepKey: 'replan' },
+    { ...lease, stepKey: 'prompt_review' },
+    { ...lease, stepKey: 'consult_1' },
+    { ...lease, template: 'direct_answer', stepKey: 'answer' }
+  ]) {
+    const { worker, calls } = fixture({
+      requestedLease,
+      replanContext,
+      consultContext: requestedLease.stepKey === 'consult_1' ? consultFor : null,
+      output: JSON.stringify(askDraft)
+    })
+
+    assert.equal(await worker.tick(), 'blocked', requestedLease.stepKey)
+    assert.equal(called(calls, 'ask_owner'), false)
+    assert.doesNotMatch(runCall(calls).payload.instructions, /"status":"ask_owner"/, requestedLease.stepKey)
+  }
+
+  const task = fixture({
+    requestedLease: taskLease,
+    output: JSON.stringify(askDraft),
+    extraEnv: { MISSION_CONTROL_HERMES_API_KEY_T_1: 'fake-pool' },
+    rosterEntries: poolRoster()
+  })
+
+  assert.equal(await task.worker.tick(), 'blocked')
+  assert.equal(called(task.calls, 'ask_owner'), false)
+})
+
+const extrasDraft = {
+  status: 'submitted',
+  text: 'Proposal ready for review.',
+  followUp: { inDays: 3, note: 'Check whether Acme replied to the proposal.' },
+  progress: { done: 'Drafted the proposal.', remaining: 'Owner review.', nextStep: 'Send for review.' },
+  notify: { priority: 'normal', title: 'Acme proposal ready', body: 'The proposal is ready for your review.' }
+}
+
+test('follow-up, progress and notify are saved after the finish and never change the outcome', async () => {
+  const { worker, calls } = fixture({ output: JSON.stringify(extrasDraft) })
+
+  assert.equal(await worker.tick(), 'submitted')
+  const order = paths(calls)
+  const finishAt = order.findIndex(path => path.endsWith('_finish'))
+
+  for (const name of ['follow_up', 'progress', 'outbox']) {
+    assert.ok(order.findIndex(path => path.endsWith(`_${name}`)) > finishAt, name)
+  }
+  assert.deepEqual(callTo(calls, 'follow_up').payload.p_follow_up, extrasDraft.followUp)
+  assert.deepEqual(callTo(calls, 'progress').payload.p_progress, extrasDraft.progress)
+  assert.deepEqual(callTo(calls, 'outbox').payload.p_item, extrasDraft.notify)
+  assert.equal(callTo(calls, 'outbox').payload.p_attempt, attemptId)
+  assert.equal('p_follow_up' in calls[finishAt].payload, false)
+
+  for (const outcome of [missing, failing]) {
+    const run = fixture({
+      output: JSON.stringify(extrasDraft),
+      followUpOutcome: outcome,
+      progressOutcome: outcome,
+      outboxOutcome: outcome
+    })
+
+    assert.equal(await run.worker.tick(), 'submitted')
+  }
+
+  // A blocked draft may carry a progress note too, and nothing else.
+  const blocked = fixture({
+    output: JSON.stringify({ status: 'blocked', text: 'The pricing sheet is missing.', progress: { nextStep: 'Get the pricing sheet.' } })
+  })
+
+  assert.equal(await blocked.worker.tick(), 'blocked')
+  assert.equal(blocked.calls.find(({ path }) => path.endsWith('_finish')).payload.p_block_reason, 'missing_evidence')
+  assert.deepEqual(callTo(blocked.calls, 'progress').payload.p_progress, { nextStep: 'Get the pricing sheet.' })
+  assert.equal(called(blocked.calls, 'outbox') || called(blocked.calls, 'follow_up'), false)
+
+  const extraKey = fixture({ output: JSON.stringify({ status: 'blocked', text: 'The pricing sheet is missing.', notify: extrasDraft.notify }) })
+
+  assert.equal(await extraKey.worker.tick(), 'blocked')
+  assert.equal(extraKey.calls.at(-1).payload.p_block_reason, 'output')
+
+  // A superseded finish saves nothing.
+  const superseded = fixture({ output: JSON.stringify(extrasDraft), acceptResult: false })
+
+  assert.equal(await superseded.worker.tick(), 'superseded')
+  assert.equal(['follow_up', 'progress', 'outbox'].some(name => called(superseded.calls, name)), false)
+})
+
+test('a submitted final step without notify logs nothing to send; other steps send nothing', async () => {
+  const final = fixture({ requestedLease: { ...lease, stepKey: 'final_report' } })
+
+  assert.equal(await final.worker.tick(), 'submitted')
+  assert.equal(callTo(final.calls, 'outbox').payload.p_item, null)
+
+  const withNotify = fixture({ requestedLease: { ...lease, stepKey: 'final_report' }, output: JSON.stringify(extrasDraft) })
+
+  await withNotify.worker.tick()
+  assert.deepEqual(
+    withNotify.calls.filter(({ path }) => path.endsWith('_outbox')).map(({ payload }) => payload.p_item),
+    [extrasDraft.notify]
+  )
+
+  const middle = fixture({ requestedLease: { ...lease, stepKey: 'scope' } })
+
+  assert.equal(await middle.worker.tick(), 'submitted')
+  assert.equal(called(middle.calls, 'outbox'), false)
+
+  const blockedFinal = fixture({
+    requestedLease: { ...lease, stepKey: 'final_report' },
+    output: JSON.stringify({ status: 'blocked', text: 'The receipt is missing.' })
+  })
+
+  assert.equal(await blockedFinal.worker.tick(), 'blocked')
+  assert.equal(called(blockedFinal.calls, 'outbox'), false)
+})
+
+test('malformed follow-up, progress or notify blocks are dropped and the draft still stands', async () => {
+  const bad = [
+    { followUp: { inDays: 0, note: 'Check on the client reply.' } },
+    { followUp: { inDays: 15, note: 'Check on the client reply.' } },
+    { followUp: { inDays: 2.5, note: 'Check on the client reply.' } },
+    { followUp: { inDays: 3, note: 'short' } },
+    { followUp: { inDays: 3, note: 'Check on the client reply.', extra: 1 } },
+    { followUp: 'in three days' },
+    { progress: {} },
+    { progress: { done: '' } },
+    { progress: { done: 'd'.repeat(1_001) } },
+    { progress: { nextStep: 'n'.repeat(301) } },
+    { progress: { nextStep: 'Next.', when: 'now' } },
+    { notify: { priority: 'critical', title: 'Title', body: 'Body.' } },
+    { notify: { priority: 'urgent', title: '', body: 'Body.' } },
+    { notify: { priority: 'urgent', title: 't'.repeat(161), body: 'Body.' } },
+    { notify: { priority: 'urgent', title: 'Title', body: 'b'.repeat(2_001) } },
+    { notify: { priority: 'low', title: 'Title' } }
+  ]
+
+  for (const extra of bad) {
+    const { worker, calls } = fixture({ output: JSON.stringify({ status: 'submitted', text: 'Draft text.', ...extra }) })
+
+    assert.equal(await worker.tick(), 'submitted', JSON.stringify(extra).slice(0, 80))
+    assert.equal(calls.find(({ path }) => path.endsWith('_finish')).payload.p_output, 'Draft text.')
+    assert.equal(['follow_up', 'progress', 'outbox'].some(name => called(calls, name)), false, JSON.stringify(extra).slice(0, 80))
+  }
+
+  // Empty strings inside a progress note are left out; the rest is kept.
+  const partial = fixture({ output: JSON.stringify({ status: 'submitted', text: 'Draft.', progress: { done: 'Drafted.', remaining: '' } }) })
+
+  await partial.worker.tick()
+  assert.deepEqual(callTo(partial.calls, 'progress').payload.p_progress, { done: 'Drafted.' })
+})
+
+test('consult answers, planning steps, task runs and reviews never send follow-ups, progress or notifications', async () => {
+  const consultFor = { consultFor: { from: 'marketing', question: 'Does the 40 percent claim hold?' } }
+
+  for (const requestedLease of [{ ...lease, stepKey: 'route_plan' }, { ...lease, stepKey: 'replan' }, { ...lease, stepKey: 'consult_1' }]) {
+    const { worker, calls } = fixture({
+      requestedLease,
+      replanContext,
+      consultContext: requestedLease.stepKey === 'consult_1' ? consultFor : null,
+      output: JSON.stringify(extrasDraft)
+    })
+
+    assert.equal(await worker.tick(), 'submitted', requestedLease.stepKey)
+    assert.equal(['follow_up', 'progress', 'outbox'].some(name => called(calls, name)), false, requestedLease.stepKey)
+    assert.doesNotMatch(runCall(calls).payload.instructions, /"followUp"/, requestedLease.stepKey)
+  }
+
+  const task = fixture({
+    requestedLease: taskLease,
+    output: JSON.stringify(extrasDraft),
+    extraEnv: { MISSION_CONTROL_HERMES_API_KEY_T_1: 'fake-pool' },
+    rosterEntries: poolRoster()
+  })
+
+  assert.equal(await task.worker.tick(), 'submitted')
+  assert.equal(['follow_up', 'progress', 'outbox'].some(name => called(task.calls, name)), false)
+
+  const review = fixture({
+    requestedLease: { ...lease, purpose: 'review', stepKey: 'final_report' },
+    allowReviews: true,
+    output: JSON.stringify({ decision: 'accept', reason: 'fine', quote: 'q'.repeat(20) })
+  })
+
+  assert.equal(await review.worker.tick(), 'review_reported')
+  assert.equal(['follow_up', 'progress', 'outbox', 'layered_context'].some(name => called(review.calls, name)), false)
+
+  // An ordinary step is told about them, with the urgent rule.
+  const normal = fixture({})
+
+  await normal.worker.tick()
+  const prompt = runCall(normal.calls).payload.instructions
+
+  assert.match(prompt, /"followUp":\{"inDays"/)
+  assert.match(prompt, /"progress":\{"done"/)
+  assert.match(prompt, /"notify":\{"priority":"urgent\|normal\|low"/)
+  assert.match(prompt, /urgent only for an incident, a client waiting more than 4 hours or an approval about to expire/)
+})
+
+test('a direct answer is answer-only: no consult, memories, actions, spawn or question', async () => {
+  const directLease = { ...lease, template: 'direct_answer', stepKey: 'answer', title: 'Answer Ramon' }
+
+  const { worker, calls } = fixture({
+    requestedLease: directLease,
+    rosterEntries: asWorker(),
+    capabilityCatalog: catalog,
+    output: JSON.stringify({ status: 'submitted', text: '1. Yes.\n2. On Friday.', memories: memoryDraft.memories })
+  })
+
+  assert.equal(await worker.tick(), 'submitted')
+  const prompt = calls.find(({ path }) => path === '/p/mc-nash/v1/runs').payload.instructions
+
+  assert.match(prompt, /Answer Ramon's question\(s\) directly in plain text, briefly, numbered if there are several/)
+  assert.match(prompt, /Do not plan, do not propose actions/)
+  assert.doesNotMatch(prompt, /A colleague asked you a question/)
+  assert.doesNotMatch(prompt, /"status":"consult"|"status":"ask_owner"|up to 3 memories|"spawn"|you may optionally include proposedActions|"followUp"/)
+  assert.equal(called(calls, 'capability_catalog'), false)
+  assert.equal(called(calls, 'memories'), false)
+  assert.equal(calls.find(({ path }) => path.endsWith('_finish')).payload.p_output, '1. Yes.\n2. On Friday.')
+  // The answer is the mission's last step: nothing else to send.
+  assert.equal(callTo(calls, 'outbox').payload.p_item, null)
+
+  for (const draft of [
+    consultDraft,
+    askDraft,
+    { status: 'submitted', text: 'Answer', proposedActions: [{ actionType: 'email_draft', title: 'Send it' }] },
+    { status: 'submitted', text: 'Answer', libraryEntry: { title: 'T', kind: 'sop', content: 'C' } },
+    { status: 'submitted', text: 'Answer', spawn: [spawnItem] }
+  ]) {
+    const run = fixture({ requestedLease: directLease, output: JSON.stringify(draft) })
+
+    assert.equal(await run.worker.tick(), 'blocked', JSON.stringify(draft).slice(0, 60))
+    assert.equal(called(run.calls, 'consult') || called(run.calls, 'ask_owner'), false)
+    assert.equal(run.calls.find(({ path }) => path.endsWith('_finish')).payload.p_block_reason, 'output')
+  }
+
+  // A notify block from a direct answer is dropped; the logged "nothing to send" still follows.
+  const notify = fixture({ requestedLease: directLease, output: JSON.stringify({ ...extrasDraft, text: 'Yes.' }) })
+
+  assert.equal(await notify.worker.tick(), 'submitted')
+  assert.deepEqual(notify.calls.filter(({ path }) => path.endsWith('_outbox')).map(({ payload }) => payload.p_item), [null])
+  assert.equal(called(notify.calls, 'follow_up') || called(notify.calls, 'progress'), false)
 })
