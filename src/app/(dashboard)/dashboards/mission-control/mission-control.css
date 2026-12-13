@@ -26,8 +26,28 @@
   font: 1rem/1.5 var(--mc-body);
 }
 
+/* Glass tint (shared with the Client Desk): dark always, auto follows the device. */
+.mc[data-tint='dark'] {
+  --mc-bg: #12110f;
+  --mc-surface: #1c1a17;
+  --mc-raised: #26231f;
+  --mc-ink: #f7f5f2;
+  --mc-secondary: #cbc5be;
+  --mc-muted: #a8a19a;
+  --mc-line: #39342f;
+  --mc-accent: #e38b64;
+  --mc-accent-ink: #1a100b;
+  --mc-accent-soft: #3a2219;
+  --mc-ok: #86c9a5;
+  --mc-ok-soft: #1b2c23;
+  --mc-warn: #e8b565;
+  --mc-warn-soft: #33281a;
+  --mc-shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 14px 34px -16px rgb(0 0 0 / 60%);
+  color-scheme: dark;
+}
+
 @media (prefers-color-scheme: dark) {
-  .mc {
+  .mc[data-tint='auto'] {
     --mc-bg: #12110f;
     --mc-surface: #1c1a17;
     --mc-raised: #26231f;

@@ -322,8 +322,16 @@ function MissionShellInner({
       ref={shellRef}
       className='mc mc-shell'
       data-wallpaper={appearance.wallpaper}
+      data-tint={appearance.tint}
       data-motion={motionEnabled ? 'on' : 'off'}
-      style={{ '--mc-wall-dim': appearance.dim / 100 } as CSSProperties}
+      style={
+        {
+          '--mc-wall-dim': appearance.dim / 100,
+          '--mc-frost': appearance.frost / 100,
+          '--mc-gblur': `${appearance.blur}px`,
+          ...(appearance.image ? { '--mc-wall-image': `url("${appearance.image}")` } : {})
+        } as CSSProperties
+      }
     >
       <div className='mc-wallpaper' aria-hidden='true' />
 

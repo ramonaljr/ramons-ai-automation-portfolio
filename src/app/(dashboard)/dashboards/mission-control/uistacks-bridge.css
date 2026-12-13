@@ -48,8 +48,18 @@
   --shadow-overlay: 0 0 0 1px var(--mc-line), var(--mc-shadow);
 }
 
+/* Glass tint (shared with the Client Desk): dark always, auto follows the device. */
+.mc[data-tint='dark'] {
+  --danger: #f06b64;
+  --danger-soft: rgb(240 107 100 / 16%);
+  --danger-text: #f58a84;
+
+  --shadow-btn-primary: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 2px 6px rgb(0 0 0 / 0.35);
+  --shadow-btn-secondary: 0 0 0 1px var(--mc-line), 0 1px 3px rgb(0 0 0 / 0.3);
+}
+
 @media (prefers-color-scheme: dark) {
-  .mc {
+  .mc[data-tint='auto'] {
     --danger: #f06b64;
     --danger-soft: rgb(240 107 100 / 16%);
     --danger-text: #f58a84;
