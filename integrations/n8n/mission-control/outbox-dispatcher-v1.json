@@ -1,0 +1,422 @@
+{
+  "name": "Mission Control · Outbox dispatcher v1",
+  "nodes": [
+    {
+      "name": "Every 5 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "id": "b5500001-0001-4000-8000-000000000001",
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Dispatcher settings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "b5500001-0001-4000-8000-000000000002",
+      "position": [
+        220,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Runs before anything is claimed, so a missing setting stops the run with nothing taken from the outbox.\nconst envValue = name => (typeof $env !== 'undefined' && typeof $env?.[name] === 'string' ? $env[name].trim() : '');\nconst baseUrl = (envValue('MISSION_CONTROL_BASE_URL') || 'CONFIGURE_MISSION_CONTROL_BASE_URL').replace(/\\/+$/, ''); // set MISSION_CONTROL_BASE_URL in n8n (the Mission Control site address, see README) or hard-code it here\nconst channel = envValue('SLACK_CHANNEL_ID') || 'CONFIGURE_SLACK_CHANNEL_ID';\nif (!/^https:\\/\\/[a-zA-Z0-9.-]+(?::\\d+)?$|^http:\\/\\/(?:localhost|127\\.0\\.0\\.1)(?::\\d+)?$/.test(baseUrl)) throw new Error('Configure Mission Control base URL');\nif (!/^[CGD][A-Z0-9]{6,20}$|^#[a-z0-9._-]{1,80}$/.test(channel)) throw new Error('Configure Slack channel ID');\nreturn [{ json: { baseUrl, channel, dispatchUrl: baseUrl + '/api/mission-control/outbox/dispatch' } }];"
+      }
+    },
+    {
+      "name": "Claim urgent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "b5500001-0001-4000-8000-000000000003",
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.dispatchUrl }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ action: 'claim', mode: 'urgent' }) }}"
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "CONFIGURE_MISSION_CONTROL_OUTBOX_BEARER_CREDENTIAL_ID",
+          "name": "Mission Control Outbox Intake Bearer"
+        }
+      }
+    },
+    {
+      "name": "Split urgent items",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "b5500001-0001-4000-8000-000000000004",
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// One Slack post per claimed urgent item. Every item that leaves this node is marked sent or failed later on.\nconst settings = $('Dispatcher settings').first().json;\nconst claim = $input.first().json || {};\nconst uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;\nif (!claim || !uuid.test(String(claim.claimToken || '')) || !Array.isArray(claim.items)) throw new Error('Outbox claim answer was not readable');\nconst line = (v, max) => String(v ?? '').replace(/[\\u0000-\\u001f\\u007f]+/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, max);\nconst block = (v, max) => String(v ?? '').replace(/\\r\\n?/g, '\\n').replace(/[\\u0000-\\u0009\\u000b-\\u001f\\u007f]+/g, ' ').replace(/\\n{3,}/g, '\\n\\n').trim().slice(0, max);\n// Titles and bodies come from agents: escape Slack's &, < and > so an item can't ping @channel or hide a link.\nconst slackSafe = v => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst openLink = '<' + settings.baseUrl + '/dashboards/mission-control|Open Mission Control>';\nconst items = claim.items.filter(item => item && typeof item === 'object' && uuid.test(String(item.id || '')));\nreturn items.map(item => {\n  const title = slackSafe(line(item.title, 160)) || 'Mission Control update';\n  const body = slackSafe(block(item.body, 2000));\n  const text = ':rotating_light: *' + title + '*' + (body ? '\\n' + body : '') + '\\n' + openLink;\n  return { json: { claimToken: claim.claimToken, id: item.id, channel: settings.channel, text } };\n});"
+      }
+    },
+    {
+      "name": "Post urgent to Slack",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "b5500001-0001-4000-8000-000000000005",
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/chat.postMessage",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "slackApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: $json.channel, text: $json.text, unfurl_links: false, unfurl_media: false }) }}"
+      },
+      "credentials": {
+        "slackApi": {
+          "id": "CONFIGURE_SLACK_CREDENTIAL_ID",
+          "name": "CONFIGURE_SLACK_API"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "name": "Sort urgent results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "b5500001-0001-4000-8000-000000000006",
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Error path: the Slack node continues on error, so its failures arrive here and are marked failed, never dropped.\nconst prepared = $('Split urgent items').all().map(item => item.json);\nconst answers = new Map();\n$input.all().forEach((item, index) => {\n  const pair = Array.isArray(item.pairedItem) ? item.pairedItem[0] : item.pairedItem;\n  answers.set(pair && typeof pair.item === 'number' ? pair.item : index, item.json || {});\n});\nconst redact = v => String(v || '').replace(/[\\u0000-\\u001f\\u007f]+/g, ' ').replace(/\\s+/g, ' ').trim()\n  .replace(/Bearer\\s+[A-Za-z0-9._-]+/gi, 'Bearer [REDACTED]')\n  .replace(/(api[_-]?key|token|secret|password|authorization)\\s*[:=]\\s*\\S+/gi, '$1=[REDACTED]')\n  .replace(/\\b(xox[baprs]-[A-Za-z0-9-]+|sk_(live|test)_[A-Za-z0-9]+)\\b/g, '[REDACTED]');\nconst reason = r => {\n  if (!r || typeof r !== 'object' || !Object.keys(r).length) return 'No answer from Slack';\n  if (typeof r.error === 'string' && r.error) return 'Slack: ' + r.error;\n  if (r.error && typeof r.error.message === 'string') return 'Slack post failed: ' + r.error.message;\n  if (typeof r.message === 'string' && r.message) return 'Slack post failed: ' + r.message;\n  return 'Slack post failed';\n};\nconst sent = [];\nconst failed = [];\nconst errors = new Set();\nlet claimToken = '';\nprepared.forEach((p, index) => {\n  claimToken = claimToken || p.claimToken;\n  const r = answers.get(index);\n  const ids = [p.id];\n  if (r && r.ok === true && typeof r.ts === 'string') sent.push(...ids);\n  else { failed.push(...ids); errors.add(redact(reason(r))); }\n});\nconst marks = [];\nif (sent.length) marks.push({ json: { claimToken, ids: sent, status: 'sent' } });\nif (failed.length) marks.push({ json: { claimToken, ids: failed, status: 'failed', error: [...errors].join('; ').slice(0, 200) } });\nreturn marks;"
+      }
+    },
+    {
+      "name": "Mark urgent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "b5500001-0001-4000-8000-000000000007",
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Dispatcher settings').first().json.dispatchUrl }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.status === 'failed' ? { action: 'mark', claimToken: $json.claimToken, ids: $json.ids, status: 'failed', error: $json.error } : { action: 'mark', claimToken: $json.claimToken, ids: $json.ids, status: 'sent' }) }}"
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "CONFIGURE_MISSION_CONTROL_OUTBOX_BEARER_CREDENTIAL_ID",
+          "name": "Mission Control Outbox Intake Bearer"
+        }
+      }
+    },
+    {
+      "name": "Claim digest",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "b5500001-0001-4000-8000-000000000008",
+      "position": [
+        440,
+        400
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.dispatchUrl }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ action: 'claim', mode: 'digest' }) }}"
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "CONFIGURE_MISSION_CONTROL_OUTBOX_BEARER_CREDENTIAL_ID",
+          "name": "Mission Control Outbox Intake Bearer"
+        }
+      }
+    },
+    {
+      "name": "Build digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "b5500001-0001-4000-8000-000000000009",
+      "position": [
+        660,
+        400
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// The digest is ONE Slack message: a title line, one bullet per item (at most 40) and \"+N more\".\n// Every claimed id goes into the one mark, so the items past the 40th are covered by \"+N more\".\nconst settings = $('Dispatcher settings').first().json;\nconst claim = $input.first().json || {};\nconst uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;\nif (!claim || !uuid.test(String(claim.claimToken || '')) || !Array.isArray(claim.items)) throw new Error('Outbox claim answer was not readable');\nconst line = (v, max) => String(v ?? '').replace(/[\\u0000-\\u001f\\u007f]+/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, max);\nconst block = (v, max) => String(v ?? '').replace(/\\r\\n?/g, '\\n').replace(/[\\u0000-\\u0009\\u000b-\\u001f\\u007f]+/g, ' ').replace(/\\n{3,}/g, '\\n\\n').trim().slice(0, max);\n// Titles and bodies come from agents: escape Slack's &, < and > so an item can't ping @channel or hide a link.\nconst slackSafe = v => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst openLink = '<' + settings.baseUrl + '/dashboards/mission-control|Open Mission Control>';\nconst items = claim.items.filter(item => item && typeof item === 'object' && uuid.test(String(item.id || '')));\nif (!items.length) return [];\nconst max = 40;\nconst bullets = items.slice(0, max).map(item => '• ' + (slackSafe(line(item.title, 160)) || 'Mission Control update'));\nif (items.length > max) bullets.push('+' + (items.length - max) + ' more in Mission Control');\nconst heading = '*Mission Control digest: ' + items.length + (items.length === 1 ? ' update' : ' updates') + '*';\nconst text = [heading, ...bullets, openLink].join('\\n');\nreturn [{ json: { claimToken: claim.claimToken, ids: items.map(item => item.id), channel: settings.channel, text } }];"
+      }
+    },
+    {
+      "name": "Post digest to Slack",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "b5500001-0001-4000-8000-000000000010",
+      "position": [
+        880,
+        400
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/chat.postMessage",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "slackApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: $json.channel, text: $json.text, unfurl_links: false, unfurl_media: false }) }}"
+      },
+      "credentials": {
+        "slackApi": {
+          "id": "CONFIGURE_SLACK_CREDENTIAL_ID",
+          "name": "CONFIGURE_SLACK_API"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "name": "Sort digest result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "b5500001-0001-4000-8000-000000000011",
+      "position": [
+        1100,
+        400
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Error path: the Slack node continues on error, so its failures arrive here and are marked failed, never dropped.\nconst prepared = $('Build digest').all().map(item => item.json);\nconst answers = new Map();\n$input.all().forEach((item, index) => {\n  const pair = Array.isArray(item.pairedItem) ? item.pairedItem[0] : item.pairedItem;\n  answers.set(pair && typeof pair.item === 'number' ? pair.item : index, item.json || {});\n});\nconst redact = v => String(v || '').replace(/[\\u0000-\\u001f\\u007f]+/g, ' ').replace(/\\s+/g, ' ').trim()\n  .replace(/Bearer\\s+[A-Za-z0-9._-]+/gi, 'Bearer [REDACTED]')\n  .replace(/(api[_-]?key|token|secret|password|authorization)\\s*[:=]\\s*\\S+/gi, '$1=[REDACTED]')\n  .replace(/\\b(xox[baprs]-[A-Za-z0-9-]+|sk_(live|test)_[A-Za-z0-9]+)\\b/g, '[REDACTED]');\nconst reason = r => {\n  if (!r || typeof r !== 'object' || !Object.keys(r).length) return 'No answer from Slack';\n  if (typeof r.error === 'string' && r.error) return 'Slack: ' + r.error;\n  if (r.error && typeof r.error.message === 'string') return 'Slack post failed: ' + r.error.message;\n  if (typeof r.message === 'string' && r.message) return 'Slack post failed: ' + r.message;\n  return 'Slack post failed';\n};\nconst sent = [];\nconst failed = [];\nconst errors = new Set();\nlet claimToken = '';\nprepared.forEach((p, index) => {\n  claimToken = claimToken || p.claimToken;\n  const r = answers.get(index);\n  const ids = p.ids;\n  if (r && r.ok === true && typeof r.ts === 'string') sent.push(...ids);\n  else { failed.push(...ids); errors.add(redact(reason(r))); }\n});\nconst marks = [];\nif (sent.length) marks.push({ json: { claimToken, ids: sent, status: 'sent' } });\nif (failed.length) marks.push({ json: { claimToken, ids: failed, status: 'failed', error: [...errors].join('; ').slice(0, 200) } });\nreturn marks;"
+      }
+    },
+    {
+      "name": "Mark digest",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "b5500001-0001-4000-8000-000000000012",
+      "position": [
+        1320,
+        400
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Dispatcher settings').first().json.dispatchUrl }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.status === 'failed' ? { action: 'mark', claimToken: $json.claimToken, ids: $json.ids, status: 'failed', error: $json.error } : { action: 'mark', claimToken: $json.claimToken, ids: $json.ids, status: 'sent' }) }}"
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "CONFIGURE_MISSION_CONTROL_OUTBOX_BEARER_CREDENTIAL_ID",
+          "name": "Mission Control Outbox Intake Bearer"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every 5 minutes": {
+      "main": [
+        [
+          {
+            "node": "Dispatcher settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dispatcher settings": {
+      "main": [
+        [
+          {
+            "node": "Claim urgent",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Claim digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim urgent": {
+      "main": [
+        [
+          {
+            "node": "Split urgent items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split urgent items": {
+      "main": [
+        [
+          {
+            "node": "Post urgent to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post urgent to Slack": {
+      "main": [
+        [
+          {
+            "node": "Sort urgent results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sort urgent results": {
+      "main": [
+        [
+          {
+            "node": "Mark urgent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim digest": {
+      "main": [
+        [
+          {
+            "node": "Build digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build digest": {
+      "main": [
+        [
+          {
+            "node": "Post digest to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post digest to Slack": {
+      "main": [
+        [
+          {
+            "node": "Sort digest result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sort digest result": {
+      "main": [
+        [
+          {
+            "node": "Mark digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  }
+}

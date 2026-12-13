@@ -38,6 +38,15 @@ Apply the capabilities migration (`20261209000400`) before importing this versio
 | `n8n-error-to-incident-v1.json` | n8n Error Trigger | Inbound | `incident.workflow_failed` (sanitized, secrets redacted) |
 | `clickup-milestone-to-billing-v1.json` | `mission-control-clickup-milestone-v1` | Inbound | `clickup.milestone_completed` |
 
+### Always-on (event inbox and outbox)
+| File | Trigger | Sends to | Mission Control switch to turn on first |
+| :--- | :--- | :--- | :--- |
+| `outbox-dispatcher-v1.json` | Schedule, every 5 minutes | `POST /api/mission-control/outbox/dispatch`, then Slack | **Outbox** (`outboxEnabled`) |
+| `n8n-error-to-incident-v2.json` | n8n Error Trigger | `POST /api/mission-control/inbox` (`kind: n8n.failed`) | **Inbox** (`inboxEnabled`) |
+| `client-email-to-inbox-v1.json` (optional) | Gmail trigger on the `Clients` label | `POST /api/mission-control/inbox` (`kind: client_email.received`) | **Inbox** (`inboxEnabled`) |
+
+See section 5, Always-on workflows, for what each one does, its credentials and how to switch it on.
+
 ## Canonical Connector Contracts
 
 ### Outbound Dispatch Envelope (`Mission Control -> n8n`)
@@ -138,3 +147,57 @@ Replace every `CONFIGURE_*` placeholder credential and ID before activating:
 2. For `n8n-error-to-incident-v1.json`, set it as the **Error Workflow** in the settings of your production Mission Control workflows.
 3. Toggle each workflow **Active** in n8n once its credentials and `MISSION_CONTROL_BASE_URL` are bound.
 4. Confirm in Mission Control **Settings -> Connected Apps** that the enabled connectors show as configured.
+
+## 5. Always-on workflows
+
+These three come with the Mission Control always-on build (`docs/mission-control/always-on.md`). All three ship inactive. Each one reads the Mission Control address from the n8n variable `MISSION_CONTROL_BASE_URL`, the same way `n8n-error-to-incident-v1.json` does: set it to `https://ramonvallejera.com` (no trailing slash). If your n8n blocks `$env` in nodes, put the address in place of `CONFIGURE_MISSION_CONTROL_BASE_URL` (dispatcher) or `https://CONFIGURE_OWNER_BASE_URL` (the two inbox workflows).
+
+Intake keys are made in Mission Control, **Settings -> Intake keys**. Each key covers one source and is shown once. In n8n, save it as a **Bearer Auth** credential; nothing in these files holds a key.
+
+### Outbox dispatcher (`outbox-dispatcher-v1.json`)
+
+What it does, every 5 minutes:
+1. Checks that `MISSION_CONTROL_BASE_URL` and `SLACK_CHANNEL_ID` are set. If not, the run stops before anything is claimed.
+2. Claims urgent items (`{action: "claim", mode: "urgent"}`) and posts each one to Slack as its own message, with a link back to Mission Control.
+3. Marks the items Slack accepted as `sent`, and every other item as `failed` with a short reason (Slack's error, a network error or no answer). The Slack nodes continue on error, so a failed post always reaches the mark step. Mission Control retries a failed item, and after the third failure it marks it failed and opens an `n8n.failed` inbox row.
+4. Claims the digest (`mode: "digest"`). Mission Control only hands it out once a day, after the digest time. If there are items, it posts **one** message: a title line, one bullet per item (at most 40) and "+N more in Mission Control", then marks all of them sent or failed.
+
+Text written by agents is escaped for Slack, so an item can't ping `@channel` or disguise a link. If a claim or a mark call itself fails, the run stops with an error (your Error workflow sees it); claimed items are never dropped without a mark.
+
+Credentials and settings:
+| Node | Credential | Notes |
+| :--- | :--- | :--- |
+| `Claim urgent`, `Claim digest`, `Mark urgent`, `Mark digest` | Bearer Auth `Mission Control Outbox Intake Bearer` (`CONFIGURE_MISSION_CONTROL_OUTBOX_BEARER_CREDENTIAL_ID`) | An intake key with source **outbox** |
+| `Post urgent to Slack`, `Post digest to Slack` | Slack API (`CONFIGURE_SLACK_CREDENTIAL_ID`), the same credential as `slack-executive-alerts-v1.json` | Channel from the n8n variable `SLACK_CHANNEL_ID`, as in the Slack executive alerts workflow |
+
+The Slack executive alerts workflow is an approved-action webhook that checks `/actions/authorize` with an operation id, so the dispatcher posts directly with the same credential and channel instead of calling it.
+
+To switch it on: apply the always-on migrations, create the outbox intake key, bind both credentials, set the two variables, turn on **Outbox** in Mission Control, **Settings -> Always-on**, then activate the workflow. With the Outbox switch off nothing is queued, so the dispatcher simply finds nothing to send.
+
+### Error to Incident v2 (`n8n-error-to-incident-v2.json`)
+
+Same trigger and the same redaction as v1, but it sends the inbox event shape to `/api/mission-control/inbox`:
+```json
+{
+  "kind": "n8n.failed",
+  "eventId": "n8n-exec:<executionId>",
+  "occurredAt": "<now, ISO>",
+  "summary": "Workflow failed: <name> (exec <id>) at <node> — <redacted error>",
+  "payload": { "workflowId": "...", "executionId": "...", "workflowName": "...", "node": "..." }
+}
+```
+The same failure sent twice is one inbox row (same `eventId`), so the send step retries up to 3 times.
+
+Credential: Bearer Auth `Mission Control Incident Intake Bearer` (`CONFIGURE_MISSION_CONTROL_INCIDENT_BEARER_CREDENTIAL_ID`), an intake key with source **incident** (the key v1 uses works).
+
+To switch it on: turn on **Inbox** in Mission Control first, import v2, bind the credential, activate it, and set it as the **Error Workflow** of your production workflows in place of v1. Keep v1 for any instance where the inbox is still off; v1 is unchanged.
+
+### Client email to inbox (`client-email-to-inbox-v1.json`, optional)
+
+Polls Gmail every minute for new mail matching `label:Clients -from:me` (change `Clients` to your label name in the trigger's search) and sends one inbox event per message:
+`{kind: "client_email.received", eventId: "gmail:<messageId>", occurredAt, summary: "Email from <from>: <subject>" (at most 1,200 characters), payload: {messageId, threadId, from, subject}}`.
+Only the sender and subject leave n8n: never the body, the snippet or attachments. Mission Control drafts a reply for review; nothing is sent to the client without an approved action.
+
+Credentials: Gmail OAuth2 (`CONFIGURE_GMAIL_CREDENTIAL_ID`) on the trigger, and Bearer Auth `Mission Control Support Intake Bearer` (`CONFIGURE_MISSION_CONTROL_SUPPORT_INTAKE_BEARER_CREDENTIAL_ID`), an intake key with source **support**.
+
+To switch it on: turn on **Inbox** in Mission Control, create the support intake key, bind both credentials, then activate the workflow.
