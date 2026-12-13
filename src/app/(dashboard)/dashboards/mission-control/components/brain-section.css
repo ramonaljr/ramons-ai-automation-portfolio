@@ -1,5 +1,7 @@
 .mc-brain {
   display: grid;
+  /* One shrinkable column: an input's built-in width otherwise sets the column and widens phones. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   margin-bottom: 18px;
   padding: 18px;

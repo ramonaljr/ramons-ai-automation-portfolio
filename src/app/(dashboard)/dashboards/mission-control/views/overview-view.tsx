@@ -26,7 +26,7 @@ import {
   formatCountdown,
   relativeTimeShort
 } from '@/lib/mission-control/agentos-metrics'
-import { missionAssignees } from '@/lib/mission-control/missions'
+import { blockedSteps, missionAssignees } from '@/lib/mission-control/missions'
 import type { MissionControlOverview } from '@/lib/mission-control/types'
 import type { View } from '@/lib/mission-control/views'
 import { getSupabase } from '@/lib/supabase'
@@ -35,6 +35,7 @@ import { AgentRadar } from '../components/agent-radar'
 import { MissionGoalRunCard } from '../components/mission-goal-run-card'
 import { MoneyStrip } from '../components/money-strip'
 import { postWithConfirm } from '../components/confirm-code'
+import { sendCapabilityCommand, useCapabilities } from '../components/use-capabilities'
 import { useMissionControl } from '../mission-control-context'
 import { boardOnlyDown } from '@/lib/mission-control/connection'
 import { SplineTrendChart } from '../telemetry-charts'
@@ -219,6 +220,22 @@ export function OverviewView({
     runtime?.status === 'unavailable' ||
     (!boardOnly && (overview?.status === 'error' || overview?.status === 'disconnected'))
 
+  // Task-agent requests share the one inbox with approvals, reviews and blocked steps.
+  const latestMissionUpdate = missions.reduce((latest, m) => (m.updatedAt > latest ? m.updatedAt : latest), '')
+  const { overview: capabilities, reload: reloadCapabilities } = useCapabilities(latestMissionUpdate)
+  const [decidingId, setDecidingId] = useState<string | null>(null)
+
+  async function decideTaskAgent(runId: string, approve: boolean) {
+    setDecidingId(runId)
+
+    try {
+      await sendCapabilityCommand({ action: 'decide', runId, approve })
+    } finally {
+      setDecidingId(null)
+      reloadCapabilities()
+    }
+  }
+
   const waitingItems = useMemo(() => {
     const items: {
       id: string
@@ -227,7 +244,10 @@ export function OverviewView({
       assignmentVersion?: number
       checklist?: string[]
       canQuickApprove: boolean
-      kind: 'approval' | 'review'
+      canRetry?: boolean
+      runId?: string
+      reason?: string | null
+      kind: 'approval' | 'review' | 'blocked' | 'task_agent'
       kindLabel: string
       title: string
       subtitle: string
@@ -280,8 +300,40 @@ export function OverviewView({
       }
     }
 
+    for (const { mission, assignment, reason } of blockedSteps(missions)) {
+      items.push({
+        id: `blocked-${assignment.id}`,
+        assignmentId: assignment.id,
+        assignmentVersion: assignment.version,
+        canQuickApprove: false,
+        canRetry: assignment.status === 'blocked' && assignment.executionMode === 'worker',
+        reason,
+        kind: 'blocked',
+        kindLabel: assignment.status === 'returned' ? 'Returned' : 'Blocked',
+        title: assignment.title,
+        subtitle: `${mission.title} · ${assignment.department}`,
+        missionId: mission.id,
+        meta: 'Needs a decision'
+      })
+    }
+
+    for (const request of capabilities?.requests ?? []) {
+      items.push({
+        id: `task-agent-${request.id}`,
+        runId: request.id,
+        canQuickApprove: false,
+        reason: request.instruction,
+        kind: 'task_agent',
+        kindLabel: 'Task agent',
+        title: request.capabilityTitle,
+        subtitle: request.missionTitle,
+        missionId: request.missionId,
+        meta: 'Asks to start'
+      })
+    }
+
     return items
-  }, [actionsInbox, missions, nowMs])
+  }, [actionsInbox, missions, nowMs, capabilities])
 
   async function quickApproveAction(item: (typeof waitingItems)[number]) {
     if (!item.actionId || approvingId) return
@@ -480,7 +532,6 @@ export function OverviewView({
         <div className='aos-hero-main'>
           <div className='aos-hero-top'>
             <div>
-              <span className='aos-eyebrow'>AGENTOS COCKPIT</span>
               <h1 className='aos-hero-title'>Hermes Orchestrator</h1>
             </div>
             <div className='aos-hero-status-pill' data-state={isDegraded ? 'degraded' : 'live'}>
@@ -541,10 +592,10 @@ export function OverviewView({
 
       {/* 2-Column Operational Strip: Waiting on you + Live runs */}
       <section className='aos-ops-strip' aria-label='Operational queue and live runs'>
-        <article className='aos-card'>
+        <article className='aos-card' id='mc-inbox'>
           <header className='aos-card-head'>
             <div>
-              <span className='aos-eyebrow'>HUMAN IN THE LOOP</span>
+              <span className='aos-eyebrow'>Needs you</span>
               <h2>Waiting on you</h2>
             </div>
             <button type='button' className='aos-link-btn' onClick={() => onNavigate('tasks')}>
@@ -558,7 +609,7 @@ export function OverviewView({
                 size='sm'
                 variant='first-use'
                 title='Nothing waiting on you'
-                description='Pending connector approvals and submitted agent deliverables will surface here.'
+                description='Approvals, results to review, blocked steps and task-agent requests all land here.'
               />
             </div>
           ) : (
@@ -571,8 +622,54 @@ export function OverviewView({
                   <div className='aos-ops-body'>
                     <strong>{item.title}</strong>
                     <span>{item.subtitle} · {item.meta}</span>
+                    {item.kind === 'blocked' && (
+                      <span className='aos-ops-reason'>{item.reason || 'No reason recorded. Open the mission to see the run.'}</span>
+                    )}
+                    {item.kind === 'task_agent' && item.reason && <span className='aos-ops-reason'>{item.reason}</span>}
                   </div>
                   <div className='aos-ops-right'>
+                    {item.kind === 'blocked' && item.canRetry && item.assignmentId && item.assignmentVersion && (
+                      <button
+                        type='button'
+                        className='mc-inline-approve-btn'
+                        disabled={busy}
+                        onClick={() =>
+                          void submitMissionCommand({
+                            action: 'retry',
+                            missionId: item.missionId,
+                            assignmentId: item.assignmentId,
+                            expectedVersion: item.assignmentVersion,
+                            note: item.reason
+                              ? `Retried from Waiting on you after: ${item.reason}`.slice(0, 3000)
+                              : 'Retried from Waiting on you.'
+                          })
+                        }
+                      >
+                        {pendingCommand?.action === 'retry' && pendingCommand.assignmentId === item.assignmentId
+                          ? 'Retrying…'
+                          : 'Retry'}
+                      </button>
+                    )}
+                    {item.kind === 'task_agent' && item.runId && (
+                      <>
+                        <button
+                          type='button'
+                          className='mc-inline-approve-btn'
+                          disabled={decidingId === item.runId}
+                          onClick={() => void decideTaskAgent(item.runId as string, true)}
+                        >
+                          Approve
+                        </button>
+                        <button
+                          type='button'
+                          className='mc-inline-open-btn'
+                          disabled={decidingId === item.runId}
+                          onClick={() => void decideTaskAgent(item.runId as string, false)}
+                        >
+                          Decline
+                        </button>
+                      </>
+                    )}
                     {item.canQuickApprove && (
                       <button
                         type='button'
@@ -607,7 +704,7 @@ export function OverviewView({
                       className='mc-inline-open-btn'
                       onClick={() => jumpToMission(item.missionId, item.kind === 'approval' ? 'approvals' : 'missions')}
                     >
-                      {item.kind === 'review' ? 'Review / return' : 'Open'}
+                      {item.kind === 'review' ? 'Review / return' : item.kind === 'blocked' ? 'Open / cancel' : 'Open'}
                     </button>
                   </div>
                 </div>
@@ -634,7 +731,7 @@ export function OverviewView({
         <article className='aos-card'>
           <header className='aos-card-head'>
             <div>
-              <span className='aos-eyebrow'>HERMES WORKERS</span>
+              <span className='aos-eyebrow'>Hermes workers</span>
               <h2>Live runs</h2>
             </div>
             <div className='mc-live-filter-pills' role='group' aria-label='Filter live runs'>
@@ -727,7 +824,6 @@ export function OverviewView({
         <section className='mc-overview-spotlight' aria-label='Active Mission Spotlight'>
           <header className='aos-card-head'>
             <div>
-              <span className='aos-eyebrow'>MISSION SPOTLIGHT</span>
               <h2>Active Mission Spotlight</h2>
             </div>
             <button
@@ -803,7 +899,7 @@ export function OverviewView({
         <article className='aos-card'>
           <header className='aos-card-head'>
             <div>
-              <span className='aos-eyebrow'>THROUGHPUT</span>
+              <span className='aos-eyebrow'>Throughput</span>
               <h2>7-Day Execution Curve</h2>
             </div>
             <div className='aos-peak-pill'>
@@ -827,7 +923,7 @@ export function OverviewView({
         <article className='aos-card'>
           <header className='aos-card-head'>
             <div>
-              <span className='aos-eyebrow'>ACTIVITY</span>
+              <span className='aos-eyebrow'>Activity</span>
               <h2>Live Execution Feed</h2>
             </div>
             <button type='button' className='aos-link-btn' onClick={() => onNavigate('tasks')}>

@@ -1,6 +1,6 @@
 import { agentPosition, defaultAgentName } from './agent-identity'
 import { visibleRoster, type AgentRosterEntry } from './agents'
-import { missionAssignees } from './missions'
+import { isOpenMission, missionAssignees } from './missions'
 import type { Mission, MissionAssignment, MissionsResponse } from './missions'
 import type { HermesAssignmentAttempt, HermesBoardAgent, HermesWorkerDiagnostics, MissionControlOverview } from './types'
 
@@ -245,6 +245,17 @@ function isErrorAttempt(attempt: HermesAssignmentAttempt): boolean {
   return attempt.status === 'blocked' || attempt.status === 'expired' || Boolean(attempt.errorCode)
 }
 
+/** Who did a non-agent mission event: the owner, Mission Control itself, or the app that sent it. */
+export function actorLabel(actor: string): string {
+  const key = actor.trim().toLowerCase()
+
+  if (key === 'owner') return 'You'
+  if (key === 'crm') return 'CRM'
+  if (!key) return 'Mission Control'
+
+  return actor.charAt(0).toUpperCase() + actor.slice(1)
+}
+
 /**
  * Computes AgentOS dashboard metrics from missions, runtime diagnostics, and board overview.
  */
@@ -334,24 +345,27 @@ export function computeAgentOsSummary({
     for (const event of mission.audit) {
       totalAuditEvents += 1
       const linkedAssignment = event.assignmentId ? assignmentById.get(event.assignmentId) : undefined
-      const agentId = linkedAssignment?.assignee ?? (departmentById.has(event.actor) ? event.actor : 'operations')
+
+      // Owner decisions and app events (CRM, incidents) are not an agent's work: label them by who did them.
+      const agentId = linkedAssignment?.assignee ?? (departmentById.has(event.actor) ? event.actor : null)
+      const actorId = agentId ?? `actor:${event.actor.toLowerCase()}`
       const dayIdx = dayIndexForIso(event.createdAt, indexByKey)
 
       if (dayIdx !== null) {
         totalDailyCounts[dayIdx] += 1
-        const agentDays = dailyByAgent.get(agentId)
+        const agentDays = agentId ? dailyByAgent.get(agentId) : undefined
 
         if (agentDays) agentDays[dayIdx] += 1
       }
 
       const summary = event.note ? `${event.action}: ${event.note}` : `${event.action} · ${mission.title}`
 
-      recordLatest(agentId, summary, event.createdAt)
+      if (agentId) recordLatest(agentId, summary, event.createdAt)
 
       activityFeed.push({
         id: event.id,
-        agentId,
-        agentLabel: nameOf(agentId),
+        agentId: actorId,
+        agentLabel: agentId ? nameOf(agentId) : actorLabel(event.actor),
         summary,
         status: linkedAssignment?.status ?? mission.status,
         at: event.createdAt
@@ -490,7 +504,8 @@ export function computeAgentOsSummary({
     cacheHits += attempt.usage?.cache_read_tokens ?? 0
   }
 
-  const allAssignments = missions.flatMap(m => m.assignments)
+  // Live counters only look at open missions; canceled ones keep their history in runs and success rates.
+  const allAssignments = missions.filter(isOpenMission).flatMap(m => m.assignments)
 
   const queueCount =
     allAssignments.filter(a => a.status === 'ready' || a.status === 'waiting').length +

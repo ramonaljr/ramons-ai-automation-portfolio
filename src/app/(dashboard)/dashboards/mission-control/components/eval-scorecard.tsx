@@ -7,7 +7,7 @@ import { AlertCircle, ArrowRight } from 'lucide-react'
 import type { AgentOsSummary } from '@/lib/mission-control/agentos-metrics'
 
 type CollectiveSummary = AgentOsSummary['collectives'][number]
-import type { Mission } from '@/lib/mission-control/missions'
+import { isOpenMission, type Mission } from '@/lib/mission-control/missions'
 
 export function EvalScorecard({
   missions,
@@ -25,7 +25,10 @@ export function EvalScorecard({
 
     const accepted = allAssignments.filter(a => a.status === 'accepted')
     const flagged = allAssignments.filter(a => a.status === 'blocked' || a.status === 'returned')
-    const pendingReview = allAssignments.filter(a => a.status === 'submitted').length
+
+    // Only open missions can still be reviewed; a canceled mission's submitted step is history.
+    const openMissionIds = new Set(missions.filter(isOpenMission).map(m => m.id))
+    const pendingReview = allAssignments.filter(a => a.status === 'submitted' && openMissionIds.has(a.missionId)).length
     const evaluated = accepted.length + flagged.length
     const passRate = evaluated > 0 ? Math.round((accepted.length / evaluated) * 1000) / 10 : 0
     const targetSla = 90
@@ -52,7 +55,7 @@ export function EvalScorecard({
     <section className='mc-eval-card' aria-label='Agent Eval Scorecard'>
       <div className='mc-map-header'>
         <div>
-          <span className='aos-eyebrow'>RELIABILITY EVAL SCORECARD</span>
+          <span className='aos-eyebrow'>Reliability</span>
           <h2>Mission Execution Quality</h2>
         </div>
         <span className='mc-pill' data-tone={stats.regressed ? 'warn' : 'ok'}>
@@ -118,7 +121,7 @@ export function EvalScorecard({
 
       {stats.flagged.length > 0 && (
         <div className='mc-eval-cases'>
-          <span className='aos-eyebrow'>FLAGGED / BLOCKED CASES ({stats.flagged.length})</span>
+          <span className='aos-eyebrow'>Flagged or blocked ({stats.flagged.length})</span>
           {stats.flagged.slice(0, 4).map(item => (
             <button
               key={item.id}

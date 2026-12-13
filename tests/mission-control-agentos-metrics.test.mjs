@@ -344,3 +344,48 @@ test('An agent with no finished runs reports zero resolved runs instead of a mad
 
   assert.equal(nash.resolvedRuns, 0)
 })
+
+test('Steps in canceled missions do not count toward the live queue or errors', () => {
+  const step = (id, status) => ({
+    id, key: id, department: 'Engineering & Data', assignee: 'engineering-data', title: id, instructions: '',
+    executionMode: 'worker', status, version: 1, dependsOn: [], dueAt: null, artifact: null, handoffTo: []
+  })
+  const mission = (id, lifecycle, status, assignments) => ({
+    id, engagementId: null, template: 'automation_recovery', title: id, objective: '', definitionOfDone: '',
+    sourceContext: null, priority: 'normal', status, lifecycle, version: 1, dueAt: null,
+    createdAt: new Date(0).toISOString(), updatedAt: new Date(0).toISOString(), assignments, audit: []
+  })
+  const missionsData = {
+    engagements: [],
+    missions: [
+      mission('open', 'active', 'blocked', [step('o1', 'blocked'), step('o2', 'waiting')]),
+      mission('gone', 'canceled', 'canceled', [step('c1', 'blocked'), step('c2', 'waiting'), step('c3', 'submitted')])
+    ]
+  }
+
+  const summary = computeAgentOsSummary({ missionsData, runtime: null, overview: null, now: Date.now() })
+
+  assert.equal(summary.queueCount, 1)
+  assert.equal(summary.errorCount, 1)
+})
+
+test('Owner and app events are labelled by who did them, not credited to Operations', () => {
+  const missionsData = {
+    engagements: [],
+    missions: [{
+      id: 'm', engagementId: null, template: 'automation_recovery', title: 'Recovery', objective: '', definitionOfDone: '',
+      sourceContext: null, priority: 'normal', status: 'canceled', lifecycle: 'canceled', version: 1, dueAt: null,
+      createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), assignments: [],
+      audit: [
+        { id: 'e1', assignmentId: null, action: 'cancel', actor: 'owner', note: 'Test', createdAt: new Date().toISOString() },
+        { id: 'e2', assignmentId: null, action: 'event_received', actor: 'incident', note: null, createdAt: new Date().toISOString() }
+      ]
+    }]
+  }
+
+  const summary = computeAgentOsSummary({ missionsData, runtime: null, overview: null, now: Date.now() })
+  const labels = summary.recentActivity.map(item => item.agentLabel).sort()
+
+  assert.deepEqual(labels, ['Incident', 'You'])
+  assert.equal(summary.recentActivity.some(item => item.agentId === 'operations'), false)
+})

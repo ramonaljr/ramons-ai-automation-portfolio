@@ -4,8 +4,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { ArrowLeft, Search, ShieldCheck } from 'lucide-react'
 
-import { groupTools, searchTools, type ToolEntry } from '@/lib/mission-control/tool-registry'
+import { agentToolsConnected, groupTools, searchTools, type ToolEntry } from '@/lib/mission-control/tool-registry'
 import { getSupabase } from '@/lib/supabase'
+
+import { useMissionControl } from '../mission-control-context'
 
 import './tools-runs.css'
 
@@ -33,6 +35,11 @@ export function ToolsPanel({
   onAskHermes: () => void
   onOpenApprovals: () => void
 }) {
+  const { runtime } = useMissionControl()
+
+  // While no Hermes profile has the n8n tools server attached, agent tools cannot run, whatever the switch says.
+  const toolsLive = agentToolsConnected(runtime?.profiles)
+  const notConnected = (tool: ToolEntry) => tool.kind === 'agent_tool' && !toolsLive
   const [tools, setTools] = useState<ToolEntry[]>([])
   const [switchesAvailable, setSwitchesAvailable] = useState(true)
   const [query, setQuery] = useState('')
@@ -135,7 +142,11 @@ export function ToolsPanel({
             </button>
           )}
           {selected.kind === 'agent_tool' && (
-            <p className='mc-note'>Agents use this tool inside a mission step when their job allows it.</p>
+            <p className='mc-note'>
+              {notConnected(selected)
+                ? 'Not connected yet: the n8n agent-tools server is not attached to any agent, so this tool cannot run even when it is switched on.'
+                : 'Agents use this tool inside a mission step when their job allows it.'}
+            </p>
           )}
           {!selected.enabled && <p className='mc-note'>This tool is switched off, so nothing can use it.</p>}
         </div>
@@ -154,6 +165,12 @@ export function ToolsPanel({
           aria-label='Search tools'
         />
       </label>
+      {!toolsLive && (
+        <p className='mc-note mc-tools-notice'>
+          Agent tools are not connected yet. Their switches decide what agents may use once the n8n agent-tools server
+          is attached; until then no agent tool can run.
+        </p>
+      )}
       {!switchesAvailable && (
         <p className='mc-note'>On and off switches are not set up in the database yet, so every tool shows as on.</p>
       )}
@@ -168,6 +185,7 @@ export function ToolsPanel({
                   <span className='mc-tools-name'>
                     {tool.label}
                     {tool.bigApproval && <ShieldCheck size={13} aria-label='Needs a confirm code' />}
+                    {notConnected(tool) && <span className='mc-tools-badge'>Not connected</span>}
                   </span>
                   <span className='mc-tools-what'>{tool.what}</span>
                 </button>

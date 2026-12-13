@@ -26,8 +26,28 @@
   font: 1rem/1.5 var(--mc-body);
 }
 
+/* Glass tint (shared with the Client Desk): dark always, auto follows the device. */
+.mc[data-tint='dark'] {
+  --mc-bg: #12110f;
+  --mc-surface: #1c1a17;
+  --mc-raised: #26231f;
+  --mc-ink: #f7f5f2;
+  --mc-secondary: #cbc5be;
+  --mc-muted: #a8a19a;
+  --mc-line: #39342f;
+  --mc-accent: #e38b64;
+  --mc-accent-ink: #1a100b;
+  --mc-accent-soft: #3a2219;
+  --mc-ok: #86c9a5;
+  --mc-ok-soft: #1b2c23;
+  --mc-warn: #e8b565;
+  --mc-warn-soft: #33281a;
+  --mc-shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 14px 34px -16px rgb(0 0 0 / 60%);
+  color-scheme: dark;
+}
+
 @media (prefers-color-scheme: dark) {
-  .mc {
+  .mc[data-tint='auto'] {
     --mc-bg: #12110f;
     --mc-surface: #1c1a17;
     --mc-raised: #26231f;
@@ -367,6 +387,20 @@
 }
 
 .mc-op-pill[data-degraded='true'] .mc-op-dot {
+  background: var(--mc-warn);
+  box-shadow: 0 0 0 3px var(--mc-warn-soft);
+}
+
+button.mc-op-pill {
+  cursor: pointer;
+}
+
+.mc-op-pill[data-degraded='attention'] {
+  border-color: color-mix(in oklab, var(--mc-warn) 45%, var(--mc-line));
+  color: var(--mc-ink);
+}
+
+.mc-op-pill[data-degraded='attention'] .mc-op-dot {
   background: var(--mc-warn);
   box-shadow: 0 0 0 3px var(--mc-warn-soft);
 }
@@ -1117,4 +1151,73 @@
   .mc-switch[href] {
     display: none;
   }
+}
+
+/* Labelled navigation: wide screens show every label, not just the open view's. The rarer views
+   sit under "More" and the status pill sits in the strip below, so five items plus More fit from
+   1440px up. Narrower screens keep icons with tooltips. */
+@media (min-width: 1440px) {
+  .mc-nav button:not([aria-current='page']) :is(.mc-nav-label, .mc-nav-badge) {
+    display: inline;
+  }
+
+  .mc-nav button,
+  .mc-nav button:not([aria-current='page']),
+  .mc-nav button[aria-current='page'] {
+    gap: 6px;
+    padding-inline: 11px;
+  }
+}
+
+.mc-nav-menu {
+  position: fixed;
+  z-index: 60;
+  display: grid;
+  min-width: 200px;
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid var(--mc-line);
+  border-radius: 14px;
+  background: var(--mc-surface);
+  box-shadow: 0 18px 40px -18px rgb(0 0 0 / 40%);
+}
+
+.mc-nav-menu button {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--mc-ink);
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mc-nav-menu button:hover,
+.mc-nav-menu button:focus-visible {
+  background: var(--mc-hover, var(--mc-raised));
+}
+
+.mc-nav-menu button[aria-checked='true'] {
+  color: var(--mc-accent);
+  font-weight: 650;
+}
+
+.mc-workspace-state {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 16px;
+}
+
+/* Inside the strip the pill sits on the strip's own surface, so it drops the floating shadow. */
+.mc-workspace .mc-op-pill {
+  min-height: 30px;
+  box-shadow: none;
 }

@@ -88,8 +88,13 @@
   color: var(--mc-ok);
 }
 
+/* Glass tint (shared with the Client Desk): dark always, auto follows the device. */
+.mc[data-tint='dark'] .mc-ops-pill-info {
+  color: #8bb4ff;
+}
+
 @media (prefers-color-scheme: dark) {
-  .mc-ops-pill-info {
+  .mc[data-tint='auto'] .mc-ops-pill-info {
     color: #8bb4ff;
   }
 }

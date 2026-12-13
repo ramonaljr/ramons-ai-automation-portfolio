@@ -150,6 +150,12 @@ export type MissionTemplate = (typeof missionTemplates)[number]
 export type MissionPriority = z.infer<typeof prioritySchema>
 export type AssignmentStatus = 'waiting' | 'ready' | 'in_progress' | 'blocked' | 'submitted' | 'returned' | 'accepted'
 export type MissionStatus = 'planned' | 'in_progress' | 'blocked' | 'needs_review' | 'completed' | 'paused' | 'canceled'
+
+/** Live work only: canceled, paused and completed missions keep their history but no longer need anyone. */
+export function isOpenMission(mission: { lifecycle: string; status: string }): boolean {
+  return mission.lifecycle === 'active' && mission.status !== 'completed' && mission.status !== 'canceled'
+}
+
 export type MissionArtifact = Omit<z.infer<typeof artifactSchema>, 'kind'> & {
   kind: z.infer<typeof artifactSchema>['kind'] | 'receipt'
 }
@@ -197,3 +203,27 @@ export type Mission = {
 }
 export type MissionEngagement = { id: string; client: string; project: string }
 export type MissionsResponse = { missions: Mission[]; engagements: MissionEngagement[] }
+
+/** Open missions with a step that is blocked or sent back: work that has stopped and needs someone. */
+export function blockedOpenMissions(missions: Mission[]): Mission[] {
+  return missions.filter(
+    m => isOpenMission(m) && m.assignments.some(a => a.status === 'blocked' || a.status === 'returned')
+  )
+}
+
+const BLOCK_ACTIONS = ['block', 'hermes_blocked', 'hermes_expired', 'return']
+
+/** Every blocked or returned step in an open mission, with the latest reason recorded for it. */
+export function blockedSteps(missions: Mission[]): { mission: Mission; assignment: MissionAssignment; reason: string | null }[] {
+  return missions.filter(isOpenMission).flatMap(mission =>
+    mission.assignments
+      .filter(a => a.status === 'blocked' || a.status === 'returned')
+      .map(assignment => ({
+        mission,
+        assignment,
+        reason:
+          mission.audit.filter(e => e.assignmentId === assignment.id && BLOCK_ACTIONS.includes(e.action)).at(-1)?.note ??
+          null
+      }))
+  )
+}

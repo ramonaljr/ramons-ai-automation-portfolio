@@ -141,3 +141,9 @@ test('confirm codes match once, expire, and are tied to the action revision', ()
   assert.equal(confirm.checkConfirmCode(secret, parts, issued.code, String(issued.expiresAt), now), false)
   assert.equal(confirm.checkConfirmCode(secret, parts, undefined, issued.expiresAt, now), false)
 })
+
+test('Agent tools count as connected only when a profile reports tools_enabled', () => {
+  assert.equal(tools.agentToolsConnected(undefined), false)
+  assert.equal(tools.agentToolsConnected([{ lastCheck: 'ready' }, { lastCheck: null }]), false)
+  assert.equal(tools.agentToolsConnected([{ lastCheck: 'ready' }, { lastCheck: 'tools_enabled' }]), true)
+})

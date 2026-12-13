@@ -81,6 +81,28 @@
   color: var(--mc-ok);
 }
 
+.aos-ops-kind[data-kind='blocked'] {
+  border-color: color-mix(in srgb, var(--mc-accent) 55%, var(--mc-line));
+  background: var(--mc-accent);
+  color: var(--mc-accent-ink);
+}
+
+.aos-ops-kind[data-kind='task_agent'] {
+  border-color: color-mix(in srgb, var(--mc-warn) 42%, var(--mc-line));
+  background: var(--mc-surface);
+  color: var(--mc-warn);
+}
+
+.aos-ops-reason {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  margin-top: 2px;
+  color: var(--mc-secondary);
+  font-size: 0.8rem;
+}
+
 .aos-ops-body {
   display: grid;
   gap: 2px;
@@ -661,6 +683,9 @@
 
 /* Roster section (agent registry table with lifecycle actions) */
 .aos-roster-scroll {
+  /* Contains the table's visually hidden labels; without it they escape the scroll box and
+     widen the whole page on phones. */
+  position: relative;
   overflow-x: auto;
 }
 
@@ -1124,4 +1149,9 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* The header pill scrolls here; keep the card clear of the sticky top bar. */
+#mc-inbox {
+  scroll-margin-top: 120px;
 }

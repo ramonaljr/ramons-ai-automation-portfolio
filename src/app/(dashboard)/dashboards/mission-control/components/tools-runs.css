@@ -24,8 +24,13 @@
 }
 
 .mc-tools-group h4 {
+  /* A chip of surface behind the label keeps it readable on any wallpaper. */
+  display: inline-block;
   margin: 0 0 6px;
-  color: var(--mc-muted);
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--mc-surface);
+  color: var(--mc-secondary);
   font-size: 0.72rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -71,6 +76,22 @@
   gap: 6px;
   color: var(--mc-ink);
   font-weight: 600;
+}
+
+.mc-tools-badge {
+  padding: 2px 7px;
+  border: 1px solid color-mix(in oklab, var(--mc-warn) 40%, var(--mc-line));
+  border-radius: 999px;
+  color: var(--mc-warn);
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+
+.mc-tools-notice {
+  padding: 10px 12px;
+  border: 1px solid color-mix(in oklab, var(--mc-warn) 35%, var(--mc-line));
+  border-radius: 12px;
+  background: var(--mc-surface);
 }
 
 .mc-tools-what {

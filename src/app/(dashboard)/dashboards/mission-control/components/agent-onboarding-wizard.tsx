@@ -248,7 +248,7 @@ export function AgentOnboardingWizard({
     <section className='aos-card aos-wizard' aria-label='Onboard an agent'>
       <header className='aos-card-head'>
         <div>
-          <span className='aos-eyebrow'>ONBOARDING</span>
+          <span className='aos-eyebrow'>Onboarding</span>
           <h2>{agent ? agent.displayName : 'New agent'}</h2>
         </div>
         <Button type='button' size='xs' variant='ghost' onClick={onClose}>

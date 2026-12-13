@@ -1,0 +1,47 @@
+/* Readability floor for Mission Control (UI/UX critique, 2026-12-13).
+   Small labels sat at 10.4–11.2px in muted ink over see-through glass, and several failed 4.5:1.
+   Loaded after the other sheets; scoped like hover.css so it wins without !important. */
+
+/* Section labels: one 12px+ sentence-case style instead of tiny mono capitals. */
+.mc-shell.mc .aos-eyebrow {
+  color: var(--mc-secondary);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
+
+/* Metric names on agent cards and the cockpit counters. */
+.mc-shell.mc :is(.aos-agent-metrics, .aos-inline-counter) dt {
+  color: var(--mc-secondary);
+  font-size: 0.75rem;
+  letter-spacing: 0.02em;
+}
+
+/* Status chips, kind badges, priorities, timestamps. */
+.mc-shell.mc :is(.aos-status-pill, .aos-ops-kind, .aos-directive-tag, .agent-board-priority, .aos-agent-latest time) {
+  font-size: 0.75rem;
+}
+
+/* Helper text that measured 3.3:1: muted ink becomes secondary ink. */
+.mc-shell.mc :is(.agent-board-live, .aos-filter-meta) {
+  color: var(--mc-secondary);
+  font-size: 0.8rem;
+}
+
+/* Blue count pills measured 4.1:1 on their tint; deepen the ink in light mode only. */
+.mc-shell.mc .mc-ops-pill-info {
+  color: color-mix(in oklab, #2f6fd6 72%, var(--mc-ink));
+}
+
+/* Glass tint (shared with the Client Desk): dark always, auto follows the device. */
+.mc-shell.mc[data-tint='dark'] .mc-ops-pill-info {
+  color: #8bb4ff;
+}
+
+@media (prefers-color-scheme: dark) {
+  .mc-shell.mc[data-tint='auto'] .mc-ops-pill-info {
+    color: #8bb4ff;
+  }
+}
