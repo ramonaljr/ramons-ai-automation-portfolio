@@ -121,7 +121,7 @@ export type LeadStates = { leads: LeadState[] }
 // Phase 2: timers
 
 export type TimerKind = 'follow_up' | 'schedule'
-export type TimerRecurrence = 'none' | 'daily' | 'weekly'
+export type TimerRecurrence = 'none' | 'daily' | 'weekly' | 'monthly'
 export type TimerStatus = 'pending' | 'fired' | 'canceled'
 export type TimerCreatedBy = 'agent' | 'owner' | 'system'
 

@@ -108,12 +108,12 @@ export async function POST(request: Request) {
     }
 
     if (command.action === 'spend_delete') {
-      const { error } = await ctx.db.rpc('mc_suite_spend_delete', { p_id: command.id })
+      const { data, error } = await ctx.db.rpc('mc_suite_spend_delete', { p_id: command.id })
 
       if (error?.code === 'P0002') return privateJson({ error: 'That spend entry was not found.' }, 404)
       if (error) return privateJson({ error: 'Could not remove the spend.' }, 503)
 
-      return privateJson({ deleted: true })
+      return privateJson(data ?? { deleted: true })
     }
 
     const { data, error } = await ctx.db.rpc('mc_suite_get')
