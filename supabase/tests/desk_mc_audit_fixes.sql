@@ -400,9 +400,9 @@ begin
   insert into public.mc_missions (owner, request_id, template, title, objective, definition_of_done)
   values (v_owner, gen_random_uuid(), 'lead_triage', 'Lead triage · Cara', 'Triage Cara', 'Done')
   returning id into v_inbox_lead_mission;
-  insert into public.mc_inbox (owner, source, source_event_id, kind, session_key, summary, payload, status, mission_id)
+  insert into public.mc_inbox (owner, source, source_event_id, kind, session_key, summary, payload, status, mission_id, done_at)
   values (v_owner, 'lead', 'lead:' || v_lead_id::text, 'lead.received', 'lead:' || v_lead_id::text, 'Cara lead',
-    jsonb_build_object('leadId', v_lead_id::text, 'name', 'Cara'), 'done', v_inbox_lead_mission)
+    jsonb_build_object('leadId', v_lead_id::text, 'name', 'Cara'), 'done', v_inbox_lead_mission, clock_timestamp())
   returning id into v_inbox_id;
 
   -- lead_edit
@@ -507,9 +507,9 @@ begin
   values (v_owner, gen_random_uuid(), 'automation_recovery', 'Automation recovery · WF-INBOX', 'Recover', 'Done', 'Initial inbox context')
   returning id into v_inc_inbox_mission;
   perform public.mc_seed_assignments(v_inc_inbox_mission, (select steps from public.mc_mission_templates where key = 'automation_recovery'));
-  insert into public.mc_inbox (owner, source, source_event_id, kind, session_key, summary, payload, status, mission_id)
+  insert into public.mc_inbox (owner, source, source_event_id, kind, session_key, summary, payload, status, mission_id, done_at)
   values (v_owner, 'n8n', 'inbox-inc-1', 'n8n.failed', 'workflow:WF-INBOX', 'First inbox failure',
-    '{"workflowId":"WF-INBOX"}'::jsonb, 'done', v_inc_inbox_mission);
+    '{"workflowId":"WF-INBOX"}'::jsonb, 'done', v_inc_inbox_mission, clock_timestamp());
 
   v_out := public.mc_ingest_business_event(v_owner, v_incident_key, '{
     "type":"incident.workflow_failed",
