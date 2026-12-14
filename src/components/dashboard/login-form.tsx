@@ -50,6 +50,7 @@ export function LoginForm() {
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [checkingSession, setCheckingSession] = useState(supabaseConfigured)
   const film = useRef<HTMLVideoElement>(null)
 
   const key = useSyncExternalStore(noSubscribe, todayKey, noDate)
@@ -63,21 +64,39 @@ export function LoginForm() {
       })
     : ''
 
-  // Already signed in: go straight through.
+  // Already signed in: go straight through without flashing the sign-in form.
   useEffect(() => {
     const supabase = getSupabase()
 
     if (!supabase) return
 
-    supabase.auth.getSession().then(({ data }) => {
-      if (data.session) openDashboards()
-    })
+    let active = true
+
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        if (!active) return
+
+        if (data.session) {
+          openDashboards()
+        } else {
+          setCheckingSession(false)
+        }
+      })
+      .catch(() => {
+        if (active) setCheckingSession(false)
+      })
+
+    return () => {
+      active = false
+    }
   }, [])
 
   // The film plays unless the visitor asked for less motion; the poster stays otherwise.
   useEffect(() => {
+    if (checkingSession) return
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) film.current?.play().catch(() => {})
-  }, [])
+  }, [checkingSession])
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault()
@@ -103,6 +122,8 @@ export function LoginForm() {
 
     openDashboards()
   }
+
+  if (checkingSession) return <main className='rvd-gate' aria-busy='true' aria-label='Checking sign-in' />
 
   return (
     <main className='rvd-gate'>

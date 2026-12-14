@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 
 import { getSupabase } from '@/lib/supabase'
 
@@ -18,6 +18,7 @@ import {
   parseOutboxItems,
   parseWaiting,
   switchedOff,
+  unlinkedWaiting,
   waitingFor,
   waitingKindLabels,
   waitingText,
@@ -149,9 +150,11 @@ function Off({ children }: { children?: string }) {
   return <p className='cdp-muted cdp-ao-line'>{children ?? NOT_SWITCHED_ON}</p>
 }
 
-/** The Clients tab: one card per client with Waiting on you, Client notes and History. */
+/** The Clients tab: lead-stage waiting items (if any), plus one card per client with Waiting on you, Client notes and History. */
 export function ClientsTab({ clients, data }: { clients: DeskClient[]; data: DeskAlwaysOn }) {
-  if (clients.length === 0) {
+  const leadStageWaiting = data.waiting.state === 'ok' ? unlinkedWaiting(data.waiting.data) : []
+
+  if (clients.length === 0 && leadStageWaiting.length === 0) {
     return (
       <section className='cdp-card'>
         <h2>Clients</h2>
@@ -164,6 +167,27 @@ export function ClientsTab({ clients, data }: { clients: DeskClient[]; data: Des
 
   return (
     <>
+      {leadStageWaiting.length > 0 ? (
+        <section className='cdp-card' aria-label='Waiting on you — Leads and general'>
+          <h2>
+            Waiting on you · Leads &amp; general{' '}
+            <span className='cdp-muted'>· {leadStageWaiting.length} waiting on you</span>
+          </h2>
+          <p className='cdp-muted cdp-ao-line'>
+            Items from lead-stage or general missions waiting on your decision in Mission Control before a client is
+            linked.
+          </p>
+          <WaitingBlock waiting={data.waiting} items={leadStageWaiting} />
+        </section>
+      ) : null}
+      {clients.length === 0 ? (
+        <section className='cdp-card'>
+          <h2>Clients</h2>
+          <p className='cdp-muted'>
+            No clients yet. Use Make client on a lead or an outreach row, and their notes and drafts show here.
+          </p>
+        </section>
+      ) : null}
       {clients.map(client => (
         <ClientCard key={client.engagementId} client={client} data={data} />
       ))}
@@ -227,6 +251,9 @@ function NotesBlock({ engagementId }: { engagementId: string }) {
   const [notes, setNotes] = useState<Loaded<{ active: ClientNote[]; proposed: ClientNote[] }>>({ state: 'loading' })
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState('')
+  const [adding, setAdding] = useState(false)
+  const [noteKind, setNoteKind] = useState<'fact' | 'decision' | 'preference'>('fact')
+  const [noteContent, setNoteContent] = useState('')
 
   const refresh = useCallback(async () => {
     const result = await load(
@@ -259,34 +286,58 @@ function NotesBlock({ engagementId }: { engagementId: string }) {
     }
   }
 
-  // The memories route has no accept command: a proposed note normally becomes active when its step is
-  // accepted. Accepting it here sets the proposal aside and saves the same note as Ramon's own (add would
-  // refuse a duplicate of the open proposal, so the archive comes first).
   async function accept(note: ClientNote) {
     setBusy(note.id)
     setError('')
 
     try {
-      const archived = await call('/api/mission-control/memories', { action: 'archive', id: note.id })
+      const answer = await call('/api/mission-control/memories', {
+        action: 'accept',
+        id: note.id,
+        content: note.content
+      })
 
-      if (archived.status >= 300) {
-        setError(errorOf(archived, 'The note could not be accepted.'))
+      if (answer.status >= 300) setError(errorOf(answer, 'The note could not be accepted.'))
+    } catch {
+      setError('The note could not be accepted.')
+    } finally {
+      setBusy(null)
+      void refresh()
+    }
+  }
+
+  async function addNote(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const trimmed = noteContent.trim()
+
+    if ([...trimmed].length < 10) {
+      setError('Write at least 10 characters so Hermes has enough context.')
+
+      return
+    }
+
+    setBusy('add')
+    setError('')
+
+    try {
+      const answer = await call('/api/mission-control/memories', {
+        action: 'add',
+        engagementId,
+        kind: noteKind,
+        content: trimmed
+      })
+
+      if (answer.status >= 300) {
+        setError(errorOf(answer, 'The note could not be saved.'))
 
         return
       }
 
-      const added = await call('/api/mission-control/memories', {
-        action: 'add',
-        engagementId,
-        kind: note.kind,
-        content: note.content
-      })
-
-      if (added.status >= 300) {
-        setError(`${errorOf(added, 'The note could not be saved.')} It was set aside; add it again in Mission Control.`)
-      }
+      setNoteContent('')
+      setNoteKind('fact')
+      setAdding(false)
     } catch {
-      setError('The note could not be accepted.')
+      setError('The note could not be saved.')
     } finally {
       setBusy(null)
       void refresh()
@@ -303,8 +354,8 @@ function NotesBlock({ engagementId }: { engagementId: string }) {
       {notes.state === 'loading' ? <Off>Loading…</Off> : null}
       {notes.state === 'off' ? <Off /> : null}
       {notes.state === 'error' ? <Off>Can&apos;t load right now.</Off> : null}
-      {notes.state === 'ok' && count === 0 ? (
-        <Off>No notes yet. Hermes proposes them as it works for this client.</Off>
+      {notes.state === 'ok' && count === 0 && !adding ? (
+        <Off>No notes yet. Add one below, or Hermes proposes them as it works for this client.</Off>
       ) : null}
       {notes.state === 'ok' && notes.data.proposed.length > 0 ? (
         <ul className='cdp-ao-list' aria-label='Proposed notes'>
@@ -355,6 +406,66 @@ function NotesBlock({ engagementId }: { engagementId: string }) {
             </li>
           ))}
         </ul>
+      ) : null}
+      {notes.state === 'ok' ? (
+        adding ? (
+          <form className='cdp-ao-note-form' onSubmit={event => void addNote(event)}>
+            <div className='cdp-ao-note-row'>
+              <select
+                className='cdp-select'
+                aria-label='Note kind'
+                value={noteKind}
+                disabled={busy !== null}
+                onChange={event => setNoteKind(event.target.value as 'fact' | 'decision' | 'preference')}
+              >
+                <option value='fact'>Fact</option>
+                <option value='decision'>Decision</option>
+                <option value='preference'>Preference</option>
+              </select>
+              <input
+                className='cdp-input'
+                aria-label='Client note'
+                placeholder='Fact, decision, or preference (10–500 chars)'
+                minLength={10}
+                maxLength={500}
+                required
+                disabled={busy !== null}
+                value={noteContent}
+                onChange={event => setNoteContent(event.target.value)}
+              />
+            </div>
+            <div className='cdp-ao-actions'>
+              <button type='submit' className='cdp-btn cdp-btn--small cdp-btn--primary' disabled={busy !== null}>
+                {busy === 'add' ? 'Saving…' : 'Save note'}
+              </button>
+              <button
+                type='button'
+                className='cdp-btn cdp-btn--small'
+                disabled={busy !== null}
+                onClick={() => {
+                  setAdding(false)
+                  setError('')
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div className='cdp-ao-actions'>
+            <button
+              type='button'
+              className='cdp-btn cdp-btn--small'
+              disabled={busy !== null}
+              onClick={() => {
+                setAdding(true)
+                setError('')
+              }}
+            >
+              + Add client note
+            </button>
+          </div>
+        )
       ) : null}
       {error ? <p className='cdp-error'>{error}</p> : null}
     </div>

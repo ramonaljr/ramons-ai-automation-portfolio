@@ -2,52 +2,51 @@
 
 import { useEffect, useState } from 'react'
 
+import {
+  DESK_DEFAULTS,
+  DESK_DEVICE_WALL_KEY,
+  DESK_SETTINGS_KEY,
+  WALLPAPER_BUCKET,
+  parseDeskSettings,
+  wallpaperAttr,
+  type DeskSettings,
+  type DeskWall
+} from '@/lib/mission-control/shared-appearance'
 import { getSupabase } from '@/lib/supabase'
 
-// Client Desk keeps its wallpaper and glass choices in this browser under 'rv-desk-settings'
+// Client Desk keeps its wallpaper and glass choices in this browser under DESK_SETTINGS_KEY
 // (Settings: wallpaper and glass). Leads & Pipeline reads the same choices so it wears the same look.
-const KEY = 'rv-desk-settings'
-const PRESETS = new Set(['blossom', 'maple', 'tokyo'])
-const ASSET = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+\.(?:jpe?g|png|webp|gif|avif)$/i
-
-type Wall = { kind?: string; id?: string } | null | undefined
-
-type Stored = {
-  wall?: Wall
-  tint?: string
-  frost?: number
-  blur?: number
-  dim?: number
-}
-
 export type DeskLook = {
   wallUrl: string | null
   theme: 'light' | 'dark' | undefined
   style: React.CSSProperties
 }
 
-function clamp(value: unknown, min: number, max: number, fallback: number) {
-  const n = typeof value === 'number' && Number.isFinite(value) ? value : fallback
-
-  return Math.min(max, Math.max(min, n))
-}
-
-function read(): Stored {
+function readSettings(): DeskSettings {
   try {
-    const parsed = JSON.parse(localStorage.getItem(KEY) || 'null')
-
-    return parsed && typeof parsed === 'object' ? (parsed as Stored) : {}
+    return parseDeskSettings(window.localStorage.getItem(DESK_SETTINGS_KEY))
   } catch {
-    return {}
+    return DESK_DEFAULTS
   }
 }
 
-async function wallUrlFor(wall: Wall): Promise<string | null> {
-  if (!wall || typeof wall.id !== 'string') return null
-  if (wall.kind === 'preset' && PRESETS.has(wall.id)) return `/dashboard/media/wall-${wall.id}.jpg`
+function deviceWallUrl(): string | null {
+  try {
+    const value = window.localStorage.getItem(DESK_DEVICE_WALL_KEY) ?? ''
 
-  if (wall.kind === 'asset' && ASSET.test(wall.id)) {
-    const { data } = (await getSupabase()?.storage.from('desk-wallpapers').createSignedUrl(wall.id, 3600)) ?? {}
+    return /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(value) ? value : null
+  } catch {
+    return null
+  }
+}
+
+async function wallUrlFor(wall: DeskWall): Promise<string | null> {
+  if (wallpaperAttr(wall) === 'paper') return null
+  if (wall.kind === 'preset') return `/dashboard/media/wall-${wall.id}.jpg`
+  if (wall.kind === 'data') return deviceWallUrl()
+
+  if (wall.kind === 'asset') {
+    const { data } = (await getSupabase()?.storage.from(WALLPAPER_BUCKET).createSignedUrl(wall.id, 3600)) ?? {}
 
     return data?.signedUrl ?? null
   }
@@ -62,13 +61,13 @@ export function useDeskLook(): DeskLook {
     let alive = true
 
     const apply = async () => {
-      const s = read()
+      const s = readSettings()
       const theme = s.tint === 'dark' ? 'dark' : s.tint === 'light' ? 'light' : undefined
 
       const style = {
-        '--frost': String(clamp(s.frost, 0, 100, 62) / 100),
-        '--gblur': `${clamp(s.blur, 0, 80, 28)}px`,
-        '--wdim': String(clamp(s.dim, 0, 90, 12) / 100)
+        '--frost': String(s.frost / 100),
+        '--gblur': `${s.blur}px`,
+        '--wdim': String(s.dim / 100)
       } as React.CSSProperties
 
       let wallUrl: string | null = null
@@ -84,16 +83,22 @@ export function useDeskLook(): DeskLook {
 
     void apply()
 
-    // A change made on the desk in another tab shows here straight away.
+    // A change made on the desk or in Mission Control shows here straight away.
     const onStorage = (event: StorageEvent) => {
-      if (event.key === KEY) void apply()
+      if (event.key === DESK_SETTINGS_KEY || event.key === DESK_DEVICE_WALL_KEY || event.key === null) void apply()
+    }
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') void apply()
     }
 
     window.addEventListener('storage', onStorage)
+    document.addEventListener('visibilitychange', onVisibility)
 
     return () => {
       alive = false
       window.removeEventListener('storage', onStorage)
+      document.removeEventListener('visibilitychange', onVisibility)
     }
   }, [])
 
