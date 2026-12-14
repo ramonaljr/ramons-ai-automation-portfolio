@@ -164,9 +164,16 @@ export function MissionGoalRunCard({
                       {step.key}({step.assignee})
                     </code>
                   </div>
-                  <span style={{ fontFamily: 'var(--mc-mono)', fontSize: '0.74rem', color: 'var(--mc-secondary)' }}>
-                    {attempt?.modelServed || step.status.replaceAll('_', ' ')}
-                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                    {attempt?.modelServed && (
+                      <span style={{ fontFamily: 'var(--mc-mono)', fontSize: '0.72rem', color: 'var(--mc-muted)' }}>
+                        {attempt.modelServed}
+                      </span>
+                    )}
+                    <span className='mc-pill' data-status={step.status}>
+                      {step.status.replaceAll('_', ' ')}
+                    </span>
+                  </div>
                 </div>
               )
             })}

@@ -8,6 +8,7 @@ import { formatCountdown } from '@/lib/mission-control/agentos-metrics'
 import type { MissionTimer, TimersSnapshot } from '@/lib/mission-control/always-on-types'
 import { formatStamp } from '@/lib/mission-control/time'
 
+import { useMissionControl } from '../mission-control-context'
 import { requestAlwaysOn, useAlwaysOnResource } from './always-on-api'
 import { createdByLabel, recurrenceLabel, timerKindLabel } from './always-on-format'
 
@@ -16,9 +17,17 @@ import './always-on.css'
 const statusOrder: Record<MissionTimer['status'], number> = { pending: 0, fired: 1, canceled: 2 }
 
 /** Follow-ups Hermes set and schedules that run from timers, with the next fire time in Manila time. */
-export function TimersPanel({ refreshKey }: { refreshKey: string }) {
+export function TimersPanel({
+  refreshKey,
+  onOpenMission
+}: {
+  refreshKey: string
+  onOpenMission?: (missionId: string) => void
+}) {
+  const { selectMission } = useMissionControl()
   const { status, data, error, reload } = useAlwaysOnResource<TimersSnapshot>('/api/mission-control/timers', refreshKey)
   const [canceling, setCanceling] = useState<string | null>(null)
+  const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null)
   const [actionError, setActionError] = useState('')
   const [nowMs, setNowMs] = useState(0)
 
@@ -40,14 +49,26 @@ export function TimersPanel({ refreshKey }: { refreshKey: string }) {
     [data]
   )
 
+  function openMission(missionId: string) {
+    if (onOpenMission) {
+      onOpenMission(missionId)
+
+      return
+    }
+
+    selectMission(missionId)
+    window.dispatchEvent(new CustomEvent('mc-navigate', { detail: 'tasks' }))
+    window.setTimeout(() => window.dispatchEvent(new Event('mc-open-missions-tab')), 40)
+  }
+
   async function cancel(timer: MissionTimer) {
     if (canceling) return
-    if (!window.confirm(`Cancel the timer "${timer.title}"? It will not fire again.`)) return
     setCanceling(timer.id)
     setActionError('')
 
     try {
       await requestAlwaysOn('/api/mission-control/timers', { action: 'cancel', id: timer.id })
+      setConfirmCancelId(null)
       await reload()
     } catch (cause) {
       setActionError(cause instanceof Error ? cause.message : 'The timer could not be canceled.')
@@ -105,21 +126,46 @@ export function TimersPanel({ refreshKey }: { refreshKey: string }) {
                   </span>
                   {timer.note && <span className='mc-ao-row-note'>{timer.note}</span>}
                   {timer.missionId && (
-                    <a className='mc-sched-mission-link' href={`?mission=${timer.missionId}`}>
+                    <button
+                      type='button'
+                      className='mc-sched-mission-link'
+                      onClick={() => openMission(timer.missionId as string)}
+                    >
                       {timer.missionTitle ? `Mission: ${timer.missionTitle}` : 'Open mission'}
-                    </a>
+                    </button>
                   )}
                 </div>
                 {timer.status === 'pending' && (
                   <div className='mc-ao-row-actions'>
-                    <button
-                      type='button'
-                      className='mc-ops-ghost-btn mc-ops-btn-sm'
-                      disabled={canceling === timer.id}
-                      onClick={() => void cancel(timer)}
-                    >
-                      {canceling === timer.id ? 'Canceling…' : 'Cancel'}
-                    </button>
+                    {confirmCancelId === timer.id ? (
+                      <>
+                        <button
+                          type='button'
+                          className='mc-inline-approve-btn'
+                          disabled={canceling === timer.id}
+                          onClick={() => void cancel(timer)}
+                        >
+                          {canceling === timer.id ? 'Canceling…' : 'Confirm cancel'}
+                        </button>
+                        <button
+                          type='button'
+                          className='mc-inline-open-btn'
+                          disabled={canceling === timer.id}
+                          onClick={() => setConfirmCancelId(null)}
+                        >
+                          Keep
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type='button'
+                        className='mc-ops-ghost-btn mc-ops-btn-sm'
+                        disabled={Boolean(canceling)}
+                        onClick={() => setConfirmCancelId(timer.id)}
+                      >
+                        Cancel
+                      </button>
+                    )}
                   </div>
                 )}
               </div>

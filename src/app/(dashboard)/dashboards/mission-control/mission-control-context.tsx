@@ -2,7 +2,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
-import type { MissionAction } from '@/lib/mission-control/actions'
+import type { ConnectorLightState, MissionAction } from '@/lib/mission-control/actions'
+import { parseAgentRoster, type AgentRosterEntry } from '@/lib/mission-control/agents'
 import type { MissionsResponse } from '@/lib/mission-control/missions'
 import { buildPulse, type Pulse } from '@/lib/mission-control/pulse'
 import type { HermesAssignmentAttempt, HermesWorkerDiagnostics } from '@/lib/mission-control/types'
@@ -19,6 +20,8 @@ export type ConnectorStatus = {
   app: string
   webhook: string
   enabled: boolean
+  n8nActive?: boolean | null
+  state?: ConnectorLightState
 }
 
 export type ExtendedMissionAction = MissionAction & {
@@ -70,6 +73,9 @@ type MissionControlContextValue = {
 
   /** The command in flight, so a button can show "Accepting…" on exactly the step it was pressed for. */
   pendingCommand: { action: string; assignmentId?: string } | null
+  roster: AgentRosterEntry[]
+  rosterAvailable: boolean
+  reloadRoster: () => Promise<void>
   refreshAll: () => Promise<void>
   submitMissionCommand: (body: object) => Promise<{ ok: boolean; error?: string; data?: MissionsResponse }>
   findLatestAttempt: (assignmentId: string) => ExtendedAttempt | null
@@ -95,6 +101,8 @@ export function MissionControlProvider({ children }: { children: ReactNode }) {
   const [runtimeUnavailable, setRuntimeUnavailable] = useState(false)
   const [actionsInbox, setActionsInbox] = useState<ActionsInbox | null>(null)
   const [pendingActionsCount, setPendingActionsCount] = useState<number | null>(null)
+  const [roster, setRoster] = useState<AgentRosterEntry[]>([])
+  const [rosterAvailable, setRosterAvailable] = useState(false)
   const [selectedMissionId, setSelectedMissionId] = useState('')
   const [busy, setBusy] = useState(false)
   const [pendingCommand, setPendingCommand] = useState<{ action: string; assignmentId?: string } | null>(null)
@@ -194,14 +202,37 @@ export function MissionControlProvider({ children }: { children: ReactNode }) {
     }
   }, [getToken])
 
+  const loadRoster = useCallback(async () => {
+    try {
+      const token = await getToken()
+
+      if (!token) throw new Error('Not signed in')
+
+      const response = await fetch('/api/mission-control/agents', {
+        cache: 'no-store',
+        headers: { Authorization: `Bearer ${token}` }
+      })
+
+      if (!response.ok) throw new Error('Roster unavailable')
+      const data = (await response.json()) as { agents?: unknown; available?: boolean }
+
+      setRoster(parseAgentRoster(data.agents))
+      setRosterAvailable(data.available !== false)
+    } catch {
+      setRoster([])
+      setRosterAvailable(false)
+    }
+  }, [getToken])
+
   const refreshAll = useCallback(async () => {
     if (busyRef.current) return
     await Promise.allSettled([
       requestMissions().catch(e => setMissionsError(e instanceof Error ? e.message : 'Live missions are unavailable.')),
       loadActions(),
-      loadRuntime()
+      loadRuntime(),
+      loadRoster()
     ])
-  }, [loadActions, loadRuntime, requestMissions])
+  }, [loadActions, loadRoster, loadRuntime, requestMissions])
 
   useEffect(() => {
     setSelectedMissionId(new URLSearchParams(window.location.search).get('mission') || '')
@@ -403,6 +434,9 @@ export function MissionControlProvider({ children }: { children: ReactNode }) {
         selectMission,
         busy,
         pendingCommand,
+        roster,
+        rosterAvailable,
+        reloadRoster: loadRoster,
         refreshAll,
         submitMissionCommand,
         findLatestAttempt

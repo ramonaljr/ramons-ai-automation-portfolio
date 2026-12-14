@@ -14,7 +14,8 @@ import {
   type SubCadence,
   type SubCover,
   type SubCurrency,
-  type Subscription
+  type Subscription,
+  type SubscriptionSummary
 } from '@/lib/mission-control/subscriptions'
 import { getSupabase } from '@/lib/supabase'
 
@@ -98,6 +99,17 @@ export function SubscriptionsView() {
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
+  const [todayManila, setTodayManila] = useState('')
+
+  useEffect(() => {
+    const t = window.setTimeout(
+      () => setTodayManila(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(new Date())),
+      0
+    )
+
+    return () => window.clearTimeout(t)
+  }, [])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -119,7 +131,32 @@ export function SubscriptionsView() {
     void load()
   }, [load])
 
-  const summary = useMemo(() => summarize(snapshot.items, snapshot.usdRate), [snapshot])
+  const summary = useMemo(() => {
+    const base = summarize(snapshot.items, snapshot.usdRate) as SubscriptionSummary & {
+      missingRenewalCount?: number
+      overdueRenewals?: { name: string; renewsOn: string; inDays: number }[]
+    }
+
+    const active = snapshot.items.filter(s => s.active)
+    const missingRenewalCount = base.missingRenewalCount ?? active.filter(s => !s.renewsOn).length
+
+    const overdueRenewals =
+      base.overdueRenewals ??
+      (todayManila
+        ? active
+            .filter(s => s.renewsOn && s.renewsOn < todayManila)
+            .map(s => ({
+              name: s.name,
+              renewsOn: s.renewsOn as string,
+              inDays: Math.round(
+                (Date.parse(`${s.renewsOn}T00:00:00Z`) - Date.parse(`${todayManila}T00:00:00Z`)) / 86_400_000
+              )
+            }))
+            .sort((a, b) => a.inDays - b.inDays)
+        : [])
+
+    return { ...base, missingRenewalCount, overdueRenewals }
+  }, [snapshot, todayManila])
 
   async function run(body: object, done: string) {
     setBusy(true)
@@ -173,7 +210,7 @@ export function SubscriptionsView() {
   }
 
   async function remove(sub: Subscription) {
-    if (!window.confirm(`Remove ${sub.name} from the list?`)) return
+    setConfirmDeleteId(null)
     await run({ action: 'delete', id: sub.id }, `Removed ${sub.name}.`)
   }
 
@@ -263,16 +300,53 @@ export function SubscriptionsView() {
             {summary.overlaps.length ? 'Things you pay for twice' : 'Nothing paid for twice'}
           </span>
         </article>
-        <article className='mc-ops-kpi' data-tone={summary.renewingSoon.length ? 'warn' : 'ok'}>
+        <article
+          className='mc-ops-kpi'
+          data-tone={
+            summary.overdueRenewals.length || summary.renewingSoon.length || summary.missingRenewalCount
+              ? 'warn'
+              : 'ok'
+          }
+        >
           <span className='mc-ops-kpi-label'>Renewing in 30 days</span>
           <strong className='mc-ops-kpi-value'>{summary.renewingSoon.length}</strong>
           <span className='mc-ops-kpi-sub'>
-            {summary.renewingSoon[0]
-              ? `${summary.renewingSoon[0].name} in ${summary.renewingSoon[0].inDays} days`
-              : 'No renewal dates coming up'}
+            {summary.overdueRenewals.length > 0
+              ? `${summary.overdueRenewals.length} overdue · ${summary.renewingSoon.length} upcoming`
+              : summary.renewingSoon[0]
+                ? `${summary.renewingSoon[0].name} in ${summary.renewingSoon[0].inDays} days`
+                : summary.missingRenewalCount > 0
+                  ? `${summary.missingRenewalCount} active missing renewal date`
+                  : 'No renewal dates coming up'}
           </span>
         </article>
       </div>
+
+      {(summary.overdueRenewals.length > 0 || summary.missingRenewalCount > 0) && (
+        <section className='mc-ops-card mc-subs-overlaps' aria-label='Renewal date warnings'>
+          <h3>
+            <AlertTriangle size={16} aria-hidden='true' /> Renewal dates need attention
+          </h3>
+          <ul>
+            {summary.overdueRenewals.map(item => (
+              <li key={`overdue-${item.name}-${item.renewsOn}`}>
+                <strong>{item.name}</strong> renewal date ({item.renewsOn}) is {Math.abs(item.inDays)} day
+                {Math.abs(item.inDays) === 1 ? '' : 's'} overdue — update the next renewal date.
+              </li>
+            ))}
+            {summary.missingRenewalCount > 0 && (
+              <li>
+                <strong>
+                  {summary.missingRenewalCount} active subscription
+                  {summary.missingRenewalCount === 1 ? '' : 's'}
+                </strong>{' '}
+                {summary.missingRenewalCount === 1 ? 'has' : 'have'} no renewal date set — add a date so renewals are
+                tracked.
+              </li>
+            )}
+          </ul>
+        </section>
+      )}
 
       {summary.overlaps.length > 0 && (
         <section className='mc-ops-card mc-subs-overlaps' aria-label='Overlap'>
@@ -407,7 +481,21 @@ export function SubscriptionsView() {
                 ].join(' ')}
               >
                 <div className='mc-subs-name'>
-                  <strong>{sub.name}</strong>
+                  <strong>
+                    {sub.name}{' '}
+                    {sub.active && !sub.renewsOn && (
+                      <span className='mc-pill' data-tone='warn'>
+                        No renewal date
+                      </span>
+                    )}
+                    {sub.active &&
+                      sub.renewsOn &&
+                      summary.overdueRenewals.some(o => o.name === sub.name && o.renewsOn === sub.renewsOn) && (
+                        <span className='mc-pill' data-tone='warn'>
+                          Overdue
+                        </span>
+                      )}
+                  </strong>
                   <span>
                     {sub.covers.map(cover => COVER_LABELS[cover]).join(', ')}
                     {sub.renewsOn ? ` · renews ${sub.renewsOn}` : ''}
@@ -424,23 +512,46 @@ export function SubscriptionsView() {
                   )}
                 </div>
                 <div className='mc-subs-row-actions'>
-                  <button
-                    type='button'
-                    className='mc-ops-ghost-btn mc-ops-btn-sm'
-                    aria-label={`Edit ${sub.name}`}
-                    onClick={() => setDraft(toDraft(sub))}
-                  >
-                    <Pencil size={14} aria-hidden='true' />
-                  </button>
-                  <button
-                    type='button'
-                    className='mc-ops-ghost-btn mc-ops-btn-sm'
-                    aria-label={`Remove ${sub.name}`}
-                    disabled={busy}
-                    onClick={() => void remove(sub)}
-                  >
-                    <Trash2 size={14} aria-hidden='true' />
-                  </button>
+                  {confirmDeleteId === sub.id ? (
+                    <>
+                      <button
+                        type='button'
+                        className='mc-ops-primary-btn mc-ops-btn-sm'
+                        disabled={busy}
+                        onClick={() => void remove(sub)}
+                      >
+                        Confirm
+                      </button>
+                      <button
+                        type='button'
+                        className='mc-ops-ghost-btn mc-ops-btn-sm'
+                        disabled={busy}
+                        onClick={() => setConfirmDeleteId(null)}
+                      >
+                        Cancel
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type='button'
+                        className='mc-ops-ghost-btn mc-ops-btn-sm'
+                        aria-label={`Edit ${sub.name}`}
+                        onClick={() => setDraft(toDraft(sub))}
+                      >
+                        <Pencil size={14} aria-hidden='true' />
+                      </button>
+                      <button
+                        type='button'
+                        className='mc-ops-ghost-btn mc-ops-btn-sm'
+                        aria-label={`Remove ${sub.name}`}
+                        disabled={busy}
+                        onClick={() => setConfirmDeleteId(sub.id)}
+                      >
+                        <Trash2 size={14} aria-hidden='true' />
+                      </button>
+                    </>
+                  )}
                 </div>
               </li>
             ))}

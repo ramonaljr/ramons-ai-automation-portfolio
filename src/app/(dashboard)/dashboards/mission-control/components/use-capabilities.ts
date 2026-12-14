@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 
 import {
   parseCapabilitiesOverview,
@@ -16,6 +16,66 @@ async function accessToken() {
   if (!token) throw new Error('Not signed in')
 
   return token
+}
+
+type CapabilitiesSnapshot = { overview: CapabilitiesOverview; available: boolean } | null
+
+let sharedCapabilities: CapabilitiesSnapshot = null
+const listeners = new Set<() => void>()
+let inflight: Promise<void> | null = null
+let again = false
+let lastKey = ''
+let loadedAt = 0
+
+function publish(next: CapabilitiesSnapshot) {
+  sharedCapabilities = next
+  listeners.forEach(listener => listener())
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener)
+
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
+export function reloadCapabilities(force = false): Promise<void> {
+  if (inflight) {
+    if (force) again = true
+
+    return inflight
+  }
+
+  if (!force && Date.now() - loadedAt < 1_500) return Promise.resolve()
+
+  inflight = (async () => {
+    try {
+      const token = await accessToken()
+
+      const response = await fetch('/api/mission-control/capabilities', {
+        cache: 'no-store',
+        headers: { Authorization: `Bearer ${token}` }
+      })
+
+      if (!response.ok) throw new Error('Capabilities unavailable')
+      const data = (await response.json()) as { available?: boolean }
+
+      publish({ overview: parseCapabilitiesOverview(data), available: data.available !== false })
+    } catch {
+      publish({ overview: parseCapabilitiesOverview(null), available: false })
+    } finally {
+      loadedAt = Date.now()
+      inflight = null
+
+      if (again) {
+        again = false
+        void reloadCapabilities(true)
+      }
+    }
+  })()
+
+  return inflight
 }
 
 // Send one owner command. The error text is the database's plain-language reason.
@@ -40,40 +100,22 @@ export async function sendCapabilityCommand(command: CapabilityCommand) {
 // capabilities migration exists, and the section then stays hidden. reload() fetches again after a
 // command; refreshKey reloads when a mission changes (a step closing frees a pool slot).
 export function useCapabilities(refreshKey: string) {
-  const [loaded, setLoaded] = useState<{ overview: CapabilitiesOverview; available: boolean } | null>(null)
-  const [reloads, setReloads] = useState(0)
+  const loaded = useSyncExternalStore(
+    subscribe,
+    () => sharedCapabilities,
+    () => sharedCapabilities
+  )
 
   useEffect(() => {
-    let active = true
+    const keyChanged = refreshKey !== lastKey
 
-    async function load() {
-      try {
-        const token = await accessToken()
-
-        const response = await fetch('/api/mission-control/capabilities', {
-          cache: 'no-store',
-          headers: { Authorization: `Bearer ${token}` }
-        })
-
-        if (!response.ok) throw new Error('Capabilities unavailable')
-        const data = (await response.json()) as { available?: boolean }
-
-        if (active) setLoaded({ overview: parseCapabilitiesOverview(data), available: data.available !== false })
-      } catch {
-        if (active) setLoaded({ overview: parseCapabilitiesOverview(null), available: false })
-      }
-    }
-
-    void load()
-
-    return () => {
-      active = false
-    }
-  }, [refreshKey, reloads])
+    if (keyChanged) lastKey = refreshKey
+    void reloadCapabilities(keyChanged && sharedCapabilities !== null)
+  }, [refreshKey])
 
   return {
     overview: loaded?.overview ?? null,
     available: loaded?.available ?? false,
-    reload: () => setReloads(count => count + 1)
+    reload: () => void reloadCapabilities(true)
   }
 }

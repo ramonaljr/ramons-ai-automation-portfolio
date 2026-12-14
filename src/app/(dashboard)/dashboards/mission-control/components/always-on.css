@@ -516,15 +516,3 @@
     padding-left: 12px;
   }
 }
-
-/* Overview: the older queue folds away under Waiting on you */
-.mc-ao-legacy summary {
-  padding: 4px 0;
-  color: var(--mc-secondary);
-  font-size: 0.82rem;
-  cursor: pointer;
-}
-
-.mc-ao-legacy[open] summary {
-  margin-bottom: 8px;
-}

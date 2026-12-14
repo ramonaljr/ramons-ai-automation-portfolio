@@ -679,9 +679,14 @@
 }
 
 .mc-sched-mission-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: var(--mc-accent);
   font-weight: 600;
+  text-align: left;
   text-decoration: none;
+  cursor: pointer;
 }
 
 .mc-sched-mission-link:hover {

@@ -346,6 +346,11 @@
   background-repeat: repeat;
 }
 
+.mc .mc-appearance {
+  width: min(44rem, 94vw);
+  max-width: min(44rem, 94vw);
+}
+
 .mc-settings-extra {
   margin-top: 20px;
   padding-top: 18px;
@@ -415,7 +420,8 @@
   }
 
   .mc[data-motion='on'] .mc-op-pill[data-degraded='false'] .mc-op-dot,
-  .mc[data-motion='on'] .aos-agent-status-dot[data-status='active'] {
+  .mc[data-motion='on'] .aos-agent-status-dot[data-status='active'],
+  .mc[data-motion='on'] .aos-agent-status-dot[data-status='working'] {
     animation: mc-halo 2.2s ease-out infinite;
   }
 

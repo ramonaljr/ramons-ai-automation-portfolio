@@ -48,6 +48,7 @@ export function IntakeKeysPanel() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [confirmRevokeId, setConfirmRevokeId] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     try {
@@ -87,16 +88,11 @@ export function IntakeKeysPanel() {
   }
 
   async function revoke(item: IntakeKey) {
-    if (
-      !window.confirm(
-        `Revoke the ${sourceLabel[item.source]} key${item.label ? ` "${item.label}"` : ''}? It stops working at once.`
-      )
-    )
-      return
     setBusy(true)
 
     try {
       await call({ action: 'revoke', id: item.id })
+      setConfirmRevokeId(null)
       await load()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not revoke the key.')
@@ -185,11 +181,36 @@ export function IntakeKeysPanel() {
               <span className='mc-intake-meta'>
                 {item.revokedAt ? `Revoked ${formatStamp(item.revokedAt)}` : `Made ${formatStamp(item.createdAt)}`}
               </span>
-              {!item.revokedAt && (
-                <button type='button' className='mc-btn-ghost' disabled={busy} onClick={() => void revoke(item)}>
-                  Revoke
-                </button>
-              )}
+              {!item.revokedAt &&
+                (confirmRevokeId === item.id ? (
+                  <span style={{ display: 'inline-flex', gap: 6 }}>
+                    <button
+                      type='button'
+                      className='mc-btn-secondary'
+                      disabled={busy}
+                      onClick={() => void revoke(item)}
+                    >
+                      Confirm revoke
+                    </button>
+                    <button
+                      type='button'
+                      className='mc-btn-ghost'
+                      disabled={busy}
+                      onClick={() => setConfirmRevokeId(null)}
+                    >
+                      Cancel
+                    </button>
+                  </span>
+                ) : (
+                  <button
+                    type='button'
+                    className='mc-btn-ghost'
+                    disabled={busy}
+                    onClick={() => setConfirmRevokeId(item.id)}
+                  >
+                    Revoke
+                  </button>
+                ))}
             </li>
           ))}
         </ul>

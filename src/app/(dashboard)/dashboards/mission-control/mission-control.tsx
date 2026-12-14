@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -17,6 +17,7 @@ import {
   ListTodo,
   LockKeyhole,
   LogOut,
+  MoreHorizontal,
   Plug,
   Plus,
   RefreshCw,
@@ -44,7 +45,7 @@ import { getSpringCurve, riseElement, runSweep } from './motion'
 import { CommandDrawer } from './command-drawer'
 import { CommandPalette } from './components/command-palette'
 import { ConfirmCodeHost } from './components/confirm-code'
-import { useWaitingOnYou } from './components/waiting-on-you'
+import { useMergedWaitingItems } from './components/waiting-on-you'
 import { ConnectorsModal } from './connectors-modal'
 import { MissionControlProvider, useMissionControl } from './mission-control-context'
 import { RuntimeLimits } from './runtime-limits'
@@ -71,7 +72,8 @@ const tasks: Task[] = missionControlSample.tasks.map(task => ({
 }))
 
 
-// Every view sits in the bar, as on the Client Desk: only the open tab shows its label on desktop.
+// 5 primary tabs stay in the bar; Content, Product Suite and Subscriptions live under More so desktop and
+// mobile both fit cleanly without horizontal overflow or 8 cramped mobile cells.
 const nav: { id: View; label: string; shortLabel: string; icon: typeof Sun }[] = [
   { id: 'overview', label: 'Overview', shortLabel: 'Home', icon: Sun },
   { id: 'tasks', label: 'Tasks', shortLabel: 'Tasks', icon: ListTodo },
@@ -82,6 +84,9 @@ const nav: { id: View; label: string; shortLabel: string; icon: typeof Sun }[] =
   { id: 'suite', label: 'Product Suite', shortLabel: 'Suite', icon: Package },
   { id: 'subscriptions', label: 'Subscriptions', shortLabel: 'Subs', icon: CreditCard }
 ]
+
+const primaryNav = nav.slice(0, 5)
+const moreNav = nav.slice(5)
 
 function MissionShellInner({
   view,
@@ -110,7 +115,7 @@ function MissionShellInner({
   motionEnabled: boolean
   taskDialog: React.RefObject<HTMLDialogElement | null>
 }) {
-  const { missionsData, runtime, runtimeUnavailable, actionsInbox, busy, refreshAll, selectMission, pulse } =
+  const { missionsData, runtime, runtimeUnavailable, actionsInbox, roster, busy, refreshAll, selectMission, pulse } =
     useMissionControl()
 
   const [search, setSearch] = useState('')
@@ -119,7 +124,9 @@ function MissionShellInner({
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [clock, setClock] = useState('')
   const [brandMenuOpen, setBrandMenuOpen] = useState(false)
+  const [moreOpen, setMoreOpen] = useState(false)
   const brandMenuRef = useRef<HTMLDivElement>(null)
+  const moreMenuRef = useRef<HTMLDivElement>(null)
   const shellRef = useRef<HTMLDivElement>(null)
   const navRef = useRef<HTMLElement>(null)
   const navPillRef = useRef<HTMLSpanElement>(null)
@@ -129,13 +136,12 @@ function MissionShellInner({
 
   const openMissionsCount = pulse.openMissions
 
-  // The header count is the Waiting on you queue's own count once that queue answers; before the always-on
-  // database update it falls back to the pending decisions the dashboard already counts.
-  const waitingQueue = useWaitingOnYou()
-  const waitingCount = waitingQueue.status === 'ready' ? (waitingQueue.data?.count ?? 0) : pulse.decisions
+  // The header count reads the same merged Waiting on you queue that #mc-waiting displays.
+  const waitingQueue = useMergedWaitingItems()
+  const waitingCount = waitingQueue.count
 
-  // Agents online counts working and idle agents the way Overview and Agents do, not raw runtime profiles.
-  const agentSummary = computeAgentOsSummary({ missionsData, runtime, overview })
+  // Agents online counts working and idle agents the way Overview and Agents do, sharing the lifted roster.
+  const agentSummary = computeAgentOsSummary({ missionsData, runtime, overview, roster })
   const onlineAgentsCount = agentSummary.activeAgents + agentSummary.idleAgents
   const totalAgentsCount = agentSummary.collectives.length
   const enabledConnectorsCount = liveConnectorCount(actionsInbox?.connectors ?? [])
@@ -237,16 +243,23 @@ function MissionShellInner({
   }, [view, motionEnabled])
 
   useEffect(() => {
-    if (!brandMenuOpen) return
+    if (!brandMenuOpen && !moreOpen) return
 
     const onPointerDown = (event: MouseEvent) => {
-      if (brandMenuRef.current && !brandMenuRef.current.contains(event.target as Node)) {
+      if (brandMenuOpen && brandMenuRef.current && !brandMenuRef.current.contains(event.target as Node)) {
         setBrandMenuOpen(false)
+      }
+
+      if (moreOpen && moreMenuRef.current && !moreMenuRef.current.contains(event.target as Node)) {
+        setMoreOpen(false)
       }
     }
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setBrandMenuOpen(false)
+      if (event.key === 'Escape') {
+        setBrandMenuOpen(false)
+        setMoreOpen(false)
+      }
     }
 
     document.addEventListener('mousedown', onPointerDown)
@@ -256,7 +269,27 @@ function MissionShellInner({
       document.removeEventListener('mousedown', onPointerDown)
       document.removeEventListener('keydown', onKeyDown)
     }
-  }, [brandMenuOpen])
+  }, [brandMenuOpen, moreOpen])
+
+  const openInbox = useCallback(() => {
+    setMoreOpen(false)
+    setView('overview')
+
+    // Wait for the overview to render, then smoothly scroll and focus #mc-waiting.
+    window.setTimeout(() => {
+      const target = document.getElementById('mc-waiting') ?? document.getElementById('mc-inbox')
+
+      if (!target) return
+      target.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' })
+      target.focus({ preventScroll: true })
+    }, 60)
+  }, [reducedMotion, setView])
+
+  useEffect(() => {
+    window.addEventListener('mc-focus-waiting', openInbox)
+
+    return () => window.removeEventListener('mc-focus-waiting', openInbox)
+  }, [openInbox])
 
   const badgeFor = (id: View): string | null => {
     if (id === 'tasks' && openMissionsCount > 0) return String(openMissionsCount)
@@ -298,18 +331,7 @@ function MissionShellInner({
         ? `Systems are up, but ${blockedCount} open mission${blockedCount === 1 ? ' is' : 's are'} blocked and need you`
         : 'All systems operational'
 
-  function openInbox() {
-    setView('overview')
-
-    // Wait for the overview to render, then bring the queue into view (the older card when the queue is not on).
-    window.setTimeout(
-      () =>
-        (document.getElementById('mc-waiting') ?? document.getElementById('mc-inbox'))?.scrollIntoView({
-          block: 'start'
-        }),
-      60
-    )
-  }
+  const activeMoreItem = moreNav.find(item => item.id === view) ?? null
 
   async function handleSignOut() {
     setBrandMenuOpen(false)
@@ -414,10 +436,10 @@ function MissionShellInner({
             ) : null}
           </div>
 
-          <div className='mc-nav-wrap'>
+          <div className='mc-nav-wrap' ref={moreMenuRef}>
             <nav ref={navRef} aria-label='Mission Control navigation' className='mc-nav'>
               <span className='mc-nav-pill' ref={navPillRef} aria-hidden='true' />
-              {nav.map(({ id, label, shortLabel, icon: Icon }) => {
+              {primaryNav.map(({ id, label, shortLabel, icon: Icon }) => {
                 const badge = badgeFor(id)
 
                 return (
@@ -429,6 +451,7 @@ function MissionShellInner({
                     onClick={event => {
                       setView(id)
                       setSelectedTask(null)
+                      setMoreOpen(false)
                       event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })
                     }}
                     aria-current={view === id ? 'page' : undefined}
@@ -440,7 +463,54 @@ function MissionShellInner({
                   </button>
                 )
               })}
+              {(() => {
+                const MoreIcon = activeMoreItem?.icon ?? MoreHorizontal
+                const moreLabel = activeMoreItem ? activeMoreItem.label : 'More'
+                const moreShort = activeMoreItem ? activeMoreItem.shortLabel : 'More'
+
+                return (
+                  <button
+                    type='button'
+                    className='mc-nav-more-btn'
+                    aria-label={activeMoreItem ? `More (${activeMoreItem.label})` : 'More sections'}
+                    title={activeMoreItem ? activeMoreItem.label : 'Content, Product Suite, Subscriptions'}
+                    aria-haspopup='menu'
+                    aria-expanded={moreOpen}
+                    aria-current={activeMoreItem ? 'page' : undefined}
+                    onClick={() => setMoreOpen(open => !open)}
+                  >
+                    <MoreIcon size={17} aria-hidden='true' />
+                    <span className='mc-nav-label'>{moreLabel}</span>
+                    <span className='mc-nav-short'>{moreShort}</span>
+                    <ChevronDown size={13} className={moreOpen ? 'mc-chev open' : 'mc-chev'} aria-hidden='true' />
+                  </button>
+                )
+              })()}
             </nav>
+            {moreOpen && (
+              <div className='mc-nav-more-menu' role='menu' aria-label='More sections'>
+                {moreNav.map(({ id, label, icon: Icon }) => (
+                  <button
+                    key={id}
+                    type='button'
+                    role='menuitemradio'
+                    aria-checked={view === id}
+                    className={view === id ? 'active' : undefined}
+                    onClick={() => {
+                      setView(id)
+                      setSelectedTask(null)
+                      setMoreOpen(false)
+                    }}
+                  >
+                    <span className='mc-nav-more-item-label'>
+                      <Icon size={16} aria-hidden='true' />
+                      <strong>{label}</strong>
+                    </span>
+                    {view === id && <Check size={15} aria-hidden='true' />}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className='mc-top-right'>
@@ -624,7 +694,7 @@ function MissionShellInner({
       <ConnectorsModal
         open={connectorsOpen}
         onClose={() => setConnectorsOpen(false)}
-        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenSettings={() => setView('schedule')}
       />
       <CommandDrawer onNavigateMissions={() => setView('tasks')} />
       <CommandPalette views={nav} onNavigate={setView} />
@@ -780,6 +850,10 @@ export function MissionControl() {
     }
   }, [])
   const viewInitialized = useRef(false)
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [view])
 
   useEffect(() => {
     if (!viewInitialized.current) {

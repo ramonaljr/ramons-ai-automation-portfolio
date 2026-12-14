@@ -16,6 +16,7 @@ import { CronTimeline, type CronScheduleItem } from '../components/cron-timeline
 import { IntakeKeysPanel } from '../components/intake-keys-panel'
 import { TimersPanel } from '../components/timers-panel'
 import { useMissionControl } from '../mission-control-context'
+import { RoutingSettings } from '../routing-settings'
 
 type OperationsSettings = {
   schedules: CronScheduleItem[]
@@ -48,21 +49,21 @@ function toLocalDateTimeInput(iso?: string): string {
 }
 
 export function ScheduleView({ onNavigate }: { onNavigate?: (v: View) => void }) {
-  const { missionsData, submitMissionCommand, busy: missionBusy } = useMissionControl()
+  const { missionsData, submitMissionCommand, selectMission, busy: missionBusy } = useMissionControl()
   const [settings, setSettings] = useState<OperationsSettings | null>(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [runningTemplate, setRunningTemplate] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [nowMs, setNowMs] = useState(() => Date.now())
+  const [nowMs, setNowMs] = useState(0)
 
   // Modal state for + New Schedule / Edit Schedule
   const [modalOpen, setModalOpen] = useState(false)
   const [editingTemplate, setEditingTemplate] = useState<string | null>(null)
   const [template, setTemplate] = useState<SupportedWorkflow>('founder_brief')
   const [days, setDays] = useState<number>(1)
-  const [nextLocal, setNextLocal] = useState<string>(() => toLocalDateTimeInput())
+  const [nextLocal, setNextLocal] = useState<string>('')
   const [enabledOnSave, setEnabledOnSave] = useState(true)
 
   const requestOperations = useCallback(async (body?: object): Promise<OperationsSettings> => {
@@ -102,10 +103,24 @@ export function ScheduleView({ onNavigate }: { onNavigate?: (v: View) => void })
 
   useEffect(() => {
     void loadSchedules()
+    const initial = window.setTimeout(() => setNowMs(Date.now()), 0)
     const timer = window.setInterval(() => setNowMs(Date.now()), 30_000)
 
-    return () => window.clearInterval(timer)
+    return () => {
+      window.clearTimeout(initial)
+      window.clearInterval(timer)
+    }
   }, [loadSchedules])
+
+  const openMissionInTasks = useCallback(
+    (missionId: string) => {
+      selectMission(missionId)
+      if (onNavigate) onNavigate('tasks')
+      else window.dispatchEvent(new CustomEvent('mc-navigate', { detail: 'tasks' }))
+      window.setTimeout(() => window.dispatchEvent(new Event('mc-open-missions-tab')), 40)
+    },
+    [onNavigate, selectMission]
+  )
 
   useEffect(() => {
     if (!modalOpen) return
@@ -179,7 +194,7 @@ export function ScheduleView({ onNavigate }: { onNavigate?: (v: View) => void })
 
     setEditingTemplate(schedule.template)
     setTemplate(matched)
-    setDays(schedule.cadence_days <= 1 ? 1 : 7)
+    setDays(schedule.cadence_days)
     setNextLocal(toLocalDateTimeInput(schedule.next_at))
     setEnabledOnSave(schedule.enabled)
     setModalOpen(true)
@@ -252,12 +267,22 @@ export function ScheduleView({ onNavigate }: { onNavigate?: (v: View) => void })
 
         if (dayMissions.length === 0) return { dayKey, tone: 'idle' as const, height: 8, count: 0 }
 
-        const hasError = dayMissions.some(m => m.status === 'blocked' || m.status === 'canceled')
+        const hasError = dayMissions.some(m => m.status === 'blocked')
         const hasOk = dayMissions.some(m => m.status === 'completed')
+
+        const hasActive = dayMissions.some(
+          m => m.status !== 'canceled' && m.status !== 'completed' && m.status !== 'blocked'
+        )
 
         return {
           dayKey,
-          tone: hasError ? ('error' as const) : hasOk ? ('ok' as const) : ('active' as const),
+          tone: hasError
+            ? ('error' as const)
+            : hasOk
+              ? ('ok' as const)
+              : hasActive
+                ? ('active' as const)
+                : ('idle' as const),
           height: Math.min(20, 10 + dayMissions.length * 4),
           count: dayMissions.length
         }
@@ -285,7 +310,7 @@ export function ScheduleView({ onNavigate }: { onNavigate?: (v: View) => void })
                 {schedule.enabled ? 'Active' : 'Paused'}
               </span>
               <span className='mc-sched-cadence'>
-                {isDaily ? 'Daily' : `Every ${schedule.cadence_days}d`}
+                {isDaily ? 'Daily' : schedule.cadence_days === 30 ? 'Monthly' : `Every ${schedule.cadence_days}d`}
               </span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -314,9 +339,13 @@ export function ScheduleView({ onNavigate }: { onNavigate?: (v: View) => void })
               <span>Last run: {relativeTimeShort(schedule.last_at, nowMs)}</span>
             )}
             {schedule.last_mission && (
-              <a className='mc-sched-mission-link' href={`?mission=${schedule.last_mission}`}>
+              <button
+                type='button'
+                className='mc-sched-mission-link'
+                onClick={() => openMissionInTasks(schedule.last_mission as string)}
+              >
                 Last mission
-              </a>
+              </button>
             )}
           </div>
         </div>
@@ -496,11 +525,16 @@ export function ScheduleView({ onNavigate }: { onNavigate?: (v: View) => void })
         </div>
       )}
 
-      <TimersPanel refreshKey={missionsData?.missions.map(m => `${m.id}:${m.version}`).join(',') ?? ''} />
+      <TimersPanel
+        refreshKey={missionsData?.missions.map(m => `${m.id}:${m.version}`).join(',') ?? ''}
+        onOpenMission={openMissionInTasks}
+      />
 
       <IntakeKeysPanel />
 
       <AlwaysOnSettingsPanel />
+
+      <RoutingSettings />
 
       <section className='mc-ops-card' aria-label='Connected n8n Automation Flows'>
         <div className='mc-sched-group-head' style={{ marginBottom: 12 }}>
@@ -601,6 +635,8 @@ export function ScheduleView({ onNavigate }: { onNavigate?: (v: View) => void })
                   <select value={days} onChange={e => setDays(Number(e.target.value))}>
                     <option value={1}>Daily (every 1 day)</option>
                     <option value={7}>Weekly (every 7 days)</option>
+                    <option value={30}>Monthly (every 30 days)</option>
+                    {![1, 7, 30].includes(days) && <option value={days}>Every {days} days</option>}
                   </select>
                 </label>
               </div>

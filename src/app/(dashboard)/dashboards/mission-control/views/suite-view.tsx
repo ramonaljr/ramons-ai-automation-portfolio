@@ -21,8 +21,21 @@ import { formatMoney } from '@/lib/mission-control/subscriptions'
 import { getSupabase } from '@/lib/supabase'
 
 import { openConsole } from '../components/console-intent'
+import { useMissionControl } from '../mission-control-context'
 import type { View } from '@/lib/mission-control/views'
 import './suite.css'
+
+const SUITE_MISSIONS_KEY = 'mc-suite-missions'
+
+type LinkedMission = { missionId: string; step: SuiteStep; title?: string }
+
+type SpendEditDraft = {
+  id: string
+  projectId: string
+  amount: string
+  note: string
+  spentOn: string
+}
 
 async function call<T>(body?: object): Promise<T> {
   const token = (await getSupabase()?.auth.getSession())?.data.session?.access_token
@@ -129,6 +142,7 @@ function SpendForm({
 
 /** Build a product, find buyers, launch: each step drafts with Hermes and anything outward waits in Approvals. */
 export function SuiteView({ onNavigate }: { onNavigate: (view: View) => void }) {
+  const { selectMission } = useMissionControl()
   const [projects, setProjects] = useState<SuiteProject[]>([])
   const [available, setAvailable] = useState(true)
   const [loading, setLoading] = useState(true)
@@ -136,7 +150,22 @@ export function SuiteView({ onNavigate }: { onNavigate: (view: View) => void }) 
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
-  const [started, setStarted] = useState<string | null>(null)
+  const [started, setStarted] = useState<{ message: string; missionId: string | null } | null>(null)
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
+  const [confirmDeleteSpendId, setConfirmDeleteSpendId] = useState<string | null>(null)
+  const [editingSpend, setEditingSpend] = useState<SpendEditDraft | null>(null)
+  const [expandedSpendIds, setExpandedSpendIds] = useState<Record<string, boolean>>({})
+  const [linkedMissions, setLinkedMissions] = useState<Record<string, LinkedMission>>({})
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(SUITE_MISSIONS_KEY)
+
+      if (raw) setLinkedMissions(JSON.parse(raw) as Record<string, LinkedMission>)
+    } catch {
+      /* ignore storage read errors */
+    }
+  }, [])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -211,8 +240,38 @@ export function SuiteView({ onNavigate }: { onNavigate: (view: View) => void }) 
   }
 
   async function remove(project: SuiteProject) {
-    if (!window.confirm(`Remove ${project.name} and its spend log?`)) return
+    setConfirmDeleteId(null)
     await run({ action: 'delete', id: project.id }, `Removed ${project.name}.`)
+  }
+
+  async function saveSpendEdit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!editingSpend) return
+    const amount = Number(editingSpend.amount)
+
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setError('Spend amount must be above zero.')
+
+      return
+    }
+
+    const ok = await run(
+      {
+        action: 'spend_update',
+        id: editingSpend.id,
+        amountMinor: Math.round(amount * 100),
+        note: editingSpend.note.trim() || null,
+        spentOn: editingSpend.spentOn || null
+      },
+      'Updated spend entry.'
+    )
+
+    if (ok) setEditingSpend(null)
+  }
+
+  async function removeSpend(spendId: string) {
+    setConfirmDeleteSpendId(null)
+    await run({ action: 'spend_delete', id: spendId }, 'Removed spend entry.')
   }
 
   async function startStep(project: SuiteProject, step: SuiteStep) {
@@ -220,8 +279,33 @@ export function SuiteView({ onNavigate }: { onNavigate: (view: View) => void }) 
     setStarted(null)
 
     try {
-      await call({ action: 'step', projectId: project.id, step })
-      setStarted(`Hermes is drafting the ${STEP_LABELS[step].title.toLowerCase()} plan for ${project.name}.`)
+      const data = await call<{ run?: { id?: string; title?: string } }>({
+        action: 'step',
+        projectId: project.id,
+        step
+      })
+
+      const missionId = typeof data?.run?.id === 'string' ? data.run.id : null
+
+      if (missionId) {
+        const nextMap = {
+          ...linkedMissions,
+          [project.id]: { missionId, step, title: data.run?.title }
+        }
+
+        setLinkedMissions(nextMap)
+
+        try {
+          window.localStorage.setItem(SUITE_MISSIONS_KEY, JSON.stringify(nextMap))
+        } catch {
+          /* ignore storage write errors */
+        }
+      }
+
+      setStarted({
+        message: `Hermes is drafting the ${STEP_LABELS[step].title.toLowerCase()} plan for ${project.name}.`,
+        missionId
+      })
       setError('')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Hermes could not start.')
@@ -233,6 +317,12 @@ export function SuiteView({ onNavigate }: { onNavigate: (view: View) => void }) 
   function openHub() {
     onNavigate('console')
     openConsole({ tab: 'hub' })
+  }
+
+  function openMission(missionId: string) {
+    selectMission(missionId)
+    onNavigate('tasks')
+    window.setTimeout(() => window.dispatchEvent(new Event('mc-open-missions-tab')), 40)
   }
 
   return (
@@ -279,13 +369,24 @@ export function SuiteView({ onNavigate }: { onNavigate: (view: View) => void }) 
       )}
       {started && (
         <div className='mc-ops-banner mc-ops-banner-ok' role='status'>
-          <span>{started}</span>
-          <button type='button' className='mc-suite-link' onClick={openHub}>
-            Follow it in Ask Hermes
-          </button>
-          <button type='button' onClick={() => setStarted(null)} aria-label='Dismiss'>
-            <X size={14} aria-hidden='true' />
-          </button>
+          <span>{started.message}</span>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+            {started.missionId && (
+              <button
+                type='button'
+                className='mc-suite-link'
+                onClick={() => openMission(started.missionId as string)}
+              >
+                Open mission
+              </button>
+            )}
+            <button type='button' className='mc-suite-link' onClick={openHub}>
+              Follow it in Ask Hermes
+            </button>
+            <button type='button' onClick={() => setStarted(null)} aria-label='Dismiss'>
+              <X size={14} aria-hidden='true' />
+            </button>
+          </div>
         </div>
       )}
       {!available && !loading && (
@@ -400,23 +501,46 @@ export function SuiteView({ onNavigate }: { onNavigate: (view: View) => void }) 
                   </span>
                 </div>
                 <div className='mc-suite-row-actions'>
-                  <button
-                    type='button'
-                    className='mc-ops-ghost-btn mc-ops-btn-sm'
-                    aria-label={`Edit ${project.name}`}
-                    onClick={() => setDraft(toDraft(project))}
-                  >
-                    <Pencil size={14} aria-hidden='true' />
-                  </button>
-                  <button
-                    type='button'
-                    className='mc-ops-ghost-btn mc-ops-btn-sm'
-                    aria-label={`Remove ${project.name}`}
-                    disabled={busy}
-                    onClick={() => void remove(project)}
-                  >
-                    <Trash2 size={14} aria-hidden='true' />
-                  </button>
+                  {confirmDeleteId === project.id ? (
+                    <>
+                      <button
+                        type='button'
+                        className='mc-ops-primary-btn mc-ops-btn-sm'
+                        disabled={busy}
+                        onClick={() => void remove(project)}
+                      >
+                        Confirm
+                      </button>
+                      <button
+                        type='button'
+                        className='mc-ops-ghost-btn mc-ops-btn-sm'
+                        disabled={busy}
+                        onClick={() => setConfirmDeleteId(null)}
+                      >
+                        Cancel
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type='button'
+                        className='mc-ops-ghost-btn mc-ops-btn-sm'
+                        aria-label={`Edit ${project.name}`}
+                        onClick={() => setDraft(toDraft(project))}
+                      >
+                        <Pencil size={14} aria-hidden='true' />
+                      </button>
+                      <button
+                        type='button'
+                        className='mc-ops-ghost-btn mc-ops-btn-sm'
+                        aria-label={`Remove ${project.name}`}
+                        disabled={busy}
+                        onClick={() => setConfirmDeleteId(project.id)}
+                      >
+                        <Trash2 size={14} aria-hidden='true' />
+                      </button>
+                    </>
+                  )}
                 </div>
               </header>
               <p className='mc-suite-offer'>{project.offer}</p>
@@ -447,16 +571,125 @@ export function SuiteView({ onNavigate }: { onNavigate: (view: View) => void }) 
                 >
                   <span style={{ width: `${used}%` }} data-full={used >= 100 ? 'true' : undefined} />
                 </div>
-                {project.spend.length > 0 && (
-                  <ul className='mc-suite-spend-list'>
-                    {project.spend.slice(0, 3).map(item => (
-                      <li key={item.id}>
-                        {item.spentOn} · {formatMoney(item.amountMinor, project.currency)}
-                        {item.note ? ` · ${item.note}` : ''}
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                {project.spend.length > 0 && (() => {
+                  const expanded = Boolean(expandedSpendIds[project.id])
+                  const visibleSpend = expanded ? project.spend : project.spend.slice(0, 3)
+
+                  return (
+                    <>
+                      <ul className='mc-suite-spend-list'>
+                        {visibleSpend.map(item => (
+                          <li key={item.id} className='mc-suite-spend-item'>
+                            {editingSpend?.id === item.id ? (
+                              <form className='mc-suite-spend-edit' onSubmit={event => void saveSpendEdit(event)}>
+                                <input
+                                  value={editingSpend.amount}
+                                  inputMode='decimal'
+                                  aria-label='Spend amount'
+                                  onChange={e => setEditingSpend({ ...editingSpend, amount: e.target.value })}
+                                />
+                                <input
+                                  type='date'
+                                  value={editingSpend.spentOn}
+                                  aria-label='Spend date'
+                                  onChange={e => setEditingSpend({ ...editingSpend, spentOn: e.target.value })}
+                                />
+                                <input
+                                  value={editingSpend.note}
+                                  maxLength={120}
+                                  placeholder='Note'
+                                  aria-label='Spend note'
+                                  onChange={e => setEditingSpend({ ...editingSpend, note: e.target.value })}
+                                />
+                                <button type='submit' className='mc-ops-primary-btn mc-ops-btn-sm' disabled={busy}>
+                                  Save
+                                </button>
+                                <button
+                                  type='button'
+                                  className='mc-ops-ghost-btn mc-ops-btn-sm'
+                                  disabled={busy}
+                                  onClick={() => setEditingSpend(null)}
+                                >
+                                  Cancel
+                                </button>
+                              </form>
+                            ) : (
+                              <>
+                                <span>
+                                  {item.spentOn} · {formatMoney(item.amountMinor, project.currency)}
+                                  {item.note ? ` · ${item.note}` : ''}
+                                </span>
+                                <span className='mc-suite-spend-actions'>
+                                  {confirmDeleteSpendId === item.id ? (
+                                    <>
+                                      <button
+                                        type='button'
+                                        className='mc-ops-primary-btn mc-ops-btn-sm'
+                                        disabled={busy}
+                                        onClick={() => void removeSpend(item.id)}
+                                      >
+                                        Confirm
+                                      </button>
+                                      <button
+                                        type='button'
+                                        className='mc-ops-ghost-btn mc-ops-btn-sm'
+                                        disabled={busy}
+                                        onClick={() => setConfirmDeleteSpendId(null)}
+                                      >
+                                        Cancel
+                                      </button>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <button
+                                        type='button'
+                                        className='mc-suite-spend-btn'
+                                        aria-label='Edit spend entry'
+                                        disabled={busy}
+                                        onClick={() =>
+                                          setEditingSpend({
+                                            id: item.id,
+                                            projectId: project.id,
+                                            amount: String(item.amountMinor / 100),
+                                            note: item.note ?? '',
+                                            spentOn: item.spentOn
+                                          })
+                                        }
+                                      >
+                                        <Pencil size={12} aria-hidden='true' />
+                                      </button>
+                                      <button
+                                        type='button'
+                                        className='mc-suite-spend-btn'
+                                        aria-label='Remove spend entry'
+                                        disabled={busy}
+                                        onClick={() => setConfirmDeleteSpendId(item.id)}
+                                      >
+                                        <Trash2 size={12} aria-hidden='true' />
+                                      </button>
+                                    </>
+                                  )}
+                                </span>
+                              </>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                      {project.spend.length > 3 && (
+                        <button
+                          type='button'
+                          className='mc-suite-link'
+                          style={{ justifySelf: 'start', fontSize: '0.78rem' }}
+                          onClick={() =>
+                            setExpandedSpendIds(prev => ({ ...prev, [project.id]: !prev[project.id] }))
+                          }
+                        >
+                          {expanded ? 'Show fewer' : `Show all (${project.spend.length})`}
+                        </button>
+                      )}
+                    </>
+                  )
+                })()}
                 <SpendForm
                   project={project}
                   busy={busy}
@@ -488,6 +721,18 @@ export function SuiteView({ onNavigate }: { onNavigate: (view: View) => void }) 
                   )
                 })}
               </div>
+              {linkedMissions[project.id] && (
+                <p className='mc-suite-meta'>
+                  Latest draft ({STEP_LABELS[linkedMissions[project.id].step].title}):{' '}
+                  <button
+                    type='button'
+                    className='mc-suite-link'
+                    onClick={() => openMission(linkedMissions[project.id].missionId)}
+                  >
+                    Open mission
+                  </button>
+                </p>
+              )}
               {block && <p className='mc-suite-warn'>{block}</p>}
             </article>
           )

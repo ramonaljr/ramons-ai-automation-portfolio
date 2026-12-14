@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 
-import { FileText, History, Pencil, Plus, RotateCcw, Search, Sparkles, Trash2, Users } from 'lucide-react'
+import { FileText, Pencil, Plus, Search, Sparkles, Trash2, Users } from 'lucide-react'
 
 import { relativeTimeShort } from '@/lib/mission-control/agentos-metrics'
 import type { LibraryItem, LibrarySnapshot, LibraryVersion } from '@/lib/mission-control/library'
-import { missionAssignees } from '@/lib/mission-control/missions'
+import { isOpenMission, missionAssignees } from '@/lib/mission-control/missions'
 import { getSupabase } from '@/lib/supabase'
 
 import { BrainSection } from '../components/brain-section'
@@ -81,7 +81,6 @@ export function ContentView() {
   const [agentFilter, setAgentFilter] = useState<string>('all')
   const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [archivedIds, setArchivedIds] = useState<string[]>([])
 
   // Editor state
   const [mode, setMode] = useState<'view' | 'edit' | 'create'>('view')
@@ -146,10 +145,8 @@ export function ContentView() {
   const allItems = useMemo(() => {
     const items = snapshot?.items ?? []
 
-    return [...items]
-      .filter(item => !archivedIds.includes(item.id))
-      .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
-  }, [snapshot, archivedIds])
+    return [...items].sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+  }, [snapshot])
 
   const filteredItems = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -182,6 +179,10 @@ export function ContentView() {
     const uniqueDepts = new Set<string>()
 
     for (const item of allItems) {
+      const current = getCurrentVersion(item)
+
+      if (getPublicationBadge(item as LibraryItemWithMeta, current).label === 'Owner SOP') continue
+
       for (const dept of item.departments ?? []) {
         uniqueDepts.add(dept)
       }
@@ -189,10 +190,12 @@ export function ContentView() {
 
     if (uniqueDepts.size > 0) return uniqueDepts.size
 
-    // Fallback to active mission assignees if docs are unscoped
+    // Fallback to open mission assignees if no agent-published docs are scoped yet
     const activeAssignees = new Set<string>()
 
     for (const m of missionsData?.missions ?? []) {
+      if (!isOpenMission(m)) continue
+
       for (const a of m.assignments) {
         if (a.status === 'in_progress' || a.status === 'submitted') activeAssignees.add(a.assignee)
       }
@@ -322,16 +325,28 @@ export function ContentView() {
     }
   }
 
-  function handleDelete(item: LibraryItem) {
-    setArchivedIds(prev => (prev.includes(item.id) ? prev : [...prev, item.id]))
-    setConfirmDelete(false)
-    setMode('view')
-    setStatusNote('Document removed from workspace view (versioned audit history preserved).')
+  async function handleDelete(item: LibraryItem) {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    setStatusNote('')
 
-    if (selectedId === item.id) {
-      const next = allItems.find(i => i.id !== item.id)
+    try {
+      const data = await requestLibrary({ action: 'archive', id: item.id })
 
-      setSelectedId(next?.id ?? null)
+      setConfirmDelete(false)
+      setMode('view')
+      setStatusNote('Document archived (versioned audit history preserved).')
+
+      if (selectedId === item.id) {
+        const next = data.items.find(i => i.id !== item.id) ?? data.items[0]
+
+        setSelectedId(next?.id ?? null)
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not archive document.')
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -339,25 +354,12 @@ export function ContentView() {
     <div className='mc-studio-view'>
       <header className='mc-studio-head'>
         <div>
-          <span className='mc-studio-eyebrow'>AGENTOS · KNOWLEDGE &amp; ARTIFACTS</span>
+          <span className='aos-eyebrow'>AgentOS · Knowledge &amp; artifacts</span>
           <h2>Agent Output / Library.</h2>
         </div>
         <div className='mc-studio-head-actions'>
-          {archivedIds.length > 0 && (
-            <button
-              type='button'
-              className='mc-btn-ghost'
-              onClick={() => {
-                setArchivedIds([])
-                setStatusNote('Restored hidden documents to view.')
-              }}
-            >
-              <RotateCcw size={14} aria-hidden='true' />
-              Restore ({archivedIds.length})
-            </button>
-          )}
           <button type='button' className='mc-btn-primary' onClick={startCreate}>
-            <Plus size={15} aria-hidden='true' />+ New Doc
+            <Plus size={15} aria-hidden='true' /> New Doc
           </button>
         </div>
       </header>
@@ -557,13 +559,6 @@ export function ContentView() {
                     <button type='button' className='mc-btn-secondary' onClick={() => startEdit(selectedItem)}>
                       <Pencil size={14} aria-hidden='true' /> Edit
                     </button>
-                    <button
-                      type='button'
-                      className='mc-btn-primary'
-                      onClick={() => startEdit(selectedItem, selectedVersion)}
-                    >
-                      <History size={14} aria-hidden='true' /> New Version
-                    </button>
                     {!confirmDelete ? (
                       <button
                         type='button'
@@ -577,11 +572,17 @@ export function ContentView() {
                         <button
                           type='button'
                           className='mc-btn-primary mc-btn-danger-solid'
-                          onClick={() => handleDelete(selectedItem)}
+                          disabled={busy}
+                          onClick={() => void handleDelete(selectedItem)}
                         >
-                          Confirm Delete
+                          {busy ? 'Archiving…' : 'Confirm Delete'}
                         </button>
-                        <button type='button' className='mc-btn-ghost' onClick={() => setConfirmDelete(false)}>
+                        <button
+                          type='button'
+                          className='mc-btn-ghost'
+                          disabled={busy}
+                          onClick={() => setConfirmDelete(false)}
+                        >
                           Cancel
                         </button>
                       </span>
@@ -648,7 +649,7 @@ export function ContentView() {
                 Agent outputs, SOPs, and client briefs live here with full version history.
               </p>
               <button type='button' className='mc-btn-primary' onClick={startCreate}>
-                + New Doc
+                <Plus size={15} aria-hidden='true' /> New Doc
               </button>
             </div>
           )}
