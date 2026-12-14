@@ -164,7 +164,8 @@
   font-weight: 600;
 }
 
-.aos-hero-status-pill[data-state='degraded'] {
+.aos-hero-status-pill[data-state='degraded'],
+.aos-hero-status-pill[data-state='attention'] {
   border-color: color-mix(in srgb, var(--mc-warn) 40%, var(--mc-line));
   background: color-mix(in srgb, var(--mc-warn) 14%, var(--mc-raised));
   color: var(--mc-warn);
@@ -319,6 +320,21 @@
 
 .aos-inline-counter[data-warn='true'] dd {
   color: var(--mc-warn);
+}
+
+.aos-inline-counter-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.aos-inline-counter-btn:hover {
+  color: var(--mc-accent);
 }
 
 /* 5 Luminous Semantic Top-Border KPI Cards */
@@ -608,7 +624,9 @@
 }
 
 [data-status='active'] > .aos-dot,
-.aos-agent-status-dot[data-status='active'] {
+.aos-agent-status-dot[data-status='active'],
+[data-status='working'] > .aos-dot,
+.aos-agent-status-dot[data-status='working'] {
   background: var(--mc-ok);
   box-shadow: 0 0 8px color-mix(in srgb, var(--mc-ok) 65%, transparent);
 }
@@ -623,8 +641,49 @@
   background: var(--mc-muted);
 }
 
-[data-status='blocked'] > .aos-dot {
-  background: var(--mc-danger, var(--mc-warn));
+[data-status='blocked'] > .aos-dot,
+.aos-agent-status-dot[data-status='blocked'] {
+  background: var(--mc-warn);
+}
+
+[data-status='error'] > .aos-dot,
+.aos-agent-status-dot[data-status='error'] {
+  background: var(--danger, #c4362c);
+}
+
+.aos-agent-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border: 1px solid var(--mc-line);
+  border-radius: 999px;
+  background: var(--mc-raised);
+  color: var(--mc-secondary);
+  font-family: var(--mc-mono);
+  font-size: 0.69rem;
+  font-weight: 600;
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+
+.aos-agent-status-pill[data-status='working'],
+.aos-agent-status-pill[data-status='active'] {
+  border-color: color-mix(in srgb, var(--mc-ok) 38%, var(--mc-line));
+  background: var(--mc-ok-soft);
+  color: var(--mc-ok);
+}
+
+.aos-agent-status-pill[data-status='blocked'] {
+  border-color: color-mix(in srgb, var(--mc-warn) 42%, var(--mc-line));
+  background: var(--mc-warn-soft);
+  color: var(--mc-warn);
+}
+
+.aos-agent-status-pill[data-status='error'] {
+  border-color: color-mix(in srgb, var(--danger, #c4362c) 45%, var(--mc-line));
+  background: var(--danger-soft, rgb(196 54 44 / 12%));
+  color: var(--danger-text, var(--danger, #c4362c));
 }
 
 /* Collective Grid */

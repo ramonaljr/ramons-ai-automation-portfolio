@@ -28,6 +28,7 @@ export function DashboardAccess({ children, ownerOnly = false }: { children: Rea
     let active = true
     let version = 0
     let latestToken: string | null = null
+    let isAllowed = false
     const supabase = getSupabase()
 
     if (!supabase) {
@@ -41,6 +42,7 @@ export function DashboardAccess({ children, ownerOnly = false }: { children: Rea
 
       if (!token) {
         version++
+        isAllowed = false
         setAllowed(false)
         toLogin()
 
@@ -48,6 +50,7 @@ export function DashboardAccess({ children, ownerOnly = false }: { children: Rea
       }
 
       if (!ownerOnly) {
+        isAllowed = true
         setAllowed(true)
 
         return
@@ -57,7 +60,8 @@ export function DashboardAccess({ children, ownerOnly = false }: { children: Rea
       latestToken = token
       const current = ++version
 
-      setAllowed(false)
+      // Keep the UI mounted across background JWT refreshes; only revoke on 401/403.
+      if (!isAllowed) setAllowed(false)
 
       try {
         const response = await fetch('/api/mission-control/access', {
@@ -68,6 +72,7 @@ export function DashboardAccess({ children, ownerOnly = false }: { children: Rea
         if (!active || current !== version) return
 
         if (response.ok) {
+          isAllowed = true
           setError('')
           setAllowed(true)
 
@@ -75,18 +80,24 @@ export function DashboardAccess({ children, ownerOnly = false }: { children: Rea
         }
 
         if (response.status === 401) {
+          isAllowed = false
+          setAllowed(false)
           toLogin()
 
           return
         }
 
-        setError(
-          response.status === 403
-            ? 'Mission Control is restricted to its owner.'
-            : 'Owner access is temporarily unavailable.'
-        )
+        if (response.status === 403) {
+          isAllowed = false
+          setAllowed(false)
+          setError('This workspace is restricted to its owner.')
+
+          return
+        }
+
+        if (!isAllowed) setError('Owner access is temporarily unavailable.')
       } catch {
-        if (active && current === version) setError('Owner access is temporarily unavailable.')
+        if (active && current === version && !isAllowed) setError('Owner access is temporarily unavailable.')
       }
     }
 

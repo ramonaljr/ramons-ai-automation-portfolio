@@ -204,7 +204,17 @@ export function CapabilitiesSection({ refreshKey }: { refreshKey: string }) {
         {overview.requests.length === 0
           ? 'No task agent is waiting for approval.'
           : `${overview.requests.length} task agent${overview.requests.length === 1 ? ' is' : 's are'} waiting for approval. `}
-        {overview.requests.length > 0 && <a href='#overview'>Open Waiting on you</a>}
+        {overview.requests.length > 0 && (
+          <a
+            href='#mc-waiting'
+            onClick={event => {
+              event.preventDefault()
+              window.dispatchEvent(new CustomEvent('mc-focus-waiting'))
+            }}
+          >
+            Open Waiting on you
+          </a>
+        )}
       </p>
 
       <h3 className='aos-cap-heading'>Pool</h3>

@@ -245,8 +245,7 @@
     display: grid;
     width: 100%;
     max-width: none;
-    grid-auto-columns: minmax(0, 1fr);
-    grid-auto-flow: column;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 0;
     padding: 0 0 env(safe-area-inset-bottom);
     overflow: visible;
@@ -279,12 +278,25 @@
     color: var(--mc-accent);
   }
 
-  .mc-shell .mc-nav .mc-nav-label {
+  .mc-shell .mc-nav .mc-nav-label,
+  .mc-shell .mc-nav .mc-nav-badge,
+  .mc-shell .mc-nav .mc-nav-more-btn .mc-chev {
     display: none;
   }
 
   .mc-shell .mc-nav .mc-nav-short {
     display: inline;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mc-shell .mc-nav-more-menu {
+    position: fixed;
+    top: auto;
+    right: 12px;
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    z-index: 40;
   }
 
   /* The glass wallpapers set the nav to position: relative with a more specific selector
@@ -917,10 +929,6 @@
 }
 
 @media (max-width: 860px) {
-  .mc-nav-badge {
-    display: none;
-  }
-
   .mc-bento-gauges {
     grid-template-columns: minmax(0, 1fr);
   }

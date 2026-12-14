@@ -30,7 +30,22 @@ export async function POST(request: Request) {
   const ctx = await getMissionOwner(request)
 
   if (ctx.response) return ctx.response
-  const input = await request.json().catch(() => null)
+  if (Number(request.headers.get('content-length') ?? 0) > 16384) {
+    return privateJson({ error: 'Request too large.' }, 413)
+  }
+
+  let input: Record<string, unknown> | null = null
+
+  try {
+    const raw = await request.text()
+
+    if (Buffer.byteLength(raw, 'utf8') > 16384) return privateJson({ error: 'Request too large.' }, 413)
+    const parsed = JSON.parse(raw)
+
+    input = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null
+  } catch {
+    return privateJson({ error: 'Invalid setting.' }, 400)
+  }
 
   if (typeof input?.enabled !== 'boolean') return privateJson({ error: 'Invalid setting.' }, 400)
 
@@ -62,8 +77,8 @@ export async function POST(request: Request) {
       'outbound_prospecting',
       'content_campaign',
       'ops_audit'
-    ].includes(input.template) ||
-    ![1, 7].includes(input.days) ||
+    ].includes(String(input.template ?? '')) ||
+    ![1, 7, 30].includes(Number(input.days)) ||
     typeof input.nextAt !== 'string' ||
     !Number.isFinite(Date.parse(input.nextAt))
   )

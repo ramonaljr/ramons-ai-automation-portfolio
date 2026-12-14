@@ -1,0 +1,182 @@
+{
+  "name": "Mission Control · Calendly Booking Intake v1",
+  "nodes": [
+    {
+      "name": "Calendly webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "id": "d2200001-0001-4000-8000-000000000001",
+      "position": [
+        0,
+        100
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "mission-control-calendly-booking-v1",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE_CALENDLY_WEBHOOK_AUTH_CREDENTIAL_ID",
+          "name": "Calendly Webhook Auth"
+        }
+      }
+    },
+    {
+      "name": "Normalize Calendly booking",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "d2200001-0001-4000-8000-000000000002",
+      "position": [
+        240,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const b = $input.first().json.body;\nif (!b || typeof b !== 'object' || Array.isArray(b)) throw new Error('Invalid Calendly webhook payload');\nconst eventKind = String(b.event || '');\nif (eventKind && eventKind !== 'invitee.created') return [];\nconst cleanRef = v => String(v || '').replace(/[^A-Za-z0-9._:@+-]/g, '_').replace(/^[^A-Za-z0-9]+/, '').slice(0, 150);\nconst cleanLine = (v, max) => String(v || '').replace(/[\\u0000-\\u001f\\u007f]+/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, max);\nconst p = b.payload && typeof b.payload === 'object' ? b.payload : b;\nconst invitee = p.invitee && typeof p.invitee === 'object' ? p.invitee : p;\nconst scheduled = p.scheduled_event && typeof p.scheduled_event === 'object' ? p.scheduled_event : {};\nconst qa = Array.isArray(p.questions_and_answers) ? p.questions_and_answers : (Array.isArray(invitee.questions_and_answers) ? invitee.questions_and_answers : []);\nconst qaMatch = pattern => {\n  const hit = qa.find(item => item && typeof item.question === 'string' && pattern.test(item.question));\n  return hit ? cleanLine(hit.answer, 300) : '';\n};\nconst uid = cleanRef(invitee.uri?.split('/').pop() || p.uri?.split('/').pop() || p.uuid || ('cal_' + Date.now()));\nconst leadKey = 'calendly:' + uid;\nconst name = cleanLine(invitee.name || p.name || 'Prospect', 160) || 'Prospect';\nconst rawEmail = cleanLine(invitee.email || p.email || '', 254);\nconst email = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(rawEmail) ? rawEmail : '';\nconst company = cleanLine(qaMatch(/company|organization|business/i), 160);\nconst eventTitle = cleanLine(scheduled.name || p.event_type?.name || 'Discovery Call', 120);\nconst startTime = cleanLine(scheduled.start_time || p.start_time || '', 64);\nconst goals = cleanLine(qaMatch(/goal|help|problem|project|notes/i), 600);\nconst noteParts = [`Calendly: ${eventTitle}`];\nif (startTime) noteParts.push(`Start: ${startTime}`);\nif (goals) noteParts.push(`Notes: ${goals}`);\nconst occurredRaw = b.created_at || p.created_at || scheduled.start_time;\nconst occurredAt = typeof occurredRaw === 'string' && !Number.isNaN(Date.parse(occurredRaw)) ? new Date(occurredRaw).toISOString() : new Date().toISOString();\nconst summaryParts = [`Calendly booking: ${eventTitle} with ${name}`];\nif (company) summaryParts.push(`company: ${company}`);\nif (email) summaryParts.push(`email: ${email}`);\nif (startTime) summaryParts.push(`start: ${startTime}`);\nreturn [{ json: {\n  lead: { leadKey, name, ...(company && { company }), ...(email && { email }), source: 'calendly', channel: 'calendly', note: noteParts.join(' | ').slice(0, 2000) },\n  inboxMeta: { eventId: leadKey, occurredAt, summary: cleanLine(summaryParts.join(' | '), 1200), name, company, email }\n} }];"
+      }
+    },
+    {
+      "name": "Post lead to Client Desk",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "d2200001-0001-4000-8000-000000000003",
+      "position": [
+        480,
+        100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.MISSION_CONTROL_BASE_URL || 'https://CONFIGURE_OWNER_BASE_URL').replace(/\\/+$/, '') + '/api/client-desk/leads' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.lead) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE_CLIENT_DESK_INGEST_KEY_CREDENTIAL_ID",
+          "name": "Client Desk Leads Key (X-Client-Desk-Key)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "name": "Build inbox event",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "d2200001-0001-4000-8000-000000000004",
+      "position": [
+        720,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const normalized = $('Normalize Calendly booking').first().json;\nconst deskReply = $input.first().json || {};\nconst meta = normalized.inboxMeta || {};\nconst leadId = typeof deskReply.leadId === 'string' && deskReply.leadId ? deskReply.leadId : meta.eventId;\nconst payload = { channel: 'calendly', name: meta.name };\nif (leadId) payload.leadId = String(leadId).slice(0, 300);\nif (meta.email) payload.email = String(meta.email).slice(0, 300);\nif (meta.company) payload.company = String(meta.company).slice(0, 300);\nreturn [{ json: { kind: 'lead.received', eventId: meta.eventId, occurredAt: meta.occurredAt, summary: meta.summary, payload } }];"
+      }
+    },
+    {
+      "name": "Send lead.received to inbox",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "d2200001-0001-4000-8000-000000000005",
+      "position": [
+        960,
+        100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.MISSION_CONTROL_BASE_URL || 'https://CONFIGURE_OWNER_BASE_URL').replace(/\\/+$/, '') + '/api/mission-control/inbox' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}"
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "CONFIGURE_MISSION_CONTROL_CRM_INTAKE_BEARER_CREDENTIAL_ID",
+          "name": "Mission Control CRM Intake Bearer"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "connections": {
+    "Calendly webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize Calendly booking",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Calendly booking": {
+      "main": [
+        [
+          {
+            "node": "Post lead to Client Desk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post lead to Client Desk": {
+      "main": [
+        [
+          {
+            "node": "Build inbox event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build inbox event": {
+      "main": [
+        [
+          {
+            "node": "Send lead.received to inbox",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  }
+}

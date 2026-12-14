@@ -17,7 +17,6 @@ import { AgentAvatar } from '../components/agent-avatar'
 import { AgentMapGraph } from '../components/agent-map-graph'
 import { AgentRosterTable } from '../components/agent-roster-table'
 import { BotCity } from '../components/bot-city'
-import { useAgentRoster } from '../components/use-agent-roster'
 import { useConsults } from '../components/use-consults'
 import { CapabilitiesSection } from '../components/capabilities-section'
 import { GovernanceSection } from '../components/governance-section'
@@ -45,7 +44,7 @@ export function AgentsView({
   overview: MissionControlOverview | null
   onNavigate: (v: View) => void
 }) {
-  const { missionsData, runtime, actionsInbox, selectMission } = useMissionControl()
+  const { missionsData, runtime, actionsInbox, roster, rosterAvailable, reloadRoster, selectMission } = useMissionControl()
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<string[]>([])
   const [logsOpen, setLogsOpen] = useState(true)
@@ -54,7 +53,6 @@ export function AgentsView({
   // Consults between agents follow the mission data: reload whenever any mission changes.
   const latestMissionUpdate = (missionsData?.missions ?? []).reduce((latest, m) => (m.updatedAt > latest ? m.updatedAt : latest), '')
   const { consults } = useConsults(null, latestMissionUpdate)
-  const { agents: roster, available: rosterAvailable, reload: reloadRoster } = useAgentRoster()
 
   const summary = useMemo(
     () => computeAgentOsSummary({ missionsData, runtime, overview, roster }),
@@ -283,7 +281,7 @@ export function AgentsView({
                   type='button'
                   className='aos-agent-card'
                   data-selected={isSelected ? 'true' : undefined}
-                  data-status={agent.status}
+                  data-status={agent.boardStatus}
                   onClick={() => setSelectedAgentId(prev => (prev === agent.id ? null : agent.id))}
                   aria-pressed={isSelected}
                 >
@@ -293,7 +291,10 @@ export function AgentsView({
                       <strong>{agent.name}</strong>
                       <span>{agent.role || agent.department}</span>
                     </div>
-                    <span className='aos-agent-status-dot' data-status={agent.status} title={agent.status} />
+                    <span className='aos-agent-status-pill' data-status={agent.boardStatus} title={agent.boardStatus}>
+                      <span className='aos-agent-status-dot' data-status={agent.boardStatus} aria-hidden='true' />
+                      <span>{agent.boardStatus}</span>
+                    </span>
                   </div>
 
                   {/* 7-day scaled activity bubble strip */}

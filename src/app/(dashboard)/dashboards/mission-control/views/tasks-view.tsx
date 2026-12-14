@@ -65,7 +65,7 @@ export function TasksView({
   liveTasks: AgentBoardTask[]
   onOpenTask: (task: AgentBoardTask) => void
 }) {
-  const { missionsData, pulse, liveUpdates, submitMissionCommand, busy } = useMissionControl()
+  const { missionsData, actionsInbox, pulse, liveUpdates, submitMissionCommand, busy } = useMissionControl()
   const [subView, setSubView] = useState<TasksSubView>('kanban')
   const [dialogOpen, setDialogOpen] = useState(false)
 
@@ -94,7 +94,7 @@ export function TasksView({
 
   // Counts come from the board's own lanes, so each pill matches the column it names.
   const boardCounts = useMemo(() => {
-    const counts = { pending: 0, inProgress: 0, blocked: 0, review: 0, done: 0 }
+    const counts = { backlog: 0, todo: 0, inProgress: 0, blocked: 0, review: 0, done: 0 }
 
     for (const task of activeBoardTasks) {
       const lane = normalizeKanbanStatus(task.status)
@@ -103,7 +103,8 @@ export function TasksView({
       else if (lane === 'in_progress') counts.inProgress += 1
       else if (lane === 'review') counts.review += 1
       else if (lane === 'blocked') counts.blocked += 1
-      else counts.pending += 1
+      else if (lane === 'todo') counts.todo += 1
+      else counts.backlog += 1
     }
 
     return { ...counts, total: activeBoardTasks.length }
@@ -111,13 +112,15 @@ export function TasksView({
 
   const missionStats = useMemo(() => {
     const completedMissions = (missionsData?.missions ?? []).filter(mission => mission.status === 'completed').length
+    const approvalsQueueCount = (actionsInbox?.actions ?? []).filter(action => action.status === 'pending').length
 
     return {
       activeMissions: pulse.openMissions,
       completedMissions,
-      totalApprovals: pulse.decisions
+      totalApprovals: pulse.decisions,
+      approvalsQueueCount
     }
-  }, [missionsData, pulse])
+  }, [actionsInbox, missionsData, pulse])
 
   useEffect(() => {
     const onOpenCreate = () => setDialogOpen(true)
@@ -198,9 +201,13 @@ export function TasksView({
 
         <div className='mc-ops-header-actions'>
           <div className='mc-ops-status-pills' aria-label='Task status summary'>
+            <span className='mc-ops-pill'>
+              <i aria-hidden='true' />
+              {boardCounts.backlog} Backlog
+            </span>
             <span className='mc-ops-pill mc-ops-pill-warn'>
               <i aria-hidden='true' />
-              {boardCounts.pending} To Do
+              {boardCounts.todo} To Do
             </span>
             <span className='mc-ops-pill mc-ops-pill-info'>
               <i aria-hidden='true' />
@@ -266,9 +273,9 @@ export function TasksView({
 
         <article className='mc-ops-kpi' data-tone='ok'>
           <span className='mc-ops-kpi-label'>Done</span>
-          <strong className='mc-ops-kpi-value'>{boardCounts.done + missionStats.completedMissions}</strong>
+          <strong className='mc-ops-kpi-value'>{boardCounts.done}</strong>
           <span className='mc-ops-kpi-sub'>
-            {boardCounts.done} board · {missionStats.completedMissions} missions
+            {missionStats.completedMissions} completed mission{missionStats.completedMissions === 1 ? '' : 's'}
           </span>
         </article>
 
@@ -310,8 +317,8 @@ export function TasksView({
           >
             <ShieldCheck size={15} aria-hidden='true' />
             Approvals
-            {missionStats.totalApprovals > 0 && (
-              <span className='mc-ops-seg-badge'>{missionStats.totalApprovals}</span>
+            {missionStats.approvalsQueueCount > 0 && (
+              <span className='mc-ops-seg-badge'>{missionStats.approvalsQueueCount}</span>
             )}
           </button>
         </div>

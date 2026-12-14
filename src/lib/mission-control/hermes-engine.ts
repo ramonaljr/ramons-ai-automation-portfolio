@@ -16,6 +16,7 @@ import {
 import type { Mission, MissionsResponse } from './missions'
 import type { getMissionOwner } from './owner'
 import { parseRuntimeLimits } from './runtime-limits'
+import { isToolEnabled, parseSwitches } from './tool-registry'
 
 // The one engine adapter: start, queue (always-on inbox), read (what the stream sends), stop and usage,
 // all through the owner's database functions. Hermes itself is reached only by the worker on the VPS.
@@ -78,6 +79,19 @@ async function refuseOverLimit(db: OwnerDb) {
   const hold = limitHold(usage)
 
   if (hold) throw new EngineError(holdMessage(hold), 409)
+}
+
+export async function ensureHermesAskEnabled(db: OwnerDb): Promise<void> {
+  const { data, error } = await db.rpc('mc_tool_switches_get')
+
+  if (error) {
+    if (['42883', '42P01', 'PGRST202'].includes(error.code ?? '')) return
+    throw new EngineError('Tool switches could not be read. Try again.', 503)
+  }
+
+  if (!isToolEnabled('hermes_ask', parseSwitches(data))) {
+    throw new EngineError('Ask Hermes is switched off in Tools.', 409)
+  }
 }
 
 /**
@@ -143,6 +157,7 @@ export async function submitHub(db: OwnerDb, prompt: string, mode: HubMode): Pro
   if (error?.code === '42501') return null
   if (isMissingRpc(error)) throw new EngineError(ALWAYS_ON_UNAVAILABLE, 503)
   if (error?.code === '22023') throw new EngineError('That question could not be queued.', 400)
+  if (error?.code === 'MC409') throw new EngineError('Too many questions are waiting in the inbox.', 409)
   if (error || !data) throw new EngineError('The inbox is unavailable.', 503)
 
   return data as QueuedAsk

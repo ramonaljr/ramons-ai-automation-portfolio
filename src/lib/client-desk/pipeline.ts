@@ -2,6 +2,13 @@ import { z } from 'zod'
 
 const optionalText = (max: number) => z.string().trim().max(max).optional().nullable()
 
+const optionalEmail = z
+  .string()
+  .trim()
+  .pipe(z.union([z.literal(''), z.email().max(254)]))
+  .optional()
+  .nullable()
+
 const optionalDate = z
   .union([z.iso.date(), z.literal('')])
   .optional()
@@ -44,9 +51,21 @@ export const clientDeskCommandSchema = z.discriminatedUnion('action', [
       action: z.literal('lead_add'),
       name: z.string().trim().min(1).max(160),
       company: optionalText(160),
-      email: optionalText(254),
+      email: optionalEmail,
       channel: optionalText(60),
       note: optionalText(2000)
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal('lead_edit'),
+      id: z.uuid(),
+      name: z.string().trim().min(1).max(160),
+      company: optionalText(160),
+      email: optionalEmail,
+      channel: optionalText(60),
+      note: optionalText(2000),
+      status: z.enum(leadStatuses).optional()
     })
     .strict(),
   z.object({ action: z.literal('lead_status'), id: z.uuid(), status: z.enum(leadStatuses) }).strict(),
@@ -98,7 +117,23 @@ export const clientDeskCommandSchema = z.discriminatedUnion('action', [
       note: optionalText(1000)
     })
     .strict(),
-  z.object({ action: z.literal('upwork_delete'), id: z.uuid() }).strict()
+  z.object({ action: z.literal('upwork_delete'), id: z.uuid() }).strict(),
+  z
+    .object({
+      action: z.literal('upwork_edit'),
+      id: z.uuid(),
+      jobTitle: z.string().trim().min(1).max(200),
+      jobUrl: z
+        .union([z.url({ protocol: /^https$/ }).max(500), z.literal('')])
+        .optional()
+        .nullable(),
+      sentOn: optionalDate,
+      connects: z.number().int().min(0).max(500).optional().nullable(),
+      bid: optionalText(60),
+      status: z.enum(upworkStatuses).optional(),
+      note: optionalText(1000)
+    })
+    .strict()
 ])
 
 export type ClientDeskCommand = z.infer<typeof clientDeskCommandSchema>
@@ -109,7 +144,7 @@ export const leadIngestSchema = z
     leadKey: z.string().regex(/^[A-Za-z0-9._:@+-]{1,160}$/),
     name: z.string().trim().min(1).max(160),
     company: optionalText(160),
-    email: optionalText(254),
+    email: optionalEmail,
     source: optionalText(60),
     channel: optionalText(60),
     note: optionalText(2000),
@@ -176,12 +211,28 @@ export type UpworkProposal = {
   updatedAt: string
 }
 
+export type ClientDeskEngagement = {
+  id: string
+  client: string
+  project: string
+  stage: string | null
+  updatedAt: string
+  kickoffMissionId: string | null
+}
+
+export type LeadIngestResult = {
+  accepted: boolean
+  duplicate: boolean
+  leadId?: string | null
+}
+
 export type ClientDeskSnapshot = {
   ingestKeySet: boolean
   leads: Lead[]
   outreach: OutreachRow[]
   scorecard: ScorecardDay[]
   upwork: UpworkProposal[]
+  engagements?: ClientDeskEngagement[]
 }
 
 /** Counts outreach rows per pipeline stage, in stage order. */

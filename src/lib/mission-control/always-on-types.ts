@@ -121,7 +121,7 @@ export type LeadStates = { leads: LeadState[] }
 // Phase 2: timers
 
 export type TimerKind = 'follow_up' | 'schedule'
-export type TimerRecurrence = 'none' | 'daily' | 'weekly'
+export type TimerRecurrence = 'none' | 'daily' | 'weekly' | 'monthly'
 export type TimerStatus = 'pending' | 'fired' | 'canceled'
 export type TimerCreatedBy = 'agent' | 'owner' | 'system'
 
@@ -145,7 +145,16 @@ export type TimersSnapshot = { timers: MissionTimer[] }
 
 // Phase 3: waiting on you
 
-export type WaitingKind = 'question' | 'action' | 'review'
+export type WaitingKind = 'question' | 'action' | 'review' | 'blocked' | 'spawn'
+
+export type WaitingCounts = {
+  total: number
+  questions: number
+  actions: number
+  reviews: number
+  blocked: number
+  spawns: number
+}
 
 export type WaitingItem = {
   kind: WaitingKind
@@ -162,9 +171,24 @@ export type WaitingItem = {
   actionType: string | null
   createdAt: string
   expiresAt: string | null
+  // Fields for kind === 'blocked'
+  assignmentId?: string | null
+  stepTitle?: string | null
+  reason?: string | null
+  lastError?: string | null
+  canRetry?: boolean
+  // Fields for kind === 'spawn'
+  requestId?: string | null
+  capabilityId?: string | null
+  capabilityName?: string | null
+  requestedBy?: string | null
 }
 
-export type WaitingOnYou = { count: number; items: WaitingItem[] }
+export type WaitingOnYouItem = WaitingItem
+
+export type WaitingOnYou = { count: number; counts?: WaitingCounts; items: WaitingItem[] }
+
+export type WaitingOnYouSnapshot = WaitingOnYou
 
 export type OwnerAnswerCommand = { action: 'answer'; requestId: string; answer: string }
 

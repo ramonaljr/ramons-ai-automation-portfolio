@@ -906,6 +906,10 @@
   margin-top: 16px;
 }
 
+.mc .mc-settings-extra .mc-live-runtime-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .mc .mc-live-runtime-card {
   display: grid;
   gap: 10px;
@@ -932,6 +936,7 @@
 
 .mc .mc-live-runtime-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;

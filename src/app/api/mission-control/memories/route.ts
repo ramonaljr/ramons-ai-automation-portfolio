@@ -82,6 +82,15 @@ export async function POST(request: Request) {
 
     if (keys !== 'action,content,id' || !content || !isUuid(body.id)) return invalid
     result = await access.db.rpc('mc_memory_update', { p_id: body.id, p_content: content })
+  } else if (body?.action === 'accept') {
+    const hasContent = body.content !== undefined && body.content !== null
+    const content = hasContent ? cleanMemoryText(body.content) : null
+
+    if ((keys !== 'action,id' && keys !== 'action,content,id') || !isUuid(body.id) || (hasContent && !content)) {
+      return invalid
+    }
+
+    result = await access.db.rpc('mc_memory_accept_proposal', { p_id: body.id, p_content: content })
   } else if (body?.action === 'archive') {
     if (keys !== 'action,id' || !isUuid(body.id)) return invalid
     result = await access.db.rpc('mc_memory_archive', { p_id: body.id })
@@ -89,12 +98,12 @@ export async function POST(request: Request) {
     return invalid
   }
 
-  const { error } = result
+  const { data, error } = result
 
   if (error?.code === 'P0002') return privateJson({ error: 'That memory or engagement was not found.' }, 404)
   if (error?.code === 'MC409') return privateJson({ error: 'That memory already exists or is archived.' }, 409)
   if (error?.code === '22023') return privateJson({ error: 'That memory is not valid.' }, 400)
   if (error) return privateJson({ error: 'The memory could not be saved.' }, 503)
 
-  return privateJson({ ok: true })
+  return privateJson(body.action === 'accept' ? { ok: true, memory: data ?? null } : { ok: true })
 }

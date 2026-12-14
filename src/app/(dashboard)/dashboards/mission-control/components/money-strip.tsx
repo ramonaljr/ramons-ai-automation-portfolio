@@ -6,6 +6,7 @@ import { ArrowRight, CreditCard, Package } from 'lucide-react'
 
 import { parseSuite, remainingMinor, type SuiteProject } from '@/lib/mission-control/suite'
 import {
+  DEFAULT_USD_RATE,
   formatMoney,
   parseRate,
   parseSubscriptions,
@@ -35,6 +36,7 @@ async function read(path: string): Promise<Record<string, unknown> | null> {
 export function MoneyStrip({ onNavigate }: { onNavigate: (view: View) => void }) {
   const [subs, setSubs] = useState<SubscriptionSummary | null>(null)
   const [projects, setProjects] = useState<SuiteProject[] | null>(null)
+  const [usdRate, setUsdRate] = useState<number>(DEFAULT_USD_RATE)
 
   useEffect(() => {
     let live = true
@@ -42,7 +44,10 @@ export function MoneyStrip({ onNavigate }: { onNavigate: (view: View) => void })
     void Promise.all([read('/api/mission-control/subscriptions'), read('/api/mission-control/suite')]).then(
       ([subData, suiteData]) => {
         if (!live) return
-        if (subData?.available) setSubs(summarize(parseSubscriptions(subData.items), parseRate(subData.usdRate)))
+        const rate = parseRate(subData?.usdRate)
+
+        setUsdRate(rate)
+        if (subData?.available) setSubs(summarize(parseSubscriptions(subData.items), rate))
         if (suiteData?.available) setProjects(parseSuite(suiteData.projects))
       }
     )
@@ -57,9 +62,14 @@ export function MoneyStrip({ onNavigate }: { onNavigate: (view: View) => void })
   const nextRenewal = subs?.renewingSoon[0]
   const building = projects?.filter(project => !['live', 'paused'].includes(project.stage)).length ?? 0
   const liveCount = projects?.filter(project => project.stage === 'live').length ?? 0
+  const hasUsdProject = projects?.some(project => project.currency === 'USD') ?? false
 
   const budgetLeft =
-    projects?.filter(project => project.currency === 'PHP').reduce((t, p) => t + remainingMinor(p), 0) ?? 0
+    projects?.reduce((total, project) => {
+      const left = remainingMinor(project)
+
+      return total + (project.currency === 'USD' ? Math.round(left * usdRate) : left)
+    }, 0) ?? 0
 
   return (
     <section className='mc-money aos-card' aria-label='Spending and products'>
@@ -87,7 +97,9 @@ export function MoneyStrip({ onNavigate }: { onNavigate: (view: View) => void })
           </span>
           <strong>{projects.length === 0 ? 'No products yet' : `${building} in progress · ${liveCount} live`}</strong>
           <span className='mc-money-meta'>
-            {projects.length === 0 ? 'Add your first product idea' : `${formatMoney(budgetLeft)} budget left`}
+            {projects.length === 0
+              ? 'Add your first product idea'
+              : `${formatMoney(budgetLeft)} budget left${hasUsdProject ? ` (at ₱${usdRate}/$)` : ''}`}
           </span>
           <ArrowRight className='mc-money-go' size={14} aria-hidden='true' />
         </button>

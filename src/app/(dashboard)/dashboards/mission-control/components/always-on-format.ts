@@ -60,9 +60,10 @@ export function timerKindLabel(kind: TimerKind | string): string {
   return kind === 'follow_up' ? 'Follow-up' : kind === 'schedule' ? 'Schedule' : kind
 }
 
-export function recurrenceLabel(recurrence: TimerRecurrence | string): string {
+export function recurrenceLabel(recurrence: TimerRecurrence | 'monthly' | string): string {
   if (recurrence === 'daily') return 'Every day'
   if (recurrence === 'weekly') return 'Every week'
+  if (recurrence === 'monthly') return 'Every month'
 
   return 'Once'
 }
@@ -75,10 +76,12 @@ export function createdByLabel(createdBy: TimerCreatedBy | string): string {
   return createdBy
 }
 
-export function waitingKindLabel(kind: WaitingKind | string): string {
+export function waitingKindLabel(kind: WaitingKind | 'blocked' | 'spawn' | 'task_agent' | string): string {
   if (kind === 'question') return 'Question'
   if (kind === 'action') return 'Approval'
   if (kind === 'review') return 'Review'
+  if (kind === 'blocked') return 'Blocked'
+  if (kind === 'spawn' || kind === 'task_agent') return 'Task agent'
 
   return kind
 }
@@ -173,6 +176,7 @@ export function settingsProblem(draft: AlwaysOnSettingsPatch): string | null {
 
   if (start !== null && !isClockTime(start)) return 'Quiet hours start must look like 22:00.'
   if (end !== null && !isClockTime(end)) return 'Quiet hours end must look like 07:00.'
+
   if ((draft.quietStart !== undefined || draft.quietEnd !== undefined) && (start === null) !== (end === null)) {
     return 'Set both ends of quiet hours, or clear both.'
   }

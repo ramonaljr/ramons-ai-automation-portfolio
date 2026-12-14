@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react'
 
+import { connectorLight, liveConnectorCount } from '@/lib/mission-control/connector-light'
 import { parseRuntimeLimits, type RuntimeDispatchSettings } from '@/lib/mission-control/runtime-limits'
 import { formatStamp } from '@/lib/mission-control/time'
 import { getSupabase } from '@/lib/supabase'
@@ -172,17 +173,19 @@ export function RuntimeLimits() {
               onChange={e => setCost(e.target.value)}
             />
           </label>
-          <button type='submit' disabled={busy}>
-            Save limits
-          </button>
-          <button type='button' disabled={busy} onClick={() => void reload()}>
-            Reload
-          </button>
+          <div className='mc-live-actions mc-form-span-full'>
+            <button type='submit' className='mc-btn-primary' disabled={busy}>
+              Save limits
+            </button>
+            <button type='button' className='mc-btn-secondary' disabled={busy} onClick={() => void reload()}>
+              Reload
+            </button>
+          </div>
         </form>
       ) : busy ? (
         <p role='status'>Loading dispatch settings…</p>
       ) : (
-        <button type='button' onClick={() => void reload()}>
+        <button type='button' className='mc-btn-secondary' onClick={() => void reload()}>
           Reload
         </button>
       )}
@@ -225,23 +228,26 @@ export function RuntimeLimits() {
           <div className='mc-live-runtime-head'>
             <strong>Server-Enforced Connector Gates</strong>
             <span className='mc-pill mc-pill-subtle'>
-              {actionsInbox?.connectors?.filter(c => c.enabled).length ?? 0}/{actionsInbox?.connectors?.length ?? 0}{' '}
-              enabled
+              {liveConnectorCount(actionsInbox?.connectors ?? [])}/{actionsInbox?.connectors?.length ?? 0} live
             </span>
           </div>
           {actionsInbox?.connectors && actionsInbox.connectors.length > 0 ? (
             <div className='mc-live-runtime-list'>
-              {actionsInbox.connectors.map(connector => (
-                <div key={connector.actionType} className='mc-live-runtime-row'>
-                  <div>
-                    <strong>{connector.app}</strong>
-                    <span>{connector.label}</span>
+              {actionsInbox.connectors.map(connector => {
+                const light = connectorLight(connector)
+
+                return (
+                  <div key={connector.actionType} className='mc-live-runtime-row'>
+                    <div>
+                      <strong>{connector.app}</strong>
+                      <span>{connector.label}</span>
+                    </div>
+                    <span className='mc-pill' data-tone={light.tone} title={light.hint}>
+                      {light.label}
+                    </span>
                   </div>
-                  <span className='mc-pill mc-pill-subtle'>
-                    {connector.enabled ? 'Approval-gated' : 'Disabled'}
-                  </span>
-                </div>
-              ))}
+                )
+              })}
             </div>
           ) : (
             <p className='mc-note'>No outbound connectors configured.</p>

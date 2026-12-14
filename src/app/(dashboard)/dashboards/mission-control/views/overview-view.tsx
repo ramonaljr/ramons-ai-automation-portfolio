@@ -5,10 +5,8 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   Activity,
   ArrowRight,
-  Check,
   Clock,
   Cpu,
-  Layers,
   Loader2,
   Radio,
   ShieldCheck,
@@ -26,7 +24,7 @@ import {
   formatCountdown,
   relativeTimeShort
 } from '@/lib/mission-control/agentos-metrics'
-import { blockedSteps, missionAssignees } from '@/lib/mission-control/missions'
+import { blockedOpenMissions, missionAssignees } from '@/lib/mission-control/missions'
 import type { MissionControlOverview } from '@/lib/mission-control/types'
 import type { View } from '@/lib/mission-control/views'
 import { getSupabase } from '@/lib/supabase'
@@ -37,11 +35,9 @@ import { MissionGoalRunCard } from '../components/mission-goal-run-card'
 import { MoneyStrip } from '../components/money-strip'
 import { OutboxPanel } from '../components/outbox-panel'
 import { postWithConfirm } from '../components/confirm-code'
-import { sendCapabilityCommand, useCapabilities } from '../components/use-capabilities'
-import { useWaitingOnYou, WaitingOnYouPanel } from '../components/waiting-on-you'
-import { useMissionControl } from '../mission-control-context'
+import { useMergedWaitingItems, WaitingOnYouPanel } from '../components/waiting-on-you'
+import { useMissionControl, type ExtendedMissionAction } from '../mission-control-context'
 import { boardOnlyDown } from '@/lib/mission-control/connection'
-import { SplineTrendChart } from '../telemetry-charts'
 import '../agentos-uistacks.css'
 
 const MS_PER_DAY = 86_400_000
@@ -112,30 +108,22 @@ export function OverviewView({
     missionsData,
     runtime,
     runtimeUnavailable,
-    actionsInbox,
+    roster,
     selectMission,
-    refreshAll,
-    busy,
-    pendingCommand,
-    submitMissionCommand
+    refreshAll
   } = useMissionControl()
 
   const [nowMs, setNowMs] = useState<number>(0)
   const [liveFilter, setLiveFilter] = useState<'all' | 'running' | 'needs_you'>('all')
   const [approvingId, setApprovingId] = useState<string | null>(null)
-  const [settledReceipt, setSettledReceipt] = useState<string | null>(null)
 
   const summary = useMemo(
-    () => computeAgentOsSummary({ missionsData, runtime, overview }),
-    [missionsData, runtime, overview]
+    () => computeAgentOsSummary({ missionsData, runtime, overview, roster }),
+    [missionsData, runtime, overview, roster]
   )
 
   const missions = useMemo(() => missionsData?.missions ?? [], [missionsData])
-
-  // The Waiting on you queue (questions, approvals, reviews) answers from the always-on API; until it does
-  // (503 before the database update), the older card below stays open as it was.
-  const waitingQueue = useWaitingOnYou()
-  const queueLive = waitingQueue.status === 'ready'
+  const { items: waitingItems, reload: reloadWaiting } = useMergedWaitingItems(nowMs)
   const alwaysOnRefreshKey = useMemo(() => missions.map(m => `${m.id}:${m.version}`).join(','), [missions])
 
   const liveRuns = useMemo(() => {
@@ -213,7 +201,12 @@ export function OverviewView({
   )
 
   const openMissionsCount = missions.filter(m => !['completed', 'canceled'].includes(m.status)).length
-  const activeMissionsPct = missions.length > 0 ? Math.min(100, Math.round((openMissionsCount / missions.length) * 100)) : 0
+  const nonCanceledMissionsCount = missions.filter(m => m.status !== 'canceled' && m.lifecycle !== 'canceled').length
+
+  const activeMissionsPct =
+    nonCanceledMissionsCount > 0 ? Math.min(100, Math.round((openMissionsCount / nonCanceledMissionsCount) * 100)) : 0
+
+  const blockedCount = blockedOpenMissions(missions).length
 
   // A missing Kanban board view is not an outage while the worker is checking in.
   const boardOnly = !runtimeUnavailable && boardOnlyDown(overview, runtime)
@@ -229,124 +222,9 @@ export function OverviewView({
     runtime?.status === 'unavailable' ||
     (!boardOnly && (overview?.status === 'error' || overview?.status === 'disconnected'))
 
-  // Task-agent requests share the one inbox with approvals, reviews and blocked steps.
-  const latestMissionUpdate = missions.reduce((latest, m) => (m.updatedAt > latest ? m.updatedAt : latest), '')
-  const { overview: capabilities, reload: reloadCapabilities } = useCapabilities(latestMissionUpdate)
-  const [decidingId, setDecidingId] = useState<string | null>(null)
-
-  async function decideTaskAgent(runId: string, approve: boolean) {
-    setDecidingId(runId)
-
-    try {
-      await sendCapabilityCommand({ action: 'decide', runId, approve })
-    } finally {
-      setDecidingId(null)
-      reloadCapabilities()
-    }
-  }
-
-  const waitingItems = useMemo(() => {
-    const items: {
-      id: string
-      actionId?: string
-      assignmentId?: string
-      assignmentVersion?: number
-      checklist?: string[]
-      canQuickApprove: boolean
-      canRetry?: boolean
-      runId?: string
-      reason?: string | null
-      kind: 'approval' | 'review' | 'blocked' | 'task_agent'
-      kindLabel: string
-      title: string
-      subtitle: string
-      missionId: string
-      meta: string
-    }[] = []
-
-    const pendingActions = (actionsInbox?.actions ?? []).filter(
-      a => a.status === 'pending' && (nowMs === 0 || new Date(a.expires_at).getTime() > nowMs)
-    )
-
-    for (const action of pendingActions) {
-      const actionType = action.action_type || 'clickup_kickoff'
-      const connector = actionsInbox?.connectors?.find(c => c.actionType === actionType)
-      const connectorEnabled = connector?.enabled ?? Boolean(actionsInbox?.enabled)
-      const isHighRisk = actionType === 'invoice_draft' || actionType === 'contract_send'
-
-      items.push({
-        id: `action-${action.id}`,
-        actionId: action.id,
-        checklist: action.checklist,
-        canQuickApprove: connectorEnabled && !isHighRisk,
-        kind: 'approval',
-        kindLabel: 'Approval',
-        title: action.title,
-        subtitle: action.destination || actionType.replaceAll('_', ' ') || 'External connector',
-        missionId: action.mission_id,
-        meta: nowMs > 0 ? formatCountdown(action.expires_at, nowMs) : 'Pending'
-      })
-    }
-
-    for (const mission of missions) {
-      if (mission.lifecycle !== 'active') continue
-
-      for (const assignment of mission.assignments) {
-        if (assignment.status !== 'submitted') continue
-
-        items.push({
-          id: `assign-${assignment.id}`,
-          assignmentId: assignment.id,
-          assignmentVersion: assignment.version,
-          canQuickApprove: false,
-          kind: 'review',
-          kindLabel: 'Review',
-          title: assignment.title,
-          subtitle: `${mission.title} · ${assignment.department}`,
-          missionId: mission.id,
-          meta: 'Submitted'
-        })
-      }
-    }
-
-    for (const { mission, assignment, reason } of blockedSteps(missions)) {
-      items.push({
-        id: `blocked-${assignment.id}`,
-        assignmentId: assignment.id,
-        assignmentVersion: assignment.version,
-        canQuickApprove: false,
-        canRetry: assignment.status === 'blocked' && assignment.executionMode === 'worker',
-        reason,
-        kind: 'blocked',
-        kindLabel: assignment.status === 'returned' ? 'Returned' : 'Blocked',
-        title: assignment.title,
-        subtitle: `${mission.title} · ${assignment.department}`,
-        missionId: mission.id,
-        meta: 'Needs a decision'
-      })
-    }
-
-    for (const request of capabilities?.requests ?? []) {
-      items.push({
-        id: `task-agent-${request.id}`,
-        runId: request.id,
-        canQuickApprove: false,
-        reason: request.instruction,
-        kind: 'task_agent',
-        kindLabel: 'Task agent',
-        title: request.capabilityTitle,
-        subtitle: request.missionTitle,
-        missionId: request.missionId,
-        meta: 'Asks to start'
-      })
-    }
-
-    return items
-  }, [actionsInbox, missions, nowMs, capabilities])
-
-  async function quickApproveAction(item: (typeof waitingItems)[number]) {
-    if (!item.actionId || approvingId) return
-    setApprovingId(item.actionId)
+  async function quickApproveAction(action: ExtendedMissionAction) {
+    if (approvingId) return
+    setApprovingId(action.id)
 
     try {
       const token = (await getSupabase()?.auth.getSession())?.data.session?.access_token
@@ -361,18 +239,18 @@ export function OverviewView({
           },
           body: JSON.stringify({
             command: 'approve',
-            missionId: item.missionId,
-            actionId: item.actionId,
-            title: item.title,
-            checklist: item.checklist ?? [],
+            missionId: action.mission_id,
+            actionId: action.id,
+            title: action.title,
+            checklist: action.checklist ?? [],
             ...extra
           })
         })
       )
 
       if (result.ok) {
-        setSettledReceipt(`Approved · ${item.title}`)
         await refreshAll()
+        await reloadWaiting()
       }
     } finally {
       setApprovingId(null)
@@ -502,6 +380,14 @@ export function OverviewView({
     }
   ]
 
+  const focusWaitingPanel = () => {
+    const el = document.getElementById('mc-waiting')
+
+    if (!el) return
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    el.focus({ preventScroll: true })
+  }
+
   const jumpToMission = (missionId: string, tab: 'missions' | 'approvals' = 'missions') => {
     if (missionId) selectMission(missionId)
     onNavigate('tasks')
@@ -510,119 +396,6 @@ export function OverviewView({
       40
     )
   }
-
-  // The older queue: approvals with quick approve, reviews, blocked steps and task-agent requests. Blocked
-  // steps and task agents are only listed here, so it stays; once the new Waiting on you queue answers, it
-  // folds away under it.
-  const legacyList =
-    waitingItems.length === 0 ? (
-      <div className='aos-ops-empty'>
-        <EmptyState
-          size='sm'
-          variant='first-use'
-          title='Nothing waiting on you'
-          description='Approvals, results to review, blocked steps and task-agent requests all land here.'
-        />
-      </div>
-    ) : (
-      <div className='aos-ops-list'>
-        {waitingItems.map(item => (
-          <div key={item.id} className='aos-ops-item' style={{ cursor: 'default' }}>
-            <span className='aos-ops-kind' data-kind={item.kind}>
-              {item.kindLabel}
-            </span>
-            <div className='aos-ops-body'>
-              <strong>{item.title}</strong>
-              <span>{item.subtitle} · {item.meta}</span>
-              {item.kind === 'blocked' && (
-                <span className='aos-ops-reason'>{item.reason || 'No reason recorded. Open the mission to see the run.'}</span>
-              )}
-              {item.kind === 'task_agent' && item.reason && <span className='aos-ops-reason'>{item.reason}</span>}
-            </div>
-            <div className='aos-ops-right'>
-              {item.kind === 'blocked' && item.canRetry && item.assignmentId && item.assignmentVersion && (
-                <button
-                  type='button'
-                  className='mc-inline-approve-btn'
-                  disabled={busy}
-                  onClick={() =>
-                    void submitMissionCommand({
-                      action: 'retry',
-                      missionId: item.missionId,
-                      assignmentId: item.assignmentId,
-                      expectedVersion: item.assignmentVersion,
-                      note: item.reason
-                        ? `Retried from Waiting on you after: ${item.reason}`.slice(0, 3000)
-                        : 'Retried from Waiting on you.'
-                    })
-                  }
-                >
-                  {pendingCommand?.action === 'retry' && pendingCommand.assignmentId === item.assignmentId
-                    ? 'Retrying…'
-                    : 'Retry'}
-                </button>
-              )}
-              {item.kind === 'task_agent' && item.runId && (
-                <>
-                  <button
-                    type='button'
-                    className='mc-inline-approve-btn'
-                    disabled={decidingId === item.runId}
-                    onClick={() => void decideTaskAgent(item.runId as string, true)}
-                  >
-                    Approve
-                  </button>
-                  <button
-                    type='button'
-                    className='mc-inline-open-btn'
-                    disabled={decidingId === item.runId}
-                    onClick={() => void decideTaskAgent(item.runId as string, false)}
-                  >
-                    Decline
-                  </button>
-                </>
-              )}
-              {item.canQuickApprove && (
-                <button
-                  type='button'
-                  className='mc-inline-approve-btn'
-                  disabled={approvingId === item.actionId}
-                  onClick={() => void quickApproveAction(item)}
-                >
-                  {approvingId === item.actionId ? 'Approving…' : 'Approve'}
-                </button>
-              )}
-              {item.kind === 'review' && item.assignmentId && item.assignmentVersion && (
-                <button
-                  type='button'
-                  className='mc-inline-approve-btn'
-                  disabled={busy}
-                  onClick={() =>
-                    void submitMissionCommand({
-                      action: 'accept',
-                      missionId: item.missionId,
-                      assignmentId: item.assignmentId,
-                      expectedVersion: item.assignmentVersion
-                    })
-                  }
-                >
-                  {pendingCommand?.action === 'accept' && pendingCommand.assignmentId === item.assignmentId
-                    ? 'Accepting…'
-                    : 'Accept'}
-                </button>
-              )}
-              <button
-                type='button'
-                className='mc-inline-open-btn'
-                onClick={() => jumpToMission(item.missionId, item.kind === 'approval' ? 'approvals' : 'missions')}
-              >
-                {item.kind === 'review' ? 'Review / return' : item.kind === 'blocked' ? 'Open / cancel' : 'Open'}
-              </button>
-            </div>
-          </div>
-        ))}
-      </div>
-    )
 
   return (
     <div className='aos-overview'>
@@ -656,17 +429,31 @@ export function OverviewView({
             <div>
               <h1 className='aos-hero-title'>Hermes Orchestrator</h1>
             </div>
-            <div className='aos-hero-status-pill' data-state={isDegraded ? 'degraded' : 'live'}>
+            <div
+              className='aos-hero-status-pill'
+              data-state={isDegraded ? 'degraded' : blockedCount > 0 ? 'attention' : 'live'}
+            >
               <Radio size={13} aria-hidden='true' />
-              <span>{runtimeUnavailable ? 'Runtime Degraded' : connection}</span>
+              <span>
+                {runtimeUnavailable
+                  ? 'Runtime Degraded'
+                  : isDegraded
+                    ? connection
+                    : blockedCount > 0
+                      ? `${blockedCount} mission${blockedCount === 1 ? '' : 's'} blocked · ${connection}`
+                      : connection}
+              </span>
             </div>
           </div>
 
           <button
             type='button'
             className='aos-directive-banner'
-            onClick={() => onNavigate('tasks')}
-            title='Open Execution Task Board'
+            onClick={() => {
+              if (activeDirective) jumpToMission(activeDirective.id, 'missions')
+              else onNavigate('tasks')
+            }}
+            title={activeDirective ? `Open ${activeDirective.title} in Missions & DAG` : 'Open Execution Task Board'}
           >
             <div className='aos-directive-copy'>
               <span className='aos-directive-tag'>CURRENT DIRECTIVE</span>
@@ -676,7 +463,7 @@ export function OverviewView({
               {activeDirective?.objective && <p>{activeDirective.objective}</p>}
             </div>
             <span className='aos-directive-cta'>
-              Tasks <ArrowRight size={15} aria-hidden='true' />
+              {activeDirective ? 'Open mission' : 'Tasks'} <ArrowRight size={15} aria-hidden='true' />
             </span>
           </button>
 
@@ -705,52 +492,33 @@ export function OverviewView({
             {inlineCounters.map(item => (
               <div key={item.label} className='aos-inline-counter' data-warn={item.warn ? 'true' : undefined}>
                 <dt>{item.label}</dt>
-                <dd>{item.value}</dd>
+                <dd>
+                  {item.label === 'Errors' ? (
+                    <button
+                      type='button'
+                      className='aos-inline-counter-btn'
+                      onClick={focusWaitingPanel}
+                      title='Jump to Waiting on you'
+                    >
+                      {item.value}
+                    </button>
+                  ) : (
+                    item.value
+                  )}
+                </dd>
               </div>
             ))}
           </dl>
         </div>
       </section>
 
-      <WaitingOnYouPanel onOpenMission={jumpToMission} />
-
-      {/* 2-Column Operational Strip: Waiting on you + Live runs */}
+      {/* 2-Column Operational Strip: Unified Waiting on you + Live runs */}
       <section className='aos-ops-strip' aria-label='Operational queue and live runs'>
-        <article className='aos-card' id='mc-inbox'>
-          <header className='aos-card-head'>
-            <div>
-              <span className='aos-eyebrow'>{queueLive ? 'Also needs you' : 'Needs you'}</span>
-              <h2>{queueLive ? 'Approvals and blocked steps' : 'Waiting on you'}</h2>
-            </div>
-            <button type='button' className='aos-link-btn' onClick={() => onNavigate('tasks')}>
-              {waitingItems.length} pending <ArrowRight size={13} aria-hidden='true' />
-            </button>
-          </header>
-
-          {queueLive ? (
-            <details className='mc-ao-legacy'>
-              <summary>Show approvals, reviews, blocked steps and task-agent requests ({waitingItems.length})</summary>
-              {legacyList}
-            </details>
-          ) : (
-            legacyList
-          )}
-          {settledReceipt && (
-            <div className='mc-settled-receipt' role='status'>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <Check size={14} aria-hidden='true' />
-                {settledReceipt}
-              </span>
-              <button
-                type='button'
-                className='mc-inline-open-btn'
-                onClick={() => setSettledReceipt(null)}
-              >
-                Dismiss
-              </button>
-            </div>
-          )}
-        </article>
+        <WaitingOnYouPanel
+          onOpenMission={jumpToMission}
+          onQuickApproveAction={quickApproveAction}
+          approvingActionId={approvingId}
+        />
 
         <article className='aos-card'>
           <header className='aos-card-head'>
@@ -760,7 +528,7 @@ export function OverviewView({
             </div>
             <div className='mc-live-filter-pills' role='group' aria-label='Filter live runs'>
               <button type='button' aria-pressed={liveFilter === 'all'} onClick={() => setLiveFilter('all')}>
-                All {liveRuns.length}
+                All {liveRuns.length + waitingItems.length}
               </button>
               <button type='button' aria-pressed={liveFilter === 'running'} onClick={() => setLiveFilter('running')}>
                 Running {liveRuns.length}
@@ -771,74 +539,116 @@ export function OverviewView({
             </div>
           </header>
 
-          {liveFilter === 'needs_you' ? (
-            waitingItems.length === 0 ? (
-              <div className='aos-ops-empty'>
-                <EmptyState size='sm' variant='first-use' title='No runs waiting on you' description='All approvals and reviews are clear.' />
-              </div>
-            ) : (
+          {(() => {
+            const showRunning = liveFilter === 'all' || liveFilter === 'running'
+            const showNeedsYou = liveFilter === 'all' || liveFilter === 'needs_you'
+            const visibleRunning = showRunning ? liveRuns : []
+            const visibleNeedsYou = showNeedsYou ? waitingItems : []
+
+            if (visibleRunning.length === 0 && visibleNeedsYou.length === 0) {
+              return (
+                <div className='aos-ops-empty'>
+                  <EmptyState
+                    size='sm'
+                    variant='first-use'
+                    title={liveFilter === 'needs_you' ? 'No runs waiting on you' : 'No live worker runs'}
+                    description={
+                      liveFilter === 'needs_you'
+                        ? 'All approvals, reviews, questions and blockers are clear.'
+                        : 'Active Hermes runtime attempts will display here with a live elapsed timer.'
+                    }
+                    primaryAction={
+                      liveFilter === 'needs_you'
+                        ? undefined
+                        : { label: 'Open Tasks', onClick: () => onNavigate('tasks') }
+                    }
+                  />
+                </div>
+              )
+            }
+
+            return (
               <div className='aos-ops-list'>
-                {waitingItems.map(item => (
+                {visibleRunning.map(run => (
                   <button
-                    key={item.id}
+                    key={run.key}
                     type='button'
                     className='aos-ops-item'
-                    onClick={() => jumpToMission(item.missionId, item.kind === 'approval' ? 'approvals' : 'missions')}
+                    onClick={() => jumpToMission(run.missionId, 'missions')}
                   >
-                    <span className='aos-ops-kind' data-kind={item.kind}>{item.kindLabel}</span>
+                    <span className='aos-ops-kind' data-kind='running'>
+                      <Loader2 size={11} className='mc-spin' aria-hidden='true' />
+                      {run.purpose}
+                    </span>
                     <div className='aos-ops-body'>
-                      <strong>{item.title}</strong>
-                      <span>{item.subtitle}</span>
+                      <strong>{run.title}</strong>
+                      <span>
+                        {run.department} · {run.missionTitle}
+                        {run.modelServed ? ` · ${run.modelServed}` : ''}
+                      </span>
                     </div>
                     <div className='aos-ops-right'>
-                      <span className='aos-ops-due'>{item.meta}</span>
+                      <span className='aos-ops-timer' title={`Started ${relativeTimeShort(run.startedAt, nowMs)}`}>
+                        <Clock size={11} aria-hidden='true' />
+                        {formatElapsed(run.startedAt, nowMs)}
+                      </span>
                       <ArrowRight size={14} aria-hidden='true' />
                     </div>
                   </button>
                 ))}
+                {visibleNeedsYou.map(item => {
+                  const kindAttr =
+                    item.kind === 'action' ? 'approval' : item.kind === 'spawn' ? 'task_agent' : item.kind
+
+                  const kindLabel =
+                    item.kind === 'blocked' && item.isReturned
+                      ? 'Returned'
+                      : item.kind === 'action'
+                        ? 'Approval'
+                        : item.kind === 'spawn'
+                          ? 'Task agent'
+                          : item.kind === 'question'
+                            ? 'Question'
+                            : item.kind === 'blocked'
+                              ? 'Blocked'
+                              : 'Review'
+
+                  return (
+                    <button
+                      key={item.key}
+                      type='button'
+                      className='aos-ops-item'
+                      onClick={() => {
+                        if (item.kind === 'question' || !item.missionId) {
+                          focusWaitingPanel()
+                        } else {
+                          jumpToMission(item.missionId, item.kind === 'action' ? 'approvals' : 'missions')
+                        }
+                      }}
+                    >
+                      <span className='aos-ops-kind' data-kind={kindAttr}>
+                        {kindLabel}
+                      </span>
+                      <div className='aos-ops-body'>
+                        <strong>{item.title || item.question || 'Needs you'}</strong>
+                        <span>
+                          {[item.missionTitle, item.assignee ? `@${item.assignee}` : null]
+                            .filter(Boolean)
+                            .join(' · ') || item.context || ''}
+                        </span>
+                      </div>
+                      <div className='aos-ops-right'>
+                        <span className='aos-ops-due'>
+                          {item.expiresAt && nowMs > 0 ? formatCountdown(item.expiresAt, nowMs) : 'Needs you'}
+                        </span>
+                        <ArrowRight size={14} aria-hidden='true' />
+                      </div>
+                    </button>
+                  )
+                })}
               </div>
             )
-          ) : liveRuns.length === 0 ? (
-            <div className='aos-ops-empty'>
-              <EmptyState
-                size='sm'
-                variant='first-use'
-                title='No live worker runs'
-                description='Active Hermes runtime attempts will display here with a live elapsed timer.'
-                primaryAction={{ label: 'Open Tasks', onClick: () => onNavigate('tasks') }}
-              />
-            </div>
-          ) : (
-            <div className='aos-ops-list'>
-              {liveRuns.map(run => (
-                <button
-                  key={run.key}
-                  type='button'
-                  className='aos-ops-item'
-                  onClick={() => jumpToMission(run.missionId, 'missions')}
-                >
-                  <span className='aos-ops-kind' data-kind='running'>
-                    <Loader2 size={11} className='mc-spin' aria-hidden='true' />
-                    {run.purpose}
-                  </span>
-                  <div className='aos-ops-body'>
-                    <strong>{run.title}</strong>
-                    <span>
-                      {run.department} · {run.missionTitle}
-                      {run.modelServed ? ` · ${run.modelServed}` : ''}
-                    </span>
-                  </div>
-                  <div className='aos-ops-right'>
-                    <span className='aos-ops-timer' title={`Started ${relativeTimeShort(run.startedAt, nowMs)}`}>
-                      <Clock size={11} aria-hidden='true' />
-                      {formatElapsed(run.startedAt, nowMs)}
-                    </span>
-                    <ArrowRight size={14} aria-hidden='true' />
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
+          })()}
         </article>
       </section>
 
@@ -923,68 +733,42 @@ export function OverviewView({
         })}
       </section>
 
-      {/* Bottom 2-Column Split: Throughput & Live Activity */}
-      <section className='aos-split-grid'>
-        <article className='aos-card'>
-          <header className='aos-card-head'>
-            <div>
-              <span className='aos-eyebrow'>Throughput</span>
-              <h2>7-Day Execution Curve</h2>
-            </div>
-            <div className='aos-peak-pill'>
-              <Layers size={13} aria-hidden='true' />
-              <span>
-                {summary.throughput.mostActiveCount > 0 ? (
-                  <>
-                    Peak: <b>{summary.throughput.mostActiveDay}</b> ({summary.throughput.mostActiveCount})
-                  </>
-                ) : (
-                  'No activity yet'
-                )}
-              </span>
-            </div>
-          </header>
-          <div className='aos-chart-box'>
-            <SplineTrendChart series={summary.throughput.counts} labels={summary.throughput.dayLabels} />
+      {/* Live Activity Feed */}
+      <article className='aos-card'>
+        <header className='aos-card-head'>
+          <div>
+            <span className='aos-eyebrow'>Activity</span>
+            <h2>Live Execution Feed</h2>
           </div>
-        </article>
+          <button type='button' className='aos-link-btn' onClick={() => onNavigate('tasks')}>
+            Open Board <ArrowRight size={13} aria-hidden='true' />
+          </button>
+        </header>
 
-        <article className='aos-card'>
-          <header className='aos-card-head'>
-            <div>
-              <span className='aos-eyebrow'>Activity</span>
-              <h2>Live Execution Feed</h2>
-            </div>
-            <button type='button' className='aos-link-btn' onClick={() => onNavigate('tasks')}>
-              Open Board <ArrowRight size={13} aria-hidden='true' />
-            </button>
-          </header>
-
-          <div className='aos-feed-list' role='log' aria-label='Recent agent activity'>
-            {summary.recentActivity.length === 0 ? (
-              <div className='aos-empty-state'>No recent execution events recorded.</div>
-            ) : (
-              summary.recentActivity.map(item => (
-                <div key={item.id} className='aos-feed-item'>
-                  <span className='aos-agent-badge'>{item.agentLabel.slice(0, 2).toUpperCase()}</span>
-                  <div className='aos-feed-body'>
-                    <div className='aos-feed-top'>
-                      <strong>{item.agentLabel}</strong>
-                      <span className='aos-status-pill' data-status={item.status}>
-                        {item.status}
-                      </span>
-                    </div>
-                    <p>{item.summary}</p>
+        <div className='aos-feed-list' role='log' aria-label='Recent agent activity'>
+          {summary.recentActivity.length === 0 ? (
+            <div className='aos-empty-state'>No recent execution events recorded.</div>
+          ) : (
+            summary.recentActivity.map(item => (
+              <div key={item.id} className='aos-feed-item'>
+                <span className='aos-agent-badge'>{item.agentLabel.slice(0, 2).toUpperCase()}</span>
+                <div className='aos-feed-body'>
+                  <div className='aos-feed-top'>
+                    <strong>{item.agentLabel}</strong>
+                    <span className='aos-status-pill' data-status={item.status}>
+                      {item.status}
+                    </span>
                   </div>
-                  <time className='aos-feed-time' dateTime={item.at}>
-                    {relativeTimeShort(item.at)}
-                  </time>
+                  <p>{item.summary}</p>
                 </div>
-              ))
-            )}
-          </div>
-        </article>
-      </section>
+                <time className='aos-feed-time' dateTime={item.at}>
+                  {relativeTimeShort(item.at)}
+                </time>
+              </div>
+            ))
+          )}
+        </div>
+      </article>
     </div>
   )
 }

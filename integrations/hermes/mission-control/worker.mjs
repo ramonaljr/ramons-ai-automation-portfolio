@@ -375,7 +375,7 @@ function hasOnlyKeys(object, allowedKeys) {
 
 function readBoundedText(value, minLength, maxLength, { allowNewlines = false } = {}) {
   if (typeof value !== 'string') return null
-  const trimmed = value.trim()
+  const trimmed = value.replace(/\r\n?/g, '\n').replace(/\t/g, '  ').trim()
   const size = [...trimmed].length
 
   if (size < minLength || size > maxLength) return null
@@ -723,7 +723,7 @@ function parseProgress(value) {
   if (!isPlainObject(value) || !hasOnlyKeys(value, progressKeys)) return null
   const progress = {}
 
-  for (const [key, maxLength] of [['done', 1_000], ['remaining', 1_000], ['nextStep', 300]]) {
+  for (const [key, maxLength] of [['done', 600], ['remaining', 600], ['nextStep', 300]]) {
     if (value[key] === undefined) continue
     const text = readBoundedText(value[key], 0, maxLength, { allowNewlines: true })
 
@@ -1125,16 +1125,17 @@ export function createWorker(config, { fetcher = fetch, wait = delay, now = Date
     }
   }
 
-  async function inspect(target) {
+  async function inspect(target, expectation = null) {
     const probed = await probe(target, {
-      toolPolicy: config.toolPolicy ?? 'inference_only',
+      toolPolicy: expectation?.toolPolicy ?? config.toolPolicy ?? 'inference_only',
       toolset: config.toolset ?? defaultMcpToolset,
-      allowlist: null
+      allowlist: expectation?.toolAllowlist ?? null
     })
 
     if (!probed.reachable) return 'unavailable'
+    const allowlistOk = expectation?.toolAllowlist ? probed.allowlistMatches : true
 
-    return probed.toolsetsOk && probed.toolPolicyOk ? 'ready' : 'tools_enabled'
+    return probed.toolsetsOk && probed.toolPolicyOk && allowlistOk ? 'ready' : 'tools_enabled'
   }
 
   async function resolveToolIds(lease) {
@@ -1416,7 +1417,7 @@ export function createWorker(config, { fetcher = fetch, wait = delay, now = Date
                   : []),
                 ...(mayConsult
                   ? [
-                      'A submitted draft may also carry, only when useful: "followUp":{"inDays":<1 to 14>,"note":"<what to check then, 10 to 500 characters>"} to check back later (for example on a client who has not replied); "progress":{"done":"...","remaining":"...","nextStep":"..."} (at most 1000, 1000 and 300 characters, also allowed on a blocked draft) to save where this mission stands; and "notify":{"priority":"urgent|normal|low","title":"<at most 160 characters>","body":"<at most 2000 characters>"} to tell Ramon something. Use urgent only for an incident, a client waiting more than 4 hours or an approval about to expire.'
+                      'A submitted draft may also carry, only when useful: "followUp":{"inDays":<1 to 14>,"note":"<what to check then, 10 to 500 characters>"} to check back later (for example on a client who has not replied); "progress":{"done":"...","remaining":"...","nextStep":"..."} (at most 600, 600 and 300 characters, also allowed on a blocked draft) to save where this mission stands; and "notify":{"priority":"urgent|normal|low","title":"<at most 160 characters>","body":"<at most 2000 characters>"} to tell Ramon something. Use urgent only for an incident, a client waiting more than 4 hours or an approval about to expire.'
                     ]
                   : []),
                 ...(maySpawn
@@ -1586,11 +1587,48 @@ export function createWorker(config, { fetcher = fetch, wait = delay, now = Date
     return roster
   }
 
+  let expectations = { at: -Infinity, map: new Map() }
+
+  async function loadExpectations() {
+    if (now() - expectations.at < rosterTtlMs) return expectations.map
+
+    try {
+      const entries = await rpc('agent_expectations', {})
+      const map = new Map()
+
+      if (Array.isArray(entries)) {
+        for (const entry of entries) {
+          if (
+            !isPlainObject(entry) ||
+            !rosterSlugPattern.test(entry.slug ?? '') ||
+            !toolPolicies.has(entry.toolPolicy) ||
+            !Array.isArray(entry.toolAllowlist) ||
+            !entry.toolAllowlist.every(tool => safeToolAllowlist.has(tool))
+          ) {
+            continue
+          }
+
+          map.set(entry.slug, { toolPolicy: entry.toolPolicy, toolAllowlist: entry.toolAllowlist })
+        }
+      }
+
+      expectations = { at: now(), map }
+    } catch {
+      // Best effort: fall back to global config.toolPolicy when expectations RPC is absent or unavailable.
+      if (expectations.at === -Infinity) expectations = { at: now(), map: new Map() }
+    }
+
+    return expectations.map
+  }
+
   async function inspectAll() {
-    const { targets, unconfigured } = await loadRoster()
+    const [{ targets, unconfigured }, expectationMap] = await Promise.all([loadRoster(), loadExpectations()])
     // A profile billed on the metered API without the fallback switch is not offered for leasing.
     const inspected = await Promise.all(
-      targets.map(async target => [target.assignee, meteredRefused(target) ? 'unavailable' : await inspect(target)])
+      targets.map(async target => [
+        target.assignee,
+        meteredRefused(target) ? 'unavailable' : await inspect(target, expectationMap.get(target.assignee) ?? null)
+      ])
     )
 
     return [...inspected, ...unconfigured.map(slug => [slug, 'unconfigured'])]
@@ -1927,22 +1965,28 @@ export function createWorker(config, { fetcher = fetch, wait = delay, now = Date
         let cycleError = null
 
         try {
+          try {
+            await rpc('tick_schedules', {})
+          } catch (error) {
+            if (error.code !== 'missing_rpc') throw error
+          }
+
+          for (const error of await routeEvents()) onError?.(error)
+
           if (inFlight.size < maxConcurrent) {
             const status = Object.fromEntries(await inspectAll())
 
             maxConcurrent = await readDispatchMaxConcurrent(maxConcurrent)
 
-            try {
-              await rpc('tick_schedules', {})
-            } catch (error) {
-              if (error.code !== 'missing_rpc') throw error
-            }
-
-            for (const error of await routeEvents()) onError?.(error)
-
             while (!signal?.aborted && inFlight.size < maxConcurrent) {
+              const leaseStatus = Object.fromEntries(
+                Object.entries(status).map(([slug, state]) => [slug, activeProfiles.has(slug) ? 'unavailable' : state])
+              )
+
+              if (leasedAny && !Object.values(leaseStatus).includes('ready')) break
+
               const lease = await rpc('lease', {
-                p_profile_status: status,
+                p_profile_status: leaseStatus,
                 p_allow_reviews: config.allowReviews === true
               })
 

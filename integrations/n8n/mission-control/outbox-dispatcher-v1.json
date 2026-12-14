@@ -66,7 +66,10 @@
           "id": "CONFIGURE_MISSION_CONTROL_OUTBOX_BEARER_CREDENTIAL_ID",
           "name": "Mission Control Outbox Intake Bearer"
         }
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
     },
     {
       "name": "Split urgent items",
@@ -162,7 +165,10 @@
           "id": "CONFIGURE_MISSION_CONTROL_OUTBOX_BEARER_CREDENTIAL_ID",
           "name": "Mission Control Outbox Intake Bearer"
         }
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
     },
     {
       "name": "Claim digest",
@@ -195,7 +201,10 @@
           "id": "CONFIGURE_MISSION_CONTROL_OUTBOX_BEARER_CREDENTIAL_ID",
           "name": "Mission Control Outbox Intake Bearer"
         }
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
     },
     {
       "name": "Build digest",
@@ -291,7 +300,10 @@
           "id": "CONFIGURE_MISSION_CONTROL_OUTBOX_BEARER_CREDENTIAL_ID",
           "name": "Mission Control Outbox Intake Bearer"
         }
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
     }
   ],
   "connections": {

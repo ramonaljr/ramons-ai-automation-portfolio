@@ -656,6 +656,10 @@
   background: var(--mc-warn);
 }
 
+.mc-wf-footer-dot[data-state='idle'] {
+  background: var(--mc-muted);
+}
+
 /* =========================================================
    RESPONSIVE ADJUSTMENTS
    ========================================================= */

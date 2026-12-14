@@ -150,9 +150,58 @@
 }
 
 .mc-suite-spend-list {
+  display: grid;
+  gap: 4px;
   margin: 0;
-  padding-left: 16px;
+  padding: 0;
+  list-style: none;
   color: var(--mc-muted);
+  font-size: 0.78rem;
+}
+
+.mc-suite-spend-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.mc-suite-spend-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.mc-suite-spend-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--mc-line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--mc-secondary);
+}
+
+.mc-suite-spend-btn:hover:not(:disabled) {
+  border-color: var(--mc-accent);
+  color: var(--mc-accent);
+}
+
+.mc-suite-spend-edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.mc-suite-spend-edit input {
+  flex: 1 1 88px;
+  min-width: 0;
+  padding: 5px 8px;
   font-size: 0.78rem;
 }
 

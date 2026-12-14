@@ -40,11 +40,70 @@ export async function GET(request: Request) {
 
   const encoder = new TextEncoder()
   const db = access.db
+  let stopped = false
+  let controllerClosed = false
+  let wakeTimer: ReturnType<typeof setTimeout> | null = null
+  let wakeResolve: (() => void) | null = null
+
+  const stopSleep = () => {
+    if (wakeTimer) {
+      clearTimeout(wakeTimer)
+      wakeTimer = null
+    }
+
+    if (wakeResolve) {
+      const resolve = wakeResolve
+
+      wakeResolve = null
+      resolve()
+    }
+  }
+
+  const onAbort = () => {
+    stopped = true
+    stopSleep()
+  }
+
+  request.signal.addEventListener('abort', onAbort, { once: true })
+
+  const sleep = (ms: number) =>
+    new Promise<void>(resolve => {
+      if (stopped || request.signal.aborted) {
+        resolve()
+
+        return
+      }
+
+      wakeResolve = resolve
+      wakeTimer = setTimeout(() => {
+        wakeTimer = null
+        wakeResolve = null
+        resolve()
+      }, ms)
+    })
 
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
-      const send = (event: string, data: unknown) =>
-        controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`))
+      const send = (event: string, data: unknown) => {
+        if (stopped || controllerClosed || request.signal.aborted) return
+
+        try {
+          controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`))
+        } catch {
+          controllerClosed = true
+        }
+      }
+
+      const safeClose = () => {
+        if (controllerClosed) return
+        controllerClosed = true
+
+        try {
+          controller.close()
+        } catch {
+          // Controller already closed or errored.
+        }
+      }
 
       const started = Date.now()
       let cursor = after
@@ -52,7 +111,7 @@ export async function GET(request: Request) {
       let finished = false
 
       try {
-        while (!request.signal.aborted && Date.now() - started < WINDOW_MS) {
+        while (!stopped && !request.signal.aborted && Date.now() - started < WINDOW_MS) {
           const run = await readRun(db, runId, cursor)
           const fingerprint = runFingerprint(run)
 
@@ -68,15 +127,23 @@ export async function GET(request: Request) {
             break
           }
 
-          await new Promise(resolve => setTimeout(resolve, POLL_MS))
+          await sleep(POLL_MS)
         }
 
-        if (!finished && !request.signal.aborted) send('end', { done: false, after: cursor })
+        if (!finished && !stopped && !request.signal.aborted) send('end', { done: false, after: cursor })
       } catch {
         send('error', { error: 'The run could not be read.' })
       } finally {
-        controller.close()
+        request.signal.removeEventListener('abort', onAbort)
+        stopSleep()
+        safeClose()
       }
+    },
+    cancel() {
+      stopped = true
+      controllerClosed = true
+      request.signal.removeEventListener('abort', onAbort)
+      stopSleep()
     }
   })
 

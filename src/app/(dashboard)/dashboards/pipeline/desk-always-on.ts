@@ -118,7 +118,7 @@ export function followUpLabel(state: Pick<LeadState, 'followUpDue'> | null | und
 
 // ---------- Waiting on you (mc_waiting_on_you) ----------
 
-export type WaitingKind = 'question' | 'action' | 'review'
+export type WaitingKind = 'question' | 'action' | 'review' | 'blocked' | 'spawn'
 
 export type WaitingItem = {
   kind: WaitingKind
@@ -135,8 +135,12 @@ export type WaitingItem = {
 export const waitingKindLabels: Record<WaitingKind, string> = {
   question: 'Question',
   action: 'Approve',
-  review: 'Review'
+  review: 'Review',
+  blocked: 'Blocked',
+  spawn: 'Spawn'
 }
+
+const waitingKinds = new Set<string>(['question', 'action', 'review', 'blocked', 'spawn'])
 
 export function parseWaiting(value: unknown): WaitingItem[] {
   const items = record(value)?.items
@@ -146,7 +150,7 @@ export function parseWaiting(value: unknown): WaitingItem[] {
   return items.flatMap(item => {
     const row = record(item)
 
-    if (!row || !isUuid(row.id) || !['question', 'action', 'review'].includes(row.kind as string)) return []
+    if (!row || !isUuid(row.id) || typeof row.kind !== 'string' || !waitingKinds.has(row.kind)) return []
 
     return [
       {
@@ -156,8 +160,8 @@ export function parseWaiting(value: unknown): WaitingItem[] {
         missionTitle: text(row.missionTitle, 200),
         engagementId: uuidOrNull(row.engagementId),
         client: text(row.client, 160),
-        title: text(row.title, 200),
-        question: text(row.question, 500),
+        title: text(row.title, 200) ?? text(row.stepTitle, 200) ?? text(row.capabilityName, 200),
+        question: text(row.question, 500) ?? text(row.reason, 500),
         createdAt: typeof row.createdAt === 'string' ? row.createdAt : null
       }
     ]
@@ -169,9 +173,19 @@ export function waitingFor(items: WaitingItem[], engagementId: string): WaitingI
   return items.filter(item => item.engagementId === engagementId)
 }
 
-/** The line a waiting item shows: the question if it is one, otherwise its title, otherwise the mission. */
+/** Waiting items not yet linked to a Client Desk client (lead-stage or general missions). */
+export function unlinkedWaiting(items: WaitingItem[]): WaitingItem[] {
+  return items.filter(item => item.engagementId === null)
+}
+
+/** The line a waiting item shows: the question or reason if it is one, otherwise its title, otherwise the mission. */
 export function waitingText(item: WaitingItem): string {
-  return (item.kind === 'question' ? item.question : null) ?? item.title ?? item.missionTitle ?? 'Needs you'
+  return (
+    (item.kind === 'question' || item.kind === 'blocked' || item.kind === 'spawn' ? item.question : null) ??
+    item.title ??
+    item.missionTitle ??
+    'Needs you'
+  )
 }
 
 // ---------- History: what was drafted for a client (mc_outbox_snapshot) ----------
@@ -297,16 +311,27 @@ export function parseClientNotes(
 export type DeskClient = { engagementId: string; name: string }
 
 type ClientSource = { name: string; company: string | null; engagementId?: string | null }
+type EngagementSource = { id?: unknown; client?: unknown }
 
 /**
- * Every client this page knows: leads and outreach rows made into clients, plus any client that has
- * something waiting on Ramon. Sorted by name.
+ * Every client this page knows: Client Desk engagements, leads and outreach rows made into clients,
+ * plus any client that has something waiting on Ramon. Sorted by name.
  */
 export function deskClients(
-  snapshot: { leads: ClientSource[]; outreach: ClientSource[] },
+  snapshot: { leads: ClientSource[]; outreach: ClientSource[]; engagements?: EngagementSource[] },
   waiting: WaitingItem[] = []
 ): DeskClient[] {
   const clients = new Map<string, string>()
+
+  if (Array.isArray(snapshot.engagements)) {
+    for (const engagement of snapshot.engagements) {
+      if (isUuid(engagement?.id) && !clients.has(engagement.id)) {
+        const label = typeof engagement.client === 'string' && engagement.client.trim() ? engagement.client.trim() : 'Client'
+
+        clients.set(engagement.id, label)
+      }
+    }
+  }
 
   for (const row of [...snapshot.leads, ...snapshot.outreach]) {
     if (isUuid(row.engagementId) && !clients.has(row.engagementId)) {

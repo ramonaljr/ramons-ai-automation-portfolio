@@ -64,7 +64,7 @@ const oneLine = /^[^\u0000-\u001f\u007f]*$/
 // Several lines: newlines and tabs are fine, other control characters are not.
 const multiLine = /^[^\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]*$/
 
-const uuidList = z.array(z.uuid()).min(1).max(50)
+const uuidList = z.array(z.uuid()).min(1).max(100)
 
 // ---------------------------------------------------------------------------------------------
 // Ask Hermes
@@ -207,7 +207,7 @@ export const ruleCommandSchema = z.union([
       message: 'Change the text or switch the rule on or off.'
     }),
   z.object({ action: z.literal('delete'), id: z.uuid() }).strict(),
-  z.object({ action: z.literal('move'), id: z.uuid(), position: z.number().int().min(0).max(10_000) }).strict()
+  z.object({ action: z.literal('move'), id: z.uuid(), position: z.number().int().min(1).max(50) }).strict()
 ])
 
 export type RuleCommand = z.infer<typeof ruleCommandSchema>
@@ -303,5 +303,17 @@ export const alwaysOnSettingsSchema = z
   .refine(settings => settingsKeys.some(key => settings[key] !== undefined), {
     message: 'Change at least one setting.'
   })
+  .refine(
+    settings => {
+      const hasStart = settings.quietStart !== undefined
+      const hasEnd = settings.quietEnd !== undefined
+
+      if (hasStart !== hasEnd) return false
+      if (hasStart && (settings.quietStart === null) !== (settings.quietEnd === null)) return false
+
+      return true
+    },
+    { message: 'Set both quiet hours start and end, or clear both.' }
+  )
 
 export type AlwaysOnSettingsInput = z.infer<typeof alwaysOnSettingsSchema>

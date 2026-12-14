@@ -11,23 +11,7 @@ export const dynamic = 'force-static'
 // The dashboard shell places this script after the header and before the
 // sealed app. Keep shared site navigation independent of that payload. It also
 // records Client Desk as the last-used dashboard so signing in returns here.
-const switchDashboard = `
-(() => {
-  try { localStorage.setItem('rv:last-dashboard', 'client-desk') } catch {}
-  const signOut = document.getElementById('lockbtn')
-  if (!signOut || document.getElementById('rv-switch-dashboard')) return
-
-  const link = document.createElement('a')
-  link.id = 'rv-switch-dashboard'
-  link.href = '/dashboards/mission-control'
-  link.className = 'ibtn'
-  link.title = 'Open Mission Control'
-  link.setAttribute('aria-label', 'Open Mission Control')
-  link.style.textDecoration = 'none'
-  link.textContent = '⇄'
-  signOut.before(link)
-})()
-`
+const rememberDashboard = `try{localStorage.setItem('rv:last-dashboard','client-desk')}catch{}`
 
 export function GET() {
   const config = {
@@ -35,7 +19,7 @@ export function GET() {
     key: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? ''
   }
 
-  return new Response(`window.RV_SUPABASE=${JSON.stringify(config)};${switchDashboard}`, {
+  return new Response(`window.RV_SUPABASE=${JSON.stringify(config)};${rememberDashboard}`, {
     headers: {
       'Content-Type': 'text/javascript; charset=utf-8',
       'X-Robots-Tag': 'noindex'

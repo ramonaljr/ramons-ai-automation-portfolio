@@ -20,6 +20,7 @@ import {
 import { AlertBanner } from '@/components/ui/alert-banner'
 import { ApprovalRequest, type ApprovalStatus } from '@/components/ui/approval-request'
 import { EmptyState } from '@/components/ui/empty-state'
+import { liveConnectorCount } from '@/lib/mission-control/connector-light'
 import type { Mission } from '@/lib/mission-control/missions'
 import { formatStamp } from '@/lib/mission-control/time'
 import { getSupabase } from '@/lib/supabase'
@@ -531,7 +532,7 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
     .slice(0, 5)
 
   const gateConnectors = inbox?.connectors ?? []
-  const enabledGateCount = gateConnectors.filter(c => c.enabled).length
+  const liveGateCount = liveConnectorCount(gateConnectors)
   const totalGateCount = gateConnectors.length
 
   const renderGateSummary = () => (
@@ -545,8 +546,8 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
         style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}
       >
         <strong style={{ fontSize: '0.84rem' }}>Recent Verified Dispatches &amp; Gate Policy</strong>
-        <span className='mc-pill' data-tone={enabledGateCount > 0 ? 'ok' : 'neutral'}>
-          {enabledGateCount}/{totalGateCount} approval-gated
+        <span className='mc-pill' data-tone={liveGateCount > 0 ? 'ok' : 'neutral'}>
+          {liveGateCount}/{totalGateCount} live · approval-gated
         </span>
       </div>
       {recentNonPendingActions.length === 0 ? (

@@ -91,6 +91,16 @@ export const suiteCommandSchema = z.discriminatedUnion('action', [
       note: plainText(120).nullable().optional()
     })
     .strict(),
+  z
+    .object({
+      action: z.literal('spend_update'),
+      id: z.uuid(),
+      amountMinor: z.number().int().min(1).max(1_000_000_000),
+      note: plainText(120).nullable().optional(),
+      spentOn: z.iso.date().nullable().optional()
+    })
+    .strict(),
+  z.object({ action: z.literal('spend_delete'), id: z.uuid() }).strict(),
   z.object({ action: z.literal('step'), projectId: z.uuid(), step: z.enum(SUITE_STEPS) }).strict()
 ])
 

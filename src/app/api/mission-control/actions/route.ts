@@ -70,7 +70,23 @@ export async function POST(request: Request) {
   const config = actionConfiguration()
 
   if (!config) return privateJson({ error: 'Configure the control key first.' }, 503)
-  const input = await request.json().catch(() => null)
+  if (Number(request.headers.get('content-length') ?? 0) > 16384) {
+    return privateJson({ error: 'Request too large.' }, 413)
+  }
+
+  let input: Record<string, unknown> | null = null
+
+  try {
+    const raw = await request.text()
+
+    if (Buffer.byteLength(raw, 'utf8') > 16384) return privateJson({ error: 'Request too large.' }, 413)
+    const parsed = JSON.parse(raw)
+
+    input = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null
+  } catch {
+    return privateJson({ error: 'Invalid action request.' }, 400)
+  }
+
   const { command, missionId, actionId, reason } = input ?? {}
 
   if (

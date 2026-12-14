@@ -39,6 +39,8 @@ export function MissionDag({
 }) {
   const layers = useMemo(() => {
     const byId = new Map(assignments.map(a => [a.id, a]))
+    const byKey = new Map(assignments.map(a => [a.key, a]))
+    const resolveDep = (ref: string) => byId.get(ref) ?? byKey.get(ref)
     const memo = new Map<string, number>()
 
     // A consult step sits one stage after the step that asked it.
@@ -63,9 +65,11 @@ export function MissionDag({
 
       if (asker && byId.has(asker)) maxParent = getLayer(asker, visiting)
 
-      for (const depId of node.dependsOn) {
-        if (byId.has(depId)) {
-          maxParent = Math.max(maxParent, getLayer(depId, visiting))
+      for (const depRef of node.dependsOn) {
+        const parent = resolveDep(depRef)
+
+        if (parent && parent.id !== id) {
+          maxParent = Math.max(maxParent, getLayer(parent.id, visiting))
         }
       }
 
