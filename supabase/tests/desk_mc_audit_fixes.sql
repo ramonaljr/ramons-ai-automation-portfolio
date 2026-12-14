@@ -107,7 +107,10 @@ begin
   -- Submit v_step so it becomes a pending review (and no longer blocks leasing v_mission2)
   perform set_config('request.jwt.claim.sub', '', true);
   v_attempt := (public.mc_worker_lease(v_worker, v_sales, false) ->> 'attemptId')::uuid;
-  perform public.mc_worker_finish(v_worker, v_attempt, 'Lead triage draft ready for owner review.', null);
+  perform public.mc_worker_record_run(v_worker, v_attempt, 'run_audit_1');
+  if not public.mc_worker_finish(v_worker, v_attempt, 'Lead triage draft ready for owner review.', null) then
+    raise exception 'mc_worker_finish failed to submit v_step';
+  end if;
   perform set_config('request.jwt.claim.sub', v_owner::text, true);
 
   -- =========================================================================
@@ -126,8 +129,11 @@ begin
 
   perform set_config('request.jwt.claim.sub', '', true);
   v_attempt := (public.mc_worker_lease(v_worker, v_sales, false) ->> 'attemptId')::uuid;
-  -- Block the worker step via mc_worker_finish(null, reason)
-  perform public.mc_worker_finish(v_worker, v_attempt, null, 'CRM credentials expired');
+  perform public.mc_worker_record_run(v_worker, v_attempt, 'run_audit_2');
+  -- Block the worker step via mc_worker_finish(null, 'missing_evidence', reason)
+  if not public.mc_worker_finish(v_worker, v_attempt, null, 'missing_evidence', 'CRM credentials expired') then
+    raise exception 'mc_worker_finish failed to block v_step_manual';
+  end if;
   -- Create a returned manual step on the same mission? Make checklist returned for test coverage
   update public.mc_assignments
   set status = 'returned', execution_mode = 'manual', updated_at = clock_timestamp()
@@ -161,8 +167,8 @@ begin
     where i ->> 'kind' = 'blocked'
       and i ->> 'assignmentId' = v_step_manual::text
       and i ->> 'stepTitle' = 'Confirm deal scope'
-      and i ->> 'reason' = 'CRM credentials expired'
-      and i ->> 'lastError' = 'CRM credentials expired'
+      and i ->> 'reason' = 'Missing evidence: CRM credentials expired'
+      and i ->> 'lastError' = 'Missing evidence: CRM credentials expired'
       and (i ->> 'canRetry')::boolean is true
       and i ->> 'engagementId' = v_eng::text
   ) then
