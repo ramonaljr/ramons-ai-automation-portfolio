@@ -161,6 +161,7 @@ begin
     if exists (select 1 from public.mc_outbox where id = any (v_ids) and status = 'sent') then
       raise exception 'A wrong claim token marked items';
     end if;
+  exception when sqlstate 'MC409' then null;
   end;
   v_out := public.mc_outbox_mark(v_owner, v_outbox, (v_claim ->> 'claimToken')::uuid, v_ids, 'sent', null);
   if (v_out ->> 'updated')::integer <> 2
