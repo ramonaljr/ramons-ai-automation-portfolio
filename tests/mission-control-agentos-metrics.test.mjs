@@ -263,14 +263,14 @@ test('computeAgentOsSummary aggregates missions, runtime telemetry, and overview
   assert.equal(summary.activeAgents, 1) // nash
   assert.equal(summary.idleAgents, 3) // qa, marketing, operations
   assert.equal(summary.dormantAgents, 6)
-  assert.equal(summary.totalRuns, 5) // nash(1) + qa(2) + marketing(1) + operations(1)
+  assert.equal(summary.totalRuns, 3) // nash(1) + qa(2); unstarted ready/todo steps excluded
   assert.equal(summary.totalEvents, 5) // 4 audit + 1 overview event
   assert.equal(summary.tokensIn, 2290) // deduped run-1 (1500) + run-2 (790)
   assert.equal(summary.cacheHits, 500) // 400 + 100
   assert.equal(summary.queueCount, 2) // a4 ready + t1 todo
   assert.equal(summary.activeRunsCount, 1) // runtime run-1
-  assert.equal(summary.errorCount, 2) // a3 blocked + run-2 blocked/errorCode
-  assert.equal(summary.integrityPct, 60) // (5 - 2) / 5 = 60%
+  assert.equal(summary.errorCount, 1) // a3 blocked deduped with run-2 (same assignmentId)
+  assert.equal(summary.integrityPct, 67) // (3 - 1) / 3 = 67%
   assert.equal(summary.todayCount, 2) // e4 + oe1
   assert.equal(summary.uptimeLabel, 'live · 37s ago')
 
@@ -294,7 +294,7 @@ test('computeAgentOsSummary aggregates missions, runtime telemetry, and overview
 
   assert.equal(summary.distribution[0].id, 'qa')
   assert.equal(summary.distribution[0].count, 2)
-  assert.equal(summary.distribution[0].pct, 40)
+  assert.equal(summary.distribution[0].pct, 67)
 
   assert.equal(summary.recentActivity.length, 5)
   assert.equal(summary.recentActivity[0].at, todayIso)
@@ -388,4 +388,106 @@ test('Owner and app events are labelled by who did them, not credited to Operati
 
   assert.deepEqual(labels, ['Incident', 'You'])
   assert.equal(summary.recentActivity.some(item => item.agentId === 'operations'), false)
+})
+
+test('Canceled and paused missions do not count toward runs, active status, or errors', () => {
+  const now = Date.UTC(2026, 11, 6, 12, 0, 0)
+  const iso = new Date(now - 5_000).toISOString()
+  const step = (id, assignee, status) => ({
+    id, key: id, department: 'Chief of Staff', assignee, title: id, instructions: '',
+    executionMode: 'worker', status, version: 1, dependsOn: [], dueAt: null, artifact: null, handoffTo: []
+  })
+  const mission = (id, lifecycle, status, assignments) => ({
+    id, engagementId: null, template: 'custom_mission', title: id, objective: '', definitionOfDone: '',
+    sourceContext: null, priority: 'normal', status, lifecycle, version: 1, dueAt: null,
+    createdAt: iso, updatedAt: iso, assignments, audit: []
+  })
+
+  const missionsData = {
+    engagements: [],
+    missions: [
+      mission('m-canceled', 'canceled', 'canceled', [step('a-c', 'nash', 'blocked')]),
+      mission('m-paused', 'paused', 'paused', [step('a-p', 'qa', 'in_progress')])
+    ]
+  }
+  const runtime = {
+    status: 'current',
+    lastPollAt: iso,
+    maxConcurrent: 2,
+    profiles: [
+      {
+        profile: 'nash',
+        lastCheck: null,
+        active: [],
+        latest: { missionId: 'm-canceled', assignmentId: 'a-c', purpose: 'assignment', startedAt: iso, leaseUntil: iso, runId: 'r-c', status: 'blocked', errorCode: 'ERR' }
+      }
+    ]
+  }
+
+  const summary = computeAgentOsSummary({ missionsData, runtime, overview: null, now })
+
+  assert.equal(summary.totalRuns, 0)
+  assert.equal(summary.errorCount, 0)
+  assert.equal(summary.integrityPct, 100)
+  assert.equal(summary.collectives.find(c => c.id === 'nash').status, 'dormant')
+  assert.equal(summary.collectives.find(c => c.id === 'qa').status, 'dormant')
+})
+
+test('Non-agent actors linked to an assignment are not misattributed to the assignee', () => {
+  const now = Date.UTC(2026, 11, 6, 12, 0, 0)
+  const iso = new Date(now - 5_000).toISOString()
+  const missionsData = {
+    engagements: [],
+    missions: [{
+      id: 'm1', engagementId: null, template: 'client_kickoff', title: 'Kickoff', objective: '', definitionOfDone: '',
+      sourceContext: null, priority: 'normal', status: 'in_progress', lifecycle: 'active', version: 1, dueAt: null,
+      createdAt: iso, updatedAt: iso,
+      assignments: [{
+        id: 'a1', key: 'k1', department: 'Chief of Staff', assignee: 'nash', title: 'Step', instructions: '',
+        executionMode: 'worker', status: 'in_progress', version: 1, dependsOn: [], dueAt: null, artifact: null, handoffTo: []
+      }],
+      audit: [
+        { id: 'e1', assignmentId: 'a1', action: 'return', actor: 'owner', note: 'Revise', createdAt: iso },
+        { id: 'e2', assignmentId: 'a1', action: 'sync', actor: 'crm', note: 'Updated', createdAt: iso }
+      ]
+    }]
+  }
+
+  const summary = computeAgentOsSummary({ missionsData, runtime: null, overview: null, now })
+  const nash = summary.collectives.find(c => c.id === 'nash')
+
+  assert.deepEqual(summary.recentActivity.map(item => item.agentLabel).sort(), ['CRM', 'You'])
+  assert.deepEqual(nash.daily7, [0, 0, 0, 0, 0, 0, 0])
+  assert.equal(nash.latestAction, null)
+})
+
+test('Open blocked assignment and blocked runtime attempt on the same assignment dedupes errorCount', () => {
+  const now = Date.UTC(2026, 11, 6, 12, 0, 0)
+  const iso = new Date(now - 5_000).toISOString()
+  const missionsData = {
+    engagements: [],
+    missions: [{
+      id: 'm1', engagementId: null, template: 'client_kickoff', title: 'Kickoff', objective: '', definitionOfDone: '',
+      sourceContext: null, priority: 'normal', status: 'blocked', lifecycle: 'active', version: 1, dueAt: null,
+      createdAt: iso, updatedAt: iso,
+      assignments: [
+        { id: 'a1', key: 'k1', department: 'Chief of Staff', assignee: 'nash', title: 'Blocked step', instructions: '', executionMode: 'worker', status: 'blocked', version: 1, dependsOn: [], dueAt: null, artifact: null, handoffTo: [] },
+        { id: 'a2', key: 'k2', department: 'Quality Assurance', assignee: 'qa', title: 'Running step', instructions: '', executionMode: 'worker', status: 'in_progress', version: 1, dependsOn: [], dueAt: null, artifact: null, handoffTo: [] }
+      ],
+      audit: []
+    }]
+  }
+  const runtime = {
+    status: 'current',
+    lastPollAt: iso,
+    maxConcurrent: 2,
+    profiles: [
+      { profile: 'nash', lastCheck: 'ready', active: [], latest: { missionId: 'm1', assignmentId: 'a1', purpose: 'assignment', startedAt: iso, leaseUntil: iso, runId: 'r1', status: 'blocked', errorCode: 'ERR' } },
+      { profile: 'qa', lastCheck: 'ready', active: [], latest: { missionId: 'm1', assignmentId: 'a2', purpose: 'assignment', startedAt: iso, leaseUntil: iso, runId: 'r2', status: 'expired', errorCode: 'TIMEOUT' } }
+    ]
+  }
+
+  const summary = computeAgentOsSummary({ missionsData, runtime, overview: null, now })
+
+  assert.equal(summary.errorCount, 2) // a1 deduped with r1 (1) + r2 extra error on a2 (1)
 })

@@ -2580,7 +2580,8 @@ test('malformed follow-up, progress or notify blocks are dropped and the draft s
     { followUp: 'in three days' },
     { progress: {} },
     { progress: { done: '' } },
-    { progress: { done: 'd'.repeat(1_001) } },
+    { progress: { done: 'd'.repeat(601) } },
+    { progress: { remaining: 'r'.repeat(601) } },
     { progress: { nextStep: 'n'.repeat(301) } },
     { progress: { nextStep: 'Next.', when: 'now' } },
     { notify: { priority: 'critical', title: 'Title', body: 'Body.' } },
@@ -2599,10 +2600,26 @@ test('malformed follow-up, progress or notify blocks are dropped and the draft s
   }
 
   // Empty strings inside a progress note are left out; the rest is kept.
+  // 600-char done/remaining limits and \r/\t normalization are preserved.
   const partial = fixture({ output: JSON.stringify({ status: 'submitted', text: 'Draft.', progress: { done: 'Drafted.', remaining: '' } }) })
 
   await partial.worker.tick()
   assert.deepEqual(callTo(partial.calls, 'progress').payload.p_progress, { done: 'Drafted.' })
+
+  const exact600AndNorm = fixture({
+    output: JSON.stringify({
+      status: 'submitted',
+      text: 'Line 1\r\n\tIndented\rLine 3',
+      progress: { done: 'd'.repeat(600), remaining: 'a\r\n\tb\rc' }
+    })
+  })
+
+  assert.equal(await exact600AndNorm.worker.tick(), 'submitted')
+  assert.equal(exact600AndNorm.calls.find(({ path }) => path.endsWith('_finish')).payload.p_output, 'Line 1\n  Indented\nLine 3')
+  assert.deepEqual(callTo(exact600AndNorm.calls, 'progress').payload.p_progress, {
+    done: 'd'.repeat(600),
+    remaining: 'a\n  b\nc'
+  })
 })
 
 test('consult answers, planning steps, task runs and reviews never send follow-ups, progress or notifications', async () => {

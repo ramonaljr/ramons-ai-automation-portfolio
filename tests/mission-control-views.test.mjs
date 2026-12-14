@@ -485,39 +485,12 @@ test('Mission Control and Ideas Tab wire installed UI Stacks primitives and work
   assert.match(liveMissionsSource, /from ['"]@\/components\/ui\/alert-banner['"]/)
   assert.equal(liveMissionsSource.includes('MissionWorkflowCanvas'), true)
 
-  const ideasWorkspaceSource = await readFile(
-    new URL('../src/app/(dashboard)/dashboards/ideas/ideas-workspace.tsx', import.meta.url),
+  const ideasPageSource = await readFile(
+    new URL('../src/app/(dashboard)/dashboards/ideas/page.tsx', import.meta.url),
     'utf8'
   )
 
-  assert.match(ideasWorkspaceSource, /from ['"]@\/components\/ui\/filter-chips['"]/)
-  assert.match(ideasWorkspaceSource, /from ['"]@\/components\/ui\/progress['"]/)
-  assert.match(ideasWorkspaceSource, /from ['"]@\/components\/ui\/alert-banner['"]/)
-  assert.match(ideasWorkspaceSource, /from ['"]@\/components\/ui\/empty-state['"]/)
-
-  const stageBarSource = await readFile(
-    new URL('../src/app/(dashboard)/dashboards/ideas/components/stage-bar.tsx', import.meta.url),
-    'utf8'
-  )
-
-  assert.match(stageBarSource, /from ['"]@\/components\/ui\/progress['"]/)
-
-  const businessOutputSource = await readFile(
-    new URL('../src/app/(dashboard)/dashboards/ideas/components/business-output.tsx', import.meta.url),
-    'utf8'
-  )
-
-  assert.match(businessOutputSource, /from ['"]@\/components\/ui\/stat-card['"]/)
-  assert.match(businessOutputSource, /from ['"]@\/components\/ui\/ring-stats['"]/)
-
-  const automationOutputSource = await readFile(
-    new URL('../src/app/(dashboard)/dashboards/ideas/components/automation-output.tsx', import.meta.url),
-    'utf8'
-  )
-
-  assert.match(automationOutputSource, /from ['"]@\/components\/ui\/stat-card['"]/)
-  assert.match(automationOutputSource, /from ['"]@\/components\/ui\/ring-stats['"]/)
-  assert.equal(automationOutputSource.includes('ideas-workflow-canvas'), true)
+  assert.match(ideasPageSource, /redirect\('\/dashboard#ideas'\)/)
 })
 
 test('Mission Control and Ideas Tab wire real backend-backed agentic UI patterns', async () => {
@@ -619,11 +592,4 @@ test('Mission Control and Ideas Tab wire real backend-backed agentic UI patterns
   assert.equal(consoleSource.includes('mc-thread-trace'), true)
   assert.equal(consoleSource.includes('mc-deploy-split'), true)
   assert.equal(consoleSource.includes('mc-deploy-sticky'), true)
-
-  const runChatSource = await readFile(
-    new URL('../src/app/(dashboard)/dashboards/ideas/components/run-chat.tsx', import.meta.url),
-    'utf8'
-  )
-
-  assert.equal(runChatSource.includes('ideas-thread-trace'), true)
 })

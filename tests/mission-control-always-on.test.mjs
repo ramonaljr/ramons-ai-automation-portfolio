@@ -120,7 +120,11 @@ test('rule commands: add, update, delete and move only', () => {
   assert.equal(schema.safeParse({ action: 'update', id: ID, content: 'Shorter rule' }).success, true)
   assert.equal(schema.safeParse({ action: 'update', id: ID }).success, false)
   assert.equal(schema.safeParse({ action: 'delete', id: ID }).success, true)
+  assert.equal(schema.safeParse({ action: 'move', id: ID, position: 1 }).success, true)
   assert.equal(schema.safeParse({ action: 'move', id: ID, position: 2 }).success, true)
+  assert.equal(schema.safeParse({ action: 'move', id: ID, position: 50 }).success, true)
+  assert.equal(schema.safeParse({ action: 'move', id: ID, position: 0 }).success, false)
+  assert.equal(schema.safeParse({ action: 'move', id: ID, position: 51 }).success, false)
   assert.equal(schema.safeParse({ action: 'move', id: ID, position: -1 }).success, false)
   assert.equal(schema.safeParse({ action: 'move', id: ID, position: 1.5 }).success, false)
   assert.equal(schema.safeParse({ action: 'drop_all' }).success, false)
@@ -136,7 +140,7 @@ test('outbox owner commands: mute for up to a day, cancel one item', () => {
   assert.equal(schema.safeParse({ action: 'send', id: ID }).success, false)
 })
 
-test('outbox dispatcher commands: claim a mode, mark up to 50 ids', () => {
+test('outbox dispatcher commands: claim a mode, mark up to 100 ids', () => {
   const schema = always.outboxDispatchSchema
 
   assert.equal(schema.safeParse({ action: 'claim', mode: 'urgent' }).success, true)
@@ -148,7 +152,8 @@ test('outbox dispatcher commands: claim a mode, mark up to 50 ids', () => {
   assert.equal(schema.safeParse(mark).success, true)
   assert.equal(schema.safeParse({ ...mark, status: 'failed', error: 'Slack said no' }).success, true)
   assert.equal(schema.safeParse({ ...mark, ids: [] }).success, false)
-  assert.equal(schema.safeParse({ ...mark, ids: Array.from({ length: 51 }, () => ID2) }).success, false)
+  assert.equal(schema.safeParse({ ...mark, ids: Array.from({ length: 100 }, () => ID2) }).success, true)
+  assert.equal(schema.safeParse({ ...mark, ids: Array.from({ length: 101 }, () => ID2) }).success, false)
   assert.equal(schema.safeParse({ ...mark, ids: ['not-a-uuid'] }).success, false)
   assert.equal(schema.safeParse({ ...mark, status: 'held' }).success, false)
   assert.equal(schema.safeParse({ ...mark, owner: ID }).success, false)
@@ -163,6 +168,10 @@ test('settings: any subset, times as HH:MM, a real time zone, numbers in range',
   assert.equal(schema.safeParse({ digestTime: '20:30', timezone: 'Asia/Manila' }).success, true)
   assert.equal(schema.safeParse({ quietStart: '22:00', quietEnd: '07:00' }).success, true)
   assert.equal(schema.safeParse({ quietStart: null, quietEnd: null }).success, true)
+  assert.equal(schema.safeParse({ quietStart: '22:00' }).success, false)
+  assert.equal(schema.safeParse({ quietEnd: '07:00' }).success, false)
+  assert.equal(schema.safeParse({ quietStart: '22:00', quietEnd: null }).success, false)
+  assert.equal(schema.safeParse({ quietStart: null, quietEnd: '07:00' }).success, false)
   assert.equal(schema.safeParse({ mutedUntil: null }).success, true)
   assert.equal(schema.safeParse({}).success, false)
   assert.equal(schema.safeParse({ digestTime: '24:00' }).success, false)

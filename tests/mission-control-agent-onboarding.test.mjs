@@ -5,6 +5,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileS
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import ts from 'typescript'
 
@@ -450,7 +451,7 @@ test('the real bootstrap.sh accepts the pack: dry run plans only the new mc- pro
   mkdirSync(join(home, 'profiles', 'nash'), { recursive: true })
   writeFileSync(join(home, 'profiles', 'nash', 'SOUL.md'), 'live bot\n')
 
-  const bootstrap = new URL('../integrations/hermes/mission-control/bootstrap.sh', import.meta.url).pathname
+  const bootstrap = fileURLToPath(new URL('../integrations/hermes/mission-control/bootstrap.sh', import.meta.url))
   const pack = buildProvisioningPack(parsePackSource(source()))
   const script = join(dir, pack.filename)
 

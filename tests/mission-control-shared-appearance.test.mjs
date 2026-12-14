@@ -36,10 +36,12 @@ test('falls back to the defaults for missing, unknown or unsafe values', () => {
     film: 'yes'
   })
 
+  assert.equal(DESK_DEFAULTS.frost, 76)
   assert.deepEqual(parsed.wall, DESK_DEFAULTS.wall)
   assert.deepEqual(parsed.mine, [pic])
   assert.equal(parsed.tint, 'light')
-  assert.equal(parsed.frost, 100)
+  assert.equal(parsed.frost, 92)
+  assert.equal(parseDeskSettings({ frost: 10 }).frost, 68)
   assert.equal(parsed.blur, 0)
   assert.equal(parsed.dim, DESK_DEFAULTS.dim)
   assert.equal(parsed.film, false)

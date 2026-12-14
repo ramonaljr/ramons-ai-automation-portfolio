@@ -24,10 +24,14 @@ create table storage.objects(bucket_id text,name text);
 create function storage.foldername(text) returns text[] language sql immutable as $$select regexp_split_to_array($1,'/')$$;
 SQL
 psql -Xq -v ON_ERROR_STOP=1 -f "$root/supabase/dashboard.sql" >/dev/null
-for f in "$root"/supabase/migrations/*mission_control*.sql; do
-  psql -Xq -v ON_ERROR_STOP=1 -f "$f" >/dev/null
+for f in "$root"/supabase/migrations/*.sql; do
+  case "$(basename "$f")" in
+    *mission_control*|*client_desk*|*desk_mc_audit_fixes*)
+      psql -Xq -v ON_ERROR_STOP=1 -f "$f" >/dev/null
+      ;;
+  esac
 done
-for f in "$root"/supabase/tests/mission_control*.sql "$root"/tests/mission-control-custom-routing.sql; do
+for f in "$root"/supabase/tests/mission_control*.sql "$root"/supabase/tests/client_desk*.sql "$root"/supabase/tests/desk_mc_audit_fixes.sql "$root"/tests/mission-control-custom-routing.sql; do
   psql -Xq -v ON_ERROR_STOP=1 -f "$f" >/dev/null
   echo "Passed $(basename "$f")"
 done
