@@ -37,13 +37,13 @@ export const DESK_DEFAULTS: DeskSettings = {
   wall: { kind: 'preset', id: 'blossom' },
   mine: [],
   tint: 'light',
-  frost: 62,
+  frost: 76,
   blur: 28,
   dim: 12,
   film: false
 }
 
-export const RANGES = { frost: [0, 100], blur: [0, 60], dim: [0, 60] } as const
+export const RANGES = { frost: [68, 92], blur: [0, 60], dim: [0, 60] } as const
 
 // Uploaded pictures live at <owner uuid>/<uuid>.jpg in the private bucket.
 const ASSET_ID = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.jpg$/i

@@ -3,6 +3,7 @@ import { HUB_PROMPT_MAX } from '@/lib/mission-control/engine'
 import {
   EngineError,
   engineUsage,
+  ensureHermesAskEnabled,
   hubSettings,
   readInboxRun,
   recentRuns,
@@ -75,6 +76,8 @@ export async function POST(request: Request) {
 
   try {
     if (parsed.data.action === 'ask') {
+      await ensureHermesAskEnabled(access.db)
+
       const { prompt } = parsed.data
       const settings = await hubSettings(access.db)
 

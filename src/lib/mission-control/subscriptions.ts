@@ -186,31 +186,39 @@ function daysUntil(date: string, now: Date): number {
   return Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000)
 }
 
+export type RenewalNotice = { name: string; renewsOn: string; inDays: number }
+
 export type SubscriptionSummary = {
   monthlyPesoMinor: number
   yearlyPesoMinor: number
   activeCount: number
   overlaps: Overlap[]
-  renewingSoon: { name: string; renewsOn: string; inDays: number }[]
+  renewingSoon: RenewalNotice[]
+  overdueRenewals: RenewalNotice[]
+  missingRenewalCount: number
 }
 
-/** Totals for the active subscriptions, overlap flags and renewals due in the next 30 days. */
+/** Totals for the active subscriptions, overlap flags, missing/overdue renewals and renewals due in the next 30 days. */
 export function summarize(subs: Subscription[], usdRate: number, now = new Date()): SubscriptionSummary {
   const active = subs.filter(sub => sub.active)
   const monthly = active.reduce((sum, sub) => sum + monthlyPesoMinor(sub, usdRate), 0)
+  const missingRenewalCount = active.filter(sub => !sub.renewsOn).length
 
-  const renewingSoon = active
+  const withDays = active
     .filter(sub => sub.renewsOn)
     .map(sub => ({ name: sub.name, renewsOn: sub.renewsOn as string, inDays: daysUntil(sub.renewsOn as string, now) }))
-    .filter(item => item.inDays >= 0 && item.inDays <= 30)
-    .sort((a, b) => a.inDays - b.inDays)
+
+  const renewingSoon = withDays.filter(item => item.inDays >= 0 && item.inDays <= 30).sort((a, b) => a.inDays - b.inDays)
+  const overdueRenewals = withDays.filter(item => item.inDays < 0).sort((a, b) => a.inDays - b.inDays)
 
   return {
     monthlyPesoMinor: monthly,
     yearlyPesoMinor: monthly * 12,
     activeCount: active.length,
     overlaps: findOverlaps(subs, usdRate),
-    renewingSoon
+    renewingSoon,
+    overdueRenewals,
+    missingRenewalCount
   }
 }
 

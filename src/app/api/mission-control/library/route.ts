@@ -55,6 +55,17 @@ export async function POST(request: Request) {
     const command = libraryCommandSchema.safeParse(body)
 
     if (!command.success) return privateJson({ error: 'Supply a valid library command.' }, 400)
+
+    if (command.data.action === 'archive') {
+      const { data, error } = await context.db.rpc('mc_library_archive', { p_id: command.data.id })
+
+      if (error?.code === 'P0002') return privateJson({ error: 'Item, version, or engagement was not found.' }, 404)
+      if (error?.code === 'MC409') return privateJson({ error: 'This item changed. Refresh before saving.' }, 409)
+      if (error) return unavailable()
+
+      return privateJson(data ? normalizeSnapshot(data) : { ok: true })
+    }
+
     const { data, error } = await context.db.rpc('mc_library_apply', { p_command: command.data })
 
     if (error?.code === 'P0002') return privateJson({ error: 'Item, version, or engagement was not found.' }, 404)

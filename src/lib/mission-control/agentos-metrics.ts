@@ -287,17 +287,37 @@ export function computeAgentOsSummary({
   const runtimeByProfile = new Map(runtimeProfiles.map(p => [p.profile, p]))
   const boardAgentByProfile = new Map<string, HermesBoardAgent>(boardAgents.map(a => [a.profile, a]))
 
-  // Build assignment index for audit attribution
+  // Build assignment index for audit attribution; exclude canceled and paused missions from active agent metrics.
   const assignmentById = new Map<string, MissionAssignment>()
   const assignmentsByAssignee = new Map<string, MissionAssignment[]>()
+  const openAssignmentsByAssignee = new Map<string, MissionAssignment[]>()
+  const canceledMissionIds = new Set<string>()
+  const pausedMissionIds = new Set<string>()
 
   for (const mission of missions) {
+    const isCanceled = mission.lifecycle === 'canceled' || mission.status === 'canceled'
+    const isPaused = mission.lifecycle === 'paused' || mission.status === 'paused'
+
+    if (isCanceled) canceledMissionIds.add(mission.id)
+    if (isPaused) pausedMissionIds.add(mission.id)
+
+    const isOpen = isOpenMission(mission)
+
     for (const assignment of mission.assignments) {
       assignmentById.set(assignment.id, assignment)
+      if (isCanceled || isPaused) continue
+
       const list = assignmentsByAssignee.get(assignment.assignee) ?? []
 
       list.push(assignment)
       assignmentsByAssignee.set(assignment.assignee, list)
+
+      if (isOpen) {
+        const openList = openAssignmentsByAssignee.get(assignment.assignee) ?? []
+
+        openList.push(assignment)
+        openAssignmentsByAssignee.set(assignment.assignee, openList)
+      }
     }
   }
 
@@ -341,14 +361,26 @@ export function computeAgentOsSummary({
     }
   }
 
+  const nonAgentActors = new Set(['owner', 'crm', 'incident', 'timer', 'scheduler', 'system', 'n8n', 'outbox', 'client', 'hub'])
+
   for (const mission of missions) {
     for (const event of mission.audit) {
       totalAuditEvents += 1
       const linkedAssignment = event.assignmentId ? assignmentById.get(event.assignmentId) : undefined
 
-      // Owner decisions and app events (CRM, incidents) are not an agent's work: label them by who did them.
-      const agentId = linkedAssignment?.assignee ?? (departmentById.has(event.actor) ? event.actor : null)
-      const actorId = agentId ?? `actor:${event.actor.toLowerCase()}`
+      // Owner decisions and app events (CRM, incidents) are not an agent's work: label them by who did them
+      // BEFORE falling back to linkedAssignment?.assignee.
+      const rawActor = (event.actor ?? '').trim()
+      const actorLower = rawActor.toLowerCase()
+      const agentId =
+        !rawActor || nonAgentActors.has(actorLower)
+          ? null
+          : departmentById.has(rawActor)
+            ? rawActor
+            : linkedAssignment?.assignee && (rawActor === 'worker' || rawActor === 'agent' || rawActor === linkedAssignment.assignee)
+              ? linkedAssignment.assignee
+              : null
+      const actorId = agentId ?? `actor:${actorLower}`
       const dayIdx = dayIndexForIso(event.createdAt, indexByKey)
 
       if (dayIdx !== null) {
@@ -411,11 +443,13 @@ export function computeAgentOsSummary({
     })
   }
 
-  // Attribute runtime attempts to collectives
+  // Attribute runtime attempts to collectives (ignoring canceled/paused missions)
   const attemptsByAgent = new Map<string, HermesAssignmentAttempt[]>()
 
   for (const profile of runtimeProfiles) {
-    const list = [...profile.active, ...(profile.latest ? [profile.latest] : [])]
+    const list = [...profile.active, ...(profile.latest ? [profile.latest] : [])].filter(
+      attempt => !canceledMissionIds.has(attempt.missionId) && !pausedMissionIds.has(attempt.missionId)
+    )
 
     attemptsByAgent.set(profile.profile, list)
 
@@ -432,13 +466,14 @@ export function computeAgentOsSummary({
     const runtimeProfile = runtimeByProfile.get(id)
     const boardAgent = boardAgentByProfile.get(id)
     const agentAssignments = assignmentsByAssignee.get(id) ?? []
+    const openAgentAssignments = openAssignmentsByAssignee.get(id) ?? []
     const agentTasks = tasksByAssignee.get(id) ?? []
     const agentAttempts = attemptsByAgent.get(id) ?? []
 
     const isActive =
       (runtimeProfile?.active.length ?? 0) > 0 ||
       boardAgent?.status === 'working' ||
-      agentAssignments.some(a => a.status === 'in_progress') ||
+      openAgentAssignments.some(a => a.status === 'in_progress') ||
       agentTasks.some(t => t.status === 'in_progress' || t.status === 'working')
 
     const isIdle =
@@ -446,7 +481,7 @@ export function computeAgentOsSummary({
       (runtimeProfile?.lastCheck === 'ready' ||
         runtimeProfile?.lastCheck === 'tools_enabled' ||
         boardAgent?.status === 'idle' ||
-        runtimeProfile?.latest != null ||
+        agentAttempts.length > 0 ||
         agentAssignments.length > 0 ||
         agentTasks.length > 0)
 
@@ -456,8 +491,10 @@ export function computeAgentOsSummary({
     const failedAssignments = agentAssignments.filter(a => a.status === 'blocked' || a.status === 'returned').length
     const resolvedAssignments = successAssignments + failedAssignments
 
+    const startedAssignments = agentAssignments.filter(a => a.status !== 'waiting' && a.status !== 'ready')
+    const startedTasks = agentTasks.filter(t => t.status !== 'todo' && t.status !== 'ready' && t.status !== 'queued')
     const uniqueAttemptKeys = new Set(agentAttempts.map(a => a.runId ?? `${a.assignmentId}:${a.startedAt}`))
-    const totalRuns = Math.max(agentAssignments.length, uniqueAttemptKeys.size, agentTasks.length)
+    const totalRuns = Math.max(startedAssignments.length, uniqueAttemptKeys.size, startedTasks.length)
 
     let successPct = 100
 
@@ -519,9 +556,19 @@ export function computeAgentOsSummary({
 
   const activeRunsCount = runtimeProfiles.length > 0 ? runtimeActiveCount : fallbackActiveCount
 
+  const openErrorAssignments = allAssignments.filter(a => a.status === 'blocked' || a.status === 'returned')
+  const openErrorAssignmentIds = new Set(openErrorAssignments.map(a => a.id))
+  const extraErrorAttempts = dedupedAttempts.filter(
+    attempt =>
+      isErrorAttempt(attempt) &&
+      !canceledMissionIds.has(attempt.missionId) &&
+      !pausedMissionIds.has(attempt.missionId) &&
+      !openErrorAssignmentIds.has(attempt.assignmentId)
+  )
+
   const errorCount =
-    allAssignments.filter(a => a.status === 'blocked' || a.status === 'returned').length +
-    dedupedAttempts.filter(isErrorAttempt).length +
+    openErrorAssignments.length +
+    extraErrorAttempts.length +
     tasks.filter(t => t.status === 'blocked' || t.status === 'error').length
 
   const totalRuns = collectives.reduce((sum, c) => sum + c.totalRuns, 0)

@@ -24,7 +24,8 @@ export const libraryCommandSchema = z.discriminatedUnion('action', [
       expectedVersion: z.number().int().positive(),
       version: z.number().int().positive()
     })
-    .strict()
+    .strict(),
+  z.object({ action: z.literal('archive'), id: z.uuid() }).strict()
 ])
 export type LibraryVersion = {
   version: number

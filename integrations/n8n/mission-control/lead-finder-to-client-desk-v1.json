@@ -1,0 +1,98 @@
+{
+  "name": "Client Desk · Lead Finder to Client Desk v1",
+  "nodes": [
+    {
+      "name": "When executed by Lead Finder",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "id": "d1100001-0001-4000-8000-000000000001",
+      "position": [
+        0,
+        100
+      ],
+      "parameters": {}
+    },
+    {
+      "name": "Normalize discovered leads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "d1100001-0001-4000-8000-000000000002",
+      "position": [
+        240,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const cleanLine = (v, max) => String(v ?? '').replace(/[\\u0000-\\u001f\\u007f]+/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, max);\nconst cleanKey = v => String(v ?? '').replace(/[^A-Za-z0-9._:@+-]/g, '_').replace(/^[^A-Za-z0-9]+/, '').slice(0, 160);\nconst validEmail = v => {\n  const s = cleanLine(v, 254);\n  return /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(s) ? s : '';\n};\nreturn $input.all().flatMap((item, idx) => {\n  const d = item.json && typeof item.json === 'object' ? item.json : {};\n  const name = cleanLine(d.name || d.businessName || d.company || d.title, 160);\n  if (!name) return [];\n  const rawKey = d.leadKey || (d.osmId ? 'osm:' + d.osmId : d.placeId ? 'place:' + d.placeId : d.id ? 'finder:' + d.id : 'finder:' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + idx);\n  const leadKey = cleanKey(rawKey) || ('finder:' + Date.now() + '-' + idx);\n  const company = cleanLine(d.company || d.businessName || d.name, 160) || undefined;\n  const email = validEmail(d.email) || undefined;\n  const channel = cleanLine(d.channel || 'openstreetmap', 60) || 'openstreetmap';\n  const noteParts = [];\n  if (d.website) noteParts.push('Website: ' + cleanLine(d.website, 300));\n  if (d.phone) noteParts.push('Phone: ' + cleanLine(d.phone, 60));\n  if (d.city || d.address || d.location) noteParts.push('Location: ' + cleanLine(d.city || d.address || d.location, 200));\n  if (d.category || d.niche) noteParts.push('Category: ' + cleanLine(d.category || d.niche, 120));\n  if (d.note) noteParts.push(cleanLine(d.note, 800));\n  const note = noteParts.join(' | ').slice(0, 2000) || undefined;\n  return [{ json: { leadKey, name, ...(company && { company }), ...(email && { email }), source: 'lead-finder', channel, ...(note && { note }) } }];\n});"
+      }
+    },
+    {
+      "name": "Post lead to Client Desk",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "d1100001-0001-4000-8000-000000000003",
+      "position": [
+        480,
+        100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.MISSION_CONTROL_BASE_URL || 'https://CONFIGURE_OWNER_BASE_URL').replace(/\\/+$/, '') + '/api/client-desk/leads' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 12000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE_CLIENT_DESK_INGEST_KEY_CREDENTIAL_ID",
+          "name": "Client Desk Leads Key (X-Client-Desk-Key)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "connections": {
+    "When executed by Lead Finder": {
+      "main": [
+        [
+          {
+            "node": "Normalize discovered leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize discovered leads": {
+      "main": [
+        [
+          {
+            "node": "Post lead to Client Desk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  }
+}
