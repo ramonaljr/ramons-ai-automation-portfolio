@@ -63,6 +63,11 @@ export async function GET(request: Request) {
   })
 }
 
+const validCommands = ['propose', 'approve', 'reject', 'revise', 'expire', 'reconcile'] as const
+type ActionCommand = (typeof validCommands)[number]
+const isActionCommand = (value: unknown): value is ActionCommand =>
+  typeof value === 'string' && (validCommands as readonly string[]).includes(value)
+
 export async function POST(request: Request) {
   const ctx = await getMissionOwner(request)
 
@@ -74,7 +79,7 @@ export async function POST(request: Request) {
     return privateJson({ error: 'Request too large.' }, 413)
   }
 
-  let input: Record<string, unknown> | null = null
+  let input: Record<string, unknown>
 
   try {
     const raw = await request.text()
@@ -82,21 +87,28 @@ export async function POST(request: Request) {
     if (Buffer.byteLength(raw, 'utf8') > 16384) return privateJson({ error: 'Request too large.' }, 413)
     const parsed = JSON.parse(raw)
 
-    input = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return privateJson({ error: 'Invalid action request.' }, 400)
+    }
+
+    input = parsed as Record<string, unknown>
   } catch {
     return privateJson({ error: 'Invalid action request.' }, 400)
   }
 
-  const { command, missionId, actionId, reason } = input ?? {}
+  const { command, missionId, actionId, reason } = input
 
   if (
     typeof missionId !== 'string' ||
     !uuid.test(missionId) ||
-    !['propose', 'approve', 'reject', 'revise', 'expire', 'reconcile'].includes(command) ||
+    !isActionCommand(command) ||
     (command !== 'propose' && (typeof actionId !== 'string' || !uuid.test(actionId)))
   )
     return privateJson({ error: 'Invalid action request.' }, 400)
-  if (['reject', 'revise'].includes(command) && (typeof reason !== 'string' || !reason.trim() || reason.length > 1000))
+  if (
+    (command === 'reject' || command === 'revise') &&
+    (typeof reason !== 'string' || !reason.trim() || reason.length > 1000)
+  )
     return privateJson({ error: 'Give a short reason for this decision.' }, 400)
 
   // A tool switched off in the Tools registry can't be proposed or approved. Without the switch table every tool is on.
@@ -208,7 +220,7 @@ export async function POST(request: Request) {
     return error ? dbError(error.code, error.message) : privateJson({ actionId: data.id }, 201)
   }
 
-  if (['reject', 'revise', 'expire'].includes(command)) {
+  if (command === 'reject' || command === 'revise' || command === 'expire') {
     const { error } = await decide(command, { p_note: reason ?? null })
 
     return error ? dbError(error.code, error.message) : privateJson({ saved: true })
