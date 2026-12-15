@@ -12,9 +12,11 @@ import { PROFILE } from '@/lib/portfolio'
 /**
  * The intro video in a pop-up over the page.
  *
- * The player is a third-party iframe, so it is only mounted while the dialog
- * is open: nobody downloads Loom's (or YouTube's) scripts until they ask for
- * the video, and closing the dialog stops playback by removing it.
+ * The `<video>` is only mounted while the dialog is open, so nobody downloads
+ * the file until they ask for it, and closing the dialog stops playback by
+ * removing it. It never plays on its own: the pop-up opens on the poster and
+ * waits for the visitor to press play, so nobody is startled by sound
+ * (Ramon, 2026-12-15).
  *
  * Portalled to `document.body` for the same reason as the case-study modal:
  * the About section sits inside `.blossom-story-root`, whose stacking context
@@ -23,19 +25,11 @@ import { PROFILE } from '@/lib/portfolio'
 export function IntroVideoDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const panelRef = useRef<HTMLDivElement>(null)
 
-  /** When the player finished loading, to tell its own focus grab from a click. */
-  const loadedAt = useRef(0)
-
   /**
    * Scroll lock, Escape, and focus. The only stops are the close button and
    * the player, so Tab simply alternates between them; focus goes back to the
-   * play button on close.
-   *
-   * Loom focuses its player about half a second after loading. Keys pressed
-   * inside a cross-origin iframe never reach this page, so Escape stopped
-   * working the moment the video started. Focus that moves into the player
-   * shortly after load is taken back; a later click into it is left alone, so
-   * the player's own keyboard controls still work once someone uses them.
+   * play button on close. The player is part of this page (not an iframe), so
+   * Escape keeps working while it has focus.
    */
   useEffect(() => {
     if (!open) return
@@ -55,7 +49,7 @@ export function IntroVideoDialog({ open, onClose }: { open: boolean; onClose: ()
 
       if (!panel) return
 
-      const stops = [...panel.querySelectorAll<HTMLElement>('button, iframe')]
+      const stops = [...panel.querySelectorAll<HTMLElement>('button, video')]
       const first = stops[0]
       const last = stops[stops.length - 1]
 
@@ -71,27 +65,15 @@ export function IntroVideoDialog({ open, onClose }: { open: boolean; onClose: ()
       }
     }
 
-    const handleBlur = () => {
-      if (!loadedAt.current || performance.now() - loadedAt.current > 2000) return
-
-      // The blur fires before the iframe becomes active; check on the next frame.
-      requestAnimationFrame(() => {
-        if (document.activeElement?.tagName === 'IFRAME') panelRef.current?.focus()
-      })
-    }
-
     const prevOverflow = document.body.style.overflow
 
     document.body.style.overflow = 'hidden'
-    loadedAt.current = 0
     window.addEventListener('keydown', handleKeyDown)
-    window.addEventListener('blur', handleBlur)
     panelRef.current?.focus()
 
     return () => {
       document.body.style.overflow = prevOverflow
       window.removeEventListener('keydown', handleKeyDown)
-      window.removeEventListener('blur', handleBlur)
       opener?.focus?.()
     }
   }, [open, onClose])
@@ -122,13 +104,16 @@ export function IntroVideoDialog({ open, onClose }: { open: boolean; onClose: ()
         </button>
 
         <div className='aspect-video overflow-hidden rounded-2xl bg-black shadow-2xl'>
-          <iframe
+          <video
             src={PROFILE.introVideo.src}
+            poster={PROFILE.introVideo.poster}
             title={`Intro video: ${PROFILE.name}, ${PROFILE.title}`}
-            allow='autoplay; fullscreen; picture-in-picture'
-            allowFullScreen
-            onLoad={() => (loadedAt.current = performance.now())}
-            className='h-full w-full border-0'
+            controls
+            playsInline
+            preload='metadata'
+            width={1920}
+            height={1080}
+            className='h-full w-full'
           />
         </div>
       </div>

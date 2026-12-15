@@ -41,14 +41,15 @@ export const PROFILE = {
   calendly: 'https://calendly.com/ramonvallejerajr/30min',
 
   /**
-   * The intro video behind the About portrait, loaded only when someone presses
-   * play. `src` is any embed URL: to move to YouTube, replace it with
-   * `https://www.youtube-nocookie.com/embed/<id>?autoplay=1&rel=0`. The Loom
-   * flags hide its title bar, which shows the auto-generated title.
+   * The intro video behind the About portrait, served from `public/video/`
+   * and loaded only when someone presses play. A 1080p web copy of the FUL
+   * cut (see `~/Movies/Intro Video/1 Final/`); the poster is its first frame
+   * with the name pill.
    */
   introVideo: {
-    src: 'https://www.loom.com/embed/ee6a52afa0e64432812870ef08186c91?autoplay=1&hide_owner=true&hide_share=true&hide_title=true&hideEmbedTopBar=true',
-    length: '2 min'
+    src: '/video/intro-ful.mp4',
+    poster: '/video/intro-ful-poster.jpg',
+    length: '1.5 min'
   }
 } as const
 

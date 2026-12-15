@@ -14,7 +14,7 @@ import { PROFILE } from '@/lib/portfolio'
  */
 
 export const PRIVACY = {
-  updated: '2026-11-02',
+  updated: '2026-12-15',
   title: 'Privacy policy',
   intro:
     'What this site collects when you write to me, book a call or use the chat, where it goes, and how to have it removed.',
@@ -46,7 +46,7 @@ The chat assistant sends your messages, together with a random session number, t
 - **Analytics.** I use Vercel Web Analytics and Speed Insights to see which pages are read and how fast they load. They do not use cookies and do not identify you personally.
 - **Browser storage.** The site keeps two small values in your browser's session storage: whether you have already seen the opening animation, and the chat session number. Both are cleared when you close the tab. The site sets no cookies of its own.
 - **Server logs and abuse protection.** Like any website, the hosting service records basic request details such as your IP address and browser type. My forms also hold your IP address in memory for a few minutes to stop the same sender from flooding them.
-- **The intro video.** It is hosted on Loom and only loads if you press play. Loom then handles your viewing under [its own privacy policy](https://www.loom.com/privacy-policy).
+- **The intro video.** It is served from this site like its images, and only loads if you press play. No third-party player is involved.
 
 ## How I use it
 
@@ -61,7 +61,6 @@ These services process information on my behalf, each under its own terms:
 - **Google** provides the Gmail account the forms reply from and the Google Calendar that bookings go to.
 - **Groq** runs the AI model behind the chat assistant.
 - **Calendly** runs the booking calendar.
-- **Loom** hosts the intro video.
 
 Some of these providers store data outside the Philippines. I only use providers that protect personal information to a standard comparable to Philippine law.
 
@@ -90,7 +89,7 @@ If I change how this site handles personal information, I will update this page 
 }
 
 export const TERMS = {
-  updated: '2026-11-02',
+  updated: '2026-12-15',
   title: 'Terms of service',
   intro: 'The ground rules for using this site, its chat assistant and its booking tools.',
   body: `
@@ -120,7 +119,7 @@ The text, design, images, films and code on this site belong to me unless stated
 
 ## Other services and links
 
-The site embeds and links to services I do not control, including Calendly, Loom, GitHub, LinkedIn and Upwork. Their own terms and privacy policies apply when you use them.
+The site embeds and links to services I do not control, including Calendly, GitHub, LinkedIn and Upwork. Their own terms and privacy policies apply when you use them.
 
 ## No warranty
 
