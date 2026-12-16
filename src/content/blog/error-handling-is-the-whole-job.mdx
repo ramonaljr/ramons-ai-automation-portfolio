@@ -1,7 +1,7 @@
 ---
 slug: 'error-handling-is-the-whole-job'
 title: 'Error handling is the whole job'
-seoTitle: 'n8n error handling: five layers that stop silent failures'
+seoTitle: 'n8n Error Handling: Stop Silent Failures'
 description: 'Most automations fail quietly, not loudly. The five-layer error handling I put on every n8n workflow, taken from the real bugs that taught me each layer.'
 publishedAt: '2026-08-12'
 updatedAt: '2026-10-21'
@@ -60,7 +60,7 @@ The cause: that query cannot tell a meeting from an all-day entry. A birthday, a
 
 Nothing errored. The service answered "OK". The workflow ran green. It just quietly told every visitor there was no time available.
 
-The fix was to stop asking a question whose answer I could not inspect. Instead I pulled the actual calendar events and filtered them myself:
+The fix was to stop asking a question whose answer I could not inspect. Instead I pulled the actual calendar events from the [Google Calendar events endpoint](https://developers.google.com/workspace/calendar/api/v3/reference/events/list) and filtered them myself:
 
 ```js
 // Every one of these is a real event that must NOT block a slot.
@@ -78,7 +78,7 @@ The general rule: **prefer the tool that gives you data you can inspect over the
 
 An error branch that only writes to the run history is not error handling. Nobody reads the run history. It is where you look *after* someone tells you there is a problem.
 
-Failures need to land somewhere with a person attached: a Slack channel, a Telegram message, or an email that is not from a no-reply address. And the alert has to say enough to act on without opening n8n: which record, which step, what the data looked like, and what the workflow did instead.
+Failures need to land somewhere with a person attached via an [n8n error workflow](https://docs.n8n.io/flow-logic/error-handling/): a Slack channel, a Telegram message, or an email that is not from a no-reply address. And the alert has to say enough to act on without opening n8n: which record, which step, what the data looked like, and what the workflow did instead.
 
 Two details make the difference between an alert channel people watch and one they mute:
 

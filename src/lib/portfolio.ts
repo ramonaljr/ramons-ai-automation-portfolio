@@ -59,6 +59,9 @@ export type Service = {
   slug: string
   title: string
 
+  /** Keyword-first title for <title> and social metadata. */
+  seoTitle?: string
+
   /** Short label for cards and sidebars. */
   short: string
   duration: string
@@ -76,12 +79,22 @@ export type Service = {
 
   /** Why this is done well. */
   qualities: string[]
+
+  /** Slugs from src/content/case-studies/*.mdx shown on the service page. */
+  relatedCaseStudies: string[]
+
+  /** Slugs from src/content/blog/*.mdx shown on the service page. */
+  relatedPosts: string[]
+
+  /** Service-specific Q&As, rendered visibly and emitted as FAQPage JSON-LD. */
+  faqs: { question: string; answer: string }[]
 }
 
 export const SERVICES: Service[] = [
   {
     slug: 'n8n-ai-agents',
     title: 'Workflow Automation',
+    seoTitle: 'n8n Workflow Automation & AI Agents',
     short: 'Workflow Automation',
     duration: '1 to 3 weeks',
     tools: ['n8n (cloud or your own server)', 'Instant triggers', 'Scheduled runs', 'Error alerts'],
@@ -122,11 +135,36 @@ export const SERVICES: Service[] = [
       'No surprise per-task charges',
       'Documented for whoever takes it over',
       'Tested with messy real-world data'
+    ],
+    relatedCaseStudies: ['ai-invoice-processing-approval', 'ai-customer-support-agent', 'hr-evaluation-assistant'],
+    relatedPosts: ['error-handling-is-the-whole-job', 'n8n-zapier-or-make'],
+    faqs: [
+      {
+        question: 'Can n8n run on our own server instead of the cloud?',
+        answer:
+          'Yes. n8n can be self-hosted on a server or virtual private cloud you control, so sensitive data and credentials never leave your environment. I can set it up on your server or build inside your existing n8n Cloud account.'
+      },
+      {
+        question: 'When should we choose n8n over Zapier or Make?',
+        answer:
+          'n8n is usually the better fit when a workflow has branching logic, custom API or code steps, AI agents, or high run volume where per-task pricing adds up. Zapier or Make can still make sense for simpler app handoffs or if your team already maintains everything there.'
+      },
+      {
+        question: 'Do we own the finished workflow and can our team edit it?',
+        answer:
+          'Yes. Everything is built in your own n8n account, never mine. At handover you receive the live workflow, a full JSON backup export, written recovery documentation, and a recorded walkthrough showing how to run and extend it.'
+      },
+      {
+        question: 'What happens when an API or step fails mid-run?',
+        answer:
+          'Every workflow is built with retries, idempotency checks so retries do not create duplicates, and instant failure alerts to Slack, email, or Telegram. Anything uncertain or high-risk pauses for a person to review instead of failing silently.'
+      }
     ]
   },
   {
     slug: 'lead-crm-automation',
     title: 'Lead & CRM Automation',
+    seoTitle: 'Lead & CRM Automation (HubSpot, Airtable, n8n)',
     short: 'Lead & CRM Automation',
     duration: '1 to 3 weeks',
     tools: ['Website forms & ads', 'HubSpot or Airtable', 'Apollo', 'Gmail', 'Slack alerts'],
@@ -167,11 +205,36 @@ export const SERVICES: Service[] = [
       'No hot lead left without an owner',
       'Follow-ups stop when someone replies',
       'Every step written back to the CRM'
+    ],
+    relatedCaseStudies: ['solar-lead-scoring-follow-up', 'ai-prospecting-apollo', 'airtable-crm-lead-engagement'],
+    relatedPosts: ['n8n-zapier-or-make', 'error-handling-is-the-whole-job'],
+    faqs: [
+      {
+        question: 'How do you prevent duplicate contacts in our CRM?',
+        answer:
+          'Before creating any new lead, the workflow checks existing records by email, phone, or domain. Returning enquiries update the existing contact and activity log rather than creating a second record.'
+      },
+      {
+        question: 'Does AI decide how leads are scored and routed?',
+        answer:
+          'No. AI reads the incoming enquiry and drafts a personalised first reply, while lead scoring and salesperson routing stay in fixed, transparent rules agreed with your sales team so every score can be checked and adjusted.'
+      },
+      {
+        question: 'What happens if a lead replies or a salesperson misses an alert?',
+        answer:
+          'Automated follow-up sequences stop the moment a prospect replies. If a hot lead is not picked up within your agreed window, the workflow escalates it to a manager or backup owner so nothing sits unread.'
+      },
+      {
+        question: 'Which CRMs and lead sources can you connect?',
+        answer:
+          'I commonly connect HubSpot, Airtable, and Pipedrive with website forms, ad lead forms, Apollo, Gmail, and Slack alerts. If your CRM has an API or webhook, it can be wired into the same pipeline.'
+      }
     ]
   },
   {
     slug: 'finance-automation',
     title: 'Finance & Accounting Automation',
+    seoTitle: 'Finance & Accounting Automation (QuickBooks, Xero, n8n)',
     short: 'Finance & Accounting Automation',
     duration: '2 to 4 weeks',
     tools: ['QuickBooks or Xero', 'Bill.com', 'Stripe', 'Google Sheets', 'Slack approvals'],
@@ -212,11 +275,36 @@ export const SERVICES: Service[] = [
       'Every entry traceable to its source document',
       'Approval limits enforced, never bypassed',
       'Your accountant can review every step'
+    ],
+    relatedCaseStudies: ['ai-invoice-processing-approval', 'ai-unpaid-invoice-reminders', 'gmail-attachment-filing'],
+    relatedPosts: ['invoice-approval-automation-n8n', 'automated-invoice-payment-reminders'],
+    faqs: [
+      {
+        question: 'Can the automation release payments on its own?',
+        answer:
+          'No. Nothing is ever paid automatically. The workflow can read invoices, match them to purchase orders, code them, and route approvals in Slack, but a person always reviews and releases the actual payment.'
+      },
+      {
+        question: 'How do you handle approval limits and segregation of duties?',
+        answer:
+          'Approval thresholds and separation of duties are built in from day one. Anything over your limit, missing a purchase order, or showing a price discrepancy is held back and routed to the designated approver before posting.'
+      },
+      {
+        question: 'How do you keep AI from making maths or coding errors in QuickBooks or Xero?',
+        answer:
+          'AI is used only to extract fields from messy PDFs and emails into a strict schema. All totals, tax checks, supplier matching, and approval rules run in deterministic logic, with uncertain or mismatched items sent for human review.'
+      },
+      {
+        question: 'How are duplicate supplier invoices caught?',
+        answer:
+          'Every incoming bill is checked against existing entries by supplier, invoice number, date, and amount before anything is created in QuickBooks or Xero, and the original PDF stays linked to the record for audit.'
+      }
     ]
   },
   {
     slug: 'business-process-automation',
     title: 'Business Process Automation',
+    seoTitle: 'Business Process Automation for Operations & HR',
     short: 'Business Process Automation',
     duration: '2 to 4 weeks',
     tools: ['CRMs', 'Onboarding', 'Approvals', 'Reports'],
@@ -254,11 +342,36 @@ export const SERVICES: Service[] = [
       'Unusual cases flagged, never silently dropped',
       'Keeps working when staff change',
       'Every automatic change can be undone'
+    ],
+    relatedCaseStudies: ['hotel-employee-onboarding', 'order-stock-check', 'hr-evaluation-assistant'],
+    relatedPosts: ['error-handling-is-the-whole-job', 'n8n-zapier-or-make'],
+    faqs: [
+      {
+        question: 'How do you capture the exceptions our team handles from memory?',
+        answer:
+          'Before building anything, we map the entire process step by step and list every edge case and exception your staff currently handle manually. Those rules are documented and approved before a single workflow node is built.'
+      },
+      {
+        question: 'Can approvals span multiple departments like HR, operations, and finance?',
+        answer:
+          'Yes. Workflows can route requests sequentially or in parallel across Slack, email, or your project tools, enforcing who must sign off at each stage and keeping duties separate on sensitive steps.'
+      },
+      {
+        question: 'Is there an audit trail of what the automation did?',
+        answer:
+          'Yes. Every run logs what triggered it, which rules applied, who approved what, and what changed in each system, while unusual cases go to a dedicated review list with alerts instead of being dropped.'
+      },
+      {
+        question: 'What happens if someone on our team leaves or our tools change?',
+        answer:
+          'You receive a written process map, step-by-step documentation, and a recorded handover walkthrough so the process does not live in one person’s head. Workflows are also built with reversible steps and clean separation between tools.'
+      }
     ]
   },
   {
     slug: 'llm-rag-integrations',
     title: 'AI Document Assistants',
+    seoTitle: 'LLM, RAG Knowledge Base & AI Document Assistants',
     short: 'AI Document Assistants',
     duration: '1 to 3 weeks',
     tools: ['Claude', 'OpenAI', 'Prompt writing', 'Document search'],
@@ -296,11 +409,36 @@ export const SERVICES: Service[] = [
       'Calculations done by fixed rules, not the AI',
       'Cost measured per document, not guessed',
       'Backup handling for blurry and handwritten documents'
+    ],
+    relatedCaseStudies: ['ai-customer-support-agent', 'gmail-attachment-filing', 'hotel-employee-onboarding'],
+    relatedPosts: ['rag-that-cites-its-sources', 'error-handling-is-the-whole-job'],
+    faqs: [
+      {
+        question: 'How do you stop a RAG assistant from hallucinating or guessing?',
+        answer:
+          'Every answer is restricted to retrieved chunks from your indexed documents and must include a citation link back to the source. If the knowledge base does not contain a clear answer, the assistant is instructed to say so or escalate to a person.'
+      },
+      {
+        question: 'How are messy PDFs and low-confidence extractions handled?',
+        answer:
+          'Extracted fields must pass a strict output schema and confidence threshold before they are saved. Blurry scans, handwritten notes, or uncertain fields are automatically routed to a human review queue.'
+      },
+      {
+        question: 'Does our company data stay private?',
+        answer:
+          'Yes. Everything runs in accounts and vector stores you control, with only the access the workflow needs. When required, the orchestration layer can be self-hosted on your own servers.'
+      },
+      {
+        question: 'What happens when we update or add new documents?',
+        answer:
+          'We set up an indexing workflow so updated or newly uploaded files in Drive, Notion, or your repository are re-chunked and re-indexed automatically, and we keep a real test set of documents to verify accuracy after changes.'
+      }
     ]
   },
   {
     slug: 'saas-api-integrations',
     title: 'App & API Integrations',
+    seoTitle: 'SaaS App & Custom API Integrations',
     short: 'App & API Integrations',
     duration: '1 to 2 weeks',
     tools: ['Google Workspace', 'Airtable', 'Notion', 'Slack & Telegram', 'Custom app connections'],
@@ -338,11 +476,36 @@ export const SERVICES: Service[] = [
       'Differences caught by a scheduled check',
       'Field matches written down, not kept in someone\u2019s head',
       'Works even when no ready-made connector exists'
+    ],
+    relatedCaseStudies: ['order-stock-check', 'airtable-crm-lead-engagement', 'gmail-attachment-filing'],
+    relatedPosts: ['error-handling-is-the-whole-job', 'n8n-zapier-or-make'],
+    faqs: [
+      {
+        question: 'How do you stop synced spreadsheets and databases from drifting out of step?',
+        answer:
+          'We designate one system as the master record for each entity and match records by a unique ID rather than names. On top of live triggers, a scheduled nightly check compares systems and flags any discrepancies.'
+      },
+      {
+        question: 'What happens when an API hits a rate limit or temporarily goes down?',
+        answer:
+          'Integrations are built with backoff, queueing, and idempotent retries so temporary outages or rate limits are retried safely without creating duplicate orders, contacts, or rows.'
+      },
+      {
+        question: 'Can you connect apps that do not have a native Zapier or n8n node?',
+        answer:
+          'Yes. As long as the software exposes a REST, GraphQL, or webhook API, I build custom HTTP request steps with proper authentication, pagination, and error handling.'
+      },
+      {
+        question: 'How will our team know which field maps where later on?',
+        answer:
+          'Every integration ships with a connection map and field guide documenting which system owns each field, how values are transformed, and how to update mappings without starting from scratch.'
+      }
     ]
   },
   {
     slug: 'ai-voice-agents',
     title: 'AI Voice & Chat Agents',
+    seoTitle: 'AI Voice Receptionists & WhatsApp Chat Agents',
     short: 'AI Voice & Chat Agents',
     duration: '2 to 3 weeks',
     tools: ['VAPI', 'Retell AI', 'ElevenLabs', 'Cal.com', 'WhatsApp & Twilio'],
@@ -377,6 +540,30 @@ export const SERVICES: Service[] = [
       'Every call transcribed and reviewable',
       'A clear hand-off to a person, not a dead end',
       'Tested with interruptions and accents'
+    ],
+    relatedCaseStudies: ['ai-appointment-setter', 'ai-customer-support-agent'],
+    relatedPosts: ['ai-voice-agent-appointment-booking', 'error-handling-is-the-whole-job'],
+    faqs: [
+      {
+        question: 'How fast does an AI voice receptionist respond on a live call?',
+        answer:
+          'Using VAPI or Retell AI with low-latency speech and language models, responses are tuned to land in under a second and tested against interruptions and varied accents so the conversation feels natural.'
+      },
+      {
+        question: 'How do you prevent double-booking on our calendar?',
+        answer:
+          'Before offering or confirming any slot, the agent checks live availability directly against Cal.com or Google Calendar and locks the booking only after verifying the time is genuinely free.'
+      },
+      {
+        question: 'What happens when a caller asks something outside the script?',
+        answer:
+          'The conversation design defines clear boundaries. When a caller goes off-script, asks a complex question, or requests a human, the agent hands off cleanly—transferring the call or alerting your team with full context.'
+      },
+      {
+        question: 'Can we review what the agent said on every call?',
+        answer:
+          'Yes. Every call is transcribed and saved to a call log alongside the booking or lead outcome, and post-call confirmations can be sent automatically via SMS or WhatsApp.'
+      }
     ]
   }
 ]

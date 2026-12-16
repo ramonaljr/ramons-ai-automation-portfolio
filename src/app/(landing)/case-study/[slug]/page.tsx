@@ -17,8 +17,10 @@ import { ReadingRail } from '@/components/shared/prose/reading-rail'
 // Data Imports
 import { getCaseStudyBySlug, getCaseStudies, type CaseStudyMetadata } from '@/lib/case-studies'
 import { extractHeadings } from '@/lib/extract-headings'
-import { metaDescription, pageMetadata } from '@/lib/seo'
+import { PROFILE } from '@/lib/portfolio'
+import { authorNode, breadcrumbLd, countWords, graph, metaDescription } from '@/lib/seo'
 import { abs } from '@/lib/site'
+import { filmOf, orderWork, walkthroughOf } from '@/lib/work-views'
 
 export async function generateStaticParams() {
   const caseStudies = await getCaseStudies()
@@ -35,12 +37,32 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   }
 
   const { metadata } = caseStudy
+  const baseTitle = metadata.title ?? metadata.slug
+  const description = metaDescription(metadata.description)
+  const url = abs(`/case-study/${metadata.slug}`)
+  const title =
+    `${baseTitle} - Ramon Vallejera Jr.`.length > 62 ? { absolute: `${baseTitle} | Ramon Vallejera` } : baseTitle
 
-  return pageMetadata({
-    title: `Case Study: ${metadata.title}`,
-    description: metaDescription(metadata.description),
-    path: `/case-study/${metadata.slug}`
-  })
+  return {
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: {
+      type: 'article',
+      title: baseTitle,
+      description,
+      url,
+      siteName: PROFILE.name,
+      publishedTime: metadata.publishedAt,
+      authors: [PROFILE.name],
+      tags: metadata.tools
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: baseTitle,
+      description
+    }
+  }
 }
 
 export const dynamicParams = false
@@ -142,6 +164,63 @@ const OtherWork = ({ items }: { items: CaseStudyMetadata[] }) => {
   )
 }
 
+// ── Related service & reading ────────────────────────────────────────────────
+
+type RelatedLink = { label: string; href: string; kind: 'Service' | 'Article' }
+
+const RELATED_LINKS: Record<string, RelatedLink[]> = {
+  'ai-invoice-processing-approval': [
+    { label: 'Finance & Invoice Automation', href: '/services/finance-automation', kind: 'Service' },
+    { label: 'Invoice Approval Automation in n8n', href: '/blog/invoice-approval-automation-n8n', kind: 'Article' }
+  ],
+  'ai-unpaid-invoice-reminders': [
+    { label: 'Finance & Invoice Automation', href: '/services/finance-automation', kind: 'Service' },
+    {
+      label: 'Automated Invoice Payment Reminders',
+      href: '/blog/automated-invoice-payment-reminders',
+      kind: 'Article'
+    }
+  ],
+  'gmail-attachment-filing': [
+    { label: 'Finance & Invoice Automation', href: '/services/finance-automation', kind: 'Service' },
+    { label: 'LLM & RAG Integrations', href: '/services/llm-rag-integrations', kind: 'Service' }
+  ],
+  'ai-appointment-setter': [
+    { label: 'AI Voice Agents', href: '/services/ai-voice-agents', kind: 'Service' },
+    {
+      label: 'AI Voice Agent Appointment Booking',
+      href: '/blog/ai-voice-agent-appointment-booking',
+      kind: 'Article'
+    }
+  ],
+  'ai-customer-support-agent': [
+    { label: 'AI Voice Agents', href: '/services/ai-voice-agents', kind: 'Service' },
+    { label: 'LLM & RAG Integrations', href: '/services/llm-rag-integrations', kind: 'Service' }
+  ],
+  'solar-lead-scoring-follow-up': [
+    { label: 'Lead & CRM Automation', href: '/services/lead-crm-automation', kind: 'Service' }
+  ],
+  'ai-prospecting-apollo': [
+    { label: 'Lead & CRM Automation', href: '/services/lead-crm-automation', kind: 'Service' }
+  ],
+  'airtable-crm-lead-engagement': [
+    { label: 'Lead & CRM Automation', href: '/services/lead-crm-automation', kind: 'Service' },
+    { label: 'SaaS & API Integrations', href: '/services/saas-api-integrations', kind: 'Service' }
+  ],
+  'hotel-employee-onboarding': [
+    { label: 'Business Process Automation', href: '/services/business-process-automation', kind: 'Service' },
+    { label: 'LLM & RAG Integrations', href: '/services/llm-rag-integrations', kind: 'Service' }
+  ],
+  'hr-evaluation-assistant': [
+    { label: 'n8n AI Agents', href: '/services/n8n-ai-agents', kind: 'Service' },
+    { label: 'Business Process Automation', href: '/services/business-process-automation', kind: 'Service' }
+  ],
+  'order-stock-check': [
+    { label: 'Business Process Automation', href: '/services/business-process-automation', kind: 'Service' },
+    { label: 'SaaS & API Integrations', href: '/services/saas-api-integrations', kind: 'Service' }
+  ]
+}
+
 // ── Page ─────────────────────────────────────────────────────────────────────
 
 const CaseStudyDetailsPage = async ({ params }: { params: Promise<{ slug: string }> }) => {
@@ -155,7 +234,14 @@ const CaseStudyDetailsPage = async ({ params }: { params: Promise<{ slug: string
 
   const { metadata, content } = caseStudy
 
-  const otherCaseStudies = caseStudies.filter(item => item.slug !== slug).slice(0, 2)
+  const ordered = orderWork(caseStudies)
+  const idx = ordered.findIndex(item => item.slug === slug)
+  const otherCaseStudies =
+    idx >= 0 && ordered.length > 2
+      ? [ordered[(idx + 1) % ordered.length], ordered[(idx + 2) % ordered.length]]
+      : ordered.filter(item => item.slug !== slug).slice(0, 2)
+
+  const relatedLinks = RELATED_LINKS[metadata.slug] ?? []
   const headings = extractHeadings(content)
 
   const facts = [
@@ -166,32 +252,63 @@ const CaseStudyDetailsPage = async ({ params }: { params: Promise<{ slug: string
   ].filter(fact => fact.value)
 
   const pageUrl = abs(`/case-study/${metadata.slug}`)
+  const keywords = [metadata.platform, ...(metadata.tools ?? []), ...(metadata.categories ?? [])].filter(Boolean)
+  const film = filmOf(metadata)
+  const walkthrough = walkthroughOf(metadata)
 
-  const jsonLd = {
-    '@context': 'https://schema.org',
-    '@graph': [
-      {
-        '@type': 'WebPage',
-        '@id': `${pageUrl}#webpage`,
-        name: `Case Study: ${metadata.title}`,
+  const videoNode = film
+    ? {
+        '@type': 'VideoObject',
+        name: metadata.title ?? metadata.slug,
         description: metadata.description,
-        url: pageUrl
-      },
-      {
-        '@type': 'BreadcrumbList',
-        itemListElement: [
-          { '@type': 'ListItem', position: 1, name: 'Home', item: abs('/') },
-          { '@type': 'ListItem', position: 2, name: metadata.title, item: pageUrl }
-        ]
+        uploadDate: metadata.publishedAt,
+        contentUrl: abs(film),
+        thumbnailUrl: abs(metadata.videoPoster ?? metadata.heroImage ?? '/images/og-image-v3.jpg')
       }
-    ]
-  }
+    : walkthrough
+      ? {
+          '@type': 'VideoObject',
+          name: metadata.title ?? metadata.slug,
+          description: metadata.description,
+          uploadDate: metadata.publishedAt,
+          embedUrl: walkthrough.embedUrl,
+          contentUrl: walkthrough.watchUrl,
+          thumbnailUrl: `https://i.ytimg.com/vi/${walkthrough.id}/hqdefault.jpg`
+        }
+      : undefined
+
+  const jsonLd = graph(
+    {
+      '@type': 'TechArticle',
+      '@id': `${pageUrl}#article`,
+      headline: metadata.title ?? metadata.slug,
+      description: metadata.description,
+      url: pageUrl,
+      mainEntityOfPage: { '@type': 'WebPage', '@id': pageUrl },
+      author: authorNode,
+      publisher: authorNode,
+      datePublished: metadata.publishedAt,
+      dateModified: metadata.publishedAt,
+      inLanguage: 'en-US',
+      isAccessibleForFree: true,
+      ...(metadata.heroImage ? { image: [abs(metadata.heroImage)] } : {}),
+      ...(keywords.length ? { keywords: keywords.join(', ') } : {}),
+      wordCount: countWords(content)
+    },
+    breadcrumbLd([
+      { name: 'Home', url: abs('') },
+      { name: 'Work', url: abs('/#portfolio') },
+      { name: metadata.title ?? metadata.slug, url: pageUrl }
+    ]),
+    videoNode
+  )
 
   return (
     <div className={PAGE}>
       <SiteNav />
 
-      {/* ── Header ──────────────────────────────────────────────────────── */}
+      <article>
+        {/* ── Header ──────────────────────────────────────────────────────── */}
       <header className='relative isolate px-6 pt-36 pb-14 md:px-12 lg:px-20 lg:pt-44'>
         <PageScene leaves />
         <div className={CONTAINER}>
@@ -243,11 +360,10 @@ const CaseStudyDetailsPage = async ({ params }: { params: Promise<{ slug: string
       {/* The reading zone stays on plain cream. On the landing the constellation
           field only ever sits behind white cards; behind body copy it competes
           with the text, so it picks up again below the article. */}
-      <>
-        {/* Film and workflow, outcome, problem and build, tools, fail-safes
-            and the runnable demo: the landing dialog's order, so a project
-            reads the same however it was opened. */}
-        <CaseStudyBody study={metadata} />
+      {/* Film and workflow, outcome, problem and build, tools, fail-safes
+          and the runnable demo: the landing dialog's order, so a project
+          reads the same however it was opened. */}
+      <CaseStudyBody study={metadata} />
 
         {/* The long read, for whoever wants the detail behind the summary. */}
         <section className='border-rule border-t px-6 py-24 md:px-12 lg:px-20'>
@@ -264,17 +380,40 @@ const CaseStudyDetailsPage = async ({ params }: { params: Promise<{ slug: string
           </div>
         </section>
 
-        {/* Browsing zone — card-based, so the field reads as texture here */}
-        <div className='relative'>
-          <ParticleField />
+        {relatedLinks.length > 0 && (
+          <section className='border-rule border-t px-6 py-14 md:px-12 lg:px-20'>
+            <div className='mx-auto max-w-270'>
+              <p className='text-ink-3 font-mono text-[11px] tracking-[0.22em] uppercase'>
+                Related service &amp; reading
+              </p>
+              <div className='mt-5 flex flex-wrap gap-3'>
+                {relatedLinks.map(link => (
+                  <a
+                    key={link.href}
+                    href={link.href}
+                    className='group border-rule bg-surface hover:border-rule-strong hover:bg-surface-raised inline-flex items-center gap-3 rounded-full border px-5 py-2.5 text-[13px] transition-all'
+                  >
+                    <span className='text-ink-3 font-mono text-[10px] tracking-[0.18em] uppercase'>{link.kind}</span>
+                    <span className='text-ink'>{link.label}</span>
+                    <ArrowRight />
+                  </a>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+      </article>
 
-          <div className='relative z-10'>
-            <OtherWork items={otherCaseStudies} />
-            <CtaSection />
-            <SiteFooter />
-          </div>
+      {/* Browsing zone — card-based, so the field reads as texture here */}
+      <div className='relative'>
+        <ParticleField />
+
+        <div className='relative z-10'>
+          <OtherWork items={otherCaseStudies} />
+          <CtaSection />
+          <SiteFooter />
         </div>
-      </>
+      </div>
 
       <ChatWidget />
 

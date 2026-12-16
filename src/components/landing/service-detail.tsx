@@ -1,16 +1,28 @@
-'use client'
-
 import { ArrowLeft, ArrowUpRight, Check } from 'lucide-react'
 
 import { SiteNav } from '@/components/landing/site-nav'
+import { SiteFooter } from '@/components/landing/site-footer'
+import { ChatWidget } from '@/components/landing/chat-widget'
 import { PixelIcon } from '@/components/landing/pixel-icon'
 
+import type { CaseStudyMetadata } from '@/lib/case-studies'
+import type { PostMetadata } from '@/lib/posts'
 import type { Service } from '@/lib/portfolio'
 import { PROFILE } from '@/lib/portfolio'
 
 import { CONTAINER, DISPLAY_FONT, ICON_STROKE, PAGE } from '@/components/landing/motion'
 
-export function ServiceDetail({ service, others }: { service: Service; others: Service[] }) {
+export function ServiceDetail({
+  service,
+  others,
+  caseStudies,
+  posts
+}: {
+  service: Service
+  others: Service[]
+  caseStudies: CaseStudyMetadata[]
+  posts: PostMetadata[]
+}) {
   return (
     <div className={PAGE}>
       <SiteNav />
@@ -125,6 +137,105 @@ export function ServiceDetail({ service, others }: { service: Service; others: S
               ))}
             </ul>
 
+            {/* Related builds */}
+            {caseStudies.length > 0 && (
+              <>
+                <h2
+                  className='text-ink mt-16 text-2xl font-light tracking-tight lg:text-3xl'
+                  style={{ fontFamily: DISPLAY_FONT }}
+                >
+                  Related builds
+                </h2>
+                <div className='mt-6 grid gap-4 sm:grid-cols-2'>
+                  {caseStudies.map(cs => (
+                    <a
+                      key={cs.slug}
+                      href={`/case-study/${cs.slug}`}
+                      className='group border-rule bg-surface hover:bg-surface-raised hover:border-rule-strong flex flex-col justify-between rounded-xl border p-5 transition-all duration-300'
+                    >
+                      <div>
+                        <div className='flex items-center justify-between gap-3'>
+                          <span className='text-ink-3 font-mono text-[11px] tracking-widest uppercase'>
+                            {cs.platform ?? 'Automation'}
+                          </span>
+                          <ArrowUpRight
+                            size={14}
+                            strokeWidth={ICON_STROKE}
+                            aria-hidden='true'
+                            className='text-ink-3 group-hover:text-ink transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5'
+                          />
+                        </div>
+                        <h3 className='text-ink mt-2.5 text-[15px] font-medium leading-snug'>
+                          {cs.title ?? cs.slug}
+                        </h3>
+                        {cs.description && (
+                          <p className='text-ink-2 mt-2 line-clamp-3 text-[13px] leading-relaxed'>{cs.description}</p>
+                        )}
+                      </div>
+                    </a>
+                  ))}
+                </div>
+              </>
+            )}
+
+            {/* Related writing */}
+            {posts.length > 0 && (
+              <>
+                <h2
+                  className='text-ink mt-16 text-2xl font-light tracking-tight lg:text-3xl'
+                  style={{ fontFamily: DISPLAY_FONT }}
+                >
+                  Related writing
+                </h2>
+                <div className='mt-6 grid gap-4 sm:grid-cols-2'>
+                  {posts.map(post => (
+                    <a
+                      key={post.slug}
+                      href={`/blog/${post.slug}`}
+                      className='group border-rule bg-surface hover:bg-surface-raised hover:border-rule-strong flex flex-col justify-between rounded-xl border p-5 transition-all duration-300'
+                    >
+                      <div>
+                        <div className='flex items-center justify-between gap-3'>
+                          <span className='text-ink-3 font-mono text-[11px] tracking-widest uppercase'>
+                            {[post.category, post.readingTime].filter(Boolean).join(' · ')}
+                          </span>
+                          <ArrowUpRight
+                            size={14}
+                            strokeWidth={ICON_STROKE}
+                            aria-hidden='true'
+                            className='text-ink-3 group-hover:text-ink transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5'
+                          />
+                        </div>
+                        <h3 className='text-ink mt-2.5 text-[15px] font-medium leading-snug'>
+                          {post.title ?? post.slug}
+                        </h3>
+                      </div>
+                    </a>
+                  ))}
+                </div>
+              </>
+            )}
+
+            {/* Frequently asked questions */}
+            {service.faqs.length > 0 && (
+              <>
+                <h2
+                  className='text-ink mt-16 text-2xl font-light tracking-tight lg:text-3xl'
+                  style={{ fontFamily: DISPLAY_FONT }}
+                >
+                  Frequently asked questions
+                </h2>
+                <div className='mt-6 space-y-4'>
+                  {service.faqs.map(faq => (
+                    <div key={faq.question} className='border-rule bg-surface rounded-xl border p-5'>
+                      <h3 className='text-ink text-[15px] font-medium'>{faq.question}</h3>
+                      <p className='text-ink-2 mt-2 text-[14px] leading-relaxed'>{faq.answer}</p>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+
             {/* CTA */}
             <div className='border-rule bg-surface-raised mt-16 rounded-2xl border p-8 sm:p-10'>
               <h2 className='text-ink text-2xl font-light tracking-tight' style={{ fontFamily: DISPLAY_FONT }}>
@@ -215,6 +326,9 @@ export function ServiceDetail({ service, others }: { service: Service; others: S
           </aside>
         </div>
       </section>
+
+      <SiteFooter />
+      <ChatWidget />
     </div>
   )
 }

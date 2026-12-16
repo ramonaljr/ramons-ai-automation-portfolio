@@ -1,7 +1,7 @@
 ---
 slug: 'automated-invoice-payment-reminders'
 title: 'Payment reminders that stop when a customer disputes the invoice'
-seoTitle: 'Automated overdue invoice reminders with n8n, QuickBooks and AI'
+seoTitle: 'Automated Invoice Reminders with n8n & AI'
 description: 'Automate overdue invoice reminders without annoying customers: rules decide, AI writes the email, and a dispute stops every reminder.'
 publishedAt: '2026-10-21'
 updatedAt: '2026-10-28'
@@ -34,7 +34,7 @@ I built a workflow for this: the [AI Unpaid Invoice Reminders](/case-study/ai-un
 
 The workflow runs every morning and loads its data once:
 
-- **QuickBooks** for the unpaid invoices and each customer's billing email.
+- **QuickBooks** for the unpaid invoices and each customer's billing email (via the [QuickBooks Online API](https://developer.intuit.com/app/developer/qbo/docs/get-started)).
 - **Pipedrive** for the account owner and any open deals.
 - **Postgres** (a database) for the reminder history.
 
@@ -54,7 +54,7 @@ The general lesson is one I keep coming back to in [error handling is the whole 
 
 A reminder must never go out twice. The cleanest way to guarantee that is to make it impossible, not just unlikely.
 
-Each reminder is recorded in Postgres, where **one record per invoice is enforced.** If the workflow runs twice, because it was started again or because an earlier run failed halfway, the database refuses the second record, so the second reminder is never sent.
+Each reminder is recorded in Postgres, where **one record per invoice is enforced** using a [unique constraint](https://www.postgresql.org/docs/current/ddl-constraints.html#DDL-CONSTRAINTS-UNIQUE-CONSTRAINTS). If the workflow runs twice, because it was started again or because an earlier run failed halfway, the database refuses the second record, so the second reminder is never sent.
 
 The technical word for this is idempotency: doing the same thing twice has the same result as doing it once. It works best when the database enforces it. A check in the workflow that asks "did I already send this?" can have a bug. A rule built into the database cannot be forgotten.
 
@@ -93,7 +93,7 @@ Automation does not remove the people. In this build the team only handles dispu
 
 ## Where to go from here
 
-The [AI Unpaid Invoice Reminders case study](/case-study/ai-unpaid-invoice-reminders) has the process map and a short animated explainer. If you want collections follow-up like this built around your own accounting system and policy, that is [end-to-end business process automation](/services/business-process-automation).
+The [AI Unpaid Invoice Reminders case study](/case-study/ai-unpaid-invoice-reminders) has the process map and a short animated explainer. If you want collections follow-up like this built around your own accounting system and policy, that is [finance and invoice automation](/services/finance-automation).
 
 ## Frequently asked questions
 

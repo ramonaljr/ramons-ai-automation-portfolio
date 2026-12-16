@@ -338,8 +338,8 @@ export function HeroSection({ ready = true }: { ready?: boolean }) {
             data-leaf-clear
             className='hero-reveal text-lead text-ink-2 hero-delay-1 mt-9 max-w-[53ch]'
           >
-            For any team buried in repetitive work: I connect your tools and add AI, so the busywork runs on its own.
-            Built by a former accountant.
+            For any team buried in repetitive work: I build AI &amp; workflow automation on n8n, Zapier and Make so the
+            busywork runs on its own. Built by a former accountant.
           </p>
 
           <div

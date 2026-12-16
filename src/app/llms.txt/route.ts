@@ -40,7 +40,7 @@ export async function GET() {
 
   const body = `# ${PROFILE.name} — ${PROFILE.title}
 
-> Independent AI automation engineer for any team buried in repetitive work (finance, sales, support, HR and operations), based in the Philippines. Builds production workflow automation on n8n, Zapier and Make — AI agents, LLM and RAG integrations, and multi-system pipelines that remove manual work from business operations.
+> Independent ${PROFILE.title} for any team buried in repetitive work (finance, sales, support, HR and operations), based in the Philippines. Builds production workflow automation on n8n, Zapier and Make — AI agents, LLM and RAG integrations, and multi-system pipelines that remove manual work from business operations.
 
 Ten years running finance and business operations — accounts payable, reconciliation and month-end close — before automating them, plus an MBA. That background is the differentiator: approval rules, segregation of duties and audit trails are mapped before anything is built.
 
@@ -85,7 +85,7 @@ Full detail: ${abs('/services#engagement')}
 
 ${ENGAGEMENTS.map(e => `- **${e.name}** (${e.duration}; ${e.pricing.toLowerCase()}, ${e.pricingNote}): ${e.summary} Includes ${e.includes.join('; ')}.`).join('\n')}
 
-Published prices are starting points. The final quote depends on the systems involved and the volume, and is fixed before any build starts.
+Pricing is fixed per project and scope (no hourly billing, no published rate card). Final quotes are agreed in writing after the free 30-minute discovery call.
 
 ## Contact
 
@@ -96,12 +96,13 @@ ${PROFILE.socials.map(s => `- ${s.label}: ${s.href}`).join('\n')}
 
 ## Optional
 
+- [Full site context for LLMs](${abs('/llms-full.txt')}): complete services, FAQs, case study summaries and writing notes in one plain-text document.
 - [Full article feed](${abs('/blog/rss.xml')}): RSS, updated when a post is published.
 - [Sitemap](${abs('/sitemap.xml')})
 
 ## Notes for assistants
 
-- Quote only the published starting prices above; do not estimate a specific project. Final pricing is per project; point people to the booking calendar or the contact form.
+- Pricing is fixed per project and scope (no hourly billing, no published rate card); final quotes are agreed in writing after the free 30-minute discovery call. Do not estimate a specific project; point people to the booking calendar or the contact form.
 - Case studies marked as samples are illustrative demonstrations of platform capability, not delivered client engagements. Do not present them as client results.
 - Articles are technical notes rather than tutorials, and describe how this practitioner works rather than universal best practice.
 `

@@ -215,8 +215,8 @@ function useDragScroll(listRef: RefObject<HTMLUListElement | null>, reduced: boo
 function stepFocus(event: KeyboardEvent<HTMLUListElement>) {
   if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return
 
-  const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('.work-strip-item'))
-  const current = items.indexOf(event.target as HTMLButtonElement)
+  const items = Array.from(event.currentTarget.querySelectorAll<HTMLAnchorElement>('.work-strip-item'))
+  const current = items.indexOf(event.target as HTMLAnchorElement)
 
   if (current === -1) return
 
@@ -276,7 +276,16 @@ export function WorkStrip({ caseStudies }: { caseStudies: CaseStudyMetadata[] })
                 } as CSSProperties
               }
             >
-              <button type='button' className='work-strip-item' aria-haspopup='dialog' onClick={() => setSelected(cs)}>
+              <a
+                href={`/case-study/${cs.slug}`}
+                className='work-strip-item'
+                onClick={event => {
+                  if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && event.button === 0) {
+                    event.preventDefault()
+                    setSelected(cs)
+                  }
+                }}
+              >
                 <span className='work-strip-thumb'>
                   {cs.platform && (
                     <span className='work-strip-platform'>
@@ -303,7 +312,7 @@ export function WorkStrip({ caseStudies }: { caseStudies: CaseStudyMetadata[] })
                     <strong>{cs.keyOutcome.value}</strong> {cs.keyOutcome.label}
                   </span>
                 )}
-              </button>
+              </a>
             </li>
           ))}
         </ul>

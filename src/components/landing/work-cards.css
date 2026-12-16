@@ -204,12 +204,14 @@
 
 /* One real control; its stretched pseudo-element makes the card the target. */
 .wk-select {
+  display: inline-block;
   padding: 0;
   border: 0;
   background: none;
   color: var(--ink);
   font: inherit;
   text-align: left;
+  text-decoration: none;
   cursor: pointer;
 }
 

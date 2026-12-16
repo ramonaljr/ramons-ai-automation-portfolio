@@ -1,7 +1,7 @@
 ---
 slug: 'n8n-zapier-or-make'
 title: 'n8n, Zapier or Make: how I actually choose'
-seoTitle: 'n8n vs Zapier vs Make: how to choose between them'
+seoTitle: 'n8n vs Zapier vs Make: Choosing a Platform'
 description: 'n8n, Zapier or Make? Four criteria in the order that decides it: where the data can live, how the bill scales, who maintains it, and what the logic looks like.'
 publishedAt: '2026-08-05'
 updatedAt: '2026-10-21'
@@ -29,7 +29,7 @@ That matters because the choice is not really about technology. All three tools 
 
 This one is different from the others, because it is a hard limit, not a trade-off. If it applies, it decides, and you can stop reading.
 
-If the data cannot leave your own infrastructure (patient records, financial accounts, anything with a compliance officer attached), then the conversation ends at **self-hosted n8n**. "Self-hosted" means the software runs on a server you control. Zapier and Make are both cloud-only: your records pass through and are processed on their servers, under their terms. No setting changes that.
+If the data cannot leave your own infrastructure (patient records, financial accounts, anything with a compliance officer attached), then the conversation ends at [**self-hosted n8n**](https://docs.n8n.io/hosting/). "Self-hosted" means the software runs on a server you control. Zapier and Make are both cloud-only: your records pass through and are processed on their servers, under their terms. No setting changes that.
 
 With self-hosted n8n, the workflow runs on your server, the logins sit in a database you control, and the data never leaves your boundary. In a regulated business that is not a small advantage. It is often the whole reason the project is possible.
 
@@ -84,7 +84,7 @@ Only once the first three are settled does the shape of the workflow itself matt
 
 **Make** is a visual map, and its strength is reshaping data. Tools called Routers, Iterators and Aggregators make "split it up, process each piece, put it back together" feel natural: split an order into line items, handle each, then combine the results into one update. It also shows you each piece of data as it moves, which makes debugging a transformation genuinely pleasant. If the job is heavy data reshaping at volume, Make is the specialist.
 
-**n8n** is the one that stops being a no-code tool when you need it to. You can drop a Code step into the middle of a workflow and write real JavaScript. That matters more than it sounds, because real business rules are full of conditions that no visual builder expresses cleanly, and the alternative is a chain of nine IF boxes nobody can read.
+**n8n** is the one that stops being a no-code tool when you need it to. You can drop a [Code step](https://docs.n8n.io/code/) into the middle of a workflow and write real JavaScript. That matters more than it sounds, because real business rules are full of conditions that no visual builder expresses cleanly, and the alternative is a chain of nine IF boxes nobody can read.
 
 It is also where I build anything involving an AI model: AI agents that use tools, knowledge-base assistants, retries around model calls. This is the area where n8n is not just an option but the default. My [n8n AI agents and workflow automation service](/services/n8n-ai-agents) and my [Claude and OpenAI document and knowledge-base service](/services/llm-rag-integrations) are both built there.
 

@@ -1,7 +1,7 @@
 ---
 slug: 'ai-voice-agent-appointment-booking'
 title: 'What an AI phone agent needs before it books real appointments'
-seoTitle: 'AI voice agent for appointment booking with VAPI and n8n'
+seoTitle: 'AI Voice Agent Appointment Booking in n8n'
 description: 'How an AI voice agent books, moves and cancels appointments on a live call: VAPI holds the conversation, n8n does the work, checks keep the calendar honest.'
 publishedAt: '2026-10-21'
 updatedAt: '2026-10-21'
@@ -26,8 +26,8 @@ A voice agent fixes the first problem by answering. It only fixes the second if 
 
 The [AI Appointment Setter](/case-study/ai-appointment-setter) is built around one rule: **the voice agent never touches the calendar itself.** It asks helpers to do the work, and the helpers are n8n workflows.
 
-- The agent, built in VAPI, works out what the caller wants and asks for anything missing.
-- Each helper is a workflow that does one job on the real systems and reports back in plain language. (Technically each one is triggered by a webhook, which is just a web address the agent can call.)
+- The agent, built in [VAPI](https://docs.vapi.ai/), works out what the caller wants and asks for anything missing.
+- Each helper is a workflow that does one job on the real systems and reports back in plain language. (Technically each one is triggered by an [n8n webhook](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.webhook/), which is just a web address the agent can call.)
 
 This split keeps each half simple. You can change how the agent talks without touching the booking rules, and you can test the booking rules without making a phone call. It also means the agent cannot invent an appointment. If the workflow did not succeed, nothing exists.
 
@@ -53,7 +53,7 @@ This matters more than it sounds. A phone call has no screen. A caller who hears
 
 The rule that protects the calendar is simple: **a time is only booked once the calendar shows it is free.** Confirm at the moment of booking, not only at the moment of offering: a caller may take a minute to decide, and a slot offered earlier can be gone by the time they say yes.
 
-It also checks that the caller has given everything needed before it does anything. If something is missing, the workflow does not guess. It tells the agent what to ask for. Then it converts the time to the business's time zone, reads the calendar again for that exact time, and only if it is still free creates the Google Calendar event and records the booking in Airtable.
+It also checks that the caller has given everything needed before it does anything. If something is missing, the workflow does not guess. It tells the agent what to ask for. Then it converts the time to the business's time zone, reads the [Google Calendar API](https://developers.google.com/workspace/calendar/api/guides/overview) again for that exact time, and only if it is still free creates the Google Calendar event and records the booking in Airtable.
 
 Time zones deserve their own warning. A caller says "three o'clock", and the agent has to know which three o'clock. The conversion to the business's time zone happens in one place inside the workflow, so different parts of the system cannot work it out differently.
 

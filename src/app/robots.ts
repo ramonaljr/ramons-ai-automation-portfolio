@@ -28,8 +28,8 @@ import { SITE_URL } from '@/lib/site'
  */
 const RETRIEVAL = ['ChatGPT-User', 'OAI-SearchBot', 'Claude-User', 'Claude-SearchBot', 'Perplexity-User']
 const INDEXING = ['PerplexityBot', 'Applebot', 'Amazonbot', 'DuckAssistBot']
-const PRIVATE = ['/dashboard', '/dashboards', '/login']
-const TRAINING = ['GPTBot', 'ClaudeBot', 'anthropic-ai', 'Google-Extended', 'CCBot', 'Bytespider', 'meta-externalagent']
+const PRIVATE = ['/api', '/dashboard', '/dashboards', '/login']
+const TRAINING = ['GPTBot', 'ClaudeBot', 'anthropic-ai', 'Google-Extended', 'Applebot-Extended', 'CCBot', 'Bytespider', 'meta-externalagent']
 
 export default function robots(): MetadataRoute.Robots {
   return {

@@ -240,9 +240,18 @@ function WorkCard({ cs, index, dealt, reduced, allLabs, onOpen }: WorkCardProps)
         {/* The stretched hit area lives on this button, so the whole card opens
           the dialog through one real control. */}
         <h3 className='wk-title'>
-          <button type='button' className='wk-select' aria-haspopup='dialog' onClick={onOpen}>
+          <a
+            href={`/case-study/${cs.slug}`}
+            className='wk-select'
+            onClick={event => {
+              if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && event.button === 0) {
+                event.preventDefault()
+                onOpen()
+              }
+            }}
+          >
             {cs.title ?? workLabel(cs)}
-          </button>
+          </a>
         </h3>
 
         <p className='wk-summary'>{WORK_USE_CASES[cs.slug] ?? cs.description}</p>

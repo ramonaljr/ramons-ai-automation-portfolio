@@ -1,7 +1,7 @@
 ---
 slug: 'rag-that-cites-its-sources'
 title: 'A knowledge base that cites its sources'
-seoTitle: 'RAG knowledge base that cites its sources: how to build one'
+seoTitle: 'RAG Knowledge Base That Cites Its Sources'
 description: 'How to build a RAG knowledge base people trust: enforced citations, refusal in the pipeline, structure-aware chunking, hybrid search and re-indexing.'
 publishedAt: '2026-07-28'
 updatedAt: '2026-10-21'
@@ -65,7 +65,7 @@ What works better than tuning a number of characters:
 
 ## Search by meaning fails on the words people actually type
 
-Search by meaning (the technical name is vector search) is excellent at "what is our policy on late invoices?" and surprisingly bad at `INV-2024-0847`.
+Search by meaning (the technical name is vector search, powered by [text embeddings](https://platform.openai.com/docs/guides/embeddings)) is excellent at "what is our policy on late invoices?" and surprisingly bad at `INV-2024-0847`.
 
 Exact references such as invoice numbers, product codes, error codes, client names and legal references are exactly where meaning-based search struggles, because its whole point is to look past the exact wording to the idea behind it, and a reference number has no idea behind it. It is exact wording and nothing else.
 
@@ -90,7 +90,7 @@ Not everything belongs in the library, and it is worth being deliberate about wh
 
 Anything that changes by the minute (availability, order status, stock levels, ticket state) should be **looked up live**, not stored as a piece of text. Storing live information guarantees the library is wrong, and dressing that wrongness in a citation makes it worse.
 
-The assistant on this site works exactly that way. When someone asks what times are free, it does not read a table of bookings. It asks the same availability check the booking calendar uses, through the same protected connection, so the assistant and the calendar cannot disagree. There is one source of truth and two readers of it.
+The assistant on this site works exactly that way. When someone asks what times are free, it does not read a table of bookings. It asks the same availability check the booking calendar uses, through [tool use](https://docs.anthropic.com/en/docs/agents-and-tools/tool-use/overview) over the same protected connection, so the assistant and the calendar cannot disagree. There is one source of truth and two readers of it.
 
 That is the general pattern: **search for what is written down, ask a live system for what is true right now.**
 

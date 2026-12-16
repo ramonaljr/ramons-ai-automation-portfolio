@@ -89,8 +89,7 @@ export function ArticlesSection({ posts }: { posts: PostMetadata[] }) {
                 {post.coverImage && (
                   <Image
                     src={post.coverImage}
-                    alt=''
-                    aria-hidden='true'
+                    alt={post.title ?? ''}
                     width={1586}
                     height={992}
                     sizes='(min-width: 1024px) 400px, (min-width: 768px) 50vw, 100vw'

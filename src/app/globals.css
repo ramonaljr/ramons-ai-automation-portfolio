@@ -5203,7 +5203,9 @@ div#experience.about-journey {
   width: 100%;
   flex-direction: column;
   gap: 0.15rem;
+  color: inherit;
   text-align: left;
+  text-decoration: none;
   cursor: pointer;
 }
 

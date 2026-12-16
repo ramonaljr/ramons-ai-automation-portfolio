@@ -14,6 +14,7 @@ import { IntroSection } from '@/components/landing/intro-section'
 import { ProjectsSection } from '@/components/landing/projects-section'
 import { ServicesSection } from '@/components/landing/services-section'
 import { EngagementSection } from '@/components/landing/engagement-section'
+import { ArticlesSection } from '@/components/landing/articles-section'
 import { FaqSection } from '@/components/landing/faq-section'
 import { StorySection } from '@/components/landing/story-section'
 import { HowItWorksSection } from '@/components/landing/how-it-works-section'
@@ -26,10 +27,17 @@ import { SmoothScroll } from '@/components/landing/smooth-scroll'
 import { PAGE } from '@/components/landing/motion'
 
 import type { CaseStudyMetadata } from '@/lib/case-studies'
+import type { PostMetadata } from '@/lib/posts'
 
 // ── Page ─────────────────────────────────────────────────────────────────────
 
-export function PortfolioSections({ caseStudies }: { caseStudies: CaseStudyMetadata[] }) {
+export function PortfolioSections({
+  caseStudies,
+  posts
+}: {
+  caseStudies: CaseStudyMetadata[]
+  posts: PostMetadata[]
+}) {
   const coverRef = useRef<HTMLDivElement>(null)
   const footerRef = useRef<HTMLDivElement>(null)
   const [heroReady, setHeroReady] = useState(false)
@@ -78,6 +86,8 @@ export function PortfolioSections({ caseStudies }: { caseStudies: CaseStudyMetad
               {/* Corroboration immediately before the offer. Clearly labelled
               layout placeholders remain until approved client words arrive. */}
               <TestimonialsSection />
+
+              <ArticlesSection posts={posts} />
 
               {/* The four questions most likely to stop a booking, just above
               the form. All of them, with the FAQPage markup, are on /services. */}

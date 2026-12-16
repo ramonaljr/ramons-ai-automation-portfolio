@@ -3,6 +3,8 @@ import type { Metadata } from 'next'
 
 import { ServiceDetail } from '@/components/landing/service-detail'
 
+import { getCaseStudies } from '@/lib/case-studies'
+import { getPosts } from '@/lib/posts'
 import { PROFILE, SERVICES } from '@/lib/portfolio'
 import { breadcrumbLd, graph, metaDescription, pageMetadata, PERSON_ID } from '@/lib/seo'
 import { abs } from '@/lib/site'
@@ -18,7 +20,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!service) return {}
 
   return pageMetadata({
-    title: service.title,
+    title: service.seoTitle ?? service.title,
     description: metaDescription(service.description),
     path: `/services/${service.slug}`
   })
@@ -33,6 +35,14 @@ const ServicePage = async ({ params }: { params: Promise<{ slug: string }> }) =>
   if (!service) {
     notFound()
   }
+
+  const [allCaseStudies, allPosts] = await Promise.all([getCaseStudies(), getPosts()])
+  const caseStudies = service.relatedCaseStudies
+    .map(s => allCaseStudies.find(cs => cs.slug === s))
+    .filter((cs): cs is NonNullable<typeof cs> => Boolean(cs))
+  const posts = service.relatedPosts
+    .map(s => allPosts.find(p => p.slug === s))
+    .filter((p): p is NonNullable<typeof p> => Boolean(p))
 
   const url = abs(`/services/${service.slug}`)
 
@@ -58,6 +68,18 @@ const ServicePage = async ({ params }: { params: Promise<{ slug: string }> }) =>
         }))
       }
     },
+    service.faqs.length
+      ? {
+          '@type': 'FAQPage',
+          '@id': `${url}#faq`,
+          url,
+          mainEntity: service.faqs.map(item => ({
+            '@type': 'Question',
+            name: item.question,
+            acceptedAnswer: { '@type': 'Answer', text: item.answer }
+          }))
+        }
+      : undefined,
     breadcrumbLd([
       { name: 'Home', url: abs('') },
       { name: 'Services', url: abs('/services') },
@@ -67,7 +89,12 @@ const ServicePage = async ({ params }: { params: Promise<{ slug: string }> }) =>
 
   return (
     <>
-      <ServiceDetail service={service} others={SERVICES.filter(s => s.slug !== slug)} />
+      <ServiceDetail
+        service={service}
+        others={SERVICES.filter(s => s.slug !== slug)}
+        caseStudies={caseStudies}
+        posts={posts}
+      />
 
       <script
         type='application/ld+json'

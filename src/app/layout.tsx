@@ -50,7 +50,6 @@ export const metadata: Metadata = {
   // Search engines ignore this list; it stays for the few tools that read it.
   keywords: [
     'AI Automation Specialist',
-    'AI Automation Specialist',
     'n8n developer',
     'Zapier expert',
     'Make.com automation',
@@ -138,6 +137,10 @@ const RootLayout = ({ children }: Readonly<{ children: ReactNode }>) => {
       className={cn(geistMono.variable, satoshi.variable, 'flex min-h-full w-full scroll-smooth antialiased')}
       suppressHydrationWarning
     >
+      <head>
+        <link rel='alternate' type='text/plain' href='/llms.txt' title='LLMs.txt' />
+        <link rel='alternate' type='text/plain' href='/llms-full.txt' title='LLMs full site guide' />
+      </head>
       <body className='flex min-h-full w-full flex-auto flex-col'>
         <ThemeProvider
           attribute='class'

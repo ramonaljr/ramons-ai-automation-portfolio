@@ -1,7 +1,7 @@
 ---
 slug: 'invoice-approval-automation-n8n'
 title: 'Invoice approval you can audit'
-seoTitle: 'Invoice approval automation in n8n: matching and sign-off'
+seoTitle: 'Invoice Approval Automation with n8n & AI'
 description: 'How to automate invoice approval in n8n and keep control: duplicate checks, a three-way match by fixed rules, and a person signing off before anything posts.'
 publishedAt: '2026-10-21'
 updatedAt: '2026-10-21'
@@ -79,12 +79,12 @@ This is the part finance leads care about most. The workflow does the checking. 
 
 ## Step 6: post at the right amount, and never guess
 
-Approved bills are added to QuickBooks. Two details matter:
+Approved bills are added to QuickBooks via the [QuickBooks Online API](https://developer.intuit.com/app/developer/qbo/docs/get-started). Two details matter:
 
 - **The amount is the amount to pay after retention,** not the full amount on the invoice.
 - **A missing supplier is never guessed.** If the supplier cannot be found in QuickBooks, the bill is held and the team is alerted. Creating a supplier from a guess is how you end up paying a lookalike.
 
-Every outcome is logged, including rejections and holds, and the email is marked as read. Failures go to Slack and an error log with the invoice flagged for manual entry, so a broken run produces a visible to-do and not a silent gap.
+Every outcome is logged, including rejections and holds, and the email is marked as read. Failures go to Slack and an error log through [n8n's error workflow](https://docs.n8n.io/flow-logic/error-handling/) with the invoice flagged for manual entry, so a broken run produces a visible to-do and not a silent gap.
 
 ## What I would want you to know before building this
 
@@ -98,7 +98,7 @@ What carries over to any industry is the pattern: duplicate checks, an AI that r
 
 ## Where to go from here
 
-If you want to see the whole flow, the [Invoice Processing and Approval case study](/case-study/ai-invoice-processing-approval) has the process map and a short animated explainer. If you want something like it built and handed over with a runbook, that is [end-to-end business process automation](/services/business-process-automation).
+If you want to see the whole flow, the [Invoice Processing and Approval case study](/case-study/ai-invoice-processing-approval) has the process map and a short animated explainer. If you want something like it built and handed over with a runbook, that is [finance and invoice automation](/services/finance-automation).
 
 ## Frequently asked questions
 

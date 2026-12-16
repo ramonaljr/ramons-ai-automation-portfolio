@@ -152,7 +152,7 @@ export function metaDescription(text: string | undefined, max = 155): string | u
   return `${window.slice(0, window.lastIndexOf(' ')).replace(/[,;:]$/, '')}…`
 }
 
-export const socialImage = () => abs('/images/og-image.png')
+export const socialImage = () => abs(SITE_SHARE_IMAGE.url)
 
 /** The site-wide share card the root layout uses. */
 export const SITE_SHARE_IMAGE = {

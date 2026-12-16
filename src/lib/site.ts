@@ -12,4 +12,7 @@
  */
 export const SITE_URL = (process.env.NEXT_PUBLIC_APP_URL ?? 'https://ramonvallejera.com').replace(/\/$/, '')
 
-export const abs = (path = '') => `${SITE_URL}${path.startsWith('/') ? path : `/${path}`}`
+export const abs = (path = '') => {
+  const cleanPath = path.replace(/^\/+/, '')
+  return cleanPath ? `${SITE_URL}/${cleanPath}` : SITE_URL
+}

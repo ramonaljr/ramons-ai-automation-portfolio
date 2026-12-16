@@ -33,9 +33,12 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
   const { metadata: m } = post
   const url = postUrl(m.slug)
+  const baseTitle = m.seoTitle ?? m.title ?? m.slug
+  const title =
+    `${baseTitle} - Ramon Vallejera Jr.`.length > 62 ? { absolute: `${baseTitle} | Ramon Vallejera` } : baseTitle
 
   return {
-    title: m.seoTitle ?? m.title,
+    title,
     description: m.description,
     alternates: {
       canonical: url,
@@ -248,13 +251,9 @@ const BlogPostPage = async ({ params }: { params: Promise<{ slug: string }> }) =
             {metadata.coverImage && (
               <Reveal className='mt-14' threshold={0.05}>
                 <div className='border-rule bg-surface-raised rounded-2xl border p-3'>
-                  {/* Decorative: it is an editorial cover sitting directly under an
-                    h1 that already says the title, so repeating the title as
-                    alt only makes a screen reader read it twice. */}
                   <Image
                     src={metadata.coverImage}
-                    alt=''
-                    aria-hidden='true'
+                    alt={`${metadata.title ?? metadata.slug} — editorial illustration`}
                     width={1586}
                     height={992}
                     sizes='(min-width: 1280px) 1100px, 100vw'
