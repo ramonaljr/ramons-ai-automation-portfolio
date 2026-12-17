@@ -185,9 +185,33 @@ export function pageMetadata({ title, description, path }: { title: string; desc
   }
 }
 
+/**
+ * Normalizes a date or datetime string into ISO-8601 with an explicit timezone
+ * offset, as required by Google Search Console for `VideoObject.uploadDate`
+ * and recommended for `Article` dates.
+ */
+export function toIsoDateTime(value?: string): string | undefined {
+  if (!value) return undefined
+
+  const trimmed = value.trim()
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return `${trimmed}T00:00:00+08:00`
+  }
+
+  if (/(?:Z|[+-]\d{2}:\d{2})$/i.test(trimmed)) {
+    return trimmed
+  }
+
+  const parsed = new Date(trimmed)
+
+  return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString()
+}
+
 export function blogPostingLd(post: PostMetadata, body: string) {
   const url = postUrl(post.slug)
-  const published = post.publishedAt
+  const published = toIsoDateTime(post.publishedAt)
+  const modified = toIsoDateTime(post.updatedAt ?? post.publishedAt)
   const duration = readingTimeToDuration(post.readingTime)
 
   return {
@@ -210,7 +234,7 @@ export function blogPostingLd(post: PostMetadata, body: string) {
 
     // Falls back to the publish date rather than being omitted: a BlogPosting
     // without dateModified is treated as never updated, which is true here.
-    dateModified: post.updatedAt ?? published,
+    dateModified: modified,
     author: authorNode,
     publisher: authorNode,
     inLanguage: 'en-US',
@@ -252,7 +276,7 @@ export function blogIndexLd(posts: PostMetadata[]) {
       headline: headline(p.title ?? p.slug),
       description: p.description,
       url: postUrl(p.slug),
-      datePublished: p.publishedAt,
+      datePublished: toIsoDateTime(p.publishedAt),
       author: { '@id': PERSON_ID }
     }))
   }

@@ -18,7 +18,7 @@ import { ReadingRail } from '@/components/shared/prose/reading-rail'
 import { getCaseStudyBySlug, getCaseStudies, type CaseStudyMetadata } from '@/lib/case-studies'
 import { extractHeadings } from '@/lib/extract-headings'
 import { PROFILE } from '@/lib/portfolio'
-import { authorNode, breadcrumbLd, countWords, graph, metaDescription } from '@/lib/seo'
+import { authorNode, breadcrumbLd, countWords, graph, metaDescription, toIsoDateTime } from '@/lib/seo'
 import { abs } from '@/lib/site'
 import { filmOf, orderWork, walkthroughOf } from '@/lib/work-views'
 
@@ -252,30 +252,34 @@ const CaseStudyDetailsPage = async ({ params }: { params: Promise<{ slug: string
   ].filter(fact => fact.value)
 
   const pageUrl = abs(`/case-study/${metadata.slug}`)
-  const keywords = [metadata.platform, ...(metadata.tools ?? []), ...(metadata.categories ?? [])].filter(Boolean)
+  const keywords = Array.from(
+    new Set([metadata.platform, ...(metadata.tools ?? []), ...(metadata.categories ?? [])].filter(Boolean))
+  )
   const film = filmOf(metadata)
   const walkthrough = walkthroughOf(metadata)
+  const publishedIso = toIsoDateTime(metadata.publishedAt)
 
-  const videoNode = film
-    ? {
-        '@type': 'VideoObject',
-        name: metadata.title ?? metadata.slug,
-        description: metadata.description,
-        uploadDate: metadata.publishedAt,
-        contentUrl: abs(film),
-        thumbnailUrl: abs(metadata.videoPoster ?? metadata.heroImage ?? '/images/og-image-v3.jpg')
-      }
-    : walkthrough
+  const videoNode =
+    publishedIso && film
       ? {
           '@type': 'VideoObject',
           name: metadata.title ?? metadata.slug,
           description: metadata.description,
-          uploadDate: metadata.publishedAt,
-          embedUrl: walkthrough.embedUrl,
-          contentUrl: walkthrough.watchUrl,
-          thumbnailUrl: `https://i.ytimg.com/vi/${walkthrough.id}/hqdefault.jpg`
+          uploadDate: publishedIso,
+          contentUrl: abs(film),
+          thumbnailUrl: abs(metadata.videoPoster ?? metadata.heroImage ?? '/images/og-image-v3.jpg')
         }
-      : undefined
+      : publishedIso && walkthrough
+        ? {
+            '@type': 'VideoObject',
+            name: metadata.title ?? metadata.slug,
+            description: metadata.description,
+            uploadDate: publishedIso,
+            embedUrl: walkthrough.embedUrl,
+            contentUrl: walkthrough.watchUrl,
+            thumbnailUrl: `https://i.ytimg.com/vi/${walkthrough.id}/hqdefault.jpg`
+          }
+        : undefined
 
   const jsonLd = graph(
     {
@@ -287,8 +291,8 @@ const CaseStudyDetailsPage = async ({ params }: { params: Promise<{ slug: string
       mainEntityOfPage: { '@type': 'WebPage', '@id': pageUrl },
       author: authorNode,
       publisher: authorNode,
-      datePublished: metadata.publishedAt,
-      dateModified: metadata.publishedAt,
+      datePublished: publishedIso,
+      dateModified: publishedIso,
       inLanguage: 'en-US',
       isAccessibleForFree: true,
       ...(metadata.heroImage ? { image: [abs(metadata.heroImage)] } : {}),
