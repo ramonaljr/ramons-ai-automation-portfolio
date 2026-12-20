@@ -9,8 +9,16 @@
   --num-mono: var(--font-mono), ui-monospace, 'SFMono-Regular', Menlo, monospace;
 }
 
-/* ── Before / after ── */
+/* ── Before / after: two cards (2026-12-20) ──
+   Light card for the hand, dark card for the system. Step i of the automated
+   card finishes at --t (0.5 s + i x 0.55 s after the section is seen); its
+   tile lights, the line to the next step draws, the time and check appear,
+   and the hand card strikes the same step through. Everything is paused
+   until .ba gets [data-in], and replays when the tab changes (the panel is
+   keyed). */
 .ba {
+  --ba-dark: oklch(0.235 0.018 255);
+  --ba-light-ink: oklch(0.97 0.004 70);
   display: grid;
   gap: 1.4rem;
 }
@@ -25,6 +33,7 @@
   padding: 0.55rem 1.05rem;
   border: 1px solid var(--num-line);
   border-radius: 999px;
+  background: var(--surface-raised);
   color: var(--ink-2);
   font-size: 0.875rem;
   transition:
@@ -39,42 +48,46 @@
 }
 
 .ba-tab[aria-selected='true'] {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--ground);
+  border-color: var(--ba-dark);
+  background: var(--ba-dark);
+  color: var(--ba-light-ink);
 }
 
 .ba-panel {
-  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  border-top: 1px solid var(--ink);
+  gap: 1rem;
 }
 
-.ba-col {
+.ba:not([data-in]) .ba-panel,
+.ba:not([data-in]) .ba-panel * {
+  animation-play-state: paused !important;
+}
+
+.ba-card {
   display: grid;
-  align-content: start;
-  gap: 0.9rem;
-  padding: 1.4rem 0 1.8rem;
+  grid-template-rows: auto 1fr auto;
+  gap: 1.3rem;
+  padding: clamp(1.3rem, 2.6vw, 2.1rem);
+  border: 1px solid var(--num-line);
+  border-radius: clamp(1.25rem, 2.4vw, 1.9rem);
+  box-shadow: 0 24px 48px -32px color-mix(in oklab, var(--ink) 45%, transparent);
 }
 
-.ba-col + .ba-col {
-  border-top: 1px solid var(--num-line);
+.ba-card[data-side='hand'] {
+  background: color-mix(in oklab, var(--surface) 80%, transparent);
 }
 
-/* The automated side carries the accent rule, as the featured engagement does. */
-.ba-col[data-side='auto'] {
-  position: relative;
-}
-
-.ba-col[data-side='auto']::before {
-  content: '';
-  position: absolute;
-  top: -1px;
-  right: 0;
-  left: 0;
-  height: 3px;
-  background: var(--accent);
+.ba-card[data-side='auto'] {
+  border-color: transparent;
+  background:
+    radial-gradient(circle, oklch(1 0 0 / 0.07) 1px, transparent 1.4px) 0 0 / 14px 14px,
+    radial-gradient(120% 80% at 20% 0%, oklch(0.32 0.02 255), transparent 60%),
+    var(--ba-dark);
+  color: var(--ba-light-ink);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.1),
+    0 30px 60px -30px oklch(0.2 0.02 255 / 0.7);
 }
 
 .ba-head,
@@ -93,64 +106,265 @@
   gap: 0.4rem 1rem;
 }
 
-.ba-col[data-side='auto'] .ba-head span:first-child {
-  color: var(--accent);
+.ba-head span:last-child {
+  text-transform: none;
+  letter-spacing: 0;
 }
 
-.ba-steps {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--num-line);
+.ba-card[data-side='auto'] .ba-head {
+  color: oklch(0.97 0.004 70 / 0.55);
 }
 
-.ba-steps li {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.7rem 0;
-  border-bottom: 1px solid var(--num-line);
-  color: var(--ink-2);
-  font-size: 0.9375rem;
-  line-height: 1.45;
-  animation: ba-row 0.55s var(--ease-entrance) both;
-  animation-delay: calc(var(--i) * 70ms);
+.ba-card[data-side='auto'] .ba-head span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--ba-light-ink);
 }
 
-.ba:not([data-in]) .ba-steps li {
-  animation-play-state: paused;
+.ba-live {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: oklch(0.72 0.16 150);
+  box-shadow: 0 0 0 0 oklch(0.72 0.16 150 / 0.6);
+  animation: ba-live 1.8s ease-out infinite;
 }
 
-@keyframes ba-row {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
+@keyframes ba-live {
+  to {
+    box-shadow: 0 0 0 0.45rem oklch(0.72 0.16 150 / 0);
   }
 }
 
+.ba-steps {
+  display: grid;
+  align-content: start;
+  gap: 1.05rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ba-steps li {
+  --t: calc(0.5s + var(--i) * 0.55s);
+  display: grid;
+  grid-template-columns: 2.1rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.85rem;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+}
+
+.ba-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.1rem;
+  aspect-ratio: 1;
+  border: 1px solid color-mix(in oklab, var(--ink) 9%, transparent);
+  border-radius: 0.6rem;
+  background: var(--surface-raised);
+  box-shadow: 0 4px 10px -6px color-mix(in oklab, var(--ink) 35%, transparent);
+}
+
+.ba-body {
+  display: grid;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.ba-label {
+  position: relative;
+  justify-self: start;
+}
+
 .ba-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
   flex-shrink: 0;
-  color: var(--ink-3);
   font: 400 0.8125rem/1.3 var(--num-mono);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.ba-col[data-side='auto'] .ba-time {
-  color: var(--ink);
+/* Hand card: grey tools, a bar per step, struck through as the system does it. */
+.ba-card[data-side='hand'] .tool-mark {
+  background-color: var(--ink-4);
 }
 
-/* A step that is still a person's: marked in the accent, not hidden. */
-.ba-steps li[data-person] .ba-time {
-  color: var(--accent);
+.ba-card[data-side='hand'] .ba-label {
+  color: var(--ink-2);
+  animation: ba-dim 0.4s ease forwards;
+  animation-delay: calc(var(--t) + 0.15s);
 }
 
+/* An inline background, not a pseudo line, so a label that wraps is struck
+   through on every line (box-decoration-break repeats it per line). */
+.ba-strike {
+  background: linear-gradient(currentColor, currentColor) 0 58% / 0% 1.5px no-repeat;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  animation: ba-strike 0.45s var(--ease-entrance) forwards;
+  animation-delay: calc(var(--t) + 0.15s);
+}
+
+.ba-bar {
+  position: relative;
+  height: 0.35rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--ink) 8%, transparent);
+}
+
+.ba-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--w) * 100%);
+  border-radius: inherit;
+  background: color-mix(in oklab, var(--ink) 30%, transparent);
+  transform-origin: left;
+  animation: ba-grow 0.8s var(--ease-entrance) both;
+  animation-delay: calc(var(--i) * 80ms);
+}
+
+.ba-card[data-side='hand'] .ba-time {
+  color: var(--ink-3);
+}
+
+@keyframes ba-grow {
+  from {
+    scale: 0 1;
+  }
+}
+
+@keyframes ba-strike {
+  to {
+    background-size: 100% 1.5px;
+  }
+}
+
+@keyframes ba-dim {
+  to {
+    color: var(--ink-4);
+  }
+}
+
+/* Automated card: each step lights in turn. */
+.ba-card[data-side='auto'] .ba-steps li {
+  opacity: 0.32;
+  animation: ba-on 0.45s ease forwards;
+  animation-delay: var(--t);
+}
+
+.ba-card[data-side='auto'] .ba-icon {
+  border-color: transparent;
+  background: oklch(0.99 0 0);
+  box-shadow: 0 0 0 0 oklch(1 0 0 / 0);
+  animation: ba-glow 0.9s ease forwards;
+  animation-delay: var(--t);
+}
+
+.ba-card[data-side='auto'] .tool-mark {
+  background-color: var(--tool-color);
+}
+
+/* The line down to the next step. */
+.ba-card[data-side='auto'] li:not(:last-child) .ba-icon::after {
+  content: '';
+  position: absolute;
+  top: calc(100% + 2px);
+  left: calc(50% - 1px);
+  width: 2px;
+  height: calc(1.05rem - 4px);
+  border-radius: 2px;
+  background: linear-gradient(var(--accent), oklch(0.8 0.12 70));
+  transform-origin: top;
+  scale: 1 0;
+  animation: ba-line 0.35s ease-out forwards;
+  animation-delay: calc(var(--t) + 0.25s);
+}
+
+.ba-card[data-side='auto'] .ba-label {
+  color: var(--ba-light-ink);
+}
+
+.ba-card[data-side='auto'] .ba-time {
+  color: oklch(0.78 0.14 150);
+  opacity: 0;
+  animation: ba-on 0.35s ease forwards;
+  animation-delay: calc(var(--t) + 0.15s);
+}
+
+.ba-card[data-side='auto'] li[data-person] .ba-time {
+  color: oklch(0.78 0.11 45);
+}
+
+.ba-check {
+  display: grid;
+  place-items: center;
+  width: 1.05rem;
+  height: 1.05rem;
+  border-radius: 50%;
+  background: oklch(0.66 0.15 150);
+  scale: 0.3;
+  animation: ba-pop 0.4s var(--ease-entrance) forwards;
+  animation-delay: calc(var(--t) + 0.2s);
+}
+
+li[data-person] .ba-check {
+  background: var(--accent);
+}
+
+.ba-check svg {
+  width: 0.65rem;
+  height: 0.65rem;
+  fill: none;
+  stroke: white;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@keyframes ba-on {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ba-glow {
+  40% {
+    box-shadow: 0 0 0 6px oklch(1 0 0 / 0.16);
+  }
+
+  to {
+    box-shadow: 0 0 18px 1px oklch(1 0 0 / 0.22);
+  }
+}
+
+@keyframes ba-line {
+  to {
+    scale: 1 1;
+  }
+}
+
+@keyframes ba-pop {
+  to {
+    scale: 1;
+  }
+}
+
+/* Totals: the hand total is there from the start; the automated one lands
+   after the last step. */
 .ba-total {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0.3rem 0.8rem;
-  margin-top: 0.4rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--num-line);
 }
 
 .ba-total strong {
@@ -167,6 +381,21 @@
   font-size: 0.875rem;
 }
 
+.ba-card[data-side='auto'] .ba-total {
+  border-top-color: oklch(1 0 0 / 0.12);
+  opacity: 0;
+  animation: ba-on 0.6s ease forwards;
+  animation-delay: 3.4s;
+}
+
+.ba-card[data-side='auto'] .ba-total strong {
+  color: var(--ba-light-ink);
+}
+
+.ba-card[data-side='auto'] .ba-total span {
+  color: oklch(0.97 0.004 70 / 0.55);
+}
+
 .ba-note {
   max-width: 62ch;
   color: var(--ink-3);
@@ -177,11 +406,18 @@
 @media (min-width: 52rem) {
   .ba-panel {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: clamp(1.5rem, 3vw, 3rem);
+  }
+}
+
+@media (max-width: 30rem) {
+  .ba-steps li {
+    grid-template-columns: 1.9rem minmax(0, 1fr) auto;
+    gap: 0.6rem;
+    font-size: 0.875rem;
   }
 
-  .ba-col + .ba-col {
-    border-top: 0;
+  .ba-icon {
+    width: 1.9rem;
   }
 }
 
@@ -349,8 +585,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ba-steps li {
-    animation: none;
+  /* Jump straight to the finished cards: every step done, every row struck. */
+  .ba-panel *,
+  .ba-panel *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
   }
 
   .calc {

@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useState, type CSSProperties } from 'react'
+import { useState, type CSSProperties } from 'react'
 
 import './numbers.css'
 
@@ -63,7 +63,6 @@ const money = (value: number) =>
 export function SavingsCalculatorSection() {
   const { ref, inView } = useInView<HTMLDivElement>(0.15)
   const contactHref = useContactHref()
-  const baseId = useId()
   const [values, setValues] = useState({ people: 3, hours: 6, rate: 35 })
 
   const hoursByHand = values.people * values.hours * WEEKS_PER_MONTH
@@ -94,7 +93,7 @@ export function SavingsCalculatorSection() {
         <div ref={ref} className='calc' data-in={inView || undefined}>
           <div className='calc-inputs'>
             {FIELDS.map((field, index) => {
-              const id = `${baseId}-${field.key}`
+              const id = `calc-${field.key}` // fixed: one calculator per page; useId drifted between server and client
               const value = values[field.key]
               const fill = ((value - field.min) / (field.max - field.min)) * 100
 
