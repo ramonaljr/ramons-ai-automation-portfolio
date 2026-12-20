@@ -772,11 +772,11 @@ export const TOOLS_ROW_2: Tool[] = [
  * file, so each renders as a monogram badge; "AI by Zapier" borrows Zapier's.
  */
 const CASE_STUDY_TOOLS: Tool[] = [
-  { name: 'Google Calendar', color: '#4285F4' },
+  { name: 'Google Calendar', slug: 'googlecalendar', color: '#4285F4' },
   { name: 'Pipedrive', color: '#017737' },
   { name: 'Apollo', color: '#F5B700' },
   { name: 'Groq', color: '#F55036' },
-  { name: 'Gemini', color: '#8E75B2' },
+  { name: 'Gemini', slug: 'googlegemini', color: '#8E75B2' },
   { name: 'AI by Zapier', slug: 'zapier', color: '#FF4F00' }
 ]
 
