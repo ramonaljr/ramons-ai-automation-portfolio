@@ -25,6 +25,7 @@ import { orderWork, WORK_TONES, workViews } from '@/lib/work-views'
 import { Ico, P } from '@/components/landing/work-icons'
 import { ToolMark } from '@/components/landing/tool-stack-section'
 import { toolNamed } from '@/lib/portfolio'
+import { formatRunDate, RUN_LOGS } from '@/lib/run-logs'
 
 const WORK_LABELS: Record<string, string> = {
   'hr-evaluation-assistant': 'Applicant screening',
@@ -130,6 +131,50 @@ function OutcomeFigure({ value, reduced }: { value: string; reduced: boolean }) 
     <motion.strong ref={ref} style={{ fontFamily: DISPLAY_FONT }}>
       {text}
     </motion.strong>
+  )
+}
+
+/**
+ * The card's last test run: when each step finished, counted from the
+ * trigger (src/lib/run-logs.ts). Builds that could not be re-run show their
+ * steps untimed, and the head says so rather than leaving the times out
+ * silently.
+ */
+function RunLogList({ slug, seen }: { slug: string; seen: boolean }) {
+  const log = RUN_LOGS[slug]
+
+  if (!log) return null
+
+  const timed = log.steps.some(step => step.t !== undefined)
+
+  return (
+    <div className='wk-log' data-seen={seen || undefined}>
+      <p className='wk-log-head'>
+        {timed && log.ranOn ? (
+          <>
+            <span>
+              Test run · {formatRunDate(log.ranOn)}
+              {log.scope && ` · ${log.scope}`}
+            </span>
+            {log.total !== undefined && <b>{log.total.toFixed(1)} s</b>}
+          </>
+        ) : (
+          <span>How a run goes</span>
+        )}
+      </p>
+      <ol>
+        {log.steps.map((step, index) => (
+          <li key={step.label} style={{ '--i': index } as CSSProperties}>
+            {step.t !== undefined ? (
+              <span className='wk-log-t'>{step.t.toFixed(1)} s</span>
+            ) : (
+              <span className='wk-log-t' data-dot='' aria-hidden='true' />
+            )}
+            <span>{step.label}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
   )
 }
 
@@ -255,6 +300,8 @@ function WorkCard({ cs, index, dealt, reduced, allLabs, onOpen }: WorkCardProps)
         </h3>
 
         <p className='wk-summary'>{WORK_USE_CASES[cs.slug] ?? cs.description}</p>
+
+        <RunLogList slug={cs.slug} seen={seen} />
 
         <div className='wk-foot'>
           {/* The marks sit in ink until the card is hovered, so three brand
