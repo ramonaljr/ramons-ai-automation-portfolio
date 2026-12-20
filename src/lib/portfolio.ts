@@ -734,6 +734,8 @@ export const TOOLS_ROW_1: Tool[] = [
   { name: 'Zapier', slug: 'zapier', color: '#FF4F00' },
   { name: 'Make', slug: 'make', color: '#6D00CC' },
   { name: 'Claude', slug: 'anthropic', color: '#191919' },
+  { name: 'Claude Code', slug: 'anthropic', color: '#D97757' },
+  { name: 'MCP', color: '#191919' },
   { name: 'OpenAI', slug: 'openai', color: '#412991' },
   { name: 'DeepSeek', color: '#3B4FC4' },
   { name: 'PostgreSQL', slug: 'postgresql', color: '#4169E1' },
@@ -761,7 +763,8 @@ export const TOOLS_ROW_2: Tool[] = [
   { name: 'Cal.com', slug: 'caldotcom', color: '#292929' },
   { name: 'ElevenLabs', slug: 'elevenlabs', color: '#000000' },
   { name: 'VAPI', color: '#0A6F63' },
-  { name: 'GitHub', slug: 'github', color: '#181717' }
+  { name: 'GitHub', slug: 'github', color: '#181717' },
+  { name: 'Vercel', slug: 'vercel', color: '#000000' }
 ]
 
 /**
@@ -902,7 +905,7 @@ export type Role = {
 }
 
 /**
- * A run of consecutive roles at one employer. Three of these five roles are the
+ * A run of consecutive roles at one employer. Three of these six roles are the
  * same company; listing it three times read as three unrelated jobs rather than
  * one six-year tenure with two promotions.
  */
@@ -922,17 +925,28 @@ export const EXPERIENCE: Role[] = [
     short: 'Financial Analyst',
     period: '2022 - Present',
     arrangement: 'US Remote',
-    stack: ['Valuation Models', 'Financial Analysis', 'Forecasting', 'Excel'],
-    achievement: 'Build company valuation models and forecasts for US stock portfolios',
+    stack: ['Valuation Models', 'Financial Analysis', 'Forecasting', 'Excel', 'QuickBooks'],
+    achievement: 'Build valuation models and forecasts for 150 to 200 US-listed companies',
     employer: 'Independent contractor · United States, remote',
     highlights: [
-      'Maintain discounted cash flow valuation models and financial statement forecasts across a portfolio of US-listed companies.',
+      'Maintain discounted cash flow valuation models and financial statement forecasts for 150 to 200 US-listed companies.',
       'Turn earnings calls and investor guidance into revised assumptions every quarter, so each model reflects the latest numbers.',
       'Research filings and market data and turn them into structured reports.'
     ]
   },
   {
     index: '02',
+    company: 'Xavier University - Ateneo de Cagayan',
+    role: 'Course Instructor',
+    short: 'Course Instructor',
+    period: '2020 - 2023',
+    stack: ['Business', 'Finance', 'Accounting', 'Teaching'],
+    achievement: 'Taught business, finance and accounting courses at university level',
+    employer: 'University · Cagayan de Oro',
+    highlights: ['Broke complex business processes into clear, step-by-step systems students could follow.']
+  },
+  {
+    index: '03',
     company: 'Johndorf Ventures Corporation',
     role: 'Branch Accountant',
     short: 'Branch Accountant',
@@ -948,22 +962,22 @@ export const EXPERIENCE: Role[] = [
     ]
   },
   {
-    index: '03',
+    index: '04',
     company: 'Johndorf Ventures Corporation',
     role: 'Project Cost Accountant',
     short: 'Cost Accountant',
     period: '2016 - 2020',
-    stack: ['Cost Accounting', 'Budget vs Actual', 'QuickBooks', 'Workbooks'],
+    stack: ['Cost Accounting', 'Budget vs Actual', 'Variance Analysis', 'Workbooks'],
     achievement: 'Checked multi-million project costs against the books, with automated reports',
     employer: 'Real estate developer · Cagayan de Oro',
     highlights: [
-      'Performed standard costing and budget-versus-actual variance analysis on the developer’s projects.',
-      'Reconciled material, labour and overhead costs against the item ledger.',
-      'Built and maintained recurring cost and project reporting workbooks.'
+      'Performed standard costing and budget-versus-actual analysis on the developer’s projects, with a variance explanation in every cost report.',
+      'Delivered weekly and monthly cost and project reports on time.',
+      'Reconciled material, labour and overhead costs against the item ledger.'
     ]
   },
   {
-    index: '04',
+    index: '05',
     company: 'Johndorf Ventures Corporation',
     role: 'Accounts Payable Supervisor & Tax Compliance Analyst',
     short: 'Accounts Payable & Tax Analyst',
@@ -978,7 +992,7 @@ export const EXPERIENCE: Role[] = [
     ]
   },
   {
-    index: '05',
+    index: '06',
     company: 'Vallejera Accounting Firm',
     role: 'Accounting and Audit Staff',
     short: 'Accounting & Audit Staff',
