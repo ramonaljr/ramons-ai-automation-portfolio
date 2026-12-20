@@ -6,16 +6,24 @@ import './numbers.css'
 
 import { CONTAINER, DISPLAY_FONT, SECTION_ANCHOR, useInView } from '@/components/landing/motion'
 import { SectionIntro } from '@/components/landing/section-intro'
+import { ToolMark } from '@/components/landing/tool-stack-section'
+import { toolNamed } from '@/lib/portfolio'
 
 /**
  * Before and after, one weekly task at a time (2026-12-20).
  *
  * Follows the 9:14 PM story and puts hours on it: the same steps, by hand and
- * automated, side by side. Two tasks, switched by tabs: supplier invoices
- * (the finance work I did by hand for a decade) and new leads (the broadest
- * case). The automated column keeps a person wherever the builds keep one,
+ * automated, side by side. Six tasks, switched by tabs, each
+ * drawn from a built case study: supplier invoices, new leads, customer
+ * support, payment reminders, new hire onboarding and document filing. The automated column keeps a person wherever the builds keep one,
  * so approvals show up as the reader's own time rather than disappearing.
  * Timings are illustrative and say so; the audit times the real steps.
+ *
+ * Two cards (layout the same day): by hand on a light card, each step with a
+ * bar for its minutes; automated on a dark card, where the steps run one
+ * after another when the section comes into view. As each automated step
+ * finishes, its tool lights up, the line to the next step draws, its time
+ * and check appear, and the same step on the hand card is struck through.
  */
 
 /** One step of a task; `label` is what happens by hand. */
@@ -33,6 +41,9 @@ type Step = {
 
   /** True when the automated step is still a person's, e.g. an approval. */
   person?: boolean
+
+  /** The tool the step happens in, named as in src/lib/portfolio.ts TOOLS. */
+  tool: string
 }
 
 type Task = {
@@ -55,11 +66,30 @@ const TASKS: Task[] = [
     perWeek: 60,
     unit: 'invoices',
     steps: [
-      { label: 'Save the PDF from the email', byHand: 1, auto: 'Picked up from the inbox', autoSeconds: 2 },
-      { label: 'Key it into QuickBooks', byHand: 5, auto: 'Read and keyed by AI', autoSeconds: 4 },
-      { label: 'Match it to the PO and delivery note', byHand: 6, auto: 'Matched three ways', autoSeconds: 2 },
-      { label: 'Chase the approver', byHand: 4, auto: 'Approved in Slack', autoSeconds: 30, person: true },
-      { label: 'Post it and update the log', byHand: 2, auto: 'Posted and logged', autoSeconds: 3 }
+      {
+        label: 'Save the PDF from the email',
+        tool: 'Gmail',
+        byHand: 1,
+        auto: 'Picked up from the inbox',
+        autoSeconds: 2
+      },
+      { label: 'Key it into QuickBooks', tool: 'OpenAI', byHand: 5, auto: 'Read and keyed by AI', autoSeconds: 4 },
+      {
+        label: 'Match it to the PO and delivery note',
+        tool: 'Airtable',
+        byHand: 6,
+        auto: 'Matched three ways',
+        autoSeconds: 2
+      },
+      {
+        label: 'Chase the approver',
+        tool: 'Slack',
+        byHand: 4,
+        auto: 'Approved in Slack',
+        autoSeconds: 30,
+        person: true
+      },
+      { label: 'Post it and update the log', tool: 'QuickBooks', byHand: 2, auto: 'Posted and logged', autoSeconds: 3 }
     ],
     keeps: 'Approval stays with a person. That click is the only time left on the automated side.'
   },
@@ -70,18 +100,158 @@ const TASKS: Task[] = [
     perWeek: 40,
     unit: 'enquiries',
     steps: [
-      { label: 'Copy the enquiry into the CRM', byHand: 3, auto: 'Logged, duplicates checked', autoSeconds: 1 },
+      {
+        label: 'Copy the enquiry into the CRM',
+        tool: 'Airtable',
+        byHand: 3,
+        auto: 'Logged, duplicates checked',
+        autoSeconds: 1
+      },
       {
         label: 'Look the company up and score it',
+        tool: 'OpenAI',
         byHand: 6,
         auto: 'Read by AI, scored by your rules',
         autoSeconds: 3
       },
-      { label: 'Decide who should call', byHand: 2, auto: 'Assigned, rep alerted in Slack', autoSeconds: 1 },
-      { label: 'Write the first reply', byHand: 5, auto: 'Personal reply sent', autoSeconds: 1 },
-      { label: 'Check nobody was missed', byHand: 4, auto: 'Manager alerted after 15 minutes', autoSeconds: 0 }
+      {
+        label: 'Decide who should call',
+        tool: 'Slack',
+        byHand: 2,
+        auto: 'Assigned, rep alerted in Slack',
+        autoSeconds: 1
+      },
+      { label: 'Write the first reply', tool: 'Gmail', byHand: 5, auto: 'Personal reply sent', autoSeconds: 1 },
+      {
+        label: 'Check nobody was missed',
+        tool: 'Slack',
+        byHand: 4,
+        auto: 'Manager alerted after 15 minutes',
+        autoSeconds: 0
+      }
     ],
     keeps: 'The sales call itself stays yours. Only the admin around it goes.'
+  },
+  {
+    key: 'support',
+    tab: 'Customer support',
+    title: 'Customer messages',
+    perWeek: 150,
+    unit: 'messages',
+    steps: [
+      {
+        label: 'Find the order the customer means',
+        tool: 'Airtable',
+        byHand: 3,
+        auto: 'Order looked up',
+        autoSeconds: 2
+      },
+      {
+        label: 'Check the returns policy',
+        tool: 'Google Drive',
+        byHand: 2,
+        auto: 'Answered from your policies',
+        autoSeconds: 3
+      },
+      {
+        label: 'Write and send the reply',
+        tool: 'WhatsApp',
+        byHand: 3,
+        auto: 'Reply sent on WhatsApp',
+        autoSeconds: 1
+      },
+      {
+        label: 'Pass refund requests to a manager',
+        tool: 'Slack',
+        byHand: 2,
+        auto: 'Refunds handed to a person in Slack',
+        autoSeconds: 30,
+        person: true
+      },
+      { label: 'Log the conversation', tool: 'Airtable', byHand: 1, auto: 'Conversation logged', autoSeconds: 1 }
+    ],
+    keeps: 'Refunds still go to a person. The quick look at each one is the time left.'
+  },
+  {
+    key: 'reminders',
+    tab: 'Payment reminders',
+    title: 'Unpaid invoices',
+    perWeek: 30,
+    unit: 'reminders',
+    steps: [
+      { label: 'Pull the unpaid list', tool: 'QuickBooks', byHand: 3, auto: 'Unpaid invoices pulled', autoSeconds: 6 },
+      { label: "Check the customer's history", tool: 'Pipedrive', byHand: 4, auto: 'History checked', autoSeconds: 1 },
+      {
+        label: 'Write a polite reminder',
+        tool: 'OpenAI',
+        byHand: 6,
+        auto: 'Written by AI for this customer',
+        autoSeconds: 3
+      },
+      {
+        label: 'Warn the owner before a final notice',
+        tool: 'Slack',
+        byHand: 2,
+        auto: 'Owner told before a final notice',
+        autoSeconds: 1
+      },
+      { label: 'Send it and note it down', tool: 'Gmail', byHand: 2, auto: 'Sent and recorded', autoSeconds: 2 }
+    ],
+    keeps: 'A disputed invoice stops every reminder until a person sorts it out. The chasing is what goes.'
+  },
+  {
+    key: 'onboarding',
+    tab: 'New hire onboarding',
+    title: 'New hires',
+    perWeek: 4,
+    unit: 'new hires',
+    steps: [
+      {
+        label: 'Make their folder and checklist',
+        tool: 'Google Drive',
+        byHand: 15,
+        auto: 'Folder and checklist made',
+        autoSeconds: 2
+      },
+      {
+        label: 'Add them to the staff list',
+        tool: 'Airtable',
+        byHand: 10,
+        auto: 'Employee record added',
+        autoSeconds: 3
+      },
+      {
+        label: 'Book day-one orientation',
+        tool: 'Google Calendar',
+        byHand: 10,
+        auto: 'Orientation booked',
+        autoSeconds: 2
+      },
+      { label: 'Email IT and the manager', tool: 'Gmail', byHand: 10, auto: 'IT and manager told', autoSeconds: 1 },
+      { label: 'Send the welcome email', tool: 'Gmail', byHand: 10, auto: 'Welcome email sent', autoSeconds: 1 }
+    ],
+    keeps: 'Welcoming the person on day one stays yours. Only the setup goes.'
+  },
+  {
+    key: 'filing',
+    tab: 'Document filing',
+    title: 'Email attachments',
+    perWeek: 80,
+    unit: 'documents',
+    steps: [
+      { label: 'Download each attachment', tool: 'Gmail', byHand: 1, auto: 'Attachments picked up', autoSeconds: 2 },
+      { label: 'Rename it by date and supplier', tool: 'Gemini', byHand: 2, auto: 'Named by AI', autoSeconds: 3 },
+      { label: 'File it in the right folder', tool: 'Google Drive', byHand: 2, auto: 'Filed in Drive', autoSeconds: 2 },
+      {
+        label: 'Log it in the tracking sheet',
+        tool: 'Google Sheets',
+        byHand: 1,
+        auto: 'Logged in Sheets',
+        autoSeconds: 1
+      },
+      { label: 'Reply that it is filed', tool: 'Gmail', byHand: 1, auto: 'Receipt sent to the sender', autoSeconds: 1 }
+    ],
+    keeps: 'Signature logos are skipped and a failed step tries again. You only look when one fails three times.'
   }
 ]
 
@@ -100,13 +270,15 @@ function duration(minutes: number) {
 const seconds = (s: number) => (s === 0 ? 'on its own' : s < 60 ? `${s} s` : `${Math.round(s / 60)} min`)
 
 export function BeforeAfterSection() {
-  const { ref, inView } = useInView<HTMLDivElement>(0.15)
+  const { ref, inView } = useInView<HTMLDivElement>(0.25)
   const [active, setActive] = useState(0)
   const task = TASKS[active]
 
+  const longest = Math.max(...task.steps.map(step => step.byHand))
   const handMinutes = task.steps.reduce((sum, step) => sum + step.byHand, 0) * task.perWeek
   const personSeconds = task.steps.filter(step => step.person).reduce((sum, step) => sum + step.autoSeconds, 0)
   const autoMinutes = (personSeconds * task.perWeek) / 60
+  const per = `${task.perWeek} ${task.unit} a week`
 
   const onTabKey = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return
@@ -150,17 +322,23 @@ export function BeforeAfterSection() {
           </div>
 
           <div id='ba-panel' role='tabpanel' aria-labelledby={`ba-tab-${task.key}`} className='ba-panel' key={task.key}>
-            <div className='ba-col' data-side='hand'>
+            <div className='ba-card' data-side='hand'>
               <p className='ba-head'>
                 <span>By hand</span>
-                <span>
-                  {task.perWeek} {task.unit} a week
-                </span>
+                <span>{per}</span>
               </p>
               <ol className='ba-steps'>
                 {task.steps.map((step, index) => (
-                  <li key={step.label} style={{ '--i': index } as CSSProperties}>
-                    <span>{step.label}</span>
+                  <li key={step.label} style={{ '--i': index, '--w': step.byHand / longest } as CSSProperties}>
+                    <span className='ba-icon'>
+                      <ToolMark tool={toolNamed(step.tool)} size={16} />
+                    </span>
+                    <span className='ba-body'>
+                      <span className='ba-label'>
+                        <span className='ba-strike'>{step.label}</span>
+                      </span>
+                      <span className='ba-bar' aria-hidden='true' />
+                    </span>
                     <span className='ba-time'>{step.byHand} min</span>
                   </li>
                 ))}
@@ -171,19 +349,30 @@ export function BeforeAfterSection() {
               </p>
             </div>
 
-            <div className='ba-col' data-side='auto'>
+            <div className='ba-card' data-side='auto'>
               <p className='ba-head'>
-                <span>Automated</span>
                 <span>
-                  {task.perWeek} {task.unit} a week
+                  <span className='ba-live' aria-hidden='true' />
+                  Automated
                 </span>
+                <span>{per}</span>
               </p>
               <ol className='ba-steps'>
                 {task.steps.map((step, index) => (
                   <li key={step.auto} data-person={step.person || undefined} style={{ '--i': index } as CSSProperties}>
-                    <span>{step.auto}</span>
+                    <span className='ba-icon'>
+                      <ToolMark tool={toolNamed(step.tool)} size={16} />
+                    </span>
+                    <span className='ba-body'>
+                      <span className='ba-label'>{step.auto}</span>
+                    </span>
                     <span className='ba-time'>
-                      {step.person ? `${seconds(step.autoSeconds)} · you` : seconds(step.autoSeconds)}
+                      {step.person ? `${seconds(step.autoSeconds)}, you` : seconds(step.autoSeconds)}
+                      <span className='ba-check' aria-hidden='true'>
+                        <svg viewBox='0 0 12 12'>
+                          <path d='M3 6.2 5 8.2 9 3.8' />
+                        </svg>
+                      </span>
                     </span>
                   </li>
                 ))}

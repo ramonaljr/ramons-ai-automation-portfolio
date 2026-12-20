@@ -1,10 +1,30 @@
-/* ── Tool picker, above the marquee in Services (2026-12-20) ────────────────
-   See tool-picker.tsx. Lit tools take their brand colour (as .tool-pill does
-   on hover); the rest stay in the page, dimmed rather than hidden, so the
-   reader sees how much of the stack one workflow touches. */
+/* ── Tool picker hub, above the marquee in Services (2026-12-20) ───────────
+   See tool-picker.tsx. The platform sits in a dark core; the other tools
+   orbit it as round tiles. Lit tools take their brand colour, get a check
+   and a label, and their line draws in from the core (one after another, in
+   the workflow's order) with a pulse running along it. Two layouts: a wide
+   ellipse, and a near-square one below 40rem. Mixes with transparent are in
+   oklab (see globals.css notes on --ground). */
+
+@property --tp-turn {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
 
 .tp {
-  --tp-line: color-mix(in oklab, var(--ink) 16%, transparent);
+  --tp-line: color-mix(in oklab, var(--ink) 14%, transparent);
+  --tp-core: oklch(0.235 0.018 255);
+  --tp-ring: conic-gradient(
+    from var(--tp-turn),
+    var(--accent),
+    #ea4b71,
+    #8e75b2,
+    #18bfff,
+    #34a853,
+    #f2b84b,
+    var(--accent)
+  );
   display: grid;
   gap: 1.2rem;
   margin-top: 2.5rem;
@@ -21,21 +41,370 @@
   line-height: 1.55;
 }
 
+/* The rounded stage: hub, caption, tabs. */
+.tp-stage {
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  padding: clamp(1rem, 3vw, 2rem) clamp(0.75rem, 2.5vw, 2rem) clamp(1.2rem, 3vw, 2rem);
+  border: 1px solid var(--tp-line);
+  border-radius: clamp(1.25rem, 3vw, 2.25rem);
+  background:
+    radial-gradient(circle at 50% 42%, color-mix(in oklab, var(--accent) 6%, transparent), transparent 60%),
+    color-mix(in oklab, var(--surface) 75%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in oklab, white 60%, transparent);
+  transition:
+    opacity 0.8s ease,
+    transform 0.8s var(--ease-entrance);
+}
+
+.tp-stage:not([data-in]) {
+  opacity: 0;
+  transform: translateY(16px);
+}
+
+.tp-hub {
+  position: relative;
+  width: 100%;
+  max-width: 64rem;
+  aspect-ratio: 1000 / 560;
+  container-type: inline-size;
+}
+
+/* ── Lines ── */
+.tp-edges {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.tp-edges[data-layout='tall'] {
+  display: none;
+}
+
+.tp-stop-hub {
+  stop-color: var(--accent);
+}
+
+.tp-edge-base {
+  stroke: var(--tp-line);
+  stroke-width: 1.25;
+  stroke-dasharray: 3 5;
+  vector-effect: non-scaling-stroke;
+}
+
+.tp-edge-lit,
+.tp-edge-pulse {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.tp-edge-lit {
+  stroke-width: 3;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0.75;
+  animation: tp-draw 0.7s var(--ease-entrance) forwards;
+  animation-delay: calc(var(--o) * 140ms + 120ms);
+}
+
+.tp-edge-pulse {
+  stroke-width: 6;
+  stroke-dasharray: 0.07 0.93;
+  stroke-dashoffset: 1;
+  opacity: 0;
+  filter: blur(1.5px);
+  animation: tp-pulse 2.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  animation-delay: calc(var(--o) * 140ms + 900ms);
+}
+
+@keyframes tp-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes tp-pulse {
+  0% {
+    stroke-dashoffset: 1.07;
+    opacity: 0;
+  }
+
+  10% {
+    opacity: 1;
+  }
+
+  70% {
+    opacity: 1;
+  }
+
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+
+/* ── The core ── */
+.tp-core {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 2;
+  width: clamp(5.4rem, 16cqi, 9.5rem);
+  aspect-ratio: 1;
+  padding: 3px;
+  border-radius: 30%;
+  background: var(--tp-ring);
+  translate: -50% -50%;
+  animation:
+    tp-turn 9s linear infinite,
+    tp-core-in 0.6s var(--ease-entrance) both;
+}
+
+.tp-core-glow {
+  position: absolute;
+  inset: -10%;
+  z-index: -1;
+  border-radius: 34%;
+  background: var(--tp-ring);
+  filter: blur(18px);
+  opacity: 0.45;
+  animation: tp-turn 9s linear infinite;
+}
+
+.tp-core-face {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  height: 100%;
+  border-radius: calc(30% - 2px);
+  background:
+    radial-gradient(circle, oklch(1 0 0 / 0.09) 1px, transparent 1.4px) 0 0 / 12px 12px,
+    linear-gradient(160deg, oklch(0.3 0.018 255), var(--tp-core));
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.12),
+    0 18px 40px -16px oklch(0.2 0.02 255 / 0.55);
+}
+
+.tp-core .tool-mark {
+  background-color: oklch(0.97 0.004 70);
+}
+
+.tp-core-label {
+  color: oklch(0.97 0.004 70);
+  font-size: clamp(0.72rem, 1.5cqi, 0.9rem);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+@keyframes tp-turn {
+  to {
+    --tp-turn: 360deg;
+  }
+}
+
+@keyframes tp-core-in {
+  from {
+    scale: 0.92;
+  }
+}
+
+/* ── Tool tiles ── */
+.tp-nodes {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tp-node {
+  position: absolute;
+  top: var(--yw);
+  left: var(--xw);
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  translate: -50% -50%;
+}
+
+.tp-node-face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(2.6rem, 6.6cqi, 4.3rem);
+  aspect-ratio: 1;
+  border: 1px solid color-mix(in oklab, var(--ink) 8%, transparent);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 30%, var(--surface-raised), var(--surface));
+  box-shadow:
+    0 1px 0 color-mix(in oklab, white 80%, transparent) inset,
+    0 10px 24px -14px color-mix(in oklab, var(--ink) 45%, transparent);
+  transition:
+    scale 0.5s var(--ease-entrance),
+    box-shadow 0.5s ease,
+    border-color 0.5s ease;
+}
+
+.tp-node .tool-mark {
+  background-color: var(--ink-4);
+  opacity: 0.7;
+  transition:
+    background-color 0.4s ease,
+    opacity 0.4s ease;
+}
+
+.tp-node[data-lit] .tp-node-face {
+  border-color: transparent;
+  background:
+    radial-gradient(circle at 50% 30%, var(--surface-raised), var(--surface)) padding-box,
+    var(--tp-ring) border-box;
+  border: 2px solid transparent;
+  box-shadow:
+    0 0 0 6px color-mix(in oklab, var(--accent) 8%, transparent),
+    0 14px 30px -14px color-mix(in oklab, var(--accent) 60%, transparent);
+  scale: 1.08;
+  animation: tp-node-in 0.55s var(--ease-entrance) both;
+  animation-delay: calc(var(--o) * 140ms + 350ms);
+}
+
+.tp-node[data-lit] .tool-mark {
+  background-color: var(--tool-color);
+  opacity: 1;
+  transition-delay: calc(var(--o) * 140ms + 350ms);
+}
+
+@keyframes tp-node-in {
+  0% {
+    scale: 1;
+  }
+
+  45% {
+    scale: 1.18;
+  }
+
+  100% {
+    scale: 1.08;
+  }
+}
+
+.tp-check {
+  position: absolute;
+  top: -4%;
+  right: -4%;
+  display: grid;
+  place-items: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  border: 2px solid var(--surface-raised);
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0;
+  scale: 0.4;
+}
+
+.tp-check svg {
+  width: 0.7rem;
+  height: 0.7rem;
+  fill: none;
+  stroke: white;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tp-node[data-lit] .tp-check {
+  animation: tp-check 0.45s var(--ease-entrance) forwards;
+  animation-delay: calc(var(--o) * 140ms + 650ms);
+}
+
+@keyframes tp-check {
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+.tp-node-label {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  color: var(--ink-2);
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+  opacity: 0;
+  translate: 0 -4px;
+  transition:
+    opacity 0.4s ease,
+    translate 0.4s var(--ease-entrance);
+}
+
+.tp-node[data-lit] .tp-node-label {
+  opacity: 1;
+  translate: 0 0;
+  transition-delay: calc(var(--o) * 140ms + 500ms);
+}
+
+/* ── Caption: the steps in order, mono caps ── */
+.tp-caption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 0;
+  max-width: 52rem;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-3);
+  font:
+    400 0.6875rem/1.5 var(--font-mono),
+    ui-monospace,
+    monospace;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.tp-caption li {
+  animation: tp-word 0.45s var(--ease-entrance) both;
+  animation-delay: calc(var(--i) * 110ms + 200ms);
+}
+
+.tp-caption li + li::before {
+  content: '→';
+  margin: 0 0.6em;
+  color: var(--accent);
+}
+
+@keyframes tp-word {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+
+/* ── Tabs, with a progress line while they advance on their own ── */
 .tp-tabs {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 0.5rem;
 }
 
 .tp-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.5rem 0.95rem;
+  position: relative;
+  overflow: hidden;
+  padding: 0.6rem 1.1rem;
   border: 1px solid var(--tp-line);
   border-radius: 999px;
+  background: var(--surface-raised);
   color: var(--ink-2);
   font-size: 0.875rem;
+  box-shadow: 0 6px 16px -12px color-mix(in oklab, var(--ink) 40%, transparent);
   transition:
     background-color 0.25s ease,
     color 0.25s ease,
@@ -48,99 +417,94 @@
 }
 
 .tp-tab[aria-selected='true'] {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--ground);
+  border-color: var(--tp-core);
+  background: var(--tp-core);
+  color: oklch(0.97 0.004 70);
 }
 
-.tp-tab[aria-selected='true'] .tool-mark {
-  background-color: var(--ground);
+.tp-tab-progress {
+  position: absolute;
+  right: 1.1rem;
+  bottom: 0.3rem;
+  left: 1.1rem;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--tp-ring);
+  transform-origin: left;
+  scale: 0 1;
+  opacity: 0;
 }
 
-.tp-panel {
-  display: grid;
-  gap: 1.1rem;
-  padding: 1.3rem;
-  border: 1px solid var(--tp-line);
-  border-radius: 1rem;
-  background: color-mix(in oklab, var(--surface) 70%, transparent);
-}
-
-.tp-tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.tp-tool {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.55rem;
-  padding: 0.5rem 0.9rem;
-  border: 1px solid var(--tp-line);
-  border-radius: 999px;
-  color: var(--ink-3);
-  font-size: 0.8125rem;
-  opacity: 0.42;
-  transition:
-    opacity 0.35s ease,
-    color 0.35s ease,
-    border-color 0.35s ease,
-    background-color 0.35s ease;
-}
-
-.tp-tool[data-lit] {
-  border-color: color-mix(in oklab, var(--ink) 30%, transparent);
-  background: var(--surface-raised);
-  color: var(--ink);
+.tp-stage[data-playing] .tp-tab-progress {
   opacity: 1;
+  animation: tp-progress 5.2s linear forwards;
 }
 
-.tp-tool[data-lit] .tool-mark {
-  background-color: var(--tool-color);
+@keyframes tp-progress {
+  to {
+    scale: 1 1;
+  }
 }
 
-/* The steps, in order, joined by a drawn arrow. */
-.tp-steps {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.45rem 0;
-  margin: 0;
-  padding: 1rem 0 0;
-  border-top: 1px solid var(--tp-line);
-  list-style: none;
-}
+/* ── Phones: the near-square layout ── */
+@media (max-width: 40rem) {
+  .tp-hub {
+    aspect-ratio: 1000 / 1080;
+  }
 
-.tp-steps li {
-  display: inline-flex;
-  align-items: center;
-  color: var(--ink-2);
-  font-size: 0.875rem;
-  animation: tp-step 0.45s var(--ease-entrance) both;
-  animation-delay: calc(var(--i) * 90ms);
-}
+  .tp-edges[data-layout='wide'] {
+    display: none;
+  }
 
-.tp-steps li + li::before {
-  content: '';
-  width: 1.4rem;
-  height: 1px;
-  margin: 0 0.6rem;
-  background: var(--accent);
-}
+  .tp-edges[data-layout='tall'] {
+    display: block;
+  }
 
-@keyframes tp-step {
-  from {
-    opacity: 0;
-    transform: translateX(-6px);
+  .tp-node {
+    top: var(--yt);
+    left: var(--xt);
+  }
+
+  .tp-core {
+    width: clamp(4.6rem, 22cqi, 6.5rem);
+  }
+
+  .tp-node-face {
+    width: clamp(2.5rem, 12cqi, 3.4rem);
+  }
+
+  .tp-node-label {
+    font-size: 0.6875rem;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tp-steps li {
+  .tp-stage,
+  .tp-core,
+  .tp-core-glow,
+  .tp-edge-lit,
+  .tp-node[data-lit] .tp-node-face,
+  .tp-node[data-lit] .tp-check,
+  .tp-caption li {
     animation: none;
+    transition: none;
+  }
+
+  .tp-stage:not([data-in]) {
+    opacity: 1;
+    transform: none;
+  }
+
+  .tp-edge-lit {
+    stroke-dashoffset: 0;
+  }
+
+  .tp-node[data-lit] .tp-check {
+    opacity: 1;
+    scale: 1;
+  }
+
+  .tp-edge-pulse {
+    display: none;
   }
 }
