@@ -14,6 +14,8 @@ import { IntroSection } from '@/components/landing/intro-section'
 import { ProjectsSection } from '@/components/landing/projects-section'
 import { ServicesSection } from '@/components/landing/services-section'
 import { EngagementSection } from '@/components/landing/engagement-section'
+import { SavingsCalculatorSection } from '@/components/landing/savings-calculator'
+import { BeforeAfterSection } from '@/components/landing/before-after-section'
 import { ArticlesSection } from '@/components/landing/articles-section'
 import { FaqSection } from '@/components/landing/faq-section'
 import { StorySection } from '@/components/landing/story-section'
@@ -31,13 +33,7 @@ import type { PostMetadata } from '@/lib/posts'
 
 // ── Page ─────────────────────────────────────────────────────────────────────
 
-export function PortfolioSections({
-  caseStudies,
-  posts
-}: {
-  caseStudies: CaseStudyMetadata[]
-  posts: PostMetadata[]
-}) {
+export function PortfolioSections({ caseStudies, posts }: { caseStudies: CaseStudyMetadata[]; posts: PostMetadata[] }) {
   const coverRef = useRef<HTMLDivElement>(null)
   const footerRef = useRef<HTMLDivElement>(null)
   const [heroReady, setHeroReady] = useState(false)
@@ -71,6 +67,9 @@ export function PortfolioSections({
                   problem feels like, what the system does, what comes back. */}
               <StorySection systemCount={caseStudies.length} />
 
+              {/* The story's hours, counted: one weekly task by hand and automated. */}
+              <BeforeAfterSection />
+
               {/* The work follows the story it sets up ("7 systems · See
               examples"), then the person behind it. With the biography and
               career first, the projects started more than halfway down a
@@ -79,6 +78,9 @@ export function PortfolioSections({
               <IntroSection systemCount={caseStudies.length} />
               <ServicesSection sheet />
               <HowItWorksSection sheet />
+
+              {/* The reader's own numbers, just before the path to a build. */}
+              <SavingsCalculatorSection />
 
               {/* The full pricing path, on the light page as on /services. */}
               <EngagementSection />

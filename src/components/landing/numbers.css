@@ -1,0 +1,359 @@
+/* ── The numbers: before/after and the savings calculator (2026-12-20) ──────
+   See before-after-section.tsx and savings-calculator.tsx. Same ruled,
+   unnumbered language as Working together (engagement.css): hairlines from
+   the ink token, mono-caps labels, one accent. Mixes with transparent are in
+   oklab (see globals.css notes on --ground). */
+
+.num {
+  --num-line: color-mix(in oklab, var(--ink) 16%, transparent);
+  --num-mono: var(--font-mono), ui-monospace, 'SFMono-Regular', Menlo, monospace;
+}
+
+/* ── Before / after ── */
+.ba {
+  display: grid;
+  gap: 1.4rem;
+}
+
+.ba-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.ba-tab {
+  padding: 0.55rem 1.05rem;
+  border: 1px solid var(--num-line);
+  border-radius: 999px;
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease,
+    border-color 0.25s ease;
+}
+
+.ba-tab:hover {
+  border-color: var(--ink-3);
+  color: var(--ink);
+}
+
+.ba-tab[aria-selected='true'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.ba-panel {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border-top: 1px solid var(--ink);
+}
+
+.ba-col {
+  display: grid;
+  align-content: start;
+  gap: 0.9rem;
+  padding: 1.4rem 0 1.8rem;
+}
+
+.ba-col + .ba-col {
+  border-top: 1px solid var(--num-line);
+}
+
+/* The automated side carries the accent rule, as the featured engagement does. */
+.ba-col[data-side='auto'] {
+  position: relative;
+}
+
+.ba-col[data-side='auto']::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  right: 0;
+  left: 0;
+  height: 3px;
+  background: var(--accent);
+}
+
+.ba-head,
+.calc-label > span,
+.calc-results dt {
+  color: var(--ink-3);
+  font: 400 0.75rem/1.35 var(--num-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.ba-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.4rem 1rem;
+}
+
+.ba-col[data-side='auto'] .ba-head span:first-child {
+  color: var(--accent);
+}
+
+.ba-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--num-line);
+}
+
+.ba-steps li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--num-line);
+  color: var(--ink-2);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  animation: ba-row 0.55s var(--ease-entrance) both;
+  animation-delay: calc(var(--i) * 70ms);
+}
+
+.ba:not([data-in]) .ba-steps li {
+  animation-play-state: paused;
+}
+
+@keyframes ba-row {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.ba-time {
+  flex-shrink: 0;
+  color: var(--ink-3);
+  font: 400 0.8125rem/1.3 var(--num-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.ba-col[data-side='auto'] .ba-time {
+  color: var(--ink);
+}
+
+/* A step that is still a person's: marked in the accent, not hidden. */
+.ba-steps li[data-person] .ba-time {
+  color: var(--accent);
+}
+
+.ba-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.3rem 0.8rem;
+  margin-top: 0.4rem;
+}
+
+.ba-total strong {
+  color: var(--ink);
+  font-size: clamp(2.2rem, 4vw, 3.4rem);
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ba-total span {
+  color: var(--ink-3);
+  font-size: 0.875rem;
+}
+
+.ba-note {
+  max-width: 62ch;
+  color: var(--ink-3);
+  font-size: 0.8125rem;
+  line-height: 1.55;
+}
+
+@media (min-width: 52rem) {
+  .ba-panel {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: clamp(1.5rem, 3vw, 3rem);
+  }
+
+  .ba-col + .ba-col {
+    border-top: 0;
+  }
+}
+
+/* ── Savings calculator ── */
+.calc {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem;
+  border-top: 1px solid var(--ink);
+  padding-top: 1.6rem;
+  transition:
+    opacity 0.8s ease,
+    transform 0.8s var(--ease-entrance);
+}
+
+.calc:not([data-in]) {
+  opacity: 0;
+  transform: translateY(14px);
+}
+
+.calc-inputs {
+  display: grid;
+  align-content: start;
+  gap: 1.6rem;
+}
+
+.calc-field {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.calc-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.calc-label output {
+  color: var(--ink);
+  font-size: clamp(1.25rem, 1.8vw, 1.6rem);
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+}
+
+.calc-range {
+  --track: color-mix(in oklab, var(--ink) 14%, transparent);
+  width: 100%;
+  height: 1.5rem;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+}
+
+.calc-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--accent) var(--fill), var(--track) var(--fill));
+}
+
+.calc-range::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--track);
+}
+
+.calc-range::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.calc-range::-webkit-slider-thumb {
+  width: 20px;
+  height: 20px;
+  margin-top: -8px;
+  border: 2px solid var(--ground);
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink);
+  appearance: none;
+  transition: transform 0.2s ease;
+}
+
+.calc-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--ground);
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink);
+}
+
+.calc-range:hover::-webkit-slider-thumb,
+.calc-range:focus-visible::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+
+.calc-today {
+  padding-top: 1rem;
+  border-top: 1px solid var(--num-line);
+  color: var(--ink-2);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+.calc-today strong {
+  color: var(--ink);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.calc-out {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 1.4rem;
+}
+
+.calc-results {
+  display: grid;
+  width: 100%;
+  margin: 0;
+  border-top: 1px solid var(--num-line);
+}
+
+.calc-results > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.4rem 1rem;
+  padding: 0.95rem 0;
+  border-bottom: 1px solid var(--num-line);
+}
+
+.calc-results dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(1.8rem, 3vw, 2.6rem);
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The figure a reader acts on: a year of it, in the accent. */
+.calc-results > div:last-child dd {
+  color: var(--accent);
+}
+
+.calc-note {
+  max-width: 52ch;
+  color: var(--ink-3);
+  font-size: 0.8125rem;
+  line-height: 1.55;
+}
+
+@media (min-width: 60rem) {
+  .calc {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: clamp(2rem, 5vw, 5rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ba-steps li {
+    animation: none;
+  }
+
+  .calc {
+    transition: none;
+  }
+}

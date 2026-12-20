@@ -22,6 +22,7 @@ import {
 } from '@/components/landing/motion'
 
 import { ToolMark, ToolStackSection } from '@/components/landing/tool-stack-section'
+import { ToolPicker } from '@/components/landing/tool-picker'
 
 import { PLATFORMS, SERVICES } from '@/lib/portfolio'
 
@@ -455,6 +456,8 @@ export function ServicesSection({ sheet = false }: { sheet?: boolean }) {
             ))}
           </ul>
         </div>
+
+        <ToolPicker />
 
         <ToolStackSection embedded />
       </div>

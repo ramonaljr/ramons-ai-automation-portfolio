@@ -1,0 +1,146 @@
+/* ── Tool picker, above the marquee in Services (2026-12-20) ────────────────
+   See tool-picker.tsx. Lit tools take their brand colour (as .tool-pill does
+   on hover); the rest stay in the page, dimmed rather than hidden, so the
+   reader sees how much of the stack one workflow touches. */
+
+.tp {
+  --tp-line: color-mix(in oklab, var(--ink) 16%, transparent);
+  display: grid;
+  gap: 1.2rem;
+  margin-top: 2.5rem;
+}
+
+.tp-intro {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.tp-blurb {
+  color: var(--ink-2);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+
+.tp-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.tp-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.95rem;
+  border: 1px solid var(--tp-line);
+  border-radius: 999px;
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease,
+    border-color 0.25s ease;
+}
+
+.tp-tab:hover {
+  border-color: var(--ink-3);
+  color: var(--ink);
+}
+
+.tp-tab[aria-selected='true'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.tp-tab[aria-selected='true'] .tool-mark {
+  background-color: var(--ground);
+}
+
+.tp-panel {
+  display: grid;
+  gap: 1.1rem;
+  padding: 1.3rem;
+  border: 1px solid var(--tp-line);
+  border-radius: 1rem;
+  background: color-mix(in oklab, var(--surface) 70%, transparent);
+}
+
+.tp-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tp-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--tp-line);
+  border-radius: 999px;
+  color: var(--ink-3);
+  font-size: 0.8125rem;
+  opacity: 0.42;
+  transition:
+    opacity 0.35s ease,
+    color 0.35s ease,
+    border-color 0.35s ease,
+    background-color 0.35s ease;
+}
+
+.tp-tool[data-lit] {
+  border-color: color-mix(in oklab, var(--ink) 30%, transparent);
+  background: var(--surface-raised);
+  color: var(--ink);
+  opacity: 1;
+}
+
+.tp-tool[data-lit] .tool-mark {
+  background-color: var(--tool-color);
+}
+
+/* The steps, in order, joined by a drawn arrow. */
+.tp-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0;
+  margin: 0;
+  padding: 1rem 0 0;
+  border-top: 1px solid var(--tp-line);
+  list-style: none;
+}
+
+.tp-steps li {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  animation: tp-step 0.45s var(--ease-entrance) both;
+  animation-delay: calc(var(--i) * 90ms);
+}
+
+.tp-steps li + li::before {
+  content: '';
+  width: 1.4rem;
+  height: 1px;
+  margin: 0 0.6rem;
+  background: var(--accent);
+}
+
+@keyframes tp-step {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tp-steps li {
+    animation: none;
+  }
+}
