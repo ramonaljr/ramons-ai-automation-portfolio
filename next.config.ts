@@ -75,13 +75,15 @@ const nextConfig: NextConfig = {
 
   // The private dashboard is a standalone page in public/dashboard/ (built in the
   // client-playbook repo), so its own CSS never meets the site's. /login sends you here.
-  // The Solvale Solar and Aldergate Advisory concept demos run as separate Next.js zones.
+  // The Solvale Solar, Aldergate Advisory, and Vela Dental concept demos run as separate Next.js zones.
   rewrites: async () => [
     { source: '/dashboard', destination: '/dashboard/index.html' },
     { source: '/solar-demo', destination: 'https://raijuu-solar-demo.vercel.app/solar-demo' },
     { source: '/solar-demo/:path*', destination: 'https://raijuu-solar-demo.vercel.app/solar-demo/:path*' },
     { source: '/accounting-demo', destination: 'https://raijuu-accounting-demo.vercel.app/accounting-demo' },
-    { source: '/accounting-demo/:path*', destination: 'https://raijuu-accounting-demo.vercel.app/accounting-demo/:path*' }
+    { source: '/accounting-demo/:path*', destination: 'https://raijuu-accounting-demo.vercel.app/accounting-demo/:path*' },
+    { source: '/dental-demo', destination: 'https://raijuu-dental-demo.vercel.app/dental-demo' },
+    { source: '/dental-demo/:path*', destination: 'https://raijuu-dental-demo.vercel.app/dental-demo/:path*' }
   ],
 
   headers: async () => [
@@ -91,6 +93,8 @@ const nextConfig: NextConfig = {
     { source: '/solar-demo/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
     { source: '/accounting-demo', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
     { source: '/accounting-demo/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
+    { source: '/dental-demo', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
+    { source: '/dental-demo/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
     { source: '/dashboard/:path*', headers: [...BASE_PRIVATE_HEADERS, { key: 'Content-Security-Policy', value: LEGACY_CSP }] },
     { source: '/dashboard', headers: [...BASE_PRIVATE_HEADERS, { key: 'Content-Security-Policy', value: LEGACY_CSP }] },
     { source: '/dashboards/:path*', headers: [...BASE_PRIVATE_HEADERS, { key: 'Content-Security-Policy', value: DASHBOARDS_CSP }] },
