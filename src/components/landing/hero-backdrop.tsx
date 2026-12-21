@@ -42,9 +42,8 @@ export function HeroBackdrop({ ready = true }: { ready?: boolean }) {
     return () => window.removeEventListener('resize', sync)
   }, [])
 
-  const opacity = useTransform(scrollY, [0, screen * 1.05], [1, 0])
-  const y = useTransform(scrollY, [0, screen], ['0%', '14%'])
-  const scale = useTransform(scrollY, [0, screen], [1, 1.06])
+  const opacity = useTransform(scrollY, [0, screen * 0.85], [1, 0])
+  const y = useTransform(scrollY, [0, screen], ['0%', '-12%'])
 
   useMotionValueEvent(scrollY, 'change', value => setVisible(value < screen))
 
@@ -87,42 +86,39 @@ export function HeroBackdrop({ ready = true }: { ready?: boolean }) {
 
   return (
     <motion.div
-      data-hero-plane='far'
       className='hero-backdrop absolute inset-0'
       data-ready={ready || undefined}
-      style={reduced ? undefined : { opacity, y, scale }}
+      style={reduced ? undefined : { opacity, y }}
     >
-      <div className='hero-backdrop-depth absolute inset-0'>
-        <div className='hero-backdrop-media absolute inset-0'>
-          <picture>
-            <source media='(max-width: 1023px)' srcSet='/images/landing/hero-fuji-autumn-poster-960.webp' />
-            <img
-              src='/images/landing/hero-fuji-autumn-poster.webp'
-              alt=''
-              width={1920}
-              height={1080}
-              className='absolute inset-0 h-full w-full object-cover'
-            />
-          </picture>
+      <div className='hero-backdrop-media absolute inset-0'>
+        <picture>
+          <source media='(max-width: 1023px)' srcSet='/images/landing/hero-fuji-autumn-poster-960.webp' />
+          <img
+            src='/images/landing/hero-fuji-autumn-poster.webp'
+            alt=''
+            width={1920}
+            height={1080}
+            className='absolute inset-0 h-full w-full object-cover'
+          />
+        </picture>
 
-          {withVideo && (
-            <video
-              ref={videoRef}
-              className='hero-backdrop-video absolute inset-0 h-full w-full object-cover'
-              data-playing={playing || undefined}
-              onPlaying={() => setPlaying(true)}
-              muted
-              loop
-              playsInline
-              autoPlay
-              preload='auto'
-              poster='/images/landing/hero-fuji-autumn-poster.webp'
-            >
-              <source src='/video/hero-fuji-autumn-1920.mp4' type='video/mp4' media='(min-width: 1440px)' />
-              <source src='/video/hero-fuji-autumn-1280.mp4' type='video/mp4' />
-            </video>
-          )}
-        </div>
+        {withVideo && (
+          <video
+            ref={videoRef}
+            className='hero-backdrop-video absolute inset-0 h-full w-full object-cover'
+            data-playing={playing || undefined}
+            onPlaying={() => setPlaying(true)}
+            muted
+            loop
+            playsInline
+            autoPlay
+            preload='auto'
+            poster='/images/landing/hero-fuji-autumn-poster.webp'
+          >
+            <source src='/video/hero-fuji-autumn-1920.mp4' type='video/mp4' media='(min-width: 1440px)' />
+            <source src='/video/hero-fuji-autumn-1280.mp4' type='video/mp4' />
+          </video>
+        )}
       </div>
     </motion.div>
   )

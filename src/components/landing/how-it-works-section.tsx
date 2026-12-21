@@ -1,14 +1,14 @@
 'use client'
 
-import { useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { useRef, useState, type CSSProperties } from 'react'
 
-import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { motion } from 'motion/react'
+import { motion, useMotionValueEvent, useScroll, useTransform } from 'motion/react'
 
-import { CONTAINER, ICON_STROKE, SECTION } from '@/components/landing/motion'
+import { CONTAINER, SECTION } from '@/components/landing/motion'
 import { SectionIntro } from '@/components/landing/section-intro'
 import { ProcessScene } from '@/components/landing/scenes/process-scene'
 import { pad, SheetHeader } from '@/components/landing/sheet'
+import { scrollPageTo } from '@/components/landing/smooth-scroll'
 import { ENGAGEMENTS, PROCESS } from '@/lib/portfolio'
 
 /**
@@ -80,24 +80,32 @@ function StepSpec({ step }: { step: (typeof PROCESS)[number] }) {
 }
 
 export function HowItWorksSection({ sheet = false }: { sheet?: boolean }) {
+  const trackRef = useRef<HTMLDivElement>(null)
+
+  // 0 as the sheet pins, 1 as it lets go; each step holds a sixth of the run.
+  const { scrollYProgress } = useScroll({ target: trackRef, offset: ['start start', 'end end'] })
   const [active, setActive] = useState(0)
 
-  const step = PROCESS[active]
-  const progress = STEPS > 1 ? active / (STEPS - 1) : 1
-  const barFill = (active + 1) / STEPS
+  // The ruler's marker rides the whole run, top to bottom.
+  const markTop = useTransform(scrollYProgress, [0, 1], ['0%', '100%'])
 
+  useMotionValueEvent(scrollYProgress, 'change', progress => {
+    setActive(Math.min(STEPS - 1, Math.max(0, Math.floor(progress * STEPS))))
+  })
+
+  /** Scroll to the middle of a step's stretch, so it is not on a boundary. */
   const goTo = (index: number) => {
-    setActive(Math.min(STEPS - 1, Math.max(0, index)))
+    const track = trackRef.current
+
+    if (!track) return
+
+    const top = track.getBoundingClientRect().top + window.scrollY
+    const run = track.offsetHeight - window.innerHeight
+
+    scrollPageTo(top + (run * (index + 0.5)) / STEPS)
   }
 
-  const onRailKey = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return
-    event.preventDefault()
-    const next = (active + (event.key === 'ArrowRight' ? 1 : -1) + STEPS) % STEPS
-
-    goTo(next)
-    document.getElementById(`proc-step-tab-${next}`)?.focus()
-  }
+  const step = PROCESS[active]
 
   return (
     <section id='process' className={SECTION}>
@@ -107,13 +115,13 @@ export function HowItWorksSection({ sheet = false }: { sheet?: boolean }) {
         <SectionIntro
           title='A clear path from problem to reliable system.'
           blurb='You will always know what is happening, what comes next and what I need from you.'
-          margin='mb-12 lg:mb-6'
+          margin='mb-12 lg:mb-4'
           titleClassName='mt-6 max-w-[18ch] text-[clamp(2.5rem,5vw,5.2rem)]'
         />
 
-        <div className='proc-sheet' style={{ '--steps': STEPS } as CSSProperties}>
+        <div ref={trackRef} className='proc-sheet' style={{ '--steps': STEPS } as CSSProperties}>
           <div className='proc-stage'>
-            <nav className='proc-rail' aria-label='Process steps' onKeyDown={onRailKey}>
+            <nav className='proc-rail' aria-label='Process steps'>
               {PHASES.map(phase => (
                 <div key={phase.name} className='proc-rail-phase'>
                   <p className='proc-rail-label'>
@@ -123,7 +131,6 @@ export function HowItWorksSection({ sheet = false }: { sheet?: boolean }) {
                     {phase.steps.map(index => (
                       <button
                         key={PROCESS[index].step}
-                        id={`proc-step-tab-${index}`}
                         type='button'
                         className='proc-rail-step'
                         data-state={index === active ? 'on' : index < active ? 'past' : undefined}
@@ -138,13 +145,10 @@ export function HowItWorksSection({ sheet = false }: { sheet?: boolean }) {
               ))}
             </nav>
 
-            {/* A scale down the right margin; its marker animates to the active step. */}
+            {/* A scale down the right margin; its marker travels with the
+                scroll and names the step in hand. */}
             <div className='proc-ruler' aria-hidden='true'>
-              <motion.span
-                className='proc-ruler-mark'
-                animate={{ y: `${progress * 100}%` }}
-                transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-              >
+              <motion.span className='proc-ruler-mark' style={{ y: markTop }}>
                 <span>{step.step}</span>
               </motion.span>
             </div>
@@ -153,6 +157,9 @@ export function HowItWorksSection({ sheet = false }: { sheet?: boolean }) {
               <div className='proc-steps'>
                 {PROCESS.map((item, index) => (
                   <article key={item.step} className='proc-step' data-on={index === active || undefined}>
+                    {/* As on the benchmark sheet: the name and its facts at the
+                        top, level with the frame; the account and the counter
+                        at the foot. */}
                     <h3 className='proc-title'>{item.label}</h3>
                     <p className='proc-summary'>{item.summary}</p>
                     <StepSpec step={item} />
@@ -162,33 +169,10 @@ export function HowItWorksSection({ sheet = false }: { sheet?: boolean }) {
                         <b>{item.step}</b> / {pad(STEPS)}
                       </span>
                       <span className='proc-bar' aria-hidden='true'>
-                        <motion.i
-                          animate={{ scaleX: barFill }}
-                          transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-                        />
+                        <motion.i style={{ scaleX: scrollYProgress }} />
                         {TICKS.map(at => (
                           <em key={at} style={{ '--at': at } as CSSProperties} />
                         ))}
-                      </span>
-                      <span className='proc-nav-btns'>
-                        <button
-                          type='button'
-                          className='wk-rail-arrow'
-                          aria-label='Previous process step'
-                          disabled={active === 0}
-                          onClick={() => goTo(active - 1)}
-                        >
-                          <ChevronLeft size={14} strokeWidth={ICON_STROKE} aria-hidden='true' />
-                        </button>
-                        <button
-                          type='button'
-                          className='wk-rail-arrow'
-                          aria-label='Next process step'
-                          disabled={active === STEPS - 1}
-                          onClick={() => goTo(active + 1)}
-                        >
-                          <ChevronRight size={14} strokeWidth={ICON_STROKE} aria-hidden='true' />
-                        </button>
                       </span>
                     </p>
                   </article>

@@ -9,7 +9,6 @@ import { ParticleField } from '@/components/landing/particle-field'
 import { PageScene } from '@/components/landing/page-scene'
 import { ArrowRight, CONTAINER, DISPLAY_FONT, PAGE, Reveal } from '@/components/landing/motion'
 import { ContactBooking } from '@/components/contact/contact-booking'
-import { CallBriefSummary } from '@/components/landing/call-brief-summary'
 
 // Data Imports
 import { getCaseStudies } from '@/lib/case-studies'
@@ -94,8 +93,6 @@ const ContactUsPage = async () => {
               <div className='contact-panel mt-16'>
                 <div className='contact-pitch'>
                   <h2 className='text-ink text-[15px] font-medium'>What happens next</h2>
-
-                  <CallBriefSummary />
 
                   <ol className='contact-steps mt-6!'>
                     {[

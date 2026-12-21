@@ -8,9 +8,6 @@ import { DURATION, EASE_CSS } from '@/components/landing/tokens'
 import { PROFILE } from '@/lib/portfolio'
 import { SectionIntro } from '@/components/landing/section-intro'
 import { CalendlyEmbed } from '@/components/contact/calendly-embed'
-import { CallBriefSummary } from '@/components/landing/call-brief-summary'
-import { useCallBrief } from '@/components/landing/call-brief-context'
-import { buildBriefMailto } from '@/lib/call-brief'
 
 import { ArrowRight, DISPLAY_FONT, ICON_STROKE } from '@/components/landing/motion'
 
@@ -49,8 +46,6 @@ function useInView(threshold = 0.1) {
  */
 export function ContactSection() {
   const { ref, inView } = useInView(0.06)
-  const brief = useCallBrief()
-  const mailHref = buildBriefMailto(PROFILE.email, brief)
 
   return (
     <section id='contact' className='contact-scene saas-section relative px-6 py-16 md:px-12 md:py-24 lg:px-20'>
@@ -65,8 +60,6 @@ export function ContactSection() {
               blurb='No charge, no deck. Bring one task your team repeats every week, and I will tell you whether it is worth automating, and on which platform.'
               margin=''
             />
-
-            <CallBriefSummary />
 
             {/* What happens after the click, so the booking is not a leap. */}
             <ol className='contact-steps'>
@@ -90,7 +83,7 @@ export function ContactSection() {
               <p className='contact-next'>
                 <i aria-hidden='true' />
                 Rather write first?{' '}
-                <a href={mailHref} className='contact-next-link tap-area'>
+                <a href={`mailto:${PROFILE.email}`} className='contact-next-link tap-area'>
                   {PROFILE.email}
                   <ArrowRight />
                 </a>
