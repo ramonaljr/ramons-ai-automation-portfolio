@@ -13,6 +13,7 @@ import { PageScene } from '@/components/landing/page-scene'
 import { ArrowRight, CONTAINER, DISPLAY_FONT, ICON_STROKE, PAGE, Reveal } from '@/components/landing/motion'
 import MDXContent from '@/components/mdx-content'
 import { ReadingRail } from '@/components/shared/prose/reading-rail'
+import { CaseStudyBriefButton } from '@/components/landing/case-study-brief-button'
 
 // Data Imports
 import { getCaseStudyBySlug, getCaseStudies, type CaseStudyMetadata } from '@/lib/case-studies'
@@ -332,6 +333,14 @@ const CaseStudyDetailsPage = async ({ params }: { params: Promise<{ slug: string
             ))}
             {metadata.sample && <Chip tone='warn'>SAMPLE</Chip>}
             {metadata.sampleClient && <Chip tone='warn'>SAMPLE CLIENT</Chip>}
+            <CaseStudyBriefButton
+              project={{
+                slug: metadata.slug,
+                title: metadata.title ?? metadata.slug,
+                platform: metadata.platform,
+                outcome: metadata.keyOutcome ? `${metadata.keyOutcome.value} ${metadata.keyOutcome.label}` : undefined
+              }}
+            />
           </div>
 
           <h1

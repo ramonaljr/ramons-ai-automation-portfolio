@@ -64,3 +64,6 @@ dashboard-src/
 # Playwright
 /test-results/
 /playwright-report/
+
+# Scrollcraft verification screenshots
+/scrollcraft/builds/*/lab/

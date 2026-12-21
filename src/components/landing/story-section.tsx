@@ -66,9 +66,9 @@ const ACTS = [
  * sat on top of the outcome.
  */
 const ACT_WINDOWS: { input: number[]; output: number[] }[] = [
-  { input: [0, 0.26, 0.31, 1], output: [1, 1, 0, 0] },
-  { input: [0, 0.31, 0.37, 0.6, 0.65, 1], output: [0, 0, 1, 1, 0, 0] },
-  { input: [0, 0.65, 0.71, 1], output: [0, 0, 1, 1] }
+  { input: [0, 0.27, 0.33, 1], output: [1, 1, 0, 0] },
+  { input: [0, 0.29, 0.35, 0.62, 0.68, 1], output: [0, 0, 1, 1, 0, 0] },
+  { input: [0, 0.64, 0.7, 1], output: [0, 0, 1, 1] }
 ]
 
 /**
@@ -79,13 +79,13 @@ const ACT_WINDOWS: { input: number[]; output: number[] }[] = [
  * of the screen).
  */
 const SCENE_STEPS: [number, number][] = [
-  [-0.8, 0.12],
-  [0.32, 0.49],
-  [0.68, 0.86]
+  [-0.8, 0.16],
+  [0.32, 0.54],
+  [0.68, 0.9]
 ]
 
-/** Where the outcome's system count runs, inside act three's fade-in (0.65 to 0.71). */
-const OUTCOME_COUNT = [0.64, 0.7] as const
+/** Where the outcome's system count runs, inside act three's fade-in (0.64 to 0.72). */
+const OUTCOME_COUNT = [0.64, 0.72] as const
 
 /** An act's opacity at `p`, read off its window the way useTransform reads it. */
 const opacityAt = ({ input, output }: (typeof ACT_WINDOWS)[number], p: number) => {
@@ -137,10 +137,19 @@ function PinnedStory({ systemCount }: { systemCount: number }) {
   const progress = useTransform(story, latest => Math.max(0, latest))
 
   const railFill = useTransform(progress, [0, 1], [0, 1])
+  const [verifyState, setVerifyState] = useState('p:0|act:0')
+
+  useMotionValueEvent(progress, 'change', latest => {
+    const pct = Math.round(Math.min(1, Math.max(0, latest)) * 100)
+    const act = pct < 32 ? 0 : pct < 66 ? 1 : 2
+    const next = `p:${pct}|act:${act}`
+
+    setVerifyState(prev => (prev === next ? prev : next))
+  })
 
   return (
     <div ref={trackRef} className='story-track'>
-      <div className='story-stage'>
+      <div className='story-stage' data-sc-verify-state={verifyState}>
         <div className='story-screen'>
           {ACTS.map((act, index) => (
             <ActCopy key={act.tag} act={act} index={index} progress={progress} systemCount={systemCount} />
@@ -231,7 +240,12 @@ function ActCopy({
 }) {
   const timing = ACT_WINDOWS[index]
   const opacity = useTransform(progress, timing.input, timing.output)
-  const y = useTransform(opacity, [0, 1], [24, 0])
+
+  const y = useTransform(
+    progress,
+    index === 0 ? [0, 0.27, 0.33, 1] : index === 1 ? [0, 0.29, 0.35, 0.62, 0.68, 1] : [0, 0.64, 0.7, 1],
+    index === 0 ? [0, 0, -14, -14] : index === 1 ? [20, 20, 0, 0, -14, -14] : [20, 20, 0, 0]
+  )
 
   // The acts are stacked in one spot, so a faded act must not catch clicks
   // meant for the one showing.

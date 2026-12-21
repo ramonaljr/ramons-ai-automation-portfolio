@@ -665,26 +665,37 @@
   }
 }
 
-/* ── Process: the pinned sheet ─────────────────────────────────────────────
-   The track gives each of the six steps about half a screen of scroll; the
-   stage holds still while the steps cross-fade in one grid cell. Only shown
-   where a whole step fits a screen and motion is welcome; elsewhere the
-   ruled list below carries the same steps. */
+/* ── Process: unpinned interactive drafting sheet ──────────────────────────
+   Unpinned so StorySection remains the sole pinned narrative peak. Visitors
+   step through the six phases via the top rail, Prev/Next buttons, or arrows. */
 .proc-sheet {
   position: relative;
-  height: calc(100svh + var(--steps) * 48svh);
+  height: auto;
 }
 
 .proc-stage {
   --proc-dim: 1.75rem;
 
-  position: sticky;
-  top: 0;
+  position: relative;
+  top: auto;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   gap: clamp(1.5rem, 3.5vh, 2.75rem);
-  height: 100svh;
-  padding: clamp(5.5rem, 11vh, 7rem) 0 clamp(1.5rem, 4vh, 3rem);
+  height: auto;
+  min-height: clamp(34rem, 68vh, 46rem);
+  padding: 1.5rem 0 2rem;
+}
+
+.proc-nav-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-left: auto;
+}
+
+.proc-nav-btns button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
 }
 
 .proc-rail {
@@ -918,7 +929,7 @@
 .proc-frame {
   position: relative;
   display: grid;
-  min-height: 0;
+  min-height: clamp(24rem, 48vh, 34rem);
   overflow: hidden;
   container-type: size;
   border: 1px solid var(--ink);

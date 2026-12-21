@@ -20,6 +20,7 @@ import { hasShowcaseFilm, hasWalkthroughVideo, WorkShowcase, WorkWalkthrough } f
 import { ToolMark } from '@/components/landing/tool-stack-section'
 import { toolNamed } from '@/lib/portfolio'
 import { hasDemo } from '@/lib/demos'
+import { CaseStudyBriefButton } from '@/components/landing/case-study-brief-button'
 
 /** The live build: client-only, and only fetched when a project with one is opened. */
 const WorkflowDemo = dynamic(() => import('@/components/landing/demo/n8n-demo').then(m => m.WorkflowDemo), {
@@ -461,6 +462,14 @@ export function CaseStudyModal({
               <WorkLink href={linkOf(study.videoUrl)} label='Walkthrough' icon={<VideoIcon size={13} />} />
             )}
             <WorkLink href={linkOf(study.repoUrl)} label='Source' icon={<GitHubIcon size={13} />} />
+            <CaseStudyBriefButton
+              project={{
+                slug: study.slug,
+                title: study.title ?? study.slug,
+                platform: study.platform,
+                outcome: study.keyOutcome ? `${study.keyOutcome.value} ${study.keyOutcome.label}` : undefined
+              }}
+            />
           </div>
 
           {/* On a phone this row takes the full width, one line each: the

@@ -396,6 +396,35 @@ li[data-person] .ba-check {
   color: oklch(0.97 0.004 70 / 0.55);
 }
 
+.ba-card-wipe {
+  display: grid;
+  border-radius: clamp(1.25rem, 2.4vw, 1.9rem);
+  will-change: clip-path;
+}
+
+/* On narrow phones the automated card sits below the hand card; keep it
+   unclipped so text is never cropped mid-scroll. */
+@media (max-width: 51.99rem) {
+  .ba-card-wipe {
+    clip-path: none !important;
+  }
+}
+
+.ba-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem 1.5rem;
+}
+
+.ba-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .ba-note {
   max-width: 62ch;
   color: var(--ink-3);

@@ -1,9 +1,17 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type PointerEvent } from 'react'
 
-import { LayoutGrid } from 'lucide-react'
-import { animate, motion, useInView as useMotionInView, useMotionValue, useTransform } from 'motion/react'
+import { ChevronLeft, ChevronRight, Columns3, LayoutGrid } from 'lucide-react'
+import {
+  animate,
+  motion,
+  useInView as useMotionInView,
+  useMotionValue,
+  useMotionValueEvent,
+  useScroll,
+  useTransform
+} from 'motion/react'
 
 import './work-cards.css'
 
@@ -21,6 +29,9 @@ import {
 } from '@/components/landing/motion'
 import { LazyCaseStudyModal, preloadCaseStudyModal } from '@/components/landing/lazy-case-study-modal'
 import { WorkCanvas } from '@/components/landing/work-canvas'
+import { CaseStudyBriefButton } from '@/components/landing/case-study-brief-button'
+import { useCallBrief } from '@/components/landing/call-brief-context'
+import { scrollPageTo } from '@/components/landing/smooth-scroll'
 import { orderWork, WORK_TONES, workViews } from '@/lib/work-views'
 import { Ico, P } from '@/components/landing/work-icons'
 import { ToolMark } from '@/components/landing/tool-stack-section'
@@ -195,6 +206,8 @@ type WorkCardProps = {
   dealt: boolean
   reduced: boolean
   allLabs: boolean
+  matched: boolean
+  inRail?: boolean
   onOpen: () => void
 }
 
@@ -208,9 +221,9 @@ type WorkCardProps = {
  * source live. The card used to carry three of those as buttons of its own,
  * thirty buttons across ten cards, each one also inside the dialog.
  */
-function WorkCard({ cs, index, dealt, reduced, allLabs, onOpen }: WorkCardProps) {
+function WorkCard({ cs, index, dealt, reduced, allLabs, matched, inRail, onOpen }: WorkCardProps) {
   // Hovers only count once the card has actually been on screen.
-  const { ref, inView: seen } = useInView<HTMLLIElement>(0.3)
+  const { ref, inView: seen } = useInView<HTMLLIElement>(0.25)
 
   // The map rests finished and each hover plays the run. Its first time on
   // screen it traces itself: the tiles stay put and only the connectors and
@@ -221,16 +234,18 @@ function WorkCard({ cs, index, dealt, reduced, allLabs, onOpen }: WorkCardProps)
   const outcome = cs.keyOutcome
   const tags = workTags(cs)
   const tone = WORK_TONES[cs.slug] ?? 'var(--accent)'
-  const delay = index * 0.08
+  const delay = inRail ? 0 : index * 0.08
+  const showCard = inRail ? true : dealt
 
   return (
     <motion.li
       ref={ref}
-      className='wk-card'
+      className={`wk-card ${inRail ? 'wk-card--rail' : ''}`}
+      data-matched={matched || undefined}
       style={{ '--work-tone': tone } as CSSProperties}
-      initial={{ opacity: 0, y: 28 }}
-      animate={dealt ? { opacity: 1, y: 0 } : { opacity: 0, y: 28 }}
-      transition={reduced ? { duration: 0 } : { duration: 0.7, delay, ease: EASE_ENTRANCE }}
+      initial={inRail ? false : { opacity: 0, y: 28 }}
+      animate={showCard ? { opacity: 1, y: 0 } : { opacity: 0, y: 28 }}
+      transition={reduced || inRail ? { duration: 0 } : { duration: 0.7, delay, ease: EASE_ENTRANCE }}
       onPointerMove={trackSpotlight}
       onPointerEnter={event => {
         // Touch has no hover, and a tap is already opening the dialog.
@@ -243,6 +258,7 @@ function WorkCard({ cs, index, dealt, reduced, allLabs, onOpen }: WorkCardProps)
             {cs.organisation ?? workLabel(cs)}
             {cs.sampleClient && <span> · Sample client</span>}
             {cs.sample && !allLabs && <span> · Demo project</span>}
+            {matched && <em className='wk-match-badge'>Matches your bottleneck</em>}
           </p>
 
           {outcome && (
@@ -262,9 +278,9 @@ function WorkCard({ cs, index, dealt, reduced, allLabs, onOpen }: WorkCardProps)
             className='wk-frame'
             data-view={view.key}
             aria-hidden='true'
-            initial={{ clipPath: 'inset(100% 0% 0% 0%)' }}
-            animate={dealt ? { clipPath: 'inset(0% 0% 0% 0%)' } : { clipPath: 'inset(100% 0% 0% 0%)' }}
-            transition={reduced ? { duration: 0 } : { duration: 0.5, delay: delay + 0.1, ease: EASE_STAGE }}
+            initial={inRail ? false : { clipPath: 'inset(100% 0% 0% 0%)' }}
+            animate={showCard ? { clipPath: 'inset(0% 0% 0% 0%)' } : { clipPath: 'inset(100% 0% 0% 0%)' }}
+            transition={reduced || inRail ? { duration: 0 } : { duration: 0.5, delay: delay + 0.1, ease: EASE_STAGE }}
           >
             {view.key === 'canvas' ? (
               <WorkCanvas
@@ -316,9 +332,20 @@ function WorkCard({ cs, index, dealt, reduced, allLabs, onOpen }: WorkCardProps)
                 </span>
               ))}
           </p>
-          <span className='wk-open' aria-hidden='true'>
-            Open case study <Ico d={P.arrow} size={13} />
-          </span>
+          <div className='wk-foot-actions'>
+            <CaseStudyBriefButton
+              compact
+              project={{
+                slug: cs.slug,
+                title: cs.title ?? workLabel(cs),
+                platform: cs.platform,
+                outcome: outcome ? `${outcome.value} ${outcome.label}` : undefined
+              }}
+            />
+            <span className='wk-open' aria-hidden='true'>
+              Open <Ico d={P.arrow} size={13} />
+            </span>
+          </div>
         </div>
       </div>
     </motion.li>
@@ -328,7 +355,26 @@ function WorkCard({ cs, index, dealt, reduced, allLabs, onOpen }: WorkCardProps)
 export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadata[] }) {
   const { ref, inView } = useInView<HTMLUListElement>(0.06)
   const reduced = usePrefersReducedMotion()
+  const brief = useCallBrief()
   const [selected, setSelected] = useState<CaseStudyMetadata | null>(null)
+  const [viewMode, setViewMode] = useState<'rail' | 'grid'>('rail')
+  const [isDesktop, setIsDesktop] = useState(false)
+  const [metrics, setMetrics] = useState({ overflow: 0, trackHeight: 0 })
+  const [verifyState, setVerifyState] = useState('x:0/0')
+
+  const panTrackRef = useRef<HTMLDivElement>(null)
+  const panStageRef = useRef<HTMLDivElement>(null)
+  const panRailRef = useRef<HTMLUListElement>(null)
+
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)')
+    const sync = () => setIsDesktop(mq.matches)
+
+    sync()
+    mq.addEventListener('change', sync)
+
+    return () => mq.removeEventListener('change', sync)
+  }, [])
 
   // Delivered work first, then sample clients, then labs (see `orderWork`).
   const shown = useMemo(() => orderWork(caseStudies), [caseStudies])
@@ -336,14 +382,6 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
   /** `null` is "all platforms" rather than a sentinel string. */
   const [platform, setPlatform] = useState<string | null>(null)
 
-  /**
-   * Counts come from the data rather than a hand-kept list, so a new case study
-   * joins the filter the moment its MDX lands. The platform with the most work
-   * leads. Counts are shown because a platform can hold a single project, and
-   * it is better to say so than to let a reader click into a near-empty grid.
-   * (Removed in September when two of three buttons led to one card each;
-   * back now that only one does.)
-   */
   const platforms = shown
     .reduce<{ name: string; count: number }[]>((all, cs) => {
       const name = cs.platform?.trim()
@@ -358,95 +396,269 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
 
   const visible = platform ? shown.filter(cs => cs.platform?.trim() === platform) : shown
 
+  const wantRail = viewMode === 'rail' && isDesktop && !reduced && visible.length > 2
+  const [measuredKey, setMeasuredKey] = useState('')
+  const currentKey = `${visible.length}-${platform ?? 'all'}`
+
+  useEffect(() => {
+    if (!wantRail) return
+
+    const stage = panStageRef.current
+    const rail = panRailRef.current
+
+    if (!stage || !rail) return
+
+    const measure = () => {
+      const over = Math.max(0, Math.round(rail.scrollWidth - stage.clientWidth))
+      const travel = Math.round(Math.min(over * 0.92, window.innerHeight * 3.2))
+
+      setMeasuredKey(currentKey)
+      setMetrics(prev =>
+        prev.overflow === over && prev.trackHeight === travel ? prev : { overflow: over, trackHeight: travel }
+      )
+    }
+
+    measure()
+    const ro = new ResizeObserver(measure)
+
+    ro.observe(stage)
+    ro.observe(rail)
+    window.addEventListener('resize', measure, { passive: true })
+
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [wantRail, visible.length, platform, currentKey])
+
+  const useRail = wantRail && (measuredKey !== currentKey || metrics.overflow > 48)
+
+  const { scrollYProgress: panProgress } = useScroll({
+    target: panTrackRef,
+    offset: ['start start', 'end end']
+  })
+
+  const panX = useTransform(panProgress, [0, 1], [0, -metrics.overflow])
+
+  useMotionValueEvent(panX, 'change', latest => {
+    if (!useRail) return
+    const next = `x:${Math.round(Math.abs(latest))}/${metrics.overflow}`
+
+    setVerifyState(prev => (prev === next ? prev : next))
+  })
+
+  const stepRail = (dir: -1 | 1) => {
+    const track = panTrackRef.current
+
+    if (!track || metrics.overflow <= 0) return
+
+    const top = track.getBoundingClientRect().top + window.scrollY
+    const travel = Math.max(track.offsetHeight - window.innerHeight, 1)
+    const step = 420 / metrics.overflow
+    const current = panProgress.get()
+    const targetP = Math.min(1, Math.max(0, current + dir * step))
+
+    scrollPageTo(top + targetP * travel)
+  }
+
+  const onRailFocus = (event: FocusEvent<HTMLUListElement>) => {
+    if (!useRail) return
+
+    const card = (event.target as HTMLElement).closest<HTMLElement>('.wk-card')
+    const track = panTrackRef.current
+    const rail = panRailRef.current
+    const stage = panStageRef.current
+
+    if (!card || !track || !rail || !stage || metrics.overflow <= 0) return
+
+    const desiredX = Math.min(metrics.overflow, Math.max(0, card.offsetLeft - (stage.clientWidth - card.offsetWidth) / 2))
+    const p = desiredX / metrics.overflow
+    const top = track.getBoundingClientRect().top + window.scrollY
+    const travel = Math.max(track.offsetHeight - window.innerHeight, 1)
+
+    scrollPageTo(top + p * travel)
+  }
+
   // Three to a row on desktop, two below that, phones included. A count that
   // would leave one card alone on the last row has the first card take a
   // full row instead, so the rest fill their rows (see work-cards.css).
   const featureAtTwo = visible.length % 2 === 1
   const featureAtThree = visible.length % 3 === 1
 
-  /**
-   * A per-card badge only means something when it separates one card from
-   * another. When every visible project is a lab it is six repetitions of the
-   * same word, so the qualification moves up to the section and is stated once,
-   * plainly. Flip any project to `sample: false` and the per-card flags return
-   * on their own.
-   */
   const allLabs = visible.length > 0 && visible.every(cs => cs.sample)
 
   // Fetch the dialog's code as the work arrives, so the first open is instant.
   useEffect(() => {
-    if (inView) preloadCaseStudyModal()
-  }, [inView])
+    if (inView || useRail) preloadCaseStudyModal()
+  }, [inView, useRail])
+
+  const toolbar = (
+    <div className='work-toolbar'>
+      {platforms.length > 1 && (
+        <div className='work-filters' role='group' aria-label='Filter projects by automation platform'>
+          <button
+            type='button'
+            className='work-filter'
+            aria-pressed={platform === null}
+            onClick={() => setPlatform(null)}
+          >
+            <LayoutGrid size={14} strokeWidth={ICON_STROKE} aria-hidden='true' />
+            All <b>{shown.length}</b>
+          </button>
+          {platforms.map(entry => (
+            <button
+              key={entry.name}
+              type='button'
+              className='work-filter'
+              aria-pressed={platform === entry.name}
+              onClick={() => setPlatform(entry.name)}
+            >
+              <ToolMark tool={toolNamed(entry.name)} size={14} />
+              {entry.name} <b>{entry.count}</b>
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className='wk-view-controls'>
+        {isDesktop && !reduced && visible.length > 2 && (
+          <div className='wk-view-toggle' role='group' aria-label='Work layout'>
+            <button
+              type='button'
+              aria-pressed={viewMode === 'rail'}
+              onClick={() => setViewMode('rail')}
+              className='work-filter'
+            >
+              <Columns3 size={14} strokeWidth={ICON_STROKE} aria-hidden='true' />
+              Scroll rail
+            </button>
+            <button
+              type='button'
+              aria-pressed={viewMode === 'grid'}
+              onClick={() => setViewMode('grid')}
+              className='work-filter'
+            >
+              <LayoutGrid size={14} strokeWidth={ICON_STROKE} aria-hidden='true' />
+              Grid <b>{visible.length}</b>
+            </button>
+          </div>
+        )}
+
+        {useRail && (
+          <div className='wk-rail-arrows'>
+            <button type='button' className='wk-rail-arrow' aria-label='Previous project' onClick={() => stepRail(-1)}>
+              <ChevronLeft size={15} strokeWidth={ICON_STROKE} aria-hidden='true' />
+            </button>
+            <button type='button' className='wk-rail-arrow' aria-label='Next project' onClick={() => stepRail(1)}>
+              <ChevronRight size={15} strokeWidth={ICON_STROKE} aria-hidden='true' />
+            </button>
+          </div>
+        )}
+      </div>
+
+      {allLabs && (
+        <p className='work-lab-note'>
+          Every system below is a demo project, designed, built and run end to end. The figures are targets, not
+          results measured with a client.
+        </p>
+      )}
+    </div>
+  )
 
   return (
-    <section id='portfolio' className={`${SECTION_ANCHOR} work-story-section`}>
-      <div className={CONTAINER}>
-        <SectionIntro
-          tag='SELECTED WORK'
-          margin=''
-          titleClassName='display-xl mt-2 max-w-[15ch] text-[clamp(2.55rem,5vw,4.8rem)]'
-          title='Business problems, designed as systems.'
-          blurb='Each one starts with what a team was doing by hand, and ends with what runs instead. Pick a project to see both.'
-        />
-
-        <div className='work-toolbar'>
-          {/* Hidden when there is only one platform, where it could only
-              ever show the same grid. */}
-          {platforms.length > 1 && (
-            <div className='work-filters' role='group' aria-label='Filter projects by automation platform'>
-              <button
-                type='button'
-                className='work-filter'
-                aria-pressed={platform === null}
-                onClick={() => setPlatform(null)}
-              >
-                <LayoutGrid size={14} strokeWidth={ICON_STROKE} aria-hidden='true' />
-                All <b>{shown.length}</b>
-              </button>
-              {platforms.map(entry => (
-                <button
-                  key={entry.name}
-                  type='button'
-                  className='work-filter'
-                  aria-pressed={platform === entry.name}
-                  onClick={() => setPlatform(entry.name)}
-                >
-                  <ToolMark tool={toolNamed(entry.name)} size={14} />
-                  {entry.name} <b>{entry.count}</b>
-                </button>
-              ))}
-            </div>
-          )}
-
-          {allLabs && (
-            <p className='work-lab-note'>
-              Every system below is a demo project, designed, built and run end to end. The figures are targets, not
-              results measured with a client.
-            </p>
-          )}
-        </div>
-
-        {/* Every project visible, two to a row, each map running its own
-            workflow as it arrives and again on hover. */}
-        <ul
-          ref={ref}
-          className='wk-gallery'
-          data-feature-2={featureAtTwo || undefined}
-          data-feature-3={featureAtThree || undefined}
-        >
-          {visible.map((cs, index) => (
-            <WorkCard
-              key={cs.slug}
-              cs={cs}
-              index={index}
-              dealt={inView}
-              reduced={reduced}
-              allLabs={allLabs}
-              onOpen={() => setSelected(cs)}
+    <section
+      id='portfolio'
+      className={`${wantRail ? 'work-story-section wk-pan-section' : `${SECTION_ANCHOR} work-story-section`}`}
+    >
+      {wantRail ? (
+        <>
+          <div className={`${CONTAINER} w-full px-6 pt-16 pb-6 md:px-12 md:pt-24 lg:px-20`}>
+            <SectionIntro
+              tag='SELECTED WORK'
+              margin=''
+              titleClassName='display-xl mt-2 max-w-[18ch] text-[clamp(2.25rem,4.4vw,4rem)]'
+              title='Business problems, designed as systems.'
+              blurb='Each one starts with what a team was doing by hand, and ends with what runs instead. Bookmark any build to add it to your call brief.'
             />
-          ))}
-        </ul>
-      </div>
+          </div>
+
+          <div
+            ref={panTrackRef}
+            className='wk-pan-track'
+            style={useRail ? ({ height: `calc(100svh + ${metrics.trackHeight}px)` } as CSSProperties) : undefined}
+          >
+            <div
+              ref={panStageRef}
+              className={useRail ? 'wk-pan-stage' : 'wk-pan-stage wk-pan-stage--static'}
+              data-sc-verify-state={verifyState}
+            >
+              <div className={`${CONTAINER} w-full px-6 md:px-12 lg:px-20`}>
+                {toolbar}
+                {useRail && (
+                  <div className='wk-pan-progress' aria-hidden='true'>
+                    <motion.i style={{ scaleX: panProgress }} />
+                  </div>
+                )}
+              </div>
+
+              <div className='wk-pan-viewport'>
+                <motion.ul
+                  ref={panRailRef}
+                  className='wk-pan-rail'
+                  style={useRail ? { x: panX } : undefined}
+                  onFocusCapture={onRailFocus}
+                >
+                  {visible.map((cs, index) => (
+                    <WorkCard
+                      key={cs.slug}
+                      cs={cs}
+                      index={index}
+                      dealt
+                      reduced={reduced}
+                      allLabs={allLabs}
+                      matched={brief.selectedTask?.caseStudySlug === cs.slug}
+                      inRail
+                      onOpen={() => setSelected(cs)}
+                    />
+                  ))}
+                </motion.ul>
+              </div>
+            </div>
+          </div>
+        </>
+      ) : (
+        <div className={CONTAINER}>
+          <SectionIntro
+            tag='SELECTED WORK'
+            margin=''
+            titleClassName='display-xl mt-2 max-w-[15ch] text-[clamp(2.55rem,5vw,4.8rem)]'
+            title='Business problems, designed as systems.'
+            blurb='Each one starts with what a team was doing by hand, and ends with what runs instead. Pick a project to see both.'
+          />
+
+          {toolbar}
+
+          <ul
+            ref={ref}
+            className='wk-gallery'
+            data-feature-2={featureAtTwo || undefined}
+            data-feature-3={featureAtThree || undefined}
+          >
+            {visible.map((cs, index) => (
+              <WorkCard
+                key={cs.slug}
+                cs={cs}
+                index={index}
+                dealt={inView}
+                reduced={reduced}
+                allLabs={allLabs}
+                matched={brief.selectedTask?.caseStudySlug === cs.slug}
+                onOpen={() => setSelected(cs)}
+              />
+            ))}
+          </ul>
+        </div>
+      )}
 
       {/* Keyed by project, so each open starts on its first view without
           carrying the last one's choice over. */}

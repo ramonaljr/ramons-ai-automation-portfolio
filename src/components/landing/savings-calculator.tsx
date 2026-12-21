@@ -6,6 +6,8 @@ import './numbers.css'
 
 import { CONTAINER, Cta, DISPLAY_FONT, SECTION_ANCHOR, useContactHref, useInView } from '@/components/landing/motion'
 import { SectionIntro } from '@/components/landing/section-intro'
+import { useCallBrief } from '@/components/landing/call-brief-context'
+import { TASK_TO_CASE_STUDY } from '@/lib/call-brief'
 
 /**
  * Savings calculator, placed just above Working together (2026-12-20).
@@ -63,12 +65,45 @@ const money = (value: number) =>
 export function SavingsCalculatorSection() {
   const { ref, inView } = useInView<HTMLDivElement>(0.15)
   const contactHref = useContactHref()
+  const brief = useCallBrief()
   const [values, setValues] = useState({ people: 3, hours: 6, rate: 35 })
+  const [appliedSeedVersion, setAppliedSeedVersion] = useState(0)
+
+  const publish = (next: { people: number; hours: number; rate: number }) => {
+    const byHand = next.people * next.hours * WEEKS_PER_MONTH
+    const back = byHand * AUTOMATED_SHARE
+    const perMonth = back * next.rate
+
+    brief.setSavings({
+      people: next.people,
+      hours: next.hours,
+      rate: next.rate,
+      hoursByHandMonth: byHand,
+      hoursBackMonth: back,
+      savedMonth: perMonth,
+      savedYear: perMonth * 12,
+      customized: true
+    })
+  }
+
+  // Apply explicit seed request from Before & After (BeforeAfterSection already
+  // persisted the matching savings estimate into the brief store).
+  if (brief.seedRequest && brief.seedRequest.version !== appliedSeedVersion) {
+    setAppliedSeedVersion(brief.seedRequest.version)
+    setValues(prev => ({
+      people: brief.seedRequest!.people,
+      hours: brief.seedRequest!.hours,
+      rate: prev.rate
+    }))
+  }
 
   const hoursByHand = values.people * values.hours * WEEKS_PER_MONTH
   const hoursBack = hoursByHand * AUTOMATED_SHARE
   const savedMonth = hoursBack * values.rate
   const savedYear = savedMonth * 12
+
+  const selectedTask = brief.selectedTask
+  const taskSeed = selectedTask ? TASK_TO_CASE_STUDY[selectedTask.key] : null
 
   const results = [
     { value: `${Math.round(hoursBack)} h`, label: 'Back every month' },
@@ -92,6 +127,26 @@ export function SavingsCalculatorSection() {
 
         <div ref={ref} className='calc' data-in={inView || undefined}>
           <div className='calc-inputs'>
+            {selectedTask && taskSeed && (
+              <div className='mb-1 flex flex-wrap items-center gap-2'>
+                <button
+                  type='button'
+                  className='brief-save-btn'
+                  onClick={() => {
+                    const next = {
+                      people: taskSeed.suggestedPeople,
+                      hours: taskSeed.suggestedHours,
+                      rate: values.rate
+                    }
+
+                    setValues(next)
+                    publish(next)
+                  }}
+                >
+                  Pre-fill from &ldquo;{selectedTask.tab}&rdquo;
+                </button>
+              </div>
+            )}
             {FIELDS.map((field, index) => {
               const id = `calc-${field.key}` // fixed: one calculator per page; useId drifted between server and client
               const value = values[field.key]
@@ -115,7 +170,12 @@ export function SavingsCalculatorSection() {
                     value={value}
                     aria-valuetext={field.format(value)}
                     style={{ '--fill': `${fill}%` } as CSSProperties}
-                    onChange={event => setValues(prev => ({ ...prev, [field.key]: Number(event.target.value) }))}
+                    onChange={event => {
+                      const next = { ...values, [field.key]: Number(event.target.value) }
+
+                      setValues(next)
+                      publish(next)
+                    }}
                   />
                 </div>
               )
@@ -143,6 +203,9 @@ export function SavingsCalculatorSection() {
             </p>
 
             <Cta href={contactHref}>Book a free call</Cta>
+            {brief.savings?.customized && (
+              <p className='text-ink-3 text-xs'>Saved to your call brief · ready at booking</p>
+            )}
           </div>
         </div>
       </div>

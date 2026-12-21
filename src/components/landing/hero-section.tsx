@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, motion, useScroll, useTransform } from 'motion/react'
 
 import { EASE_ENTRANCE, HERO_HEADLINE_SIZE } from '@/components/landing/tokens'
 import { PROFILE } from '@/lib/portfolio'
@@ -84,6 +84,112 @@ export function HeroSection({ ready = true }: { ready?: boolean }) {
   // underline waits, so a first visit always lands on "data entry."
   const [landed, setLanded] = useState(false)
   const reduced = usePrefersReducedMotion()
+
+  // First-viewport scroll depth for focal subject and foreground planes.
+  // Copy stays strictly locked at 1x so legBetween handover and reading stay sharp.
+  const { scrollY } = useScroll()
+  const [viewport, setViewport] = useState({ height: 900, mobile: false })
+
+  useEffect(() => {
+    const sync = () => setViewport({ height: window.innerHeight, mobile: window.innerWidth < 1024 })
+
+    sync()
+    window.addEventListener('resize', sync, { passive: true })
+
+    return () => window.removeEventListener('resize', sync)
+  }, [])
+
+  const subjectY = useTransform(scrollY, [0, viewport.height], [0, viewport.mobile ? 24 : 44])
+  const subjectScale = useTransform(scrollY, [0, viewport.height], [1, viewport.mobile ? 1.02 : 1.04])
+  const foregroundY = useTransform(scrollY, [0, viewport.height], [0, viewport.mobile ? -36 : -72])
+  const foregroundScale = useTransform(scrollY, [0, viewport.height], [1.02, viewport.mobile ? 1.05 : 1.09])
+
+  // Fine-pointer depth parallax shared via CSS custom properties on <html>
+  // so HeroBackdrop, rays, portrait, and foreground planes move together with
+  // zero React re-renders. Stops cleanly when settled or scrolled offscreen.
+  useEffect(() => {
+    const root = rootRef.current
+
+    if (!root || reduced) return
+
+    const fine = window.matchMedia('(hover: hover) and (pointer: fine)')
+
+    if (!fine.matches) return
+
+    const doc = document.documentElement
+    let targetX = 0
+    let targetY = 0
+    let curX = 0
+    let curY = 0
+    let raf = 0
+    let onScreen = true
+
+    const write = () => {
+      doc.style.setProperty('--hero-px', curX.toFixed(4))
+      doc.style.setProperty('--hero-py', curY.toFixed(4))
+    }
+
+    const tick = () => {
+      raf = 0
+      curX += (targetX - curX) * 0.08
+      curY += (targetY - curY) * 0.08
+
+      if (Math.abs(targetX - curX) < 0.001 && Math.abs(targetY - curY) < 0.001) {
+        curX = targetX
+        curY = targetY
+        write()
+
+        return
+      }
+
+      write()
+      raf = requestAnimationFrame(tick)
+    }
+
+    const kick = () => {
+      if (!raf && onScreen) raf = requestAnimationFrame(tick)
+    }
+
+    const onMove = (event: globalThis.PointerEvent) => {
+      if (event.pointerType === 'touch' || !onScreen) return
+
+      const rect = root.getBoundingClientRect()
+
+      if (rect.width <= 0 || rect.height <= 0) return
+
+      targetX = Math.max(-1, Math.min(1, ((event.clientX - rect.left) / rect.width) * 2 - 1))
+      targetY = Math.max(-1, Math.min(1, ((event.clientY - rect.top) / rect.height) * 2 - 1))
+      kick()
+    }
+
+    const onLeave = () => {
+      targetX = 0
+      targetY = 0
+      kick()
+    }
+
+    const io = new IntersectionObserver(([entry]) => {
+      onScreen = entry.isIntersecting
+
+      if (!onScreen && raf) {
+        cancelAnimationFrame(raf)
+        raf = 0
+      }
+    })
+
+    io.observe(root)
+    root.addEventListener('pointermove', onMove, { passive: true })
+    root.addEventListener('pointerleave', onLeave, { passive: true })
+
+    return () => {
+      if (raf) cancelAnimationFrame(raf)
+      io.disconnect()
+      root.removeEventListener('pointermove', onMove)
+      root.removeEventListener('pointerleave', onLeave)
+      doc.style.removeProperty('--hero-px')
+      doc.style.removeProperty('--hero-py')
+    }
+  }, [reduced])
 
   useGSAP(
     () => {
@@ -359,6 +465,25 @@ export function HeroSection({ ready = true }: { ready?: boolean }) {
           </div>
         </div>
 
+        {/* Mobile art-directed cutout plane: lower-right silhouette behind the
+            directional readability scrim so phones keep dimensional depth
+            between Fuji above, Ramon at base, and autumn branches in front. */}
+        <motion.div
+          data-hero-plane='subject-mobile'
+          aria-hidden='true'
+          className='hero-portrait-mobile lg:hidden'
+          style={reduced ? undefined : { y: subjectY, scale: subjectScale }}
+        >
+          <img
+            src='/images/landing/ramon-portrait-cutout.webp'
+            alt=''
+            width={1120}
+            height={1400}
+            decoding='async'
+            className='hero-portrait-mobile-img'
+          />
+        </motion.div>
+
         {/* People hire people: a face above the fold does trust work before a
             word is read. The office portrait, cut out of its office so the
             person stands in the same autumn scene as the headline; the casual,
@@ -368,42 +493,74 @@ export function HeroSection({ ready = true }: { ready?: boolean }) {
             pointer goes, a circle of the drawing shows through: the person,
             then the system behind them. Desktop pointers only, and only once
             the entrance has landed (`data-reveal`, set by the timeline). */}
-        <figure
-          className='hero-portrait hidden lg:block'
-          onPointerMove={trackReveal}
-          onPointerEnter={trackReveal}
-          onPointerLeave={event => event.currentTarget.removeAttribute('data-pointer')}
-        >
-          <div className='hero-portrait-frame'>
-            {/* The figure only shows at 1024px and up, but a hidden <img> still
-                downloads. Below that the source is a 1px placeholder, so
-                phones skip the 80 KB they would never see. */}
-            <picture>
-              <source media='(max-width: 1023px)' srcSet='data:image/gif;base64,R0lGODlhAQABAAAAACw=' />
-              <img
-                src='/images/landing/ramon-portrait-cutout.webp'
-                alt={PROFILE.name}
-                width={1120}
-                height={1400}
-                fetchPriority='high'
-                className='hero-portrait-image'
-              />
-            </picture>
-            <img
-              src='/images/landing/ramon-portrait-blueprint.webp'
-              alt=''
-              width={1120}
-              height={1400}
-              loading='lazy'
-              decoding='async'
-              className='hero-portrait-blueprint'
-            />
-          </div>
-          <figcaption className='hero-portrait-hint' aria-hidden='true'>
-            Hover to see the blueprint
-          </figcaption>
-        </figure>
+        <div className='hero-portrait-stage hidden lg:block'>
+          <motion.div
+            data-hero-plane='subject'
+            className='hero-portrait-depth'
+            style={reduced ? undefined : { y: subjectY, scale: subjectScale }}
+          >
+            <div className='hero-portrait-parallax'>
+              <figure
+                className='hero-portrait'
+                onPointerMove={trackReveal}
+                onPointerEnter={trackReveal}
+                onPointerLeave={event => event.currentTarget.removeAttribute('data-pointer')}
+              >
+                <div className='hero-portrait-frame'>
+                  {/* The figure only shows at 1024px and up, but a hidden <img> still
+                      downloads. Below that the source is a 1px placeholder, so
+                      phones skip this duplicate desktop element. */}
+                  <picture>
+                    <source media='(max-width: 1023px)' srcSet='data:image/gif;base64,R0lGODlhAQABAAAAACw=' />
+                    <img
+                      src='/images/landing/ramon-portrait-cutout.webp'
+                      alt={PROFILE.name}
+                      width={1120}
+                      height={1400}
+                      fetchPriority='high'
+                      className='hero-portrait-image'
+                    />
+                  </picture>
+                  <img
+                    src='/images/landing/ramon-portrait-blueprint.webp'
+                    alt=''
+                    width={1120}
+                    height={1400}
+                    loading='lazy'
+                    decoding='async'
+                    className='hero-portrait-blueprint'
+                  />
+                </div>
+                <figcaption className='hero-portrait-hint' aria-hidden='true'>
+                  Hover to see the blueprint
+                </figcaption>
+              </figure>
+            </div>
+          </motion.div>
+        </div>
       </div>
+
+      {/* Near foreground autumn branches framing the hero outer right edge and
+          overtaking the portrait slightly faster on scroll and pointer move. */}
+      <motion.div
+        data-hero-plane='foreground'
+        aria-hidden='true'
+        className='hero-foreground-plane pointer-events-none absolute inset-0 z-20'
+        style={reduced ? undefined : { y: foregroundY, scale: foregroundScale }}
+      >
+        <div className='hero-foreground-parallax absolute inset-0'>
+          <img
+            src='/images/landing/autumn-environment-overlay.webp'
+            alt=''
+            width={1672}
+            height={941}
+            className='hero-foreground-img'
+          />
+        </div>
+      </motion.div>
+
+      {/* Soft floor fade hides the bottom edge of moving depth planes. */}
+      <div className='hero-floor-fade pointer-events-none absolute inset-x-0 bottom-0 z-20' aria-hidden='true' />
     </section>
   )
 }

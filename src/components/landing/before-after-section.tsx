@@ -1,12 +1,16 @@
 'use client'
 
-import { useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+
+import { motion, useScroll, useTransform } from 'motion/react'
 
 import './numbers.css'
 
-import { CONTAINER, DISPLAY_FONT, SECTION_ANCHOR, useInView } from '@/components/landing/motion'
+import { CONTAINER, DISPLAY_FONT, SECTION_ANCHOR, useInView, usePrefersReducedMotion } from '@/components/landing/motion'
 import { SectionIntro } from '@/components/landing/section-intro'
 import { ToolMark } from '@/components/landing/tool-stack-section'
+import { useCallBrief } from '@/components/landing/call-brief-context'
+import { TASK_TO_CASE_STUDY } from '@/lib/call-brief'
 import { toolNamed } from '@/lib/portfolio'
 
 /**
@@ -269,9 +273,28 @@ function duration(minutes: number) {
 
 const seconds = (s: number) => (s === 0 ? 'on its own' : s < 60 ? `${s} s` : `${Math.round(s / 60)} min`)
 
+const AUTOMATED_SHARE = 0.6
+const WEEKS_PER_MONTH = 52 / 12
+const DEFAULT_RATE = 35
+
 export function BeforeAfterSection() {
   const { ref, inView } = useInView<HTMLDivElement>(0.25)
+  const reduced = usePrefersReducedMotion()
+  const brief = useCallBrief()
   const [active, setActive] = useState(0)
+  const wipeRef = useRef<HTMLDivElement>(null)
+
+  const { scrollYProgress: wipeProgress } = useScroll({
+    target: wipeRef,
+    offset: ['start 0.98', 'start 0.48']
+  })
+
+  const wipeClip = useTransform(
+    wipeProgress,
+    [0, 1],
+    ['inset(0% 100% 0% 0% round 1.9rem)', 'inset(0% 0% 0% 0% round 1.9rem)']
+  )
+
   const task = TASKS[active]
 
   const longest = Math.max(...task.steps.map(step => step.byHand))
@@ -279,13 +302,60 @@ export function BeforeAfterSection() {
   const personSeconds = task.steps.filter(step => step.person).reduce((sum, step) => sum + step.autoSeconds, 0)
   const autoMinutes = (personSeconds * task.perWeek) / 60
   const per = `${task.perWeek} ${task.unit} a week`
+  const mapped = TASK_TO_CASE_STUDY[task.key]
+
+  const selectTask = (index: number) => {
+    setActive(index)
+    const chosen = TASKS[index]
+    const handMin = chosen.steps.reduce((sum, step) => sum + step.byHand, 0) * chosen.perWeek
+    const pSec = chosen.steps.filter(step => step.person).reduce((sum, step) => sum + step.autoSeconds, 0)
+    const autoMin = (pSec * chosen.perWeek) / 60
+
+    brief.setTask({
+      key: chosen.key,
+      tab: chosen.tab,
+      title: chosen.title,
+      perWeek: chosen.perWeek,
+      unit: chosen.unit,
+      handHoursWeek: handMin / 60,
+      autoMinutesWeek: autoMin,
+      caseStudySlug: TASK_TO_CASE_STUDY[chosen.key]?.slug
+    })
+  }
+
+  const sendToCalculator = () => {
+    if (!mapped) return
+
+    const rate = brief.savings?.rate ?? DEFAULT_RATE
+    const byHand = mapped.suggestedPeople * mapped.suggestedHours * WEEKS_PER_MONTH
+    const back = byHand * AUTOMATED_SHARE
+    const perMonth = back * rate
+
+    selectTask(active)
+    brief.setSavings({
+      people: mapped.suggestedPeople,
+      hours: mapped.suggestedHours,
+      rate,
+      hoursByHandMonth: byHand,
+      hoursBackMonth: back,
+      savedMonth: perMonth,
+      savedYear: perMonth * 12,
+      customized: true
+    })
+    brief.seedCalculator({
+      people: mapped.suggestedPeople,
+      hours: mapped.suggestedHours,
+      label: task.tab
+    })
+    document.getElementById('savings')?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
+  }
 
   const onTabKey = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return
     event.preventDefault()
     const next = (active + (event.key === 'ArrowRight' ? 1 : -1) + TASKS.length) % TASKS.length
 
-    setActive(next)
+    selectTask(next)
     document.getElementById(`ba-tab-${TASKS[next].key}`)?.focus()
   }
 
@@ -314,14 +384,14 @@ export function BeforeAfterSection() {
                 aria-selected={index === active}
                 aria-controls='ba-panel'
                 tabIndex={index === active ? 0 : -1}
-                onClick={() => setActive(index)}
+                onClick={() => selectTask(index)}
               >
                 {item.tab}
               </button>
             ))}
           </div>
 
-          <div id='ba-panel' role='tabpanel' aria-labelledby={`ba-tab-${task.key}`} className='ba-panel' key={task.key}>
+          <div ref={wipeRef} id='ba-panel' role='tabpanel' aria-labelledby={`ba-tab-${task.key}`} className='ba-panel' key={task.key}>
             <div className='ba-card' data-side='hand'>
               <p className='ba-head'>
                 <span>By hand</span>
@@ -349,42 +419,60 @@ export function BeforeAfterSection() {
               </p>
             </div>
 
-            <div className='ba-card' data-side='auto'>
-              <p className='ba-head'>
-                <span>
-                  <span className='ba-live' aria-hidden='true' />
-                  Automated
-                </span>
-                <span>{per}</span>
-              </p>
-              <ol className='ba-steps'>
-                {task.steps.map((step, index) => (
-                  <li key={step.auto} data-person={step.person || undefined} style={{ '--i': index } as CSSProperties}>
-                    <span className='ba-icon'>
-                      <ToolMark tool={toolNamed(step.tool)} size={16} />
-                    </span>
-                    <span className='ba-body'>
-                      <span className='ba-label'>{step.auto}</span>
-                    </span>
-                    <span className='ba-time'>
-                      {step.person ? `${seconds(step.autoSeconds)}, you` : seconds(step.autoSeconds)}
-                      <span className='ba-check' aria-hidden='true'>
-                        <svg viewBox='0 0 12 12'>
-                          <path d='M3 6.2 5 8.2 9 3.8' />
-                        </svg>
+            <motion.div className='ba-card-wipe' style={reduced ? undefined : { clipPath: wipeClip }}>
+              <div className='ba-card h-full' data-side='auto'>
+                <p className='ba-head'>
+                  <span>
+                    <span className='ba-live' aria-hidden='true' />
+                    Automated
+                  </span>
+                  <span>{per}</span>
+                </p>
+                <ol className='ba-steps'>
+                  {task.steps.map((step, index) => (
+                    <li key={step.auto} data-person={step.person || undefined} style={{ '--i': index } as CSSProperties}>
+                      <span className='ba-icon'>
+                        <ToolMark tool={toolNamed(step.tool)} size={16} />
                       </span>
-                    </span>
-                  </li>
-                ))}
-              </ol>
-              <p className='ba-total'>
-                <strong style={{ fontFamily: DISPLAY_FONT }}>{duration(autoMinutes)}</strong>
-                <span>a week of your team&rsquo;s time</span>
-              </p>
-            </div>
+                      <span className='ba-body'>
+                        <span className='ba-label'>{step.auto}</span>
+                      </span>
+                      <span className='ba-time'>
+                        {step.person ? `${seconds(step.autoSeconds)}, you` : seconds(step.autoSeconds)}
+                        <span className='ba-check' aria-hidden='true'>
+                          <svg viewBox='0 0 12 12'>
+                            <path d='M3 6.2 5 8.2 9 3.8' />
+                          </svg>
+                        </span>
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+                <p className='ba-total'>
+                  <strong style={{ fontFamily: DISPLAY_FONT }}>{duration(autoMinutes)}</strong>
+                  <span>a week of your team&rsquo;s time</span>
+                </p>
+              </div>
+            </motion.div>
           </div>
 
-          <p className='ba-note'>{task.keeps} Timings are illustrative; the audit times your real steps.</p>
+          <div className='ba-footer'>
+            <p className='ba-note'>{task.keeps} Timings are illustrative; the audit times your real steps.</p>
+            <div className='ba-actions'>
+              {mapped && (
+                <a
+                  href={`#portfolio`}
+                  className='brief-save-btn'
+                  onClick={() => selectTask(active)}
+                >
+                  See matching build
+                </a>
+              )}
+              <button type='button' className='brief-save-btn' onClick={sendToCalculator}>
+                Use in savings calculator &rarr;
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </section>

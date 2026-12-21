@@ -1,12 +1,13 @@
 'use client'
 
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 
 import dynamic from 'next/dynamic'
 
 import type { CaseStudyMetadata } from '@/lib/case-studies'
 import { CONTAINER, DISPLAY_FONT, Reveal, usePrefersReducedMotion } from '@/components/landing/motion'
 import { hasWalkthroughVideo, WorkShowcase, WorkWalkthrough } from '@/components/landing/work-showcase'
+import { CaseStudyScrubChapter } from '@/components/landing/case-study-scrub-chapter'
 import { SupportDemoChat } from '@/components/landing/support-demo-chat'
 import { ToolMark } from '@/components/landing/tool-stack-section'
 import { toolNamed } from '@/lib/portfolio'
@@ -39,31 +40,70 @@ const Label = ({ children, accent }: { children: ReactNode; accent?: boolean }) 
 export function CaseStudyBody({ study }: { study: CaseStudyMetadata }) {
   const reduced = usePrefersReducedMotion()
 
-  /** Film first, as in the dialog; the toggle switches the frame to the workflow. */
-  const [showFilm, setShowFilm] = useState(true)
+  /** Scroll tour | Live film | Workflow. Defaults to Scroll tour on desktop when motion is allowed. */
+  const [mode, setMode] = useState<'scrub' | 'film' | 'workflow'>('scrub')
+  const [isDesktop, setIsDesktop] = useState(false)
+
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)')
+    const sync = () => setIsDesktop(mq.matches)
+
+    sync()
+    mq.addEventListener('change', sync)
+
+    return () => mq.removeEventListener('change', sync)
+  }, [])
+
+  const canScrub = isDesktop && !reduced
+  const activeMode = mode === 'scrub' && !canScrub ? 'film' : mode
 
   const roi = study.roi ?? []
   const failsafes = study.failsafes ?? []
   const tools = study.integrations ?? study.tools ?? []
   const hasWalkthrough = hasWalkthroughVideo(study)
 
+  const toggleClass = (on: boolean) =>
+    `inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-mono text-xs tracking-wide transition-colors ${
+      on ? 'border-ink bg-ink text-ground' : 'border-rule text-ink-2 hover:border-rule-strong hover:text-ink'
+    }`
+
+  const showcaseBlock = (
+    <div className='space-y-4'>
+      {canScrub && (
+        <div className='flex flex-wrap gap-2' role='group' aria-label='Choose walkthrough view'>
+          <button type='button' aria-pressed={activeMode === 'scrub'} className={toggleClass(activeMode === 'scrub')} onClick={() => setMode('scrub')}>
+            Scroll tour
+          </button>
+          <button type='button' aria-pressed={activeMode === 'film'} className={toggleClass(activeMode === 'film')} onClick={() => setMode('film')}>
+            Live film
+          </button>
+          <button type='button' aria-pressed={activeMode === 'workflow'} className={toggleClass(activeMode === 'workflow')} onClick={() => setMode('workflow')}>
+            Workflow
+          </button>
+        </div>
+      )}
+
+      {activeMode === 'scrub' && canScrub ? (
+        <CaseStudyScrubChapter study={study} reduced={reduced} />
+      ) : (
+        <WorkShowcase
+          study={study}
+          showFilm={activeMode === 'film'}
+          onShowFilm={on => setMode(on ? 'film' : 'workflow')}
+          reduced={reduced}
+          place='page'
+          frameClassName='work-dialog-frame work-page-frame'
+        />
+      )}
+    </div>
+  )
+
   return (
     <div style={{ '--work-tone': WORK_TONES[study.slug] ?? 'var(--accent)' } as CSSProperties}>
-      {/* 1. Video Walkthrough leads at the top when present; otherwise Film | Workflow leads */}
+      {/* 1. Video Walkthrough leads at the top when present; otherwise Scroll tour | Film | Workflow leads */}
       <section className='px-6 pb-20 md:px-12 lg:px-20'>
         <div className={CONTAINER}>
-          {hasWalkthrough ? (
-            <WorkWalkthrough study={study} />
-          ) : (
-            <WorkShowcase
-              study={study}
-              showFilm={showFilm}
-              onShowFilm={setShowFilm}
-              reduced={reduced}
-              place='page'
-              frameClassName='work-dialog-frame work-page-frame'
-            />
-          )}
+          {hasWalkthrough ? <WorkWalkthrough study={study} /> : showcaseBlock}
         </div>
       </section>
 
@@ -182,16 +222,7 @@ export function CaseStudyBody({ study }: { study: CaseStudyMetadata }) {
           recorded YouTube walkthrough leads at the top of the page. */}
       {hasWalkthrough && (
         <section className={SECTION}>
-          <div className={CONTAINER}>
-            <WorkShowcase
-              study={study}
-              showFilm={showFilm}
-              onShowFilm={setShowFilm}
-              reduced={reduced}
-              place='page'
-              frameClassName='work-dialog-frame work-page-frame'
-            />
-          </div>
+          <div className={CONTAINER}>{showcaseBlock}</div>
         </section>
       )}
 
