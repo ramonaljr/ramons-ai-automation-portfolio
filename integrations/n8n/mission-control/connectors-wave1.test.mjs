@@ -90,6 +90,11 @@ async function executeGraph(def, startNode, initialInput, httpHandler, env = { M
           : node.parameters.jsonBody
 
         reqBody = typeof rawBody === 'string' ? JSON.parse(rawBody) : rawBody
+      } else if (node.parameters.contentType === 'raw') {
+        reqBody = {
+          type: evalExpr(node.parameters.rawContentType, values[0], lookup, env),
+          raw: evalExpr(node.parameters.body, values[0], lookup, env)
+        }
       }
 
       values = [await httpHandler(current, url, values[0], state, reqBody)]
@@ -206,8 +211,8 @@ test('gmail-draft-v1 handles canonical email_draft dispatch envelope, $env base 
         destination: 'client@example.com',
         payload: {
           recipient: 'client@example.com',
-          subject: 'Kickoff follow-up',
-          body: 'Hello from Mission Control',
+          subject: 'Kickoff follow-up for Ellen’s clinic – next steps and a longer line',
+          body: 'Hello from Mission Control – it’s ready',
           cc: 'ops@example.com',
           threadId: 'thr_123'
         }
@@ -230,7 +235,17 @@ test('gmail-draft-v1 handles canonical email_draft dispatch envelope, $env base 
 
         assert.ok(decoded.includes('To: client@example.com'))
         assert.ok(decoded.includes('Cc: ops@example.com'))
-        assert.ok(decoded.includes('Subject: Kickoff follow-up'))
+        assert.match(decoded, /^[\x00-\x7f]*$/, 'the message must be plain ASCII on the wire')
+
+        const [head, text] = decoded.split('\r\n\r\n')
+        const subjectLines = /Subject: ((?:.|\r\n )*)/.exec(head)[1].split('\r\n ')
+
+        assert.ok(subjectLines.every(line => line.length <= 75))
+        assert.equal(
+          subjectLines.map(line => Buffer.from(line.slice(10, -2), 'base64').toString('utf8')).join(''),
+          'Kickoff follow-up for Ellen’s clinic – next steps and a longer line'
+        )
+        assert.equal(Buffer.from(text, 'base64').toString('utf8'), 'Hello from Mission Control – it’s ready')
 
         return { id: 'draft-123', message: { id: 'msg-456' } }
       }
@@ -503,8 +518,16 @@ test('google-drive-sheets-v1 routes canonical drive_artifact and sheet_row paylo
       }
 
       if (node === 'Create Drive artifact') {
-        assert.equal(reqBody.name, 'Acme Kickoff Brief')
-        assert.deepEqual(reqBody.parents, ['1A2B3C4D5E6F7G8H9I0J'])
+        assert.ok(url.startsWith('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart'))
+        assert.equal(reqBody.type, `multipart/related; boundary=mc-${operationId}`)
+
+        const parts = reqBody.raw.split(`--mc-${operationId}`)
+        const details = JSON.parse(parts[1].split('\r\n\r\n')[1])
+
+        assert.equal(details.name, 'Acme Kickoff Brief')
+        assert.deepEqual(details.parents, ['1A2B3C4D5E6F7G8H9I0J'])
+        assert.ok(parts[2].endsWith('\r\n\r\nScope and deliverables overview\r\n'))
+        assert.equal(parts[3], '--\r\n')
 
         return {
           id: 'doc-99',
@@ -559,7 +582,8 @@ test('google-drive-sheets-v1 routes canonical drive_artifact and sheet_row paylo
       }
 
       if (node === 'Append Sheet row') {
-        assert.ok(url.includes(encodeURIComponent('Leads!A:Z')))
+        assert.ok(url.includes(encodeURIComponent("'Leads'!A:Z")))
+        assert.ok(url.includes('valueInputOption=RAW'), 'a row an agent wrote must never run as a formula')
         assert.deepEqual(reqBody, { values: [['Acme', 'Qualified', 15000]] })
 
         return { updates: { updatedRange: 'Leads!A12:C12' } }

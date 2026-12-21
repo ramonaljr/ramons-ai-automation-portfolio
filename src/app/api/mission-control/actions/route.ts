@@ -1,3 +1,5 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+
 import {
   ACTION_REGISTRY,
   actionConfiguration,
@@ -16,11 +18,27 @@ import {
 } from '@/lib/mission-control/actions'
 import { checkConfirmCode, issueConfirmCode } from '@/lib/mission-control/confirm-code'
 import { activeN8nWebhookPaths } from '@/lib/mission-control/n8n-activity'
+import {
+  checkEmailDraft,
+  emailDraftPayload,
+  emailDraftProblemText,
+  parseEmailDraftEdit
+} from '@/lib/mission-control/email-draft'
+import type { MissionsResponse } from '@/lib/mission-control/missions'
 import { getMissionOwner, privateJson } from '@/lib/mission-control/owner'
 import { findTool, isToolEnabled, needsConfirmCode, parseSwitches } from '@/lib/mission-control/tool-registry'
 import { callN8n } from '@/lib/n8n'
 
 export const dynamic = 'force-dynamic'
+
+/** What each mission was opened with. Signed-in reads of missions only go through this function. */
+async function missionSources(db: SupabaseClient): Promise<Map<string, string | null> | null> {
+  const { data, error } = await db.rpc('mc_missions_snapshot')
+
+  if (error || !Array.isArray(data?.missions)) return null
+
+  return new Map((data as MissionsResponse).missions.map(mission => [mission.id, mission.sourceContext]))
+}
 
 export async function GET(request: Request) {
   const ctx = await getMissionOwner(request)
@@ -55,16 +73,28 @@ export async function GET(request: Request) {
 
   if (error) return privateJson({ error: 'The mission action store is unavailable.' }, 503)
 
+  const actions = (data ?? []) as unknown as MissionAction[]
+  const drafts = actions.filter(action => action.action_type === 'email_draft' && action.status === 'pending')
+
+  // Without the lead records the check would be wrong, so it is left out. Approving still runs its own check.
+  const sources = drafts.length ? await missionSources(ctx.db) : null
+
   return privateJson({
-    actions: data,
+    actions: actions.map(action =>
+      sources && drafts.includes(action)
+        ? { ...action, emailCheck: checkEmailDraft(action, sources.get(action.mission_id)) }
+        : action
+    ),
     enabled: Boolean(config?.enabled),
     destination: config?.list ?? null,
     connectors: applyN8nActivity(getConnectorStatuses(), await activeN8nWebhookPaths())
   })
 }
 
-const validCommands = ['propose', 'approve', 'reject', 'revise', 'expire', 'reconcile'] as const
+const validCommands = ['propose', 'approve', 'edit', 'reject', 'revise', 'expire', 'reconcile'] as const
+
 type ActionCommand = (typeof validCommands)[number]
+
 const isActionCommand = (value: unknown): value is ActionCommand =>
   typeof value === 'string' && (validCommands as readonly string[]).includes(value)
 
@@ -75,6 +105,7 @@ export async function POST(request: Request) {
   const config = actionConfiguration()
 
   if (!config) return privateJson({ error: 'Configure the control key first.' }, 503)
+
   if (Number(request.headers.get('content-length') ?? 0) > 16384) {
     return privateJson({ error: 'Request too large.' }, 413)
   }
@@ -238,6 +269,51 @@ export async function POST(request: Request) {
   if (!data) return privateJson({ error: 'Action unavailable.' }, 404)
   const action: MissionAction = data
   const actionType = action.action_type ?? 'clickup_kickoff'
+
+  // Ramon's own changes to a draft. The old version closes and a new one opens in its place, so the
+  // mission history keeps both. A draft he saved himself may go to an address that isn't in the lead record.
+  if (command === 'edit') {
+    if (actionType !== 'email_draft' || action.status !== 'pending') {
+      return privateJson({ error: 'Only an email draft that is waiting for approval can be edited.' }, 409)
+    }
+
+    const parsed = parseEmailDraftEdit(input.draft)
+
+    if ('error' in parsed) return privateJson({ error: parsed.error }, 400)
+    const edited = checkEmailDraft({ payload: { ...parsed.edit, ownerConfirmed: true } })
+    const payload = { ...emailDraftPayload(edited, action.payload), ownerConfirmed: true }
+
+    // The action store holds 8 KB. Refuse before the old draft closes, so nothing is lost.
+    if (Buffer.byteLength(JSON.stringify(payload), 'utf8') > 7_800) {
+      return privateJson({ error: 'This message is too long to save. Shorten it and try again.' }, 400)
+    }
+
+    if (Date.parse(action.expires_at) <= Date.now()) {
+      const { error: closeError } = await decide('expire')
+
+      if (closeError) return dbError(closeError.code, closeError.message)
+    } else {
+      const { error: closeError } = await decide('reject', { p_note: 'Replaced by an edited draft.' })
+
+      if (closeError) return dbError(closeError.code, closeError.message)
+    }
+
+    const { data: saved, error: saveError } = await ctx.db.rpc('mc_action_decide', {
+      p_key: config.key,
+      p_mission: missionId,
+      p_action: null,
+      p_command: 'propose',
+      p_title: action.title,
+      p_items: action.checklist.length ? action.checklist : null,
+      p_list: action.list_id || 'external',
+      p_action_type: 'email_draft',
+      p_payload: payload,
+      p_destination: parsed.edit.recipient
+    })
+
+    return saveError ? dbError(saveError.code, saveError.message) : privateJson({ actionId: saved.id }, 201)
+  }
+
   const appLabel = ACTION_REGISTRY[actionType].app
   const connector = getConnectorStatuses().find(c => c.actionType === actionType)
 
@@ -255,6 +331,22 @@ export async function POST(request: Request) {
   const toolBlock = write ? await blockedTool(actionType) : null
 
   if (toolBlock) return toolBlock
+
+  // An email draft is checked before the claim: after it, a refusal by n8n could only end in "needs review".
+  let dispatched = action
+
+  if (write && actionType === 'email_draft') {
+    const sources = await missionSources(ctx.db)
+
+    if (!sources) return privateJson({ error: 'The lead record could not be read. Try again.' }, 503)
+    const check = checkEmailDraft(action, sources.get(missionId))
+
+    if (!check.ready) {
+      return privateJson({ error: check.problems.map(problem => emailDraftProblemText[problem]).join(' ') }, 422)
+    }
+
+    dispatched = { ...action, payload: emailDraftPayload(check, action.payload) }
+  }
 
   // Big approvals, such as an invoice or a contract, need the confirm code the server handed out in
   // the last two minutes for this exact approval. Without one, the reply carries a fresh code to type.
@@ -300,7 +392,7 @@ export async function POST(request: Request) {
       method: 'POST',
       redirect: 'error',
       timeoutMs: 30_000,
-      body: buildOutboundActionBody(action, {
+      body: buildOutboundActionBody(dispatched, {
         mode: write ? 'dispatch' : 'reconcile',
         claimToken,
         ownerBaseUrl

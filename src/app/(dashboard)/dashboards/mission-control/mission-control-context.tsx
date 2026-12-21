@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 import type { ConnectorLightState, MissionAction } from '@/lib/mission-control/actions'
 import { parseAgentRoster, type AgentRosterEntry } from '@/lib/mission-control/agents'
+import type { EmailDraftCheck } from '@/lib/mission-control/email-draft'
 import type { MissionsResponse } from '@/lib/mission-control/missions'
 import { buildPulse, type Pulse } from '@/lib/mission-control/pulse'
 import type { HermesAssignmentAttempt, HermesWorkerDiagnostics } from '@/lib/mission-control/types'
@@ -39,6 +40,7 @@ export type ExtendedMissionAction = MissionAction & {
   destination?: string | null
   execution_id?: string | null
   receipt?: Record<string, unknown> | null
+  emailCheck?: EmailDraftCheck
 }
 
 export type ActionsInbox = {
