@@ -29,8 +29,6 @@ import {
 } from '@/components/landing/motion'
 import { LazyCaseStudyModal, preloadCaseStudyModal } from '@/components/landing/lazy-case-study-modal'
 import { WorkCanvas } from '@/components/landing/work-canvas'
-import { CaseStudyBriefButton } from '@/components/landing/case-study-brief-button'
-import { useCallBrief } from '@/components/landing/call-brief-context'
 import { scrollPageTo } from '@/components/landing/smooth-scroll'
 import { orderWork, WORK_TONES, workViews } from '@/lib/work-views'
 import { Ico, P } from '@/components/landing/work-icons'
@@ -206,7 +204,6 @@ type WorkCardProps = {
   dealt: boolean
   reduced: boolean
   allLabs: boolean
-  matched: boolean
   inRail?: boolean
   onOpen: () => void
 }
@@ -221,7 +218,7 @@ type WorkCardProps = {
  * source live. The card used to carry three of those as buttons of its own,
  * thirty buttons across ten cards, each one also inside the dialog.
  */
-function WorkCard({ cs, index, dealt, reduced, allLabs, matched, inRail, onOpen }: WorkCardProps) {
+function WorkCard({ cs, index, dealt, reduced, allLabs, inRail, onOpen }: WorkCardProps) {
   // Hovers only count once the card has actually been on screen.
   const { ref, inView: seen } = useInView<HTMLLIElement>(0.25)
 
@@ -241,7 +238,6 @@ function WorkCard({ cs, index, dealt, reduced, allLabs, matched, inRail, onOpen 
     <motion.li
       ref={ref}
       className={`wk-card ${inRail ? 'wk-card--rail' : ''}`}
-      data-matched={matched || undefined}
       style={{ '--work-tone': tone } as CSSProperties}
       initial={inRail ? false : { opacity: 0, y: 28 }}
       animate={showCard ? { opacity: 1, y: 0 } : { opacity: 0, y: 28 }}
@@ -258,7 +254,6 @@ function WorkCard({ cs, index, dealt, reduced, allLabs, matched, inRail, onOpen 
             {cs.organisation ?? workLabel(cs)}
             {cs.sampleClient && <span> · Sample client</span>}
             {cs.sample && !allLabs && <span> · Demo project</span>}
-            {matched && <em className='wk-match-badge'>Matches your bottleneck</em>}
           </p>
 
           {outcome && (
@@ -332,20 +327,9 @@ function WorkCard({ cs, index, dealt, reduced, allLabs, matched, inRail, onOpen 
                 </span>
               ))}
           </p>
-          <div className='wk-foot-actions'>
-            <CaseStudyBriefButton
-              compact
-              project={{
-                slug: cs.slug,
-                title: cs.title ?? workLabel(cs),
-                platform: cs.platform,
-                outcome: outcome ? `${outcome.value} ${outcome.label}` : undefined
-              }}
-            />
-            <span className='wk-open' aria-hidden='true'>
-              Open <Ico d={P.arrow} size={13} />
-            </span>
-          </div>
+          <span className='wk-open' aria-hidden='true'>
+            Open case study <Ico d={P.arrow} size={13} />
+          </span>
         </div>
       </div>
     </motion.li>
@@ -355,7 +339,6 @@ function WorkCard({ cs, index, dealt, reduced, allLabs, matched, inRail, onOpen 
 export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadata[] }) {
   const { ref, inView } = useInView<HTMLUListElement>(0.06)
   const reduced = usePrefersReducedMotion()
-  const brief = useCallBrief()
   const [selected, setSelected] = useState<CaseStudyMetadata | null>(null)
   const [viewMode, setViewMode] = useState<'rail' | 'grid'>('rail')
   const [isDesktop, setIsDesktop] = useState(false)
@@ -578,7 +561,7 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
               margin=''
               titleClassName='display-xl mt-2 max-w-[18ch] text-[clamp(2.25rem,4.4vw,4rem)]'
               title='Business problems, designed as systems.'
-              blurb='Each one starts with what a team was doing by hand, and ends with what runs instead. Bookmark any build to add it to your call brief.'
+              blurb='Each one starts with what a team was doing by hand, and ends with what runs instead. Pick a project to see both.'
             />
           </div>
 
@@ -616,7 +599,6 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
                       dealt
                       reduced={reduced}
                       allLabs={allLabs}
-                      matched={brief.selectedTask?.caseStudySlug === cs.slug}
                       inRail
                       onOpen={() => setSelected(cs)}
                     />
@@ -652,7 +634,6 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
                 dealt={inView}
                 reduced={reduced}
                 allLabs={allLabs}
-                matched={brief.selectedTask?.caseStudySlug === cs.slug}
                 onOpen={() => setSelected(cs)}
               />
             ))}

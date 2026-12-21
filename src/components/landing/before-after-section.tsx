@@ -9,8 +9,6 @@ import './numbers.css'
 import { CONTAINER, DISPLAY_FONT, SECTION_ANCHOR, useInView, usePrefersReducedMotion } from '@/components/landing/motion'
 import { SectionIntro } from '@/components/landing/section-intro'
 import { ToolMark } from '@/components/landing/tool-stack-section'
-import { useCallBrief } from '@/components/landing/call-brief-context'
-import { TASK_TO_CASE_STUDY } from '@/lib/call-brief'
 import { toolNamed } from '@/lib/portfolio'
 
 /**
@@ -273,14 +271,9 @@ function duration(minutes: number) {
 
 const seconds = (s: number) => (s === 0 ? 'on its own' : s < 60 ? `${s} s` : `${Math.round(s / 60)} min`)
 
-const AUTOMATED_SHARE = 0.6
-const WEEKS_PER_MONTH = 52 / 12
-const DEFAULT_RATE = 35
-
 export function BeforeAfterSection() {
   const { ref, inView } = useInView<HTMLDivElement>(0.25)
   const reduced = usePrefersReducedMotion()
-  const brief = useCallBrief()
   const [active, setActive] = useState(0)
   const wipeRef = useRef<HTMLDivElement>(null)
 
@@ -302,60 +295,13 @@ export function BeforeAfterSection() {
   const personSeconds = task.steps.filter(step => step.person).reduce((sum, step) => sum + step.autoSeconds, 0)
   const autoMinutes = (personSeconds * task.perWeek) / 60
   const per = `${task.perWeek} ${task.unit} a week`
-  const mapped = TASK_TO_CASE_STUDY[task.key]
-
-  const selectTask = (index: number) => {
-    setActive(index)
-    const chosen = TASKS[index]
-    const handMin = chosen.steps.reduce((sum, step) => sum + step.byHand, 0) * chosen.perWeek
-    const pSec = chosen.steps.filter(step => step.person).reduce((sum, step) => sum + step.autoSeconds, 0)
-    const autoMin = (pSec * chosen.perWeek) / 60
-
-    brief.setTask({
-      key: chosen.key,
-      tab: chosen.tab,
-      title: chosen.title,
-      perWeek: chosen.perWeek,
-      unit: chosen.unit,
-      handHoursWeek: handMin / 60,
-      autoMinutesWeek: autoMin,
-      caseStudySlug: TASK_TO_CASE_STUDY[chosen.key]?.slug
-    })
-  }
-
-  const sendToCalculator = () => {
-    if (!mapped) return
-
-    const rate = brief.savings?.rate ?? DEFAULT_RATE
-    const byHand = mapped.suggestedPeople * mapped.suggestedHours * WEEKS_PER_MONTH
-    const back = byHand * AUTOMATED_SHARE
-    const perMonth = back * rate
-
-    selectTask(active)
-    brief.setSavings({
-      people: mapped.suggestedPeople,
-      hours: mapped.suggestedHours,
-      rate,
-      hoursByHandMonth: byHand,
-      hoursBackMonth: back,
-      savedMonth: perMonth,
-      savedYear: perMonth * 12,
-      customized: true
-    })
-    brief.seedCalculator({
-      people: mapped.suggestedPeople,
-      hours: mapped.suggestedHours,
-      label: task.tab
-    })
-    document.getElementById('savings')?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
-  }
 
   const onTabKey = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return
     event.preventDefault()
     const next = (active + (event.key === 'ArrowRight' ? 1 : -1) + TASKS.length) % TASKS.length
 
-    selectTask(next)
+    setActive(next)
     document.getElementById(`ba-tab-${TASKS[next].key}`)?.focus()
   }
 
@@ -384,7 +330,7 @@ export function BeforeAfterSection() {
                 aria-selected={index === active}
                 aria-controls='ba-panel'
                 tabIndex={index === active ? 0 : -1}
-                onClick={() => selectTask(index)}
+                onClick={() => setActive(index)}
               >
                 {item.tab}
               </button>
@@ -456,23 +402,7 @@ export function BeforeAfterSection() {
             </motion.div>
           </div>
 
-          <div className='ba-footer'>
-            <p className='ba-note'>{task.keeps} Timings are illustrative; the audit times your real steps.</p>
-            <div className='ba-actions'>
-              {mapped && (
-                <a
-                  href={`#portfolio`}
-                  className='brief-save-btn'
-                  onClick={() => selectTask(active)}
-                >
-                  See matching build
-                </a>
-              )}
-              <button type='button' className='brief-save-btn' onClick={sendToCalculator}>
-                Use in savings calculator &rarr;
-              </button>
-            </div>
-          </div>
+          <p className='ba-note'>{task.keeps} Timings are illustrative; the audit times your real steps.</p>
         </div>
       </div>
     </section>

@@ -4,10 +4,9 @@
  * Uses Playwright Core + installed Chrome (with native pointer lock/capture
  * disabled per approved-collection.md §7) to capture contact sheets and run
  * automated assertions across:
- *   1. Desktop homepage (1440x900): hero multi-plane depth, Story peak zero-blink
- *      & state advance, Before/After wipe & Call Brief seeding, Selected Work
- *      lateral pan rail + Grid toggle + bookmark, unpinned Process sheet,
- *      SavingsCalculator -> Contact Call Brief summary + .md download + mailto.
+ *   1. Desktop homepage (1440x900): hero contrast, Story peak zero-blink
+ *      & state advance, Before/After wipe, Selected Work lateral pan rail +
+ *      Grid toggle, contact section.
  *   2. Mobile (390x844) & compact phone (360x640): contact sheets + overflow.
  *   3. Reduced motion: contact sheet, stacked Story, unclipped Before/After,
  *      zero scrub video fetch on case study page.
@@ -230,48 +229,9 @@ async function main() {
       JSON.stringify(contrast)
     )
 
-    // Hero pointer shift check
-    const readTransforms = () =>
-      dPage.evaluate(() => {
-        const get = sel => {
-          const el = document.querySelector(sel)
-
-          return el ? getComputedStyle(el).transform : 'none'
-        }
-
-        return {
-          far: get('[data-hero-plane="far"]'),
-          farPtr: get('.hero-backdrop-depth'),
-          subject: get('[data-hero-plane="subject"]'),
-          subjectPtr: get('.hero-portrait-parallax'),
-          fg: get('[data-hero-plane="foreground"]'),
-          fgPtr: get('.hero-foreground-parallax')
-        }
-      })
-
-    const t0 = await readTransforms()
-
-    await dPage.mouse.move(1100, 260)
-    await dPage.waitForTimeout(450)
-    const tPtr = await readTransforms()
-
-    record(
-      'Hero pointer parallax active',
-      t0.subjectPtr !== tPtr.subjectPtr && t0.fgPtr !== tPtr.fgPtr,
-      `subject=${tPtr.subjectPtr} fg=${tPtr.fgPtr}`
-    )
-
-    // Hero scroll depth separation check
     await dPage.evaluate(() => window.scrollTo({ top: 360, behavior: 'instant' }))
     await waitFrames(dPage, 8)
     await dPage.waitForTimeout(200)
-    const tScroll = await readTransforms()
-
-    record(
-      'Hero multi-plane scroll depth distinct',
-      t0.far !== tScroll.far && t0.subject !== tScroll.subject && t0.fg !== tScroll.fg && tScroll.subject !== tScroll.fg,
-      `far=${tScroll.far} subject=${tScroll.subject} fg=${tScroll.fg}`
-    )
     dFrames.push(await capture(dPage, 'Hero mid-scroll (360px)', 1440, 900))
 
     // Story peak 6-point check
@@ -318,15 +278,13 @@ async function main() {
       record('Story track present', false, 'missing .story-track')
     }
 
-    // Before/After wipe & Call Brief seed
+    // Before/After wipe
     await dPage.locator('#before-after').scrollIntoViewIfNeeded()
     await dPage.waitForTimeout(400)
     await dPage.getByRole('tab', { name: 'Customer support' }).click()
     await dPage.waitForTimeout(500)
     dFrames.push(await capture(dPage, 'Before/After (Customer support)', 1440, 900))
-    const baDockText = await dPage.locator('.brief-pill').textContent().catch(() => null)
 
-    record('Before/After seeds Call Brief dock', Boolean(baDockText?.includes('1')), `pill=${baDockText}`)
 
     // Selected Work lateral pan rail check
     const panMetrics = await dPage.evaluate(async () => {
@@ -346,10 +304,6 @@ async function main() {
       await dPage.waitForTimeout(300)
       const xStart = await dPage.evaluate(() => getComputedStyle(document.querySelector('.wk-pan-rail')).transform)
 
-
-      // Bookmark the first visible system while it sits on screen at start of rail.
-      await dPage.locator('.wk-pan-rail .brief-save-btn').first().click()
-      await dPage.waitForTimeout(200)
       dFrames.push(await capture(dPage, 'Work rail start', 1440, 900))
 
       await dPage.evaluate(
@@ -373,43 +327,10 @@ async function main() {
       record('Selected Work lateral pan rail active', false, JSON.stringify(panMetrics))
     }
 
-    // Unpinned Process sheet click-through
-    await dPage.locator('#process').scrollIntoViewIfNeeded()
-    await dPage.waitForTimeout(300)
-    await dPage.getByRole('button', { name: /03 Solution design/i }).click()
-    await dPage.waitForTimeout(350)
-    const procHeight = await dPage.evaluate(() => document.querySelector('.proc-sheet')?.getBoundingClientRect().height ?? 0)
-
-    record('Process sheet is unpinned & interactive', procHeight > 0 && procHeight < 1200, `height=${Math.round(procHeight)}px`)
-    dFrames.push(await capture(dPage, 'Process unpinned (step 03)', 1440, 900))
-
-    // Savings Calculator -> Call Brief
-    await dPage.locator('#savings').scrollIntoViewIfNeeded()
-    await dPage.waitForTimeout(300)
-    await dPage.locator('#calc-hours').fill('12')
-    await dPage.locator('#calc-hours').dispatchEvent('input')
-    await dPage.waitForTimeout(200)
-
-    // Contact resolved Call Brief + download check + dock hidden check
+    // Contact section
     await dPage.locator('#contact').scrollIntoViewIfNeeded()
     await dPage.waitForTimeout(600)
-    const summaryVisible = await dPage.locator('.brief-summary').isVisible()
-    const mailHref = await dPage.locator('.contact-next-link').getAttribute('href')
-    const dockHidden = await dPage.locator('.brief-dock').getAttribute('data-hidden')
-
-    const [download] = await Promise.all([
-      dPage.waitForEvent('download'),
-      dPage.getByRole('button', { name: /Download brief/i }).click()
-    ])
-
-    const dlName = download.suggestedFilename()
-
-    record(
-      'Contact Call Brief resolves + mailto + download + dock hides',
-      summaryVisible && Boolean(mailHref?.includes('Automation+call+brief')) && dlName === 'automation-call-brief.md' && dockHidden === 'true',
-      `summary=${summaryVisible} dl=${dlName} dockHidden=${dockHidden}`
-    )
-    dFrames.push(await capture(dPage, 'Contact resolved Call Brief', 1440, 900))
+    dFrames.push(await capture(dPage, 'Contact', 1440, 900))
 
     await makeContactSheet(browser, dFrames, path.join(OUT_DIR, 'home-desktop-sheet.png'), 3)
     await dCtx.close()

@@ -410,21 +410,6 @@ li[data-person] .ba-check {
   }
 }
 
-.ba-footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.85rem 1.5rem;
-}
-
-.ba-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-
 .ba-note {
   max-width: 62ch;
   color: var(--ink-3);

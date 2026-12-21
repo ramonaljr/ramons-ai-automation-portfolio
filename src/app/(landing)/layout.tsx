@@ -1,8 +1,5 @@
 import type { ReactNode } from 'react'
 
-import { CallBriefProvider } from '@/components/landing/call-brief-context'
-import { CallBriefDock } from '@/components/landing/call-brief-dock'
-
 /**
  * Bare passthrough layout for the landing page.
  *
@@ -13,10 +10,8 @@ import { CallBriefDock } from '@/components/landing/call-brief-dock'
  */
 const LandingLayout = ({ children }: Readonly<{ children: ReactNode }>) => {
   return (
-    <CallBriefProvider>
-      <main className='flex w-full min-w-0 flex-col'>{children}</main>
-      <CallBriefDock />
-    </CallBriefProvider>
+
+    <main className='flex w-full min-w-0 flex-col'>{children}</main>
   )
 }
 

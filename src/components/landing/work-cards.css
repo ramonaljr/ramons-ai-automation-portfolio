@@ -608,30 +608,6 @@
   font-size: 0.78rem;
 }
 
-.wk-card[data-matched] {
-  border-color: color-mix(in oklab, var(--accent) 55%, transparent);
-  box-shadow: 0 0 0 1px color-mix(in oklab, var(--accent) 22%, transparent);
-}
-
-.wk-match-badge {
-  display: inline-block;
-  margin-left: 0.5rem;
-  padding: 0.1rem 0.5rem;
-  border-radius: 999px;
-  background: color-mix(in oklab, var(--accent) 12%, transparent);
-  color: var(--accent);
-  font-style: normal;
-  font-size: 0.6875rem;
-  font-weight: 500;
-}
-
-.wk-foot-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.65rem;
-  margin-left: auto;
-}
-
 .wk-view-controls {
   display: flex;
   flex-wrap: wrap;
