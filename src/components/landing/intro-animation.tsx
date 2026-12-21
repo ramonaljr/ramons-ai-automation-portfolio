@@ -38,16 +38,19 @@ const FLOW: Tool[] = ['gmail', 'n8n', 'slack']
  * same moment of it either way. Then each line's travel time, the pause on
  * each tool before the pulse leaves it, and the hold on the finished run.
  */
-const RUN_START = 0.45
-const RUN_LEG = 0.3
-const RUN_REST = 0.06
-const RUN_HOLD = 0.25
+const RUN_START = 0.32
+const RUN_LEG = 0.22
+const RUN_REST = 0.04
+const RUN_HOLD = 0.14
+
+/** From the "done" beat to the handover. */
+const DONE_BEAT = 0.14
 
 /** How long before the run's "done" beat the hero is released. */
 const RELEASE_LEAD = 0.12
 
 /** How long the handover's flights take: tagline, name and monogram. */
-const FLIGHT = 0.85
+const FLIGHT = 0.72
 
 /**
  * The monogram climbs to the nav on a curve that leaves early, so it is out
@@ -137,8 +140,8 @@ const legBetween = (from: Element, to: Element | null | undefined, fit: 'type' |
  *
  * The entrance is CSS (globals.css) and starts at first paint, so it never
  * waits for JavaScript; GSAP owns the run, the exit and the handover. Nothing
- * here pretends to load: the copy is on screen for about a second and a half,
- * the whole thing is over in under three, and any input hurries it.
+ * here pretends to load: the copy is on screen for about a second,
+ * the whole thing is over in about two, and any input hurries it.
  */
 export function IntroAnimation({ onDone }: { onDone: () => void }) {
   const rootRef = useRef<HTMLDivElement>(null)
@@ -265,7 +268,7 @@ export function IntroAnimation({ onDone }: { onDone: () => void }) {
           { autoAlpha: 0, scale: 1.08, duration: 0.55, ease: 'power2.out', immediateRender: false },
           ran
         )
-        .addLabel('clear', ran + 0.22)
+        .addLabel('clear', ran + DONE_BEAT)
 
       // Releasing the hero re-renders the page and splits its headline, which
       // costs a long frame. So it happens in the hold, while nothing is
@@ -314,10 +317,10 @@ export function IntroAnimation({ onDone }: { onDone: () => void }) {
         .fromTo(
           '.intro-glass',
           { backdropFilter: GLASS_BLURRED },
-          { backdropFilter: GLASS_CLEAR, duration: 0.9, ease: 'power2.inOut', immediateRender: false },
+          { backdropFilter: GLASS_CLEAR, duration: FLIGHT, ease: 'power2.inOut', immediateRender: false },
           'clear'
         )
-        .to('.intro-glass', { autoAlpha: 0, duration: 0.7, ease: 'power2.inOut' }, 'clear+=0.25')
+        .to('.intro-glass', { autoAlpha: 0, duration: FLIGHT - 0.2, ease: 'power2.inOut' }, 'clear+=0.2')
 
       // Every flight is measured when it starts, not now, in case a skip
       // scrolled the page and the nav tightened or the hero moved.

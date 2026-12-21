@@ -81,8 +81,8 @@
 
 .oc-frame > :first-child {
   transition:
-    filter 0.5s ease,
-    opacity 0.5s ease;
+    filter 0.5s var(--ease-standard),
+    opacity 0.5s var(--ease-standard);
 }
 
 .oc-pending {

@@ -209,8 +209,8 @@
   transform: translateY(6px);
   will-change: transform;
   transition:
-    opacity 0.45s ease,
-    transform 0.6s cubic-bezier(0.25, 0.8, 0.25, 1);
+    opacity 0.45s var(--ease-standard),
+    transform 0.6s var(--ease-glide);
 }
 
 .fm-screen .fc-in[data-in] {
@@ -397,7 +397,7 @@
   transform: translateY(6px);
   transition:
     opacity 350ms,
-    transform 450ms cubic-bezier(0.25, 0.8, 0.25, 1);
+    transform 450ms var(--ease-glide);
   will-change: transform;
   pointer-events: none;
 }
@@ -434,7 +434,7 @@
   border: 2px solid var(--ss-accent);
   border-radius: 50%;
   opacity: 0;
-  animation: fc-pulse 1.6s cubic-bezier(0.25, 0.8, 0.25, 1) infinite;
+  animation: fc-pulse 1.6s var(--ease-glide) infinite;
 }
 
 .fm-screen .fc-ring__halo::after {
@@ -560,7 +560,7 @@
   transform: translateY(-4px) scale(0.98);
   transition:
     opacity 350ms,
-    transform 500ms cubic-bezier(0.25, 0.8, 0.25, 1);
+    transform 500ms var(--ease-glide);
   will-change: transform;
 }
 
@@ -924,7 +924,7 @@
 .fm-screen .ss-check__fill,
 .fm-screen .ss-check[data-on] .ss-check__fill {
   transform: none;
-  transition: opacity 0.25s ease;
+  transition: opacity 0.25s var(--ease-standard);
 }
 
 /* ── The lane map ───────────────────────────────────────────────────────── */
@@ -1125,7 +1125,7 @@
   height: 14px;
   opacity: 0;
   transition:
-    transform 500ms cubic-bezier(0.25, 0.8, 0.25, 1),
+    transform 500ms var(--ease-glide),
     opacity 300ms;
 }
 
@@ -1434,7 +1434,7 @@
     repeating-linear-gradient(-45deg, transparent 0 60px, rgb(197 211 219 / 0.22) 60px 120px),
     var(--paper);
   will-change: transform;
-  transition: transform 1100ms cubic-bezier(0.65, 0, 0.35, 1);
+  transition: transform 1100ms var(--ease-in-out);
 }
 
 .fm-screen .tw[data-world='build'] .tw-paper {
@@ -1471,7 +1471,7 @@
   left: 0;
   transform-origin: 0 0;
   will-change: transform;
-  transition: transform 1100ms cubic-bezier(0.65, 0, 0.35, 1);
+  transition: transform 1100ms var(--ease-in-out);
 }
 
 /* A talking robot bobs. The bob's phase always runs and only its height
@@ -1496,7 +1496,7 @@
   /* A robot walking on fades for most of its walk, not just the start */
   transition:
     opacity 800ms ease,
-    transform 700ms cubic-bezier(0.25, 0.8, 0.25, 1),
+    transform 700ms var(--ease-glide),
     --tw-amp 240ms ease;
 }
 
@@ -1534,7 +1534,7 @@
 /* Over the paper a bubble rises in; in the band the two share one place, so
    they only crossfade there */
 .fm-screen .tw-say--ink[data-on] {
-  animation: tw-rise 300ms cubic-bezier(0.25, 0.8, 0.25, 1) 100ms backwards;
+  animation: tw-rise 300ms var(--ease-glide) 100ms backwards;
 }
 
 @keyframes tw-rise {
@@ -1786,7 +1786,7 @@
   transform: translateY(8px);
   transition:
     opacity 300ms ease,
-    transform 400ms cubic-bezier(0.25, 0.8, 0.25, 1);
+    transform 400ms var(--ease-glide);
 }
 
 .fm-screen .fa-cta[data-on] {
@@ -1886,7 +1886,7 @@
   transform: translateY(8px);
   transition:
     opacity 400ms ease,
-    transform 500ms cubic-bezier(0.25, 0.8, 0.25, 1);
+    transform 500ms var(--ease-glide);
 }
 
 .fm-screen .fd-missed[data-on] {

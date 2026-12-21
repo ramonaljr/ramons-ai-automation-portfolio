@@ -133,6 +133,13 @@
 }
 
 :root {
+  /* Two more curves for the story, the films and the demos. They sit here
+     rather than in @theme because those files are bundled on their own, where
+     Tailwind cannot see a theme token being used. Glide: things moving inside
+     a scene. Camera: the slow push between scenes. */
+  --ease-glide: cubic-bezier(0.25, 0.8, 0.25, 1);
+  --ease-camera: cubic-bezier(0.45, 0, 0.1, 1);
+
   /* Headlines: Satoshi, the same sans as the body. The Faustina serif was
      retired in the Taste-skill pass (2026-10-20), with the warm cream palette. */
   --font-editorial: var(--font-satoshi), system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -452,6 +459,12 @@
 .intro-mark-node-b { animation-delay: 0.5s; }
 .intro-mark-node-c { animation-delay: 0.72s; }
 
+/* In the intro the monogram has to be whole before the run lands (about a
+   second in), so its nodes come sooner than they do elsewhere. */
+.intro-stack-mark .intro-mark-node-a { animation-delay: 0.1s; }
+.intro-stack-mark .intro-mark-node-b { animation-delay: 0.3s; }
+.intro-stack-mark .intro-mark-node-c { animation-delay: 0.46s; }
+
 @keyframes intro-mark-draw {
   to { stroke-dashoffset: 0; }
 }
@@ -514,7 +527,7 @@
   height: 1px;
   background: color-mix(in oklab, var(--ink) 25%, transparent);
   transform: scaleX(0);
-  animation: intro-rule-in 0.8s var(--ease-emphasis) 0.04s forwards;
+  animation: intro-rule-in 0.65s var(--ease-emphasis) 0.04s forwards;
 }
 
 .intro-eyebrow-rule:first-child {
@@ -529,7 +542,7 @@
 .intro-eyebrow-text {
   opacity: 0;
   transform-origin: 0 50%;
-  animation: intro-fade-in 0.6s ease-out 0.08s forwards;
+  animation: intro-fade-in 0.45s var(--ease-settle) 0.05s forwards;
 }
 
 @keyframes intro-rule-in {
@@ -572,7 +585,7 @@
   align-items: center;
   margin-top: 1.9rem;
   opacity: 0;
-  animation: intro-flow-in 0.6s var(--ease-entrance) 0.2s forwards;
+  animation: intro-flow-in 0.5s var(--ease-entrance) 0.1s forwards;
 }
 
 /* The "done" beat: one ring around the whole run once Slack has lit. */
@@ -1523,7 +1536,7 @@ body::after {
   z-index: 9999;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 0.18s ease;
+  transition: opacity 0.18s var(--ease-standard);
 }
 
 .cursor-root[data-visible='true'] {
@@ -1634,7 +1647,7 @@ body::after {
   padding: 1.55rem 0;
   color: var(--ink-3);
   text-align: left;
-  transition: color 0.45s ease;
+  transition: color 0.45s var(--ease-standard);
 }
 
 .build-tab:hover,
@@ -1758,7 +1771,7 @@ body::after {
   color: var(--ink);
   font-size: 1rem;
   backdrop-filter: blur(10px);
-  transition: color .25s ease, border-color .25s ease, transform .25s ease;
+  transition: color .25s var(--ease-standard), border-color .25s var(--ease-standard), transform .25s var(--ease-standard);
 }
 
 .build-gallery-controls button:hover { border-color: var(--accent); color: var(--accent); transform: scale(1.06); }
@@ -1880,10 +1893,15 @@ body::after {
   font-weight: 500;
   cursor: pointer;
   transition:
-    border-color 0.25s ease,
-    background-color 0.25s ease,
-    box-shadow 0.25s ease,
-    color 0.25s ease;
+    border-color 0.2s var(--ease-standard),
+    background-color 0.2s var(--ease-standard),
+    box-shadow 0.2s var(--ease-standard),
+    color 0.2s var(--ease-standard),
+    scale 0.16s var(--ease-standard);
+}
+
+.work-filter:active {
+  scale: 0.96;
 }
 
 .work-filter:hover {
@@ -2533,7 +2551,7 @@ a.work-aux-link:hover {
   opacity: 0;
   transform: translateY(0.6rem);
   transition:
-    opacity 0.6s ease,
+    opacity 0.6s var(--ease-standard),
     transform 0.7s var(--ease-entrance);
 }
 
@@ -2637,7 +2655,7 @@ a.work-aux-link:hover {
   transform-origin: center 30%;
   transition:
     transform 1.7s var(--ease-entrance) 0.08s,
-    filter 1.2s ease 0.12s;
+    filter 1.2s var(--ease-standard) 0.12s;
 }
 
 .about-film-frame[data-visible='true'] img {
@@ -2749,7 +2767,7 @@ a.work-aux-link:hover {
   border-bottom: 1px solid var(--rule);
   color: var(--ink-2);
   font-size: 0.8rem;
-  transition: color 0.2s ease, border-color 0.2s ease;
+  transition: color 0.2s var(--ease-standard), border-color 0.2s var(--ease-standard);
 }
 
 .about-career-link::after {
@@ -2773,7 +2791,7 @@ a.work-aux-link:hover {
   opacity: 0;
   transform: translateY(1rem);
   transition:
-    opacity 0.65s ease,
+    opacity 0.65s var(--ease-standard),
     transform 0.75s var(--ease-entrance);
 }
 
@@ -2842,7 +2860,7 @@ a.work-aux-link:hover {
 .hero-backdrop-media {
   transform: scale(1.08);
   transform-origin: 54% 20%;
-  transition: transform 2.6s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 2.6s var(--ease-entrance);
 }
 
 .hero-backdrop-media img,
@@ -2859,7 +2877,7 @@ a.work-aux-link:hover {
    slow first frame never flashes the scene behind it. */
 .hero-backdrop-video {
   opacity: 0;
-  transition: opacity 0.8s ease;
+  transition: opacity 0.8s var(--ease-standard);
 }
 
 .hero-backdrop-video[data-playing] {
@@ -2878,9 +2896,22 @@ a.work-aux-link:hover {
   }
 }
 
+/* The blossom tree's own layer. It arrives a moment after the mountain, so it
+   fades up rather than popping in. The blend lives here, not on the video: a
+   fading wrapper is its own group, and a blend inside it would only meet the
+   wrapper until the fade ended, then jump. */
+.blossom-story-tree {
+  mix-blend-mode: screen;
+  opacity: 0;
+  transition: opacity 1.2s var(--ease-standard);
+}
+
+.blossom-story-tree[data-visible] {
+  opacity: 1;
+}
+
 .blossom-story-video {
   object-position: 68% 52%;
-  mix-blend-mode: screen;
   filter: grayscale(1) contrast(1.06) brightness(0.92);
   will-change: transform;
 }
@@ -3353,9 +3384,9 @@ a.work-aux-link:hover {
   color: var(--ink-2);
   font-size: 0.8125rem;
   transition:
-    border-color 0.3s ease,
-    color 0.3s ease,
-    background-color 0.3s ease;
+    border-color 0.2s var(--ease-standard),
+    color 0.2s var(--ease-standard),
+    background-color 0.2s var(--ease-standard);
 }
 
 .services-page-jump a:hover {
@@ -3547,7 +3578,7 @@ a.work-aux-link:hover {
     opacity: 0;
     pointer-events: none;
     translate: -50% 0;
-    transition: opacity 0.5s ease;
+    transition: opacity 0.5s var(--ease-standard);
   }
 
   .hero-portrait[data-reveal='ready']:not([data-hinted]) .hero-portrait-hint {
@@ -3688,7 +3719,7 @@ a.work-aux-link:hover {
   background: var(--ink);
   color: var(--ground);
   font-size: 0.875rem;
-  transition: transform 0.3s var(--story-ease), opacity 0.3s ease;
+  transition: transform 0.3s var(--story-ease), opacity 0.3s var(--ease-standard);
 }
 
 .story-outcome-link::after {
@@ -3905,7 +3936,7 @@ div#experience.about-journey {
   opacity: 0;
   scale: 0.6;
   transition:
-    opacity 0.2s ease,
+    opacity 0.2s var(--ease-standard),
     scale 0.3s var(--ease-entrance);
   will-change: transform;
 }
@@ -4132,8 +4163,13 @@ div#experience.about-journey {
   background: oklch(1 0 0 / 0.08);
   cursor: pointer;
   transition:
-    background 0.2s ease,
-    color 0.2s ease;
+    background 0.2s var(--ease-standard),
+    color 0.2s var(--ease-standard),
+    scale 0.16s var(--ease-standard);
+}
+
+.work-fullscreen-close:active {
+  scale: 0.96;
 }
 
 .work-fullscreen-close:hover {
@@ -4182,8 +4218,13 @@ div#experience.about-journey {
   background: var(--ground);
   cursor: pointer;
   transition:
-    border-color 0.25s ease,
-    transform 0.3s var(--ease-entrance);
+    border-color 0.2s var(--ease-standard),
+    transform 0.3s var(--ease-entrance),
+    scale 0.16s var(--ease-standard);
+}
+
+.view-tab:active {
+  scale: 0.96;
 }
 
 .view-tab img {
@@ -4603,8 +4644,8 @@ div#experience.about-journey {
   color: var(--ink-2);
   font-size: 0.8125rem;
   transition:
-    border-color 0.25s ease,
-    color 0.25s ease;
+    border-color 0.2s var(--ease-standard),
+    color 0.2s var(--ease-standard);
 }
 
 .contact-links a:hover {
@@ -4785,8 +4826,8 @@ div#experience.about-journey {
   border-radius: 999px;
   font-size: 0.9375rem;
   transition:
-    background 0.25s ease,
-    border-color 0.25s ease;
+    background 0.2s var(--ease-standard),
+    border-color 0.2s var(--ease-standard);
 }
 
 .footer-cta {
@@ -4960,7 +5001,7 @@ div#experience.about-journey {
   color: var(--ink-2);
   font-size: 0.875rem;
   transition:
-    color 0.25s ease,
+    color 0.2s var(--ease-standard),
     background-size 0.35s var(--ease-entrance),
     transform 0.35s var(--ease-entrance);
 }
@@ -5037,7 +5078,7 @@ div#experience.about-journey {
 /* Tool logos rest in ink and take their brand colour on hover. */
 .tool-mark {
   background-color: var(--ink-3);
-  transition: background-color 0.3s ease;
+  transition: background-color 0.2s var(--ease-standard);
 }
 
 .tool-pill:hover .tool-mark {
@@ -5064,6 +5105,16 @@ div#experience.about-journey {
 .blossom-story-root[data-scene='calm'] .blossom-story-background > div,
 .blossom-story-root[data-scene='calm'] .automation-field::before {
   opacity: 0;
+}
+
+/* Faded out, the scene is still seven full-screen blended layers the browser
+   composites behind every section below the story. Hidden once the fade has
+   finished, it costs nothing; coming back, it shows at once and fades in. */
+.blossom-story-root[data-scene='calm'] .blossom-story-background > div {
+  visibility: hidden;
+  transition:
+    opacity 1.2s var(--ease-standard),
+    visibility 0s linear 1.2s;
 }
 
 .blossom-story-root[data-scene='calm'] .automation-field canvas {
@@ -5120,7 +5171,7 @@ div#experience.about-journey {
   font-size: 0.8125rem;
   font-weight: 500;
   border-bottom: 1px solid var(--rule-strong);
-  transition: border-color 0.3s ease;
+  transition: border-color 0.2s var(--ease-standard);
 }
 
 .work-strip-all::after {
@@ -5220,8 +5271,8 @@ div#experience.about-journey {
   background: var(--surface);
   box-shadow: 0 10px 24px -18px oklch(0.28 0.018 255 / 0.55);
   transition:
-    border-color 0.35s ease,
-    box-shadow 0.35s ease,
+    border-color 0.35s var(--ease-standard),
+    box-shadow 0.35s var(--ease-standard),
     transform 0.35s var(--ease-entrance);
 }
 
@@ -5845,7 +5896,7 @@ html[data-covered] body > main {
   border-bottom: 1px solid var(--rule-strong);
   color: var(--ink);
   font-weight: 500;
-  transition: border-color 0.3s ease;
+  transition: border-color 0.2s var(--ease-standard);
 }
 
 .contact-next-link:hover {
@@ -5858,7 +5909,7 @@ html[data-covered] body > main {
 .calendly-frame {
   overflow: hidden;
   border-radius: 1rem;
-  transition: height 0.35s ease;
+  transition: height 0.35s var(--ease-standard);
 }
 
 /* On a phone the panel and card padding nest, leaving Calendly 227px of a
@@ -5904,7 +5955,6 @@ html[data-covered] body > main {
    as a three-node workflow running. The R mark is the assistant's face. */
 .chat-launcher {
   box-shadow: 0 16px 36px -12px rgb(20 28 45 / 0.5);
-  animation: chat-light-turn 5s linear infinite;
 }
 
 /* ── Chat launcher light ─────────────────────────────────────────────────
@@ -5917,16 +5967,9 @@ html[data-covered] body > main {
    fill and glow onto the page, the near and core layers sit over it and draw
    the rim. The blur is on the parent because a filter runs before a mask: on
    the same element the mask would cut the blur back off. */
-@property --chat-light {
-  syntax: '<angle>';
-  inherits: true;
-  initial-value: 40deg;
-}
-
 @keyframes chat-light-turn {
-  to {
-    --chat-light: 400deg;
-  }
+  from { transform: rotate(40deg); }
+  to { transform: rotate(400deg); }
 }
 
 .chat-fill,
@@ -5944,10 +5987,34 @@ html[data-covered] body > main {
 }
 
 .chat-light i {
+  overflow: hidden;
   padding: 2px;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+
+/* The colours, on one square wider than the launcher that turns behind the
+   ring's mask, so the light runs on the compositor. It used to turn an angle
+   inside the gradient, which restyled and repainted all four rings on every
+   frame for as long as the page was open. */
+.chat-light i::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 16rem;
+  height: 16rem;
+  margin: -8rem 0 0 -8rem;
+  transform: rotate(40deg);
+  animation: chat-light-turn 5s linear infinite;
   background:
     conic-gradient(
-      from var(--chat-light),
+      from 0deg,
       transparent 0deg,
       #ff3d9a 40deg,
       #ff8a3d 72deg,
@@ -5959,19 +6026,12 @@ html[data-covered] body > main {
       transparent 205deg
     ),
     conic-gradient(
-      from calc(var(--chat-light) + 180deg),
+      from 180deg,
       rgb(167 141 226 / 0.45),
       rgb(61 227 255 / 0.35),
       rgb(255 138 61 / 0.4),
       rgb(167 141 226 / 0.45)
     );
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask:
-    linear-gradient(#000 0 0) content-box exclude,
-    linear-gradient(#000 0 0);
 }
 
 /* Blur, strength and lift per layer, scaled from the reference's 24 / 9 / 2 / 0
@@ -5996,7 +6056,7 @@ html[data-covered] body > main {
 
 /* One still: the flare on the top right, no turning. */
 @media (prefers-reduced-motion: reduce) {
-  .chat-launcher {
+  .chat-light i::before {
     animation: none;
   }
 }
@@ -6011,7 +6071,7 @@ html[data-covered] body > main {
   transition:
     max-width 0.45s var(--ease-entrance),
     padding 0.45s var(--ease-entrance),
-    opacity 0.3s ease;
+    opacity 0.3s var(--ease-standard);
 }
 
 .chat-launcher[data-compact] .chat-label {

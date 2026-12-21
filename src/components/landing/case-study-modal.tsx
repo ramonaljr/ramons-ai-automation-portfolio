@@ -276,7 +276,7 @@ export function CaseStudyModal({
             type='button'
             onClick={onClose}
             aria-label='Close dialog'
-            className={`border-rule bg-ink/3 text-ink-2 hover:text-ink hover:bg-ink/8 hover:border-rule-strong absolute right-5 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border transition-all sm:right-7 ${
+            className={`border-rule bg-ink/3 text-ink-2 hover:text-ink hover:bg-ink/8 hover:border-rule-strong absolute right-5 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border transition-[color,background-color,border-color] duration-200 sm:right-7 ${
               compact ? 'top-1/2 -translate-y-1/2' : 'top-5 sm:top-7'
             }`}
           >

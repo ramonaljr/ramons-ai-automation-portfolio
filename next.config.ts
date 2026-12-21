@@ -36,6 +36,11 @@ export const SITE_SECURITY_HEADERS = [
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()' }
 ]
 
+// Pictures and films in public/. Vercel's default makes the browser ask again on every visit; this keeps
+// them for a day, then refreshes in the background. A replaced file can take a day to reach someone who
+// has already been here, so give a new picture a new filename when it has to show at once.
+const MEDIA_HEADERS = [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }]
+
 export const BASE_PRIVATE_HEADERS = [
   { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
   { key: 'X-Frame-Options', value: 'DENY' },
@@ -96,6 +101,8 @@ const nextConfig: NextConfig = {
 
   headers: async () => [
     { source: '/:path*', headers: SITE_SECURITY_HEADERS },
+    { source: '/images/:path*', headers: MEDIA_HEADERS },
+    { source: '/video/:path*', headers: MEDIA_HEADERS },
     { source: '/api/:path*', headers: API_HEADERS },
     { source: '/solar-demo', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
     { source: '/solar-demo/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },

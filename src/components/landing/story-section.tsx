@@ -137,19 +137,25 @@ function PinnedStory({ systemCount }: { systemCount: number }) {
   const progress = useTransform(story, latest => Math.max(0, latest))
 
   const railFill = useTransform(progress, [0, 1], [0, 1])
-  const [verifyState, setVerifyState] = useState('p:0|act:0')
+  const stageRef = useRef<HTMLDivElement>(null)
+  const verifyState = useRef('p:0|act:0')
 
   useMotionValueEvent(progress, 'change', latest => {
     const pct = Math.round(Math.min(1, Math.max(0, latest)) * 100)
     const act = pct < 32 ? 0 : pct < 66 ? 1 : 2
     const next = `p:${pct}|act:${act}`
 
-    setVerifyState(prev => (prev === next ? prev : next))
+    if (verifyState.current === next) return
+
+    // Written straight to the element (scripts/verify-scrollcraft.mjs reads
+    // it): as state it re-rendered the whole story on every percent scrolled.
+    verifyState.current = next
+    stageRef.current?.setAttribute('data-sc-verify-state', next)
   })
 
   return (
     <div ref={trackRef} className='story-track'>
-      <div className='story-stage' data-sc-verify-state={verifyState}>
+      <div ref={stageRef} className='story-stage'>
         <div className='story-screen'>
           {ACTS.map((act, index) => (
             <ActCopy key={act.tag} act={act} index={index} progress={progress} systemCount={systemCount} />

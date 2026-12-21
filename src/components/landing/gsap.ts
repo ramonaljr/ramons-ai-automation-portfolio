@@ -1,5 +1,4 @@
 import gsap from 'gsap'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { SplitText } from 'gsap/SplitText'
 import { useGSAP } from '@gsap/react'
 
@@ -10,10 +9,14 @@ import { useGSAP } from '@gsap/react'
  * cheaper and already tuned; the pinned story and the work cards stay on
  * motion/react.
  *
+ * ScrollTrigger is left out on purpose: its per-frame scroll reads forced a
+ * second restyle of the whole page while scrolling (see footer-reveal.tsx).
+ * Scroll-linked work uses motion's `useScroll` or an IntersectionObserver.
+ *
  * Plugins register once, here, so every component imports from this module
  * rather than registering inside a render.
  */
-gsap.registerPlugin(useGSAP, SplitText, ScrollTrigger)
+gsap.registerPlugin(useGSAP, SplitText)
 
 /**
  * Every GSAP entrance runs inside `gsap.matchMedia()` on this query, so
@@ -31,4 +34,4 @@ export const MOTION_OK = '(prefers-reduced-motion: no-preference)'
  */
 export const LINE_DROP = 130
 
-export { gsap, ScrollTrigger, SplitText, useGSAP }
+export { gsap, SplitText, useGSAP }

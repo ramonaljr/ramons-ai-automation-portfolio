@@ -93,7 +93,7 @@ export function WorkLink({
   onClick?: () => void
 }) {
   const className =
-    'work-aux-link border-rule-strong text-meta text-ink inline-flex items-center gap-2 rounded-full border px-4 py-2.5 font-mono tracking-wide transition-all'
+    'work-aux-link border-rule-strong text-meta text-ink inline-flex items-center gap-2 rounded-full border px-4 py-2.5 font-mono tracking-wide transition-[color,background-color,border-color] duration-200'
 
   // An action rather than a destination, so it is a button and never inert.
   if (onClick) {

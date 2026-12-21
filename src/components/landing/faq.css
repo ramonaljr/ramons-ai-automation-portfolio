@@ -184,8 +184,13 @@
   font-weight: 500;
   cursor: pointer;
   transition:
-    background-color 0.3s ease,
-    color 0.3s ease;
+    background-color 0.2s var(--ease-standard),
+    color 0.2s var(--ease-standard),
+    scale 0.16s var(--ease-standard);
+}
+
+.faq-more :is(a, button):active {
+  scale: 0.97;
 }
 
 .faq-more :is(a, button):hover {

@@ -41,7 +41,7 @@ export function CaseStudyScrubChapter({
 
   const [painted, setPainted] = useState(false)
   const [activeStep, setActiveStep] = useState(0)
-  const [verifyState, setVerifyState] = useState('t:0.00|step:0|painted:false')
+  const stageRef = useRef<HTMLDivElement>(null)
 
   const log = RUN_LOGS[study.slug]
   const steps = log?.steps ?? []
@@ -155,7 +155,7 @@ export function CaseStudyScrubChapter({
 
       if (sig !== lastSig) {
         lastSig = sig
-        setVerifyState(sig)
+        stageRef.current?.setAttribute('data-sc-verify-state', sig)
       }
     }
 
@@ -288,7 +288,7 @@ export function CaseStudyScrubChapter({
 
   return (
     <div ref={trackRef} className='cs-scrub-track'>
-      <div className='cs-scrub-stage' data-sc-verify-state={verifyState}>
+      <div ref={stageRef} className='cs-scrub-stage'>
         <div className='cs-scrub-shell'>
           <div className='min-w-0'>
             <div className='cs-scrub-head'>

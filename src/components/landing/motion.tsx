@@ -143,7 +143,11 @@ export function useInView<T extends HTMLElement = HTMLDivElement>(threshold = 0.
 
     const obs = new IntersectionObserver(
       ([e]) => {
-        if (e.isIntersecting) setSeen(true)
+        if (!e.isIntersecting) return
+
+        // One-way, so there is nothing left to watch for.
+        setSeen(true)
+        obs.disconnect()
       },
       { threshold }
     )
@@ -171,19 +175,19 @@ export function rise(inView: boolean, delay = 0): CSSProperties {
  * Exported so a block that follows a swept row can chain off the end of it
  * rather than hard-coding a number that drifts out of sync when this changes.
  */
-export const SWEEP_STEP = 180
+export const SWEEP_STEP = 120
 
 /**
  * Step for grids that wrap onto more than one row.
  *
  * A linear index across a wrapping grid still sweeps correctly — it just reads
  * as a reading-order cascade that restarts at the left on each new row. But the
- * ramp is counted in cells, not columns, so the six-cell Services grid at the
- * full step would take about 1.7s to finish against roughly 1.3s for the single
- * rows. Tightening the step keeps every grid on the page inside the same
+ * ramp is counted in cells, not columns, so a six-cell grid at the full step
+ * would take about 1.3s to finish against roughly 1s for the single rows.
+ * Tightening the step keeps every grid on the page inside the same
  * envelope instead of making the densest one the slowest.
  */
-export const SWEEP_STEP_DENSE = 110
+export const SWEEP_STEP_DENSE = 75
 
 /**
  * The horizontal sibling of `rise`: a left-to-right sweep across a row of peers.
@@ -194,9 +198,8 @@ export const SWEEP_STEP_DENSE = 110
  * sweep. Moving them on X is what makes the reading order legible.
  *
  * The step also has to clear a real fraction of the duration or the items
- * collapse back into a single event: at the previous 100ms against a 700ms
- * transition, the last card was already moving before the first was a seventh
- * of the way in. 180ms against 800ms leaves each card a visible head start.
+ * collapse back into a single event. 120ms against 700ms leaves each card a
+ * visible head start without making the last one keep the reader waiting.
  *
  * Negative X is safe at any distance — overflow past the left edge of an LTR
  * document is clipped, not scrolled, so this cannot widen the page the way a

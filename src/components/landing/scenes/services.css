@@ -66,7 +66,7 @@
 
 .ps .psv-status > * {
   grid-area: 1 / 1;
-  transition: opacity 0.4s ease;
+  transition: opacity 0.4s var(--ease-standard);
 }
 
 .ps .psv-status > .ss-badge,
@@ -254,7 +254,7 @@
 .ps .psv-approve,
 .ps .psv-stat__value,
 .ps .psv-chips {
-  transition: opacity 0.25s ease;
+  transition: opacity 0.25s var(--ease-standard);
 }
 
 .ps .psv[data-out] .psv-count,

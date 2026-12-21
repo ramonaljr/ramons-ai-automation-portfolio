@@ -67,7 +67,7 @@ export function ArticlesSection({ posts }: { posts: PostMetadata[] }) {
 
           <a
             href='/blog'
-            className='border-rule text-ink-2 hover:border-rule-strong hover:bg-ink/3 hover:text-ink inline-flex shrink-0 items-center gap-2 rounded-full border px-5 py-2.5 text-[13px] tracking-wide transition-all'
+            className='border-rule text-ink-2 hover:border-rule-strong hover:bg-ink/3 hover:text-ink inline-flex shrink-0 items-center gap-2 rounded-full border px-5 py-2.5 text-[13px] tracking-wide transition-[color,background-color,border-color] duration-200'
           >
             All articles
             <ArrowRight size={13} strokeWidth={ICON_STROKE} aria-hidden='true' />
@@ -78,7 +78,7 @@ export function ArticlesSection({ posts }: { posts: PostMetadata[] }) {
           {posts.slice(0, 3).map((post, i) => (
             <article
               key={post.slug}
-              className='group border-rule bg-surface hover:border-rule hover:bg-surface-raised flex flex-col overflow-hidden rounded-2xl border transition-all duration-300'
+              className='group border-rule bg-surface hover:border-rule hover:bg-surface-raised flex flex-col overflow-hidden rounded-2xl border transition-[color,background-color,border-color] duration-200'
               style={{
                 opacity: inView ? 1 : 0,
                 transform: inView ? 'translateY(0)' : 'translateY(22px)',

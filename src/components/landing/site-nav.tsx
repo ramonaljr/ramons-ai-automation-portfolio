@@ -271,15 +271,15 @@ export function SiteNav() {
               aria-controls='site-nav-menu'
             >
               <span
-                className='bg-ink/60 block h-px origin-center transition-all duration-300'
+                className='bg-ink/60 block h-px origin-center transition-[transform,opacity] duration-300'
                 style={{ width: '18px', transform: open ? 'translateY(6px) rotate(45deg)' : 'none' }}
               />
               <span
-                className='bg-ink/60 block h-px transition-all duration-300'
+                className='bg-ink/60 block h-px transition-[transform,opacity] duration-300'
                 style={{ width: '18px', opacity: open ? 0 : 1, transform: open ? 'scaleX(0)' : 'none' }}
               />
               <span
-                className='bg-ink/60 block h-px origin-center transition-all duration-300'
+                className='bg-ink/60 block h-px origin-center transition-[transform,opacity] duration-300'
                 style={{ width: '18px', transform: open ? 'translateY(-6px) rotate(-45deg)' : 'none' }}
               />
             </button>

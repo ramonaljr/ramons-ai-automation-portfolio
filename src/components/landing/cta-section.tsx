@@ -52,7 +52,7 @@ export function CtaSection({
           </a>
           <a
             href={`mailto:${PROFILE.email}`}
-            className='border-rule text-ink-2 hover:border-rule-strong hover:bg-ink/3 hover:text-ink inline-flex items-center rounded-full border px-5 py-3 text-[13px] tracking-wide transition-all'
+            className='border-rule text-ink-2 hover:border-rule-strong hover:bg-ink/3 hover:text-ink inline-flex items-center rounded-full border px-5 py-3 text-[13px] tracking-wide transition-[color,background-color,border-color] duration-200'
           >
             {PROFILE.email}
           </a>

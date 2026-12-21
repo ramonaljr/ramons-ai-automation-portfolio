@@ -36,7 +36,7 @@ const LONGEST_WORK = ROTATING_WORK.reduce((a, b) => (b.length > a.length ? b : a
  * tagline travels and the glass comes into focus, not unseen behind it.
  * Tracks `RELEASE_LEAD` and the "done" beat in intro-animation.tsx.
  */
-const HANDOVER_LEAD = 0.38
+const HANDOVER_LEAD = 0.3
 
 /** How long each word holds. The underline's draw runs on the same beat
  *  (`--beat` on `.hero-word-underline`), so the two cannot drift apart. */
@@ -381,7 +381,9 @@ export function HeroSection({ ready = true }: { ready?: boolean }) {
             <picture>
               <source media='(max-width: 1023px)' srcSet='data:image/gif;base64,R0lGODlhAQABAAAAACw=' />
               <img
-                src='/images/landing/ramon-portrait-cutout.webp'
+                src='/images/landing/ramon-portrait-cutout-900.webp'
+                srcSet='/images/landing/ramon-portrait-cutout-560.webp 560w, /images/landing/ramon-portrait-cutout-900.webp 900w'
+                sizes='clamp(336px, 33vw, 544px)'
                 alt={PROFILE.name}
                 width={1120}
                 height={1400}
@@ -390,7 +392,9 @@ export function HeroSection({ ready = true }: { ready?: boolean }) {
               />
             </picture>
             <img
-              src='/images/landing/ramon-portrait-blueprint.webp'
+              src='/images/landing/ramon-portrait-blueprint-900.webp'
+              srcSet='/images/landing/ramon-portrait-blueprint-560.webp 560w, /images/landing/ramon-portrait-blueprint-900.webp 900w'
+              sizes='clamp(336px, 33vw, 544px)'
               alt=''
               width={1120}
               height={1400}

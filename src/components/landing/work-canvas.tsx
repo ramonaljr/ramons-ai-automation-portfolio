@@ -50,6 +50,30 @@ function loadSvg(src: string) {
   return pending
 }
 
+let turns: Promise<void> = Promise.resolve()
+
+/**
+ * Resolves on a frame of its own, in call order. Three cards come near the
+ * screen together, and injecting and measuring their drawings in one frame
+ * froze the scroll for a quarter of a second; one per frame does not.
+ */
+function nextTurn() {
+  turns = turns.then(
+    () =>
+      new Promise(resolve => {
+        // A hidden tab runs no frames, so the timer keeps the queue moving.
+        const timer = window.setTimeout(resolve, 250)
+
+        requestAnimationFrame(() => {
+          window.clearTimeout(timer)
+          window.setTimeout(resolve, 0)
+        })
+      })
+  )
+
+  return turns
+}
+
 /**
  * A stage's lane: a band at least 40% of the drawing wide in a pale fill. The
  * width rules out step tiles, the fill rules out the maps' dark footer bar.
@@ -134,8 +158,19 @@ function choreograph(svg: SVGSVGElement) {
   const range = Math.max(1, Math.max(...lefts) - first)
   const viewWidth = svg.viewBox.baseVal?.width ?? 0
 
+  // Every measurement first, then every write. Interleaved, each connector's
+  // length was read just after the last one's copies went in, and the browser
+  // restyled the page once per connector.
+  const roles = stage.map(el => roleOf(el, viewWidth))
+
+  const rides = stage.map(
+    (el, index) =>
+      (roles[index] === 'edge' || roles[index] === 'link') &&
+      (el as unknown as SVGPathElement).getTotalLength() > MIN_COMET
+  )
+
   stage.forEach((el, index) => {
-    const role = roleOf(el, viewWidth)
+    const role = roles[index]!
 
     el.setAttribute('data-wc', role)
 
@@ -164,7 +199,7 @@ function choreograph(svg: SVGSVGElement) {
     // A bright dot rides the head of each connector as it is drawn: a copy of
     // the line carrying one short dash, timed with the line it sits on, plus
     // a wider, fainter copy under it for the glow. Arrowheads are skipped.
-    if ((role === 'edge' || role === 'link') && (el as unknown as SVGPathElement).getTotalLength() > MIN_COMET) {
+    if (rides[index]) {
       for (const kind of ['comet', 'comet-halo'] as const) {
         const comet = el.cloneNode(false) as SVGPathElement
 
@@ -245,7 +280,8 @@ export function WorkCanvas({
     let live = true
 
     loadSvg(src)
-      .then(text => {
+      .then(async text => {
+        await nextTurn()
         if (live) setMarkup(prepare(text, idSuffix, label))
       })
       .catch(() => {

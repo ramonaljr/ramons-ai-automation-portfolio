@@ -104,7 +104,7 @@ export function ServiceDetail({
               {service.deliverables.map(d => (
                 <div
                   key={d.title}
-                  className='border-rule bg-surface hover:bg-surface-raised hover:border-rule rounded-xl border p-5 transition-all duration-300'
+                  className='border-rule bg-surface hover:bg-surface-raised hover:border-rule rounded-xl border p-5 transition-[color,background-color,border-color] duration-200'
                 >
                   <div className='flex items-start gap-2.5'>
                     <span className='text-ink-2'>
@@ -151,7 +151,7 @@ export function ServiceDetail({
                     <a
                       key={cs.slug}
                       href={`/case-study/${cs.slug}`}
-                      className='group border-rule bg-surface hover:bg-surface-raised hover:border-rule-strong flex flex-col justify-between rounded-xl border p-5 transition-all duration-300'
+                      className='group border-rule bg-surface hover:bg-surface-raised hover:border-rule-strong flex flex-col justify-between rounded-xl border p-5 transition-[color,background-color,border-color] duration-200'
                     >
                       <div>
                         <div className='flex items-center justify-between gap-3'>
@@ -192,7 +192,7 @@ export function ServiceDetail({
                     <a
                       key={post.slug}
                       href={`/blog/${post.slug}`}
-                      className='group border-rule bg-surface hover:bg-surface-raised hover:border-rule-strong flex flex-col justify-between rounded-xl border p-5 transition-all duration-300'
+                      className='group border-rule bg-surface hover:bg-surface-raised hover:border-rule-strong flex flex-col justify-between rounded-xl border p-5 transition-[color,background-color,border-color] duration-200'
                     >
                       <div>
                         <div className='flex items-center justify-between gap-3'>
@@ -257,7 +257,7 @@ export function ServiceDetail({
                 </a>
                 <a
                   href={`mailto:${PROFILE.email}`}
-                  className='border-rule text-ink-2 hover:text-ink hover:border-rule-strong hover:bg-ink/3 inline-flex items-center rounded-full border px-5 py-3 text-[13px] tracking-wide transition-all'
+                  className='border-rule text-ink-2 hover:text-ink hover:border-rule-strong hover:bg-ink/3 inline-flex items-center rounded-full border px-5 py-3 text-[13px] tracking-wide transition-[color,background-color,border-color] duration-200'
                 >
                   {PROFILE.email}
                 </a>
@@ -291,7 +291,7 @@ export function ServiceDetail({
                   <li key={o.slug}>
                     <a
                       href={`/services/${o.slug}`}
-                      className='group border-rule bg-surface-raised hover:border-rule-strong flex items-center justify-between gap-3 rounded-xl border px-4 py-3 transition-all'
+                      className='group border-rule bg-surface-raised hover:border-rule-strong flex items-center justify-between gap-3 rounded-xl border px-4 py-3 transition-[color,background-color,border-color] duration-200'
                     >
                       <span className='text-ink-2 group-hover:text-ink text-[14px] transition-colors'>{o.short}</span>
                       <span className='bg-ink text-ground flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-transform group-hover:translate-x-0.5'>

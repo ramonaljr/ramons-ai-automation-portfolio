@@ -35,9 +35,26 @@ export function OffscreenLoopPause() {
       { rootMargin: MARGIN }
     )
 
-    for (const section of sections) observer.observe(section)
+    // The first pass flags every section below the fold at once. Held until the
+    // page has loaded and gone quiet, so it does not land in the middle of
+    // hydration, or write attributes onto markup React has yet to claim.
+    let idle = 0
+
+    const start = () => {
+      const begin = () => {
+        for (const section of sections) observer.observe(section)
+      }
+
+      if ('requestIdleCallback' in window) idle = window.requestIdleCallback(begin, { timeout: 2000 })
+      else begin()
+    }
+
+    if (document.readyState === 'complete') start()
+    else window.addEventListener('load', start, { once: true })
 
     return () => {
+      window.removeEventListener('load', start)
+      if (idle) window.cancelIdleCallback(idle)
       observer.disconnect()
 
       for (const section of sections) section.removeAttribute('data-offscreen')

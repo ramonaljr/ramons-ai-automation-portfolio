@@ -48,7 +48,7 @@
   border: 1px solid var(--wk-line);
   border-radius: 0.6rem;
   background: color-mix(in oklab, var(--ground) 95%, transparent);
-  transition: border-color 0.35s ease;
+  transition: border-color 0.35s var(--ease-standard);
 }
 
 /* A soft spotlight in the project's tone follows the pointer. Behind the
@@ -65,7 +65,7 @@
     transparent 70%
   );
   opacity: 0;
-  transition: opacity 0.5s ease;
+  transition: opacity 0.5s var(--ease-standard);
 }
 
 .wk-card:hover,
@@ -336,7 +336,7 @@
   font-size: 0.8125rem;
   line-height: 1.35;
   transition:
-    opacity 0.4s ease calc(var(--i) * 110ms + 200ms),
+    opacity 0.4s var(--ease-standard) calc(var(--i) * 110ms + 200ms),
     transform 0.4s var(--ease-entrance) calc(var(--i) * 110ms + 200ms);
 }
 
@@ -639,7 +639,12 @@
   background: var(--surface-raised);
   color: var(--ink-2);
   cursor: pointer;
-  transition: border-color 0.2s ease, color 0.2s ease;
+  transition: border-color 0.2s var(--ease-standard), color 0.2s var(--ease-standard),
+    scale 0.16s var(--ease-standard);
+}
+
+.wk-rail-arrow:active {
+  scale: 0.96;
 }
 
 .wk-rail-arrow:hover {

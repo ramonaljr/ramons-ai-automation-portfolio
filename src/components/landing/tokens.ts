@@ -61,7 +61,7 @@ export const EASE_STAGE = [0.76, 0, 0.24, 1] as const
  * slower so a row reads as a sweep; `quick` is a hover or a swap; `slow` is a
  * count-up or a long settle.
  */
-export const DURATION = { quick: 0.3, base: 0.7, sweep: 0.8, slow: 1.2 } as const
+export const DURATION = { quick: 0.3, base: 0.7, sweep: 0.7, slow: 1.2 } as const
 
 /** Weighty and deliberate. Content entrances and scroll reveals. */
 export const cinematicSpring = { type: 'spring', damping: 30, stiffness: 100, mass: 1.2 } as const

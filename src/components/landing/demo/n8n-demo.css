@@ -40,7 +40,7 @@
 }
 
 .n8n-world[data-glide] {
-  transition: transform var(--glide, 0.6s) cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform var(--glide, 0.6s) var(--ease-entrance);
 }
 
 .n8n-world {
@@ -108,7 +108,7 @@
   fill: none;
   stroke: var(--n8n-edge);
   stroke-width: 2;
-  transition: stroke 0.25s ease;
+  transition: stroke 0.25s var(--ease-standard);
 }
 
 .n8n-edges g[data-kind='ai'] path {
@@ -154,8 +154,8 @@
   font: inherit;
   cursor: pointer;
   transition:
-    border-color 0.25s ease,
-    box-shadow 0.25s ease;
+    border-color 0.25s var(--ease-standard),
+    box-shadow 0.25s var(--ease-standard);
 }
 
 .n8n-node:hover {
@@ -389,8 +389,8 @@
   font-weight: 600;
   cursor: pointer;
   transition:
-    border-color 0.2s ease,
-    background-color 0.2s ease;
+    border-color 0.2s var(--ease-standard),
+    background-color 0.2s var(--ease-standard);
 }
 
 .n8n-scenario:hover:not(:disabled) {
@@ -431,7 +431,7 @@
   font-weight: 600;
   cursor: pointer;
   box-shadow: 0 6px 18px -8px rgb(255 109 90 / 0.8);
-  transition: background-color 0.2s ease;
+  transition: background-color 0.2s var(--ease-standard);
 }
 
 .n8n-execute:hover:not(:disabled) {
@@ -527,7 +527,7 @@
   background: var(--n8n-success);
   transform: scaleX(var(--p, 0));
   transform-origin: 0 50%;
-  transition: transform 0.4s ease;
+  transition: transform 0.4s var(--ease-standard);
 }
 
 .n8n-status[data-tone='done'] {
@@ -669,7 +669,7 @@
 
 .n8n-demo :is(.n8n-node, .make-module, .zap-step),
 .n8n-demo :is(.n8n-edges, .make-links, .zap-links) g {
-  transition: opacity 0.6s ease;
+  transition: opacity 0.6s var(--ease-standard);
 }
 
 .n8n-demo[data-ran] :is(.n8n-node, .make-module, .zap-step)[data-state='idle'],
@@ -709,10 +709,10 @@
   font: inherit;
   text-align: left;
   transition:
-    border-color 0.25s ease,
-    background-color 0.25s ease,
-    color 0.25s ease,
-    opacity 0.25s ease;
+    border-color 0.25s var(--ease-standard),
+    background-color 0.25s var(--ease-standard),
+    color 0.25s var(--ease-standard),
+    opacity 0.25s var(--ease-standard);
 }
 
 .demo-guide li[data-state='next'] .demo-guide-step {
@@ -879,7 +879,7 @@ button.demo-guide-step:focus-visible {
   white-space: nowrap;
   cursor: pointer;
   box-shadow: 0 8px 24px -8px var(--invite);
-  animation: demo-rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: demo-rise 0.45s var(--ease-glide) both;
 }
 
 .n8n-coach-cta:hover {

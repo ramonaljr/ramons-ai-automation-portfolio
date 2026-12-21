@@ -343,7 +343,6 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
   const [viewMode, setViewMode] = useState<'rail' | 'grid'>('rail')
   const [isDesktop, setIsDesktop] = useState(false)
   const [metrics, setMetrics] = useState({ overflow: 0, trackHeight: 0 })
-  const [verifyState, setVerifyState] = useState('x:0/0')
 
   const panTrackRef = useRef<HTMLDivElement>(null)
   const panStageRef = useRef<HTMLDivElement>(null)
@@ -425,9 +424,13 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
 
   useMotionValueEvent(panX, 'change', latest => {
     if (!useRail) return
-    const next = `x:${Math.round(Math.abs(latest))}/${metrics.overflow}`
 
-    setVerifyState(prev => (prev === next ? prev : next))
+    // Written straight to the element (scripts/verify-scrollcraft.mjs reads
+    // it): as state it re-rendered all the cards on every scrolled frame.
+    panStageRef.current?.setAttribute(
+      'data-sc-verify-state',
+      `x:${Math.round(Math.abs(latest))}/${metrics.overflow}`
+    )
   })
 
   const stepRail = (dir: -1 | 1) => {
@@ -573,7 +576,6 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
             <div
               ref={panStageRef}
               className={useRail ? 'wk-pan-stage' : 'wk-pan-stage wk-pan-stage--static'}
-              data-sc-verify-state={verifyState}
             >
               <div className={`${CONTAINER} w-full px-6 md:px-12 lg:px-20`}>
                 {toolbar}

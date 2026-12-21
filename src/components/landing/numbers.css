@@ -37,9 +37,9 @@
   color: var(--ink-2);
   font-size: 0.875rem;
   transition:
-    background-color 0.25s ease,
-    color 0.25s ease,
-    border-color 0.25s ease;
+    background-color 0.25s var(--ease-standard),
+    color 0.25s var(--ease-standard),
+    border-color 0.25s var(--ease-standard);
 }
 
 .ba-tab:hover {
@@ -443,7 +443,7 @@ li[data-person] .ba-check {
   border-top: 1px solid var(--ink);
   padding-top: 1.6rem;
   transition:
-    opacity 0.8s ease,
+    opacity 0.8s var(--ease-standard),
     transform 0.8s var(--ease-entrance);
 }
 
@@ -514,7 +514,7 @@ li[data-person] .ba-check {
   background: var(--ink);
   box-shadow: 0 0 0 1px var(--ink);
   appearance: none;
-  transition: transform 0.2s ease;
+  transition: transform 0.2s var(--ease-standard);
 }
 
 .calc-range::-moz-range-thumb {

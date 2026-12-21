@@ -273,7 +273,7 @@ export function IntroSection({ systemCount }: { systemCount: number }) {
               <a
                 href={PROFILE.cv}
                 download
-                className='border-rule-strong text-ink-2 hover:border-rule-strong hover:bg-ink/3 hover:text-ink inline-flex items-center gap-2 rounded-full border px-5 py-3 text-[13px] transition-all'
+                className='border-rule-strong text-ink-2 hover:border-rule-strong hover:bg-ink/3 hover:text-ink inline-flex items-center gap-2 rounded-full border px-5 py-3 text-[13px] transition-[color,background-color,border-color] duration-200'
               >
                 <Download size={14} strokeWidth={ICON_STROKE} aria-hidden='true' />
                 Download CV
@@ -286,7 +286,7 @@ export function IntroSection({ systemCount }: { systemCount: number }) {
                     href={s.href}
                     target='_blank'
                     rel='noopener noreferrer'
-                    className='border-rule text-ink-2 hover:text-ink hover:border-rule-strong hover:bg-ink/3 rounded-full border px-4 py-2.5 text-[12px] tracking-wide transition-all'
+                    className='border-rule text-ink-2 hover:text-ink hover:border-rule-strong hover:bg-ink/3 rounded-full border px-4 py-2.5 text-[12px] tracking-wide transition-[color,background-color,border-color] duration-200'
                   >
                     {s.label}
                   </a>

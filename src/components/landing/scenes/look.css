@@ -109,8 +109,8 @@
   transform: translateY(6px);
   will-change: transform;
   transition:
-    opacity 0.5s ease,
-    transform 0.7s cubic-bezier(0.25, 0.8, 0.25, 1);
+    opacity 0.5s var(--ease-standard),
+    transform 0.7s var(--ease-glide);
 }
 
 .ps .ps-in[data-in] {
@@ -123,7 +123,7 @@
 .ps .ps-in[data-out] {
   opacity: 0;
   transform: none;
-  transition: opacity 0.25s ease;
+  transition: opacity 0.25s var(--ease-standard);
 }
 
 /* Where the cursor waits between clicks */

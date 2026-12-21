@@ -17,11 +17,19 @@ import { usePrefersReducedMotion } from '@/components/landing/motion'
  * falling leaves all stay in front of it. It drifts up and fades as the hero
  * scrolls away, and stops decoding once it has gone.
  *
+ * The files carry only what the oval mask in globals.css (`.hero-backdrop`)
+ * can ever show, at any window shape: the rest of the frame is flat grey, which
+ * took the footage from 3.7 MB to 0.9 MB. Widen the mask and they need
+ * re-exporting from hero-fuji-autumn-1920.mp4.
+ *
+ * `onRolling` reports the first playing frame, so the scene's second video can
+ * wait its turn.
+ *
  * Loading follows the page video's rules: the still is on screen from first
  * paint, and the footage mounts only after load, from 768px up, when the
  * reader has not asked to save data and does not prefer reduced motion.
  */
-export function HeroBackdrop({ ready = true }: { ready?: boolean }) {
+export function HeroBackdrop({ ready = true, onRolling }: { ready?: boolean; onRolling?: () => void }) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const reduced = usePrefersReducedMotion()
   const [withVideo, setWithVideo] = useState(false)
@@ -92,9 +100,9 @@ export function HeroBackdrop({ ready = true }: { ready?: boolean }) {
     >
       <div className='hero-backdrop-media absolute inset-0'>
         <picture>
-          <source media='(max-width: 1023px)' srcSet='/images/landing/hero-fuji-autumn-poster-960.webp' />
+          <source media='(max-width: 1023px)' srcSet='/images/landing/hero-fuji-poster-960.webp' />
           <img
-            src='/images/landing/hero-fuji-autumn-poster.webp'
+            src='/images/landing/hero-fuji-poster-1920.webp'
             alt=''
             width={1920}
             height={1080}
@@ -107,16 +115,18 @@ export function HeroBackdrop({ ready = true }: { ready?: boolean }) {
             ref={videoRef}
             className='hero-backdrop-video absolute inset-0 h-full w-full object-cover'
             data-playing={playing || undefined}
-            onPlaying={() => setPlaying(true)}
+            onPlaying={() => {
+              setPlaying(true)
+              onRolling?.()
+            }}
             muted
             loop
             playsInline
             autoPlay
             preload='auto'
-            poster='/images/landing/hero-fuji-autumn-poster.webp'
           >
-            <source src='/video/hero-fuji-autumn-1920.mp4' type='video/mp4' media='(min-width: 1440px)' />
-            <source src='/video/hero-fuji-autumn-1280.mp4' type='video/mp4' />
+            <source src='/video/hero-fuji-1920.mp4' type='video/mp4' media='(min-width: 1440px)' />
+            <source src='/video/hero-fuji-1280.mp4' type='video/mp4' />
           </video>
         )}
       </div>
