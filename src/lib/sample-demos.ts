@@ -98,11 +98,11 @@ export const SAMPLE_DEMOS: SampleDemo[] = [
     id: 'accounting',
     number: '02',
     slug: 'accounting-demo',
-    industry: 'Accounting & Tax',
+    industry: 'Professional Services',
     category: 'b2b-retail',
     brand: 'Aldergate Advisory',
     summary:
-      'Editorial advisory site for solo founders and growing firms, structured around clear service tracks and discovery calls.',
+      'Tax and advisory firm website with clear services and an easy way to book a first call. Also suits law firms and consultants.',
     highlights: ['Advisory tracks', 'Tax clarity', '30-min booking'],
     preview: '/images/demos/accounting.webp',
     previewAlt: 'Aldergate Advisory sample website featuring financial advisors reviewing numbers on a tablet.'
