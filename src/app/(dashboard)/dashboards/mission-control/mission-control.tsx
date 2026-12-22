@@ -907,6 +907,7 @@ export function MissionControl() {
     const id = new URLSearchParams(window.location.search).get('task')
     const task = liveTasks.find(item => item.id === id)
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- keeps the open task in step with the address and the live snapshot
     if (task) setSelectedTask(task)
     else if (!id && taskDialog.current?.open) taskDialog.current.close()
 

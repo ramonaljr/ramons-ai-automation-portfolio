@@ -9,6 +9,7 @@ const require = createRequire(import.meta.url)
 const source = readFileSync(new URL('../src/lib/mission-control/missions.ts', import.meta.url), 'utf8')
 const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText
 const exportsObj = {}
+
 new Function('require', 'exports', js)(require, exportsObj)
 const { isOpenMission, blockedOpenMissions } = exportsObj
 
@@ -42,6 +43,7 @@ test('blockedSteps lists blocked steps of open missions with their latest reason
       { assignmentId: 'a2', action: 'accept', note: 'Fine' }
     ]
   }
+
   const canceled = { id: 'm2', lifecycle: 'canceled', status: 'canceled', assignments: [{ id: 'b1', status: 'blocked' }], audit: [] }
 
   const steps = exportsObj.blockedSteps([open, canceled])

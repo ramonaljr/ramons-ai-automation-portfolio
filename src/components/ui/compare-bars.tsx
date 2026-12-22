@@ -1,42 +1,57 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent, useSyncExternalStore } from "react";
+
 import { AnimatePresence, animate, motion, useInView, useReducedMotion } from "motion/react";
 
 export interface CompareBarsPeriod {
+
   /** Unique id, e.g. "this-week". */
   id: string;
+
   /** Segmented control text, e.g. "This week". */
   label: string;
+
   /** Under the title, e.g. "Nov 2 – 8". */
   range?: string;
+
   /** One value per slot; null marks a day still to come, drawn as a stub. */
   values: (number | null)[];
+
   /** Long names per slot for the tooltip and the Biggest day tile, e.g. "Tue, Nov 3". */
   days?: string[];
 }
 
 export interface CompareBarsProps {
+
   /** Card title, e.g. "Spending". */
   title: string;
+
   /** Short axis names, one per slot, e.g. Mon … Sun. */
   labels: string[];
+
   /** Two (or more) periods to flip between. */
   periods: CompareBarsPeriod[];
+
   /** The period shown (controlled). */
   value?: string;
   defaultValue?: string;
   onValueChange?: (id: string) => void;
   format?: (value: number) => string;
+
   /** The line under the total, e.g. "spent so far · 4 of 7 days". Gets the counts and whether the period is complete. */
   describe?: (info: { count: number; length: number; complete: boolean }) => string;
+
   /** Biggest day and Daily average tiles next to the card (default true). */
   stats?: boolean;
+
   /** Tile titles (default "Biggest day", "Daily average"). */
   statLabels?: [string, string];
+
   /** Compare with the next (earlier) period in `periods`: a change line by the total over the same days, dashed outlines
    *  over every day (to-come days too), and the other period's figure at the foot of each tile. Default false. */
   compare?: boolean;
+
   /** Bar area height in px (default 120); 16 px of tooltip room is added above it (the tooltip may float over the header). */
   height?: number;
   className?: string;
@@ -51,6 +66,7 @@ const card = "rounded-[20px] bg-surface p-5 shadow-[var(--shadow-card)]";
 function Rolling({ value, format, reduce }: { value: number; format: (v: number) => string; reduce: boolean }) {
   const [shown, setShown] = useState(value);
   const from = useRef(value);
+
   useEffect(() => {
     const controls = animate(from.current, value, {
       duration: reduce ? 0 : 0.6,
@@ -60,8 +76,10 @@ function Rolling({ value, format, reduce }: { value: number; format: (v: number)
         setShown(v);
       },
     });
+
     return () => controls.stop();
   }, [value, reduce]);
+
   return <>{format(shown)}</>;
 }
 
@@ -83,6 +101,7 @@ const noSubscribe = () => () => {};
 function useReduce() {
   const prefers = useReducedMotion();
   const hydrated = useSyncExternalStore(noSubscribe, () => true, () => false);
+
   return hydrated && Boolean(prefers);
 }
 
@@ -109,8 +128,10 @@ export function CompareBars({
   const [own, setOwn] = useState(defaultValue ?? periods[0]?.id);
   const current = valueProp ?? own;
   const period = periods.find((p) => p.id === current) ?? periods[0];
+
   // Only a switch the user made is read out, never the first render.
   const [picked, setPicked] = useState(false);
+
   const select = (id: string) => {
     if (valueProp === undefined) setOwn(id);
     setPicked(true);
@@ -142,31 +163,39 @@ export function CompareBars({
   const otherKnown = other ? other.values.filter((v): v is number => v !== null) : [];
   const otherPeak = otherKnown.length ? Math.max(...otherKnown) : null;
   const otherAverage = otherKnown.length ? sum(otherKnown) / otherKnown.length : null;
+
   // The change line compares the same days: as many as this period has so far.
   const delta = earlier ? total - sum(earlier.values.slice(0, known.length)) : null;
   const sign = (v: number) => (v >= 0 ? "+" : "−");
   const deltaShort = delta === null ? "" : `${sign(delta)}${format(Math.abs(delta))} vs ${lower(earlier!.label)}`;
+
   const deltaText =
     delta === null ? "" : `${sign(delta)}${format(Math.abs(delta))} vs ${complete ? lower(earlier!.label) : `the same ${known.length} days ${lower(earlier!.label)}`}`;
+
   const describeText = describe({ count: known.length, length: values.length, complete });
 
   const move = (to: number) => {
     const next = Math.max(0, Math.min(labels.length - 1, to));
+
     setFocusIndex(next);
     bars.current[next]?.focus();
   };
+
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>, i: number) => {
     const to = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? labels.length - 1 : null;
+
     if (to !== null) {
       e.preventDefault();
       move(to);
     } else if (e.key === "Escape") setActive(null);
   };
+
   const onSegKey = (e: KeyboardEvent<HTMLButtonElement>) => {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
     e.preventDefault();
     const i = periods.findIndex((p) => p.id === period.id);
     const next = periods[(i + (e.key === "ArrowRight" ? 1 : periods.length - 1)) % periods.length];
+
     select(next.id);
     (e.currentTarget.parentElement?.querySelector(`[data-id="${CSS.escape(next.id)}"]`) as HTMLElement | null)?.focus();
   };
@@ -190,6 +219,7 @@ export function CompareBars({
           <div role="radiogroup" aria-label={`${title} period`} className="flex h-8 shrink-0 items-center rounded-full bg-[color-mix(in_srgb,var(--fg)_6%,transparent)] p-0.5 dark:bg-black/25">
             {periods.map((p) => {
               const on = p.id === period.id;
+
               return (
                 <button
                   key={p.id}
@@ -254,6 +284,7 @@ export function CompareBars({
             const dim = active !== null && active !== i;
             const h = v === null ? 4 : Math.max(4, (v / top) * height);
             const before = other && earlier ? (earlier.values[i] ?? null) : null;
+
             return (
               <div
                 key={keyAt(labels, i)}
@@ -289,6 +320,7 @@ export function CompareBars({
                     <motion.div
                       aria-hidden
                       className={`absolute bottom-0 w-full max-w-[28px] rounded-[4px] border border-dashed ${
+
                         // On the coloured peak bar a surface-coloured dash keeps the cap readable.
                         isPeak && v !== null && before <= v ? "border-[color-mix(in_srgb,var(--surface)_80%,transparent)]" : "border-[color-mix(in_srgb,var(--fg)_40%,transparent)]"
                       }`}
@@ -322,6 +354,7 @@ export function CompareBars({
           })}
         </div>
         {compare && (
+
           // Names the outline bars; kept in place (invisible) on the last period so switching never moves the card.
           <div aria-hidden className={`mt-4 flex items-center gap-4 text-[12px] leading-4 text-fg-muted ${earlier ? "" : "invisible"}`}>
             <span className="flex items-center gap-1.5">

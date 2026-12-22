@@ -161,6 +161,7 @@ export function SuiteView({ onNavigate }: { onNavigate: (view: View) => void }) 
     try {
       const raw = window.localStorage.getItem(SUITE_MISSIONS_KEY)
 
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- read after mount, so the server and first client render match
       if (raw) setLinkedMissions(JSON.parse(raw) as Record<string, LinkedMission>)
     } catch {
       /* ignore storage read errors */
@@ -184,6 +185,7 @@ export function SuiteView({ onNavigate }: { onNavigate: (view: View) => void }) 
   }, [])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads on mount; state changes once the request answers
     void load()
   }, [load])
 

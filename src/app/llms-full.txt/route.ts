@@ -47,6 +47,7 @@ export async function GET() {
 
   const servicesSection = SERVICES.map(s => {
     const faqs = serviceFaqs(s)
+
     const lines = [
       `### ${s.title}`,
       `URL: ${abs(`/services/${s.slug}`)}`,

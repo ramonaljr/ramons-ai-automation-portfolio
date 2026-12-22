@@ -37,9 +37,11 @@ const ServicePage = async ({ params }: { params: Promise<{ slug: string }> }) =>
   }
 
   const [allCaseStudies, allPosts] = await Promise.all([getCaseStudies(), getPosts()])
+
   const caseStudies = service.relatedCaseStudies
     .map(s => allCaseStudies.find(cs => cs.slug === s))
     .filter((cs): cs is NonNullable<typeof cs> => Boolean(cs))
+
   const posts = service.relatedPosts
     .map(s => allPosts.find(p => p.slug === s))
     .filter((p): p is NonNullable<typeof p> => Boolean(p))

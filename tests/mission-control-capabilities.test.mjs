@@ -123,6 +123,7 @@ test('the overview keeps only well-formed rows and narrows tools to the approved
     overview.capabilities.map(item => item.slug),
     ['hr-screen', 'systems-check']
   )
+
   // An unknown tool never survives, and auto-accept only counts on an approved capability.
   assert.deepEqual(overview.capabilities[0].toolAllowlist, ['crm_lookup', 'drive_read'])
   assert.equal(overview.capabilities[0].autoAccept, true)
@@ -197,6 +198,7 @@ test('the save payload carries only what the owner supplied', () => {
     title: 'Renamed',
     toolAllowlist: []
   })
+
   const payload = saveCommandPayload(parsed)
 
   assert.deepEqual(payload, { capabilityId: id, title: 'Renamed', toolAllowlist: [] })

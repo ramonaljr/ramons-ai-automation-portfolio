@@ -1,29 +1,38 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
+
 import { animate, motion, useInView, useReducedMotion } from "motion/react";
 
 export interface DonutSlice {
+
   /** Legend and centre name, e.g. "Online store". */
   label: string;
   value: number;
 }
 
 export interface DonutChartProps {
+
   /** Three to six slices, in the order they run clockwise from the top. */
   slices: DonutSlice[];
+
   /** Card title, e.g. "Revenue by channel". */
   title?: string;
+
   /** Under the title, e.g. "Stacks Shop · October". */
   description?: string;
+
   /** Under the total in the centre while nothing is picked (default "Total"). */
   totalLabel?: string;
+
   /** Formats the values (default 1,284). */
   format?: (value: number) => string;
+
   /** The slice shown with the accent and in the centre (index). Hovering a slice or its legend row sets it too; clicking pins it until it is clicked again or Esc. */
   active?: number | null;
   defaultActive?: number | null;
   onActiveChange?: (index: number | null) => void;
+
   /** Ring box in px (default 168) and ring width (default 20). */
   size?: number;
   thickness?: number;
@@ -33,20 +42,26 @@ export interface DonutChartProps {
 const ease = [0.22, 1, 0.36, 1] as const;
 const ring = "outline-none focus-visible:ring-2 focus-visible:ring-[var(--select)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg)]";
 const ink = "var(--series-1)";
+
 /** Mono steps per slice; the picked slice (the first one by default) takes the accent instead. */
 const MONO = [44, 32, 23, 16, 11, 7].map((p) => `color-mix(in srgb, var(--fg) ${p}%, var(--surface))`);
+
 /** Space between slices in px, along the ring. */
 const GAP = 3;
+
 /** How much a picked slice thickens. */
 const GROW = 4;
 const r2 = (v: number) => Math.round(v * 1000) / 1000;
 const pct = (v: number) => `${v >= 10 || v === 0 ? Math.round(v) : v.toFixed(1)}%`;
 
 const noSubscribe = () => () => {};
+
+
 /** Reduced motion, read only after hydration so the server and the first client render match. */
 function useReduce() {
   const prefers = useReducedMotion();
   const hydrated = useSyncExternalStore(noSubscribe, () => true, () => false);
+
   return hydrated && Boolean(prefers);
 }
 
@@ -54,8 +69,10 @@ function useReduce() {
 function Rolling({ value, run, format, reduce }: { value: number; run: boolean; format: (v: number) => string; reduce: boolean }) {
   const [shown, setShown] = useState(value);
   const from = useRef(value);
+
   useEffect(() => {
     if (!run) return;
+
     const controls = animate(from.current, value, {
       duration: reduce ? 0 : 0.6,
       ease,
@@ -64,8 +81,10 @@ function Rolling({ value, run, format, reduce }: { value: number; run: boolean; 
         setShown(v);
       },
     });
+
     return () => controls.stop();
   }, [value, run, reduce]);
+
   return <>{format(shown)}</>;
 }
 
@@ -93,14 +112,18 @@ export function DonutChart({
   const raw = activeProp === undefined ? own : activeProp;
   const n = slices.length;
   const active = raw !== null && raw >= 0 && raw < n ? raw : null;
+
   const setActive = (i: number | null) => {
     if (activeProp === undefined) setOwn(i);
     onActiveChange?.(i);
   };
+
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+
   // A click pins a slice: it stays picked after the pointer or focus leaves, until it is clicked again or Esc.
   const [ownPin, setPin] = useState<number | null>(null);
   const pinned = ownPin !== null && ownPin < n ? ownPin : null;
+
   const pin = (i: number) => {
     setPin(pinned === i ? null : i);
     setActive(i);
@@ -108,9 +131,11 @@ export function DonutChart({
 
   // One eased sweep from 12 o'clock round the ring; every slice draws its own part of it.
   const [swept, setSwept] = useState(0);
+
   useEffect(() => {
     if (!run || reduce) return;
     const controls = animate(0, 1, { duration: 1.1, ease, delay: 0.08, onUpdate: setSwept });
+
     return () => controls.stop();
   }, [run, reduce]);
   const sweep = reduce ? 1 : swept;
@@ -121,8 +146,10 @@ export function DonutChart({
   const r = c - thickness / 2 - GROW / 2;
   const gap = n > 1 ? GAP / (2 * Math.PI * r) : 0;
   const starts: number[] = [];
+
   slices.reduce((a, s, i) => {
     starts[i] = a;
+
     return a + (total > 0 ? Math.max(0, s.value) / total : 0);
   }, 0);
   const accent = active ?? 0;
@@ -131,6 +158,7 @@ export function DonutChart({
 
   const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
     const to = e.key === "ArrowDown" || e.key === "ArrowRight" ? i + 1 : e.key === "ArrowUp" || e.key === "ArrowLeft" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? n - 1 : null;
+
     if (to !== null) {
       e.preventDefault();
       buttons.current[(to + n) % n]?.focus();
@@ -159,6 +187,7 @@ export function DonutChart({
                 const f = total > 0 ? Math.max(0, s.value) / total : 0;
                 const length = Math.min(f, Math.max(0, sweep - starts[i])) - (f > gap * 2 ? gap : 0);
                 const on = active === i;
+
                 return (
                   <g key={keyAt(slices.map((x) => x.label), i)} transform={`rotate(${r2((starts[i] + (f > gap * 2 ? gap / 2 : 0)) * 360 - 90)} ${c} ${c})`}>
                     <motion.circle
@@ -193,6 +222,7 @@ export function DonutChart({
           <ul aria-label="Slices" className="flex min-w-0 flex-col gap-0.5" onPointerLeave={() => setActive(pinned)}>
             {slices.map((s, i) => {
               const on = active === i;
+
               return (
                 <li key={keyAt(slices.map((x) => x.label), i)} className="min-w-0">
                   <motion.button

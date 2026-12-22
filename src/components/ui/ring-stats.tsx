@@ -1,49 +1,65 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+
 import { animate, motion, useInView, useReducedMotion } from "motion/react";
 import { Check } from "lucide-react";
 
 export interface RingStat {
+
   /** Legend name, e.g. "Calls". */
   label: string;
   value: number;
+
   /** The full ring. At or past the goal the ring closes and the row gets a check. */
   goal: number;
+
   /** Formats the value and the goal, e.g. (v) => `$${v}`. */
   format?: (value: number) => string;
+
   /** Any CSS colour or var(); by default the first ring takes the accent and the rest step down in mono. */
   color?: string;
 }
 
 export interface RingStatsProps {
+
   /** Two or three rings, outermost first. */
   rings: RingStat[];
+
   /** Card title, e.g. "Weekly goals". */
   title?: string;
+
   /** Under the title, e.g. "Nov 9 – 15 · Stacks CRM". */
   description?: string;
+
   /** The middle of the rings; by default the first ring's share of its goal. */
   center?: ReactNode;
+
   /** Ring box in px (default 148). */
   size?: number;
+
   /** Ring width in px (default 12) and the space between rings (default 4). */
   thickness?: number;
   gap?: number;
+
   /** BCP 47 locale for rings without their own `format`, e.g. "id-ID" for 1.250. Default "en-US". */
   locale?: string;
   className?: string;
 }
 
 const ease = [0.22, 1, 0.36, 1] as const;
+
 /** Accent first, then mono steps of the accent and the ink. */
 const STEPS = ["var(--series-1)", "color-mix(in srgb, var(--series-1) 48%, var(--surface))", "color-mix(in srgb, var(--fg) 34%, var(--surface))"];
 
 const noSubscribe = () => () => {};
+
+
 /** Reduced motion, read only after hydration so the server and the first client render match. */
 function useReduce() {
   const prefers = useReducedMotion();
   const hydrated = useSyncExternalStore(noSubscribe, () => true, () => false);
+
   return hydrated && Boolean(prefers);
 }
 
@@ -54,8 +70,10 @@ function useReduce() {
 function Rolling({ value, run, format, reduce }: { value: number; run: boolean; format: (v: number) => string; reduce: boolean }) {
   const [shown, setShown] = useState(value);
   const from = useRef(value);
+
   useEffect(() => {
     if (!run) return;
+
     const controls = animate(from.current, value, {
       duration: reduce ? 0 : 0.9,
       ease,
@@ -64,8 +82,10 @@ function Rolling({ value, run, format, reduce }: { value: number; run: boolean; 
         setShown(v);
       },
     });
+
     return () => controls.stop();
   }, [value, run, reduce]);
+
   return <>{format(shown)}</>;
 }
 
@@ -97,9 +117,11 @@ export function RingStats({ rings, title, description, center, size = 148, thick
           <svg role="img" aria-label={summary} width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="block -rotate-90">
             {rings.map((r, i) => {
               const radius = c - thickness / 2 - i * (thickness + gap);
+
               if (radius <= thickness / 2) return null;
               const color = r.color ?? STEPS[Math.min(i, STEPS.length - 1)];
               const p = Math.min(1, Math.max(0, share(r)));
+
               return (
                 <g key={keyAt(rings.map((x) => x.label), i)} onPointerEnter={() => setActive(i)} onPointerLeave={() => setActive(null)}>
                   <circle cx={c} cy={c} r={radius} fill="none" stroke="color-mix(in srgb, var(--fg) 7%, transparent)" strokeWidth={thickness} />
@@ -139,6 +161,7 @@ export function RingStats({ rings, title, description, center, size = 148, thick
           {rings.map((r, i) => {
             const f = r.format ?? plain;
             const met = r.value >= r.goal;
+
             return (
               <li
                 key={keyAt(rings.map((x) => x.label), i)}

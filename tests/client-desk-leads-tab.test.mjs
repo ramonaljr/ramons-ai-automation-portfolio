@@ -12,6 +12,7 @@ test('Leads is an in-page tab of Client Desk with native #leads routing', () => 
   assert.doesNotMatch(desk, /href="\/dashboards\/pipeline"/)
   assert.match(desk, /<div id="leads-pane"/)
   assert.match(desk, /html\.leads-on #leads-pane/)
+
   // The old MutationObserver / RV_LEADS shim was replaced by native #leads routing inside the sealed app.
   assert.doesNotMatch(desk, /MutationObserver/)
   assert.doesNotMatch(desk, /stopImmediatePropagation/)

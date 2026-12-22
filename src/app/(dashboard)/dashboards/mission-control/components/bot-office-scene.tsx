@@ -778,6 +778,7 @@ function Character({
 
 export type CameraRequest = { id: number; kind: 'zoom-in' | 'zoom-out' | 'reset' }
 
+/* eslint-disable react-hooks/immutability -- three.js cameras, controls and canvases are moved by changing them in place */
 function CameraRig({
   layout,
   follow,
@@ -859,6 +860,7 @@ function CameraRig({
 
   return null
 }
+/* eslint-enable react-hooks/immutability */
 
 /* ------------------------------------------------------------------ Scene */
 

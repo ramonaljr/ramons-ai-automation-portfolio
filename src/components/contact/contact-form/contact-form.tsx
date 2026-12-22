@@ -87,6 +87,7 @@ const ContactForm = ({ className }: ContactFormProps) => {
         year: 'numeric'
       })
 
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- read after mount, so the server and first client render match
       setSlot({ date, time })
 
       // Both clocks, so neither side has to convert: the visitor's own time

@@ -9,6 +9,7 @@ const require = createRequire(import.meta.url)
 const source = readFileSync(new URL('../src/lib/mission-control/shared-appearance.ts', import.meta.url), 'utf8')
 const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText
 const mod = {}
+
 new Function('require', 'exports', js)(require, mod)
 const { parseDeskSettings, wallpaperAttr, resetGlass, DESK_DEFAULTS } = mod
 

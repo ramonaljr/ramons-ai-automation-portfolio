@@ -1199,7 +1199,7 @@ test("outcome targets: a rejected answer reposts the gate with the error, then a
 });
 
 test("outcome targets: a map that fails validation after apply is put back and the gate reposted", async () => {
-  const ctx = setup(outRow()); const { db, runsDir } = ctx;
+  const ctx = setup(outRow()); const { db } = ctx;
   const d = deps(ctx);
   await drain(ctx, d);
   const before = mapMeta(ctx);

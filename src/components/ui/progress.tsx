@@ -1,13 +1,17 @@
 "use client";
 
 import { useEffect, useId, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
+
 import { motion, useReducedMotion, useSpring, useTransform } from "motion/react";
 
 const noSubscribe = () => () => {};
+
+
 /** Reduced motion, read only after hydration so the server and the first client render match. */
 function useReduce() {
   const prefers = useReducedMotion();
   const hydrated = useSyncExternalStore(noSubscribe, () => true, () => false);
+
   return hydrated && Boolean(prefers);
 }
 
@@ -16,27 +20,36 @@ export type ProgressTone = "default" | "accent" | "success" | "danger";
 export type ProgressSize = "sm" | "md" | "lg";
 
 export interface ProgressProps extends Omit<ComponentProps<"div">, "children"> {
+
   /** From 0 to max. Changes animate. */
   value?: number;
   max?: number;
+
   /** Bar for lists and cards, Segments for a known number of steps, Circle for compact summaries. */
   type?: ProgressType;
+
   /** Default is monochrome. Accent for a highlighted task, Success when done, Danger when it failed. */
   tone?: ProgressTone;
   size?: ProgressSize;
+
   /** Unknown length: the fill loops until you pass a value. */
   indeterminate?: boolean;
+
   /** What is running, e.g. "Importing transactions". Also names the progressbar for screen readers. */
   label?: ReactNode;
+
   /** Show the percent (default true). */
   showValue?: boolean;
+
   /** Replaces the percent, e.g. "3 of 5 steps". Screen readers read it too. */
   valueText?: string;
+
   /** Number of segments for type="segments" (default 5). */
   segments?: number;
 }
 
 const spring = { type: "spring", stiffness: 420, damping: 34 } as const;
+
 // Fills are full width and revealed with a rounded clip, so they animate without re-laying out the bar.
 const reveal = (share: number) => `inset(0 ${100 - share * 100}% 0 0 round 9999px)`;
 
@@ -62,12 +75,15 @@ const RING: Record<ProgressSize, { px: number; stroke: number; value: string; la
 /** The percent counts with the fill instead of jumping. */
 function Percent({ value, reduce }: { value: number; reduce: boolean }) {
   const mv = useSpring(reduce ? value : 0, { stiffness: 420, damping: 34 });
+
   useEffect(() => {
     if (reduce) mv.jump(value);
     else mv.set(value);
   }, [mv, value, reduce]);
+
   // The spring overshoots a little; the label never reads past 0–100.
   const text = useTransform(mv, (v) => `${Math.min(100, Math.max(0, Math.round(v)))}%`);
+
   return <motion.span>{text}</motion.span>;
 }
 
@@ -99,6 +115,7 @@ export function Progress({
     "aria-valuenow": indeterminate ? undefined : Math.min(max, Math.max(0, value)),
     "aria-valuetext": indeterminate ? undefined : valueText,
     "aria-labelledby": label ? labelId : undefined,
+
     // A fallback name without a label; an aria-label or aria-labelledby passed in overrides it.
     "aria-label": label ? undefined : "Progress",
     "aria-busy": indeterminate || undefined,
@@ -108,6 +125,7 @@ export function Progress({
     const r = RING[size];
     const radius = (r.px - r.stroke) / 2;
     const c = r.px / 2;
+
     return (
       <div {...aria} {...rest} className={`inline-flex items-center gap-3 ${className}`}>
         <div className="relative shrink-0" style={{ width: r.px, height: r.px }}>
@@ -156,6 +174,7 @@ export function Progress({
   }
 
   const l = LINE[size];
+
   return (
     <div {...aria} {...rest} className={`flex w-full flex-col ${l.gap} ${className}`}>
       {(label || valueNode) && (
@@ -173,6 +192,7 @@ export function Progress({
         <div className={`flex w-full gap-1 ${l.track}`}>
           {Array.from({ length: segments }, (_, i) => {
             const fill = Math.min(1, Math.max(0, (pct / 100) * segments - i));
+
             return (
               <div key={i} className="relative h-full min-w-0 flex-1 overflow-hidden rounded-full bg-track">
                 {indeterminate ? (

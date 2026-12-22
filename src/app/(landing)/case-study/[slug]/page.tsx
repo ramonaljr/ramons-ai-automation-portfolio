@@ -41,6 +41,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const baseTitle = metadata.title ?? metadata.slug
   const description = metaDescription(metadata.description)
   const url = abs(`/case-study/${metadata.slug}`)
+
   const title =
     `${baseTitle} - Ramon Vallejera Jr.`.length > 62 ? { absolute: `${baseTitle} | Ramon Vallejera` } : baseTitle
 
@@ -259,6 +260,7 @@ const CaseStudyDetailsPage = async ({ params }: { params: Promise<{ slug: string
 
   const ordered = orderWork(caseStudies)
   const idx = ordered.findIndex(item => item.slug === slug)
+
   const otherCaseStudies =
     idx >= 0 && ordered.length > 2
       ? [ordered[(idx + 1) % ordered.length], ordered[(idx + 2) % ordered.length]]
@@ -275,9 +277,11 @@ const CaseStudyDetailsPage = async ({ params }: { params: Promise<{ slug: string
   ].filter(fact => fact.value)
 
   const pageUrl = abs(`/case-study/${metadata.slug}`)
+
   const keywords = Array.from(
     new Set([metadata.platform, ...(metadata.tools ?? []), ...(metadata.categories ?? [])].filter(Boolean))
   )
+
   const film = filmOf(metadata)
   const walkthrough = walkthroughOf(metadata)
   const publishedIso = toIsoDateTime(metadata.publishedAt)

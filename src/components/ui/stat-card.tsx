@@ -1,14 +1,18 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from "react";
+
 import { AnimatePresence, animate, motion, useInView, useReducedMotion } from "motion/react";
 import { ArrowDownRight, ArrowRight, ArrowUpRight } from "lucide-react";
 
 const noSubscribe = () => () => {};
+
+
 /** Reduced motion, read only after hydration so the server and the first client render match. */
 function useReduce() {
   const prefers = useReducedMotion();
   const hydrated = useSyncExternalStore(noSubscribe, () => true, () => false);
+
   return hydrated && Boolean(prefers);
 }
 
@@ -16,22 +20,31 @@ export type StatCardDirection = "up" | "down";
 
 export interface StatCardProps {
   label: string;
+
   /** The headline number. It counts up once, on its first appearance in the viewport. */
   value: number;
+
   /** Formats the value and the scrubber readout, e.g. as currency. */
   format?: (value: number) => string;
+
   /** Change against the previous period, e.g. 12.4 or -0.4. Its sign picks the arrow. */
   delta?: number;
+
   /** Replaces the default delta text ("12.4%"), e.g. "0.4 pts". */
   deltaLabel?: string;
+
   /** Which way is good news: "up" for revenue, "down" for churn. Sets green or red. */
   goodDirection?: StatCardDirection;
+
   /** Muted text after the delta, e.g. "vs October". */
   comparison?: string;
+
   /** This period, one value per point (the solid line). */
   data?: number[];
+
   /** The previous period at the same spacing (the lighter grey line). Leave it out to hide the comparison. */
   previous?: number[];
+
   /** One label per point for the scrubber readout, e.g. "Nov 3". */
   labels?: string[];
   className?: string;
@@ -41,8 +54,10 @@ const ease = [0.22, 1, 0.36, 1] as const;
 const spring = { type: "spring", stiffness: 520, damping: 34 } as const;
 const focusRing = "outline-none focus-visible:ring-2 focus-visible:ring-[var(--select)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg)]";
 const HEIGHT = 56;
+
 /** The previous period's grey line (and its key): about 2.5:1 against the card in Light and Dark. */
 const PREV_OPACITY = 0.6;
+
 // Room for the 4 px end dot and its 2 px ring, so nothing is clipped at the edges.
 const PAD = { top: 7, right: 7, bottom: 7, left: 2 };
 
@@ -57,12 +72,16 @@ const ink = "var(--series-1)";
 function useWidth(fallback: number) {
   const [el, setEl] = useState<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(fallback);
+
   useEffect(() => {
     if (!el) return;
     const observer = new ResizeObserver(([entry]) => setWidth(Math.round(entry.contentRect.width)));
+
     observer.observe(el);
+
     return () => observer.disconnect();
   }, [el]);
+
   return [setEl, width] as const;
 }
 
@@ -89,8 +108,10 @@ export function StatCard({
   // Starting at 0 left KPIs reading 0 beside the real figure until the card scrolled into view.
   const [shown, setShown] = useState(value);
   const from = useRef(value);
+
   useEffect(() => {
     if (!inView) return;
+
     const controls = animate(from.current, value, {
       duration: reduce ? 0 : 1,
       ease,
@@ -99,6 +120,7 @@ export function StatCard({
         setShown(v);
       },
     });
+
     return () => controls.stop();
   }, [inView, value, reduce]);
 
@@ -109,6 +131,7 @@ export function StatCard({
 
   // A removed comparison stays drawn while it fades out.
   const [prevShown, setPrevShown] = useState(previous);
+
   if (previous && previous !== prevShown) setPrevShown(previous);
   const prevDrawn = previous ?? prevShown;
 
@@ -121,12 +144,17 @@ export function StatCard({
   const [domain, setDomain] = useState({ lo, hi });
   const domainRef = useRef(domain);
   const wasComparing = useRef(comparing);
+
   useEffect(() => {
     const toggled = wasComparing.current !== comparing;
     const leaving = wasComparing.current && !comparing;
+
     wasComparing.current = comparing;
     const from = domainRef.current;
+
     if (from.lo === lo && from.hi === hi) return;
+
+
     // New data snaps; only the comparison toggle moves the scale.
     const controls = animate(0, 1, {
       duration: reduce || !toggled ? 0 : 0.5,
@@ -137,6 +165,7 @@ export function StatCard({
         setDomain(domainRef.current);
       },
     });
+
     return () => controls.stop();
   }, [lo, hi, comparing, reduce]);
 
@@ -158,8 +187,10 @@ export function StatCard({
     const name = labels?.[i] ?? `Point ${i + 1}`;
     const now = i < data.length ? format(data[i]) : null;
     const before = previous && i < previous.length ? `previous period ${format(previous[i])}` : null;
+
     return `${name}: ${[now, before].filter(Boolean).join(", ")}`;
   };
+
   const summary =
     data.length > 0
       ? `${label} trend: ${format(data[0])} to ${format(data[last])}${previous?.length ? `; previous period ${format(previous[0])} to ${format(previous[previous.length - 1])}` : ""}.`
@@ -169,15 +200,20 @@ export function StatCard({
   const indexAt = (e: PointerEvent<HTMLDivElement>) => {
     const r = (e.currentTarget.parentElement ?? e.currentTarget).getBoundingClientRect();
     const t = (e.clientX - r.left - PAD.left) / Math.max(r.width - PAD.left - PAD.right, 1);
+
     return Math.min(n - 1, Math.max(0, Math.round(t * (n - 1))));
   };
+
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const at = active ?? last;
     const next = e.key === "ArrowRight" ? at + 1 : e.key === "ArrowLeft" ? at - 1 : e.key === "Home" ? 0 : e.key === "End" ? n - 1 : null;
+
     if (next === null) {
       if (e.key === "Escape") setActive(null);
+
       return;
     }
+
     e.preventDefault();
     setActive(Math.min(n - 1, Math.max(0, next)));
   };
@@ -283,6 +319,7 @@ export function StatCard({
               />
             )}
             {data.length > 0 && (
+
               // The end dot lands once the line has drawn in.
               <motion.circle
                 cx={x(last)}

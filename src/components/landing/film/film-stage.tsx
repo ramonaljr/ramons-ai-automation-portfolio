@@ -134,6 +134,7 @@ export function FilmStage<S extends object>({ def }: { def: FilmDef<S> }) {
     if (!isPhone()) return
 
     reel.hold(true)
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read after mount, so the server and first client render match
     setPaused(true)
     setCover(true)
   }, [reel])
@@ -195,6 +196,7 @@ export function FilmStage<S extends object>({ def }: { def: FilmDef<S> }) {
 
   // The film's end leaves full screen
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the film's end closes full screen
     if (ended && full) leaveFull()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ended])

@@ -152,6 +152,7 @@ export function ClientPipeline() {
   const embed = useDeskEmbed(onShown)
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read after mount, so the server and first client render match
     setTab(tabFromHash())
     void load()
   }, [load])

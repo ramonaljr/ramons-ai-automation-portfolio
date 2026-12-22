@@ -266,6 +266,7 @@ export function BotCity({
   const onScreen = useOnScreen(stage)
   const engineOnline = runtime?.status === 'current'
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- read after mount, so the server and first client render match
   useEffect(() => setWebgl(canDraw3d()), [])
 
   const districts = useMemo(

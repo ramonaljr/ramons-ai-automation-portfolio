@@ -48,6 +48,7 @@ export async function GET(request: Request) {
   }
 
   const age = Date.now() - Date.parse(data.lastPollAt)
+
   const profiles = Array.isArray(data.profiles)
     ? data.profiles.map((profile: { active?: RawAttempt[]; latest?: RawAttempt | null } & Record<string, unknown>) => ({
         ...profile,

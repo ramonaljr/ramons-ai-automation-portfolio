@@ -102,6 +102,7 @@ export function ScheduleView({ onNavigate }: { onNavigate?: (v: View) => void })
   }, [requestOperations])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads on mount; state changes once the request answers
     void loadSchedules()
     const initial = window.setTimeout(() => setNowMs(Date.now()), 0)
     const timer = window.setInterval(() => setNowMs(Date.now()), 30_000)

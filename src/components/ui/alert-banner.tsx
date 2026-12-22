@@ -1,14 +1,18 @@
 "use client";
 
 import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { CircleCheck, Info, OctagonAlert, TriangleAlert, X } from "lucide-react";
 
 const noSubscribe = () => () => {};
+
+
 /** Reduced motion, read only after hydration so the server and the first client render match. */
 function useReduce() {
   const prefers = useReducedMotion();
   const hydrated = useSyncExternalStore(noSubscribe, () => true, () => false);
+
   return hydrated && Boolean(prefers);
 }
 
@@ -17,22 +21,29 @@ export type AlertBannerVariant = "info" | "success" | "warning" | "danger";
 export interface AlertBannerAction {
   label: string;
   onClick?: () => void;
+
   /** Renders the action as a link. */
   href?: string;
 }
 
 export interface AlertBannerProps {
+
   /** Info and success are polite status messages; warning and danger are announced at once (role alert). */
   variant?: AlertBannerVariant;
   title: ReactNode;
+
   /** One or two lines under the title. */
   children?: ReactNode;
+
   /** Replaces the variant's icon; `false` hides it. */
   icon?: ReactNode | false;
+
   /** A small white pill: “Update card”, “View report”. */
   action?: AlertBannerAction;
+
   /** Shows the close button. The banner folds its height away when closed. */
   dismissible?: boolean;
+
   /** Accessible name of the close button. */
   dismissLabel?: string;
   open?: boolean;
@@ -48,9 +59,11 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
 /** The close button is about to go: hand focus to the next control after the banner (or the one before it). */
 function focusAround(box: HTMLElement) {
   const all = Array.from(document.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => !box.contains(el) && el.getClientRects().length > 0);
+
   const next =
     all.find((el) => box.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) ??
     all.reverse().find((el) => box.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING);
+
   next?.focus();
 }
 
@@ -98,6 +111,7 @@ export function AlertBanner({
           key="banner"
           ref={box}
           role={urgent ? "alert" : "status"}
+
           // Height (and any outer margin) folds on close; it only clips while it moves, so focus rings are never cut at rest.
           initial={{ height: reduce ? "auto" : 0, opacity: 0, overflow: "hidden" }}
           animate={{ height: "auto", opacity: 1, transitionEnd: { overflow: "visible" } }}

@@ -26,11 +26,13 @@ export default async function OpengraphImage({ params }: { params: Promise<{ slu
   const caseStudy = await getCaseStudyBySlug(slug)
 
   const title = caseStudy?.metadata.title ?? 'Case Study'
+
   const eyebrow =
     [caseStudy?.metadata.platform, caseStudy?.metadata.categories?.[0]]
       .filter(Boolean)
       .map(part => part!.toUpperCase())
       .join(' · ') || 'CASE STUDY'
+
   const keyOutcome = caseStudy?.metadata.keyOutcome
 
   return new ImageResponse(

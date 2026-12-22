@@ -34,6 +34,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { metadata: m } = post
   const url = postUrl(m.slug)
   const baseTitle = m.seoTitle ?? m.title ?? m.slug
+
   const title =
     `${baseTitle} - Ramon Vallejera Jr.`.length > 62 ? { absolute: `${baseTitle} | Ramon Vallejera` } : baseTitle
 

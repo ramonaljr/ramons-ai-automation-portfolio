@@ -184,6 +184,7 @@ test('demos open only on their own address, which shows nothing else', async () 
   const kept = new RegExp(`^/${toSite.source.slice('/:path('.length, -1)}$`)
 
   for (const path of ['/dashboard', '/dashboards/mission-control', '/login', '/api/client-desk', '/', '/solar-demos']) assert.match(path, kept, path)
+
   for (const { source } of await config.rewrites()) {
     if (source.endsWith('-demo')) assert.doesNotMatch(source, kept, source)
   }

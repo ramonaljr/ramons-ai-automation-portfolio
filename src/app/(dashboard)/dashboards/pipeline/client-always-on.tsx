@@ -267,6 +267,7 @@ function NotesBlock({ engagementId }: { engagementId: string }) {
 
   useEffect(() => {
     // Loads this client's notes once the card is on screen.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads on mount; state changes once the request answers
     void refresh()
   }, [refresh])
 

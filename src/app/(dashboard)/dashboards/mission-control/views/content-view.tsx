@@ -122,6 +122,7 @@ export function ContentView() {
   useEffect(() => {
     let active = true
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads on mount; state changes once the request answers
     void requestLibrary()
       .then(data => {
         if (!active) return

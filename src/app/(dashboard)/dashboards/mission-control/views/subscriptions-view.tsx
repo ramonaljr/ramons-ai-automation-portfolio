@@ -128,6 +128,7 @@ export function SubscriptionsView() {
   }, [])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads on mount; state changes once the request answers
     void load()
   }, [load])
 

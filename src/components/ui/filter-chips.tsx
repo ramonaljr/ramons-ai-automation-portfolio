@@ -1,21 +1,27 @@
 "use client";
 
 import { useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
+
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
 const noSubscribe = () => () => {};
+
+
 /** Reduced motion, read only after hydration so the server and the first client render match. */
 function useReduce() {
   const prefers = useReducedMotion();
   const hydrated = useSyncExternalStore(noSubscribe, () => true, () => false);
+
   return hydrated && Boolean(prefers);
 }
 
 export interface FilterChipOption {
   value: string;
   label: string;
+
   /** Rows with this value, shown after the label. */
   count?: number;
+
   /** A 16 px glyph before the label. */
   icon?: ReactNode;
   disabled?: boolean;
@@ -25,22 +31,29 @@ export type FilterChipsSize = "sm" | "md";
 
 export interface FilterChipsProps {
   options: FilterChipOption[];
+
   /** The selected values. Empty means everything (the All chip is on). */
   value?: string[];
   defaultValue?: string[];
   onValueChange?: (value: string[]) => void;
+
   /** Several chips at once (toggle buttons) or one at a time (a radio group). */
   multiple?: boolean;
+
   /** The chip that clears the selection. Pass a string to rename it, or false to hide it. */
   all?: boolean | string;
+
   /** The count on the All chip. Defaults to the sum of the option counts. */
   allCount?: number;
+
   /** The text link that clears the selection; it shows while something is selected. False hides it. */
   clearLabel?: string | false;
   size?: FilterChipsSize;
+
   /** BCP 47 locale for the counts, e.g. "id-ID" for 1.250. Default "en-US". */
   locale?: string;
   disabled?: boolean;
+
   /** Names the group for screen readers, e.g. "Filter by stage". */
   "aria-label"?: string;
   className?: string;
@@ -90,8 +103,10 @@ export function FilterChips({
     if (value === undefined) setOwn(next);
     onValueChange?.(next);
   };
+
   const toggle = (v: string) => {
     if (v === ALL) return commit([]);
+
     // one at a time: a second click goes back to All, or keeps the choice when there is no All chip
     if (!multiple) return commit(on.has(v) ? (all === false ? selected : []) : [v]);
     commit(on.has(v) ? selected.filter((x) => x !== v) : [...selected, v]);
@@ -99,18 +114,23 @@ export function FilterChips({
 
   const allLabel = all === false ? null : typeof all === "string" ? all : "All";
   const total = allCount ?? (options.some((o) => o.count !== undefined) ? options.reduce((n, o) => n + (o.count ?? 0), 0) : undefined);
+
   const items: (FilterChipOption & { key: string })[] = [
     ...(allLabel ? [{ value: ALL, key: ALL, label: allLabel, count: total }] : []),
     ...options.map((o) => ({ ...o, key: o.value })),
   ];
+
   const isOn = (k: string) => (k === ALL ? selected.length === 0 : on.has(k));
   const enabled = items.filter((o) => !o.disabled && !disabled);
+
+
   // One chip is in the Tab order: the last focused, else the first selected, else the first.
   const tabKey =
     (focusKey && enabled.some((o) => o.key === focusKey) ? focusKey : null) ?? enabled.find((o) => isOn(o.key))?.key ?? enabled[0]?.key;
 
   const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>, key: string) => {
     const i = enabled.findIndex((o) => o.key === key);
+
     const to =
       e.key === "ArrowRight" || e.key === "ArrowDown"
         ? (i + 1) % enabled.length
@@ -121,11 +141,14 @@ export function FilterChips({
             : e.key === "End"
               ? enabled.length - 1
               : -1;
+
     if (to < 0) return;
     e.preventDefault();
     const next = enabled[to].key;
+
     setFocusKey(next);
     chips.current.get(next)?.focus();
+
     // a radio group selects as focus moves
     if (!multiple && next !== ALL) commit([next]);
     else if (!multiple && next === ALL) commit([]);
@@ -144,6 +167,7 @@ export function FilterChips({
       {items.map((o) => {
         const active = isOn(o.key);
         const off = disabled || o.disabled;
+
         return (
           <motion.button
             key={o.key}
@@ -204,8 +228,10 @@ export function FilterChips({
             transition={spring}
             onClick={() => {
               commit([]);
+
               // focus goes to the All chip (or the first chip) so the keyboard stays in the group
               const first = items[0]?.key;
+
               if (first) {
                 setFocusKey(first);
                 requestAnimationFrame(() => chips.current.get(first)?.focus());

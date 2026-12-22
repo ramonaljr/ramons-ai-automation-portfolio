@@ -20,6 +20,14 @@ const eslintConfig = defineConfig([
     'eslint.config.mjs',
     '**/*.css',
 
+    // Local state and generated output, all git-ignored: worktrees, tool
+    // caches, run logs and the dashboard's plaintext source.
+    '.claude/**',
+    '.agents/**',
+    '.playwright-mcp/**',
+    '**/runs/**',
+    'dashboard-src/**',
+
     // Storify film sources: browser-script fragments that build.js stitches
     // into one inline <script> (engine-core opens an IIFE engine-run closes),
     // so they cannot parse alone, and the app's TS/React rules do not apply.
@@ -35,9 +43,9 @@ const eslintConfig = defineConfig([
     'src/components/stageshow/kit/**'
   ]),
   {
-    plugins: {
-      '@stylistic': stylistic
-    },
+    // The file types eslint-config-next loads its plugins for. Without this, a
+    // .cjs file makes ESLint stop on "could not find plugin".
+    files: ['**/*.{js,jsx,mjs,ts,tsx,mts,cts}'],
     rules: {
       'react/display-name': 'off',
       'react/no-children-prop': 'off',
@@ -48,7 +56,31 @@ const eslintConfig = defineConfig([
       '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/no-unused-vars': 'error',
-      '@typescript-eslint/no-non-null-assertion': 'off',
+      '@typescript-eslint/no-non-null-assertion': 'off'
+    },
+    settings: {
+      react: {
+        version: 'detect'
+      },
+      'import/parsers': {
+        '@typescript-eslint/parser': ['.ts', '.tsx']
+      },
+      'import/resolver': {
+        node: {},
+        typescript: {
+          project: './tsconfig.json'
+        }
+      }
+    }
+  },
+  {
+    // Spacing and import order, for the app and its tests. The plain Node
+    // scripts in scripts/, integrations/ and docs/ keep their compact style.
+    files: ['*.{mjs,ts}', '{src,tests,e2e}/**/*.{js,jsx,mjs,ts,tsx,mts,cts}'],
+    plugins: {
+      '@stylistic': stylistic
+    },
+    rules: {
       '@stylistic/lines-around-comment': [
         'error',
         {
@@ -127,20 +159,13 @@ const eslintConfig = defineConfig([
           'newlines-between': 'always-and-inside-groups'
         }
       ]
-    },
-    settings: {
-      react: {
-        version: 'detect'
-      },
-      'import/parsers': {
-        '@typescript-eslint/parser': ['.ts', '.tsx']
-      },
-      'import/resolver': {
-        node: {},
-        typescript: {
-          project: './tsconfig.json'
-        }
-      }
+    }
+  },
+  {
+    // Node scripts and n8n Code node tests, written as CommonJS.
+    files: ['docs/**/*.js'],
+    rules: {
+      '@typescript-eslint/no-require-imports': 'off'
     }
   },
   {

@@ -14,5 +14,6 @@ export const SITE_URL = (process.env.NEXT_PUBLIC_APP_URL ?? 'https://ramonvallej
 
 export const abs = (path = '') => {
   const cleanPath = path.replace(/^\/+/, '')
+
   return cleanPath ? `${SITE_URL}/${cleanPath}` : SITE_URL
 }

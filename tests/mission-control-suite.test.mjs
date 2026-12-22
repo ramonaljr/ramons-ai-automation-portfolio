@@ -49,6 +49,7 @@ test('project input is checked and stored in minor units', () => {
     stage: 'build',
     spendCap: 2000
   })
+
   const stored = suite.toStoredProject(parsed)
 
   assert.equal(stored.name, 'Tracker')

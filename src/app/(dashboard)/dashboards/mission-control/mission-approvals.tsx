@@ -219,6 +219,7 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
   const salesSummary = getAcceptedArtifactSummary(mission, 'sales')
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- refills the form when the mission or the action changes
     setTitle(buildDefaultTitle(actionType, mission))
     setDestination(actionsInbox?.destination ?? '')
     setItems(

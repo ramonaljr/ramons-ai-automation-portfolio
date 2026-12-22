@@ -237,6 +237,7 @@ export function MissionControlProvider({ children }: { children: ReactNode }) {
   }, [loadActions, loadRoster, loadRuntime, requestMissions])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read after mount, so the server and first client render match
     setSelectedMissionId(new URLSearchParams(window.location.search).get('mission') || '')
     void refreshAll()
 

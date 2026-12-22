@@ -350,11 +350,13 @@ test('Steps in canceled missions do not count toward the live queue or errors', 
     id, key: id, department: 'Engineering & Data', assignee: 'engineering-data', title: id, instructions: '',
     executionMode: 'worker', status, version: 1, dependsOn: [], dueAt: null, artifact: null, handoffTo: []
   })
+
   const mission = (id, lifecycle, status, assignments) => ({
     id, engagementId: null, template: 'automation_recovery', title: id, objective: '', definitionOfDone: '',
     sourceContext: null, priority: 'normal', status, lifecycle, version: 1, dueAt: null,
     createdAt: new Date(0).toISOString(), updatedAt: new Date(0).toISOString(), assignments, audit: []
   })
+
   const missionsData = {
     engagements: [],
     missions: [
@@ -393,10 +395,12 @@ test('Owner and app events are labelled by who did them, not credited to Operati
 test('Canceled and paused missions do not count toward runs, active status, or errors', () => {
   const now = Date.UTC(2026, 11, 6, 12, 0, 0)
   const iso = new Date(now - 5_000).toISOString()
+
   const step = (id, assignee, status) => ({
     id, key: id, department: 'Chief of Staff', assignee, title: id, instructions: '',
     executionMode: 'worker', status, version: 1, dependsOn: [], dueAt: null, artifact: null, handoffTo: []
   })
+
   const mission = (id, lifecycle, status, assignments) => ({
     id, engagementId: null, template: 'custom_mission', title: id, objective: '', definitionOfDone: '',
     sourceContext: null, priority: 'normal', status, lifecycle, version: 1, dueAt: null,
@@ -410,6 +414,7 @@ test('Canceled and paused missions do not count toward runs, active status, or e
       mission('m-paused', 'paused', 'paused', [step('a-p', 'qa', 'in_progress')])
     ]
   }
+
   const runtime = {
     status: 'current',
     lastPollAt: iso,
@@ -436,6 +441,7 @@ test('Canceled and paused missions do not count toward runs, active status, or e
 test('Non-agent actors linked to an assignment are not misattributed to the assignee', () => {
   const now = Date.UTC(2026, 11, 6, 12, 0, 0)
   const iso = new Date(now - 5_000).toISOString()
+
   const missionsData = {
     engagements: [],
     missions: [{
@@ -464,6 +470,7 @@ test('Non-agent actors linked to an assignment are not misattributed to the assi
 test('Open blocked assignment and blocked runtime attempt on the same assignment dedupes errorCount', () => {
   const now = Date.UTC(2026, 11, 6, 12, 0, 0)
   const iso = new Date(now - 5_000).toISOString()
+
   const missionsData = {
     engagements: [],
     missions: [{
@@ -477,6 +484,7 @@ test('Open blocked assignment and blocked runtime attempt on the same assignment
       audit: []
     }]
   }
+
   const runtime = {
     status: 'current',
     lastPollAt: iso,
