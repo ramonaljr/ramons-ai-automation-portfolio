@@ -1,0 +1,220 @@
+/**
+ * Standalone catalog for the seven concept websites hosted on the isolated
+ * `demos.ramonvallejera.com` origin. Every link points straight to that host
+ * with no redirect hop through the main site.
+ */
+
+export const DEMO_ORIGIN = 'https://demos.ramonvallejera.com'
+
+export type DemoCategory = 'home-local' | 'health-beauty' | 'b2b-retail'
+
+export type DemoCategoryFilter = 'all' | DemoCategory
+
+export type DemoTierId = 'premium' | 'basic' | 'funnel' | 'crm'
+
+export type SampleDemo = {
+  id: string
+  number: string
+  slug: string
+  industry: string
+  category: DemoCategory
+  brand: string
+  summary: string
+  highlights: [string, string, string]
+  preview: string
+  previewAlt: string
+}
+
+export type DemoTier = {
+  id: DemoTierId
+  label: string
+  shortLabel: string
+  suffix: string
+  description: string
+}
+
+export type PackageLayer = {
+  number: string
+  tag: string
+  title: string
+  description: string
+  includes: string[]
+  featured?: boolean
+}
+
+export const DEMO_TIERS: DemoTier[] = [
+  {
+    id: 'premium',
+    label: 'Premium Website',
+    shortLabel: 'Premium',
+    suffix: '',
+    description: 'Full editorial layout with custom motion, interactive sections, and stronger visual hierarchy.'
+  },
+  {
+    id: 'basic',
+    label: 'Basic Website',
+    shortLabel: 'Basic',
+    suffix: '/basic',
+    description: 'Clean, fast multi-section site focused on clear copy, mobile polish, and direct inquiries.'
+  },
+  {
+    id: 'funnel',
+    label: 'Funnel + GHL CRM',
+    shortLabel: 'Funnel + CRM',
+    suffix: '/funnel',
+    description: 'Conversion-focused landing funnel wired to lead intake, qualification, and follow-up stages.'
+  },
+  {
+    id: 'crm',
+    label: 'CRM Dashboard',
+    shortLabel: 'CRM View',
+    suffix: '/funnel?view=crm',
+    description: 'Interactive pipeline view previewing captured leads, stage movement, and booked appointments.'
+  }
+]
+
+export const DEMO_CATEGORIES: { id: DemoCategoryFilter; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'home-local', label: 'Home & Local' },
+  { id: 'health-beauty', label: 'Health & Beauty' },
+  { id: 'b2b-retail', label: 'B2B & Retail' }
+]
+
+export const SAMPLE_DEMOS: SampleDemo[] = [
+  {
+    id: 'solar',
+    number: '01',
+    slug: 'solar-demo',
+    industry: 'Solar & Clean Energy',
+    category: 'home-local',
+    brand: 'Solvale Solar',
+    summary:
+      'Residential and commercial solar build featuring savings estimates, battery backup options, and a guided quote path.',
+    highlights: ['Savings estimator', 'Battery & EV', '24h flow'],
+    preview: '/images/demos/solar.webp',
+    previewAlt: 'Solvale Solar sample website showing a solar array hero with savings estimate and project CTAs.'
+  },
+  {
+    id: 'accounting',
+    number: '02',
+    slug: 'accounting-demo',
+    industry: 'Accounting & Tax',
+    category: 'b2b-retail',
+    brand: 'Aldergate Advisory',
+    summary:
+      'Editorial advisory site for solo founders and growing firms, structured around clear service tracks and discovery calls.',
+    highlights: ['Advisory tracks', 'Tax clarity', '30-min booking'],
+    preview: '/images/demos/accounting.webp',
+    previewAlt: 'Aldergate Advisory sample website featuring financial advisors reviewing numbers on a tablet.'
+  },
+  {
+    id: 'dental',
+    number: '03',
+    slug: 'dental-demo',
+    industry: 'Dental Practice',
+    category: 'health-beauty',
+    brand: 'Vela Dental Studio',
+    summary:
+      'Patient-friendly clinic site pairing reassuring photography with hours, treatment overview, and direct appointment booking.',
+    highlights: ['Service marquee', 'New patient card', 'Easy booking'],
+    preview: '/images/demos/dental.webp',
+    previewAlt: 'Vela Dental Studio sample website showing a modern clinic interior and appointment booking button.'
+  },
+  {
+    id: 'medspa',
+    number: '04',
+    slug: 'medspa-demo',
+    industry: 'MedSpa & Skincare',
+    category: 'health-beauty',
+    brand: 'Solene Aesthetics',
+    summary:
+      'Warm clinical aesthetic site centered on 1:1 consultations, personalised treatment plans, and calm trust signals.',
+    highlights: ['Consult flow', 'Treatment menu', 'Trust cues'],
+    preview: '/images/demos/medspa.webp',
+    previewAlt: 'Solene Aesthetics sample website with a soft terracotta hero, portrait, and consultation card.'
+  },
+  {
+    id: 'salon',
+    number: '05',
+    slug: 'salon-demo',
+    industry: 'Hair & Grooming',
+    category: 'health-beauty',
+    brand: 'Marlowe Studio',
+    summary:
+      'Refined studio site showcasing signature cuts, most-booked services, stylist profiles, and quick chair reservations.',
+    highlights: ['Top services', 'Stylist showcase', 'Chair booking'],
+    preview: '/images/demos/salon.webp',
+    previewAlt: 'Marlowe Studio hair salon sample website showing editorial photography and featured booking card.'
+  },
+  {
+    id: 'retail',
+    number: '06',
+    slug: 'retail-demo',
+    industry: 'Fashion & Retail',
+    category: 'b2b-retail',
+    brand: 'Kaeva Atelier',
+    summary:
+      'Minimalist apparel storefront built around editorial lookbooks, featured new arrivals, and a clean shopping bag flow.',
+    highlights: ['Editorial hero', 'Featured drops', 'Quick add bag'],
+    preview: '/images/demos/retail.webp',
+    previewAlt: 'Kaeva Atelier fashion retail sample website displaying a dark neutral lookbook hero and product card.'
+  },
+  {
+    id: 'cafe',
+    number: '07',
+    slug: 'cafe-demo',
+    industry: 'Café & Coworking',
+    category: 'home-local',
+    brand: 'Hearth & Desk',
+    summary:
+      'Multi-location coffee bar and coworking space highlighting day passes, meeting rooms, amenities, and seat reservations.',
+    highlights: ['Desk passes', 'Meeting rooms', '3 locations'],
+    preview: '/images/demos/cafe.webp',
+    previewAlt:
+      'Hearth & Desk café and coworking sample website showing a split editorial hero with interior photography.'
+  }
+]
+
+export const PACKAGE_LAYERS: PackageLayer[] = [
+  {
+    number: '01',
+    tag: 'Base tier',
+    title: 'Basic Website',
+    description: 'A sharp, responsive website that gives visitors clear answers and a direct way to reach you.',
+    includes: ['Core landing & service sections', 'Mobile-first responsive layout', 'Lead capture form & direct CTAs']
+  },
+  {
+    number: '02',
+    tag: 'Flagship tier',
+    title: 'Premium Website',
+    description: 'Custom art direction, editorial typography, interactive blocks, and purposeful motion throughout.',
+    includes: [
+      'Bespoke visual hierarchy & copy flow',
+      'Scroll choreography & micro-interactions',
+      'Interactive calculators or previews'
+    ],
+    featured: true
+  },
+  {
+    number: '03',
+    tag: 'Add-on',
+    title: 'Funnel & GHL CRM',
+    description: 'Pair your site with a dedicated conversion funnel and structured GoHighLevel pipeline.',
+    includes: ['Offer-specific landing funnel', 'Calendar booking & qualification', 'Pipeline stages & follow-up view']
+  },
+  {
+    number: '04',
+    tag: 'Add-on',
+    title: 'Automation via GHL, n8n, Zapier, or Make',
+    description: 'Connect every form, call, and booking to the tools your team already relies on behind the scenes.',
+    includes: [
+      'Instant lead routing & SMS/email replies',
+      'CRM sync & duplicate checks',
+      'Alerts, reminders & reporting'
+    ]
+  }
+]
+
+export function demoHref(slug: string, suffix = '') {
+  return `${DEMO_ORIGIN}/${slug}${suffix}`
+}

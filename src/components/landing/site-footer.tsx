@@ -181,6 +181,9 @@ export function SiteFooter() {
                   <a href={`/services/${service.slug}`}>{service.short}</a>
                 </motion.li>
               ))}
+              <motion.li variants={ITEM}>
+                <a href='/demos'>Sample websites</a>
+              </motion.li>
             </ul>
           </motion.nav>
 

@@ -102,6 +102,30 @@ const ServicesPage = () => {
           </header>
 
           <ServicesSection />
+
+          <section className='saas-section border-rule border-t px-6 py-12 md:px-12 md:py-14 lg:px-20'>
+            <div className={CONTAINER}>
+              <div className='bg-surface-raised border-rule flex flex-col items-start justify-between gap-5 rounded-2xl border px-6 py-6 sm:px-8 md:flex-row md:items-center'>
+                <div className='max-w-xl'>
+                  <p className='text-ink-3 font-mono text-[11px] tracking-[0.2em] uppercase'>Live concept builds</p>
+                  <p className='text-ink-2 mt-2 text-[15px] leading-relaxed'>
+                    Want to see how the websites and lead funnels look before we scope a project? Browse Basic, Premium,
+                    and Funnel + CRM tiers side by side.
+                  </p>
+                </div>
+                <a
+                  href='/demos'
+                  className='border-rule-strong text-ink hover:bg-ink/3 inline-flex shrink-0 items-center gap-2 rounded-full border px-5 py-2.5 text-[13px] font-medium whitespace-nowrap transition-colors hover:border-[var(--accent)]'
+                >
+                  Sample websites across 7 industries
+                  <span aria-hidden='true' className='text-[var(--accent)]'>
+                    →
+                  </span>
+                </a>
+              </div>
+            </div>
+          </section>
+
           <EngagementSection />
           <FaqSection />
           <SiteFooter />
