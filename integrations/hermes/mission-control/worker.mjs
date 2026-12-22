@@ -274,7 +274,7 @@ function extractErrorType(payload) {
 }
 
 function classifyHttpError(status, rawType = '') {
-  if (status === 429 || /rate_?limit|too_many_requests|quota/i.test(rawType)) return 'rate_limited'
+  if (status === 429 || /rate[ _]?limit|too_many_requests|quota/i.test(rawType)) return 'rate_limited'
 
   if (status === 401 || status === 403 || /auth|unauthori[sz]ed|forbidden|invalid_api_key/i.test(rawType)) {
     return 'auth_error'

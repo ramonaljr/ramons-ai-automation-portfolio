@@ -56,6 +56,7 @@ function fixture({
   toolsets = [],
   toolPolicy,
   status,
+  runError = null,
   output,
   // Replies of the first and second run, when a test needs them to differ.
   outputs = null,
@@ -171,6 +172,7 @@ function fixture({
           run_id: 'run_hermes123',
           session_id: `mc-${attemptId}`,
           status: status ?? 'completed',
+          ...(runError && { error: runError }),
           output:
             outputs?.[0] ??
             output ??
@@ -2868,4 +2870,12 @@ test('a stuck run is stopped and a second one gets the rest of the window', asyn
   assert.equal(calls.filter(({ path }) => path.endsWith('/v1/runs/run_hermes123/stop')).length, 1)
   assert.doesNotMatch(calls.filter(({ path }) => path.endsWith('/v1/runs'))[1].payload.instructions, /could not be used/)
   assert.equal(calls.find(({ path }) => path.endsWith('_finish')).payload.p_output, 'Qualified: the site has no booking form.')
+})
+
+test('a used-up free quota is reported as rate limited, not as a vague failure', async () => {
+  const { worker, calls } = fixture({ status: 'failed', runError: 'HTTP 429: Rate limit exceeded: free-models-per-day.' })
+
+  assert.equal(await worker.tick(), 'blocked')
+  assert.equal(calls.at(-1).payload.p_error_code, 'rate_limited')
+  assert.equal(calls.filter(({ path }) => path.endsWith('/v1/runs')).length, 1)
 })

@@ -1,3 +1,7 @@
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
 import type { NextConfig } from 'next'
 
 /**
@@ -60,7 +64,32 @@ const API_HEADERS = [
 export const DASHBOARDS_CSP =
   "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; font-src 'self' https://fonts.gstatic.com; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
 
-const LEGACY_CSP = "frame-ancestors 'none'; object-src 'none'"
+// Client Desk (/dashboard) is a plain HTML page with one inline script. Its hash is worked out here on every
+// build, so exactly that script runs and an injected one does not. blob: is how the script starts the unsealed
+// app; https: pictures are for a wallpaper picked by address.
+export function deskCsp(html: string) {
+  const hashes = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(
+    ([, code]) => `'sha256-${createHash('sha256').update(code).digest('base64')}'`
+  )
+
+  return [
+    "default-src 'self'",
+    `script-src 'self' blob: ${hashes.join(' ')}`,
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com",
+    "img-src 'self' data: blob: https:",
+    "media-src 'self' blob:",
+    "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
+    "frame-src 'self'",
+    "frame-ancestors 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "object-src 'none'",
+    'upgrade-insecure-requests'
+  ].join('; ')
+}
+
+const DESK_CSP = deskCsp(readFileSync(join(process.cwd(), 'public/dashboard/index.html'), 'utf8'))
 
 // Leads & Pipeline is shown inside Client Desk (/dashboard), so only that page may sit in a frame, and only on
 // this site's own pages.
@@ -118,8 +147,8 @@ const nextConfig: NextConfig = {
     { source: '/retail-demo/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
     { source: '/cafe-demo', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
     { source: '/cafe-demo/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
-    { source: '/dashboard/:path*', headers: [...BASE_PRIVATE_HEADERS, { key: 'Content-Security-Policy', value: LEGACY_CSP }] },
-    { source: '/dashboard', headers: [...BASE_PRIVATE_HEADERS, { key: 'Content-Security-Policy', value: LEGACY_CSP }] },
+    { source: '/dashboard/:path*', headers: [...BASE_PRIVATE_HEADERS, { key: 'Content-Security-Policy', value: DESK_CSP }] },
+    { source: '/dashboard', headers: [...BASE_PRIVATE_HEADERS, { key: 'Content-Security-Policy', value: DESK_CSP }] },
     { source: '/dashboards/:path*', headers: [...BASE_PRIVATE_HEADERS, { key: 'Content-Security-Policy', value: DASHBOARDS_CSP }] },
     { source: '/dashboards', headers: [...BASE_PRIVATE_HEADERS, { key: 'Content-Security-Policy', value: DASHBOARDS_CSP }] },
 

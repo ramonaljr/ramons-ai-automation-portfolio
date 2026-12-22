@@ -1,5 +1,6 @@
 // Attack tests: each one tries something a hostile caller might send and checks it is refused.
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import test from 'node:test'
@@ -147,6 +148,27 @@ test('every page and API reply carries the security headers', async () => {
     assert.equal(value(headers, 'X-Frame-Options'), 'DENY', source)
     assert.match(value(headers, 'X-Robots-Tag'), /noindex/, source)
   }
+})
+
+test('Client Desk only runs its own inline script, never an injected one', async () => {
+  const rules = await config.headers()
+  const html = readFileSync(new URL('../public/dashboard/index.html', import.meta.url), 'utf8')
+  const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(([, code]) => code)
+
+  assert.equal(inline.length, 1)
+
+  for (const source of ['/dashboard', '/dashboard/:path*']) {
+    const csp = rules.find(rule => rule.source === source).headers.find(h => h.key === 'Content-Security-Policy').value
+    const scripts = csp.split('; ').find(part => part.startsWith('script-src'))
+
+    assert.ok(scripts.includes(createHash('sha256').update(inline[0]).digest('base64')), source)
+    assert.doesNotMatch(scripts, /unsafe-|https?:|\*/, source)
+    assert.match(csp, /frame-ancestors 'none'/, source)
+    assert.match(csp, /base-uri 'none'/, source)
+  }
+
+  // With that policy an inline handler would silently do nothing, so the page must not have one.
+  assert.doesNotMatch(html.replace(/<script[\s\S]*?<\/script>/g, ''), /\son[a-z]+=["']/)
 })
 
 test('only Leads & Pipeline may sit in a frame, and only inside this site', async () => {

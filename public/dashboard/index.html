@@ -2067,7 +2067,11 @@ html #rail#rail{position:sticky;top:86px}
       return crypto.subtle.decrypt({ name: "AES-GCM", iv: sealed.subarray(0, 12) }, key, sealed.subarray(12));
     }).then(function (plain) {
       var s = document.createElement("script");
-      s.textContent = new TextDecoder().decode(plain);
+      /* From a blob: address, because the page's security policy refuses inline scripts it has no hash for. */
+      var src = URL.createObjectURL(new Blob([plain], { type: "text/javascript;charset=utf-8" }));
+      s.onload = function () { URL.revokeObjectURL(src); };
+      s.onerror = function () { fail("The dashboard couldn't start. Reload the page."); };
+      s.src = src;
       document.body.appendChild(s);
     }).catch(function (e) {
       console.error(e);
