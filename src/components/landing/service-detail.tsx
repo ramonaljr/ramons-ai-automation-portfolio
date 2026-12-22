@@ -9,6 +9,7 @@ import type { CaseStudyMetadata } from '@/lib/case-studies'
 import type { PostMetadata } from '@/lib/posts'
 import type { Service } from '@/lib/portfolio'
 import { PROFILE } from '@/lib/portfolio'
+import { SERVICE_DEMOS } from '@/lib/sample-demos'
 
 import { CONTAINER, DISPLAY_FONT, ICON_STROKE, PAGE } from '@/components/landing/motion'
 
@@ -23,6 +24,8 @@ export function ServiceDetail({
   caseStudies: CaseStudyMetadata[]
   posts: PostMetadata[]
 }) {
+  const demos = SERVICE_DEMOS[service.slug] ?? []
+
   return (
     <div className={PAGE}>
       <SiteNav />
@@ -136,6 +139,53 @@ export function ServiceDetail({
                 </li>
               ))}
             </ul>
+
+            {/* Live demos */}
+            {demos.length > 0 && (
+              <>
+                <div className='mt-16 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2'>
+                  <h2
+                    className='text-ink text-2xl font-light tracking-tight lg:text-3xl'
+                    style={{ fontFamily: DISPLAY_FONT }}
+                  >
+                    Try a live demo
+                  </h2>
+                  <a
+                    href='/demos'
+                    className='text-ink-2 hover:text-ink inline-flex items-center gap-2 text-[13px] transition-colors'
+                  >
+                    All sample websites
+                    <ArrowUpRight size={14} strokeWidth={ICON_STROKE} aria-hidden='true' />
+                  </a>
+                </div>
+                <div className='mt-6 grid gap-4 sm:grid-cols-2'>
+                  {demos.map(demo => (
+                    <a
+                      key={demo.href}
+                      href={demo.href}
+                      target='_blank'
+                      rel='noopener noreferrer'
+                      className='group border-rule bg-surface hover:bg-surface-raised hover:border-rule-strong rounded-xl border p-5 transition-[color,background-color,border-color] duration-200'
+                    >
+                      <div className='flex items-center justify-between gap-3'>
+                        <span className='text-ink-3 font-mono text-[12px] tracking-widest uppercase'>{demo.kind}</span>
+                        <ArrowUpRight
+                          size={14}
+                          strokeWidth={ICON_STROKE}
+                          aria-hidden='true'
+                          className='text-ink-3 group-hover:text-ink transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5'
+                        />
+                      </div>
+                      <h3 className='text-ink mt-2.5 text-[15px] leading-snug font-medium'>
+                        {demo.title}
+                        <span className='sr-only'> (opens in a new tab)</span>
+                      </h3>
+                      <p className='text-ink-2 mt-2 text-[13px] leading-relaxed'>{demo.description}</p>
+                    </a>
+                  ))}
+                </div>
+              </>
+            )}
 
             {/* Related builds */}
             {caseStudies.length > 0 && (

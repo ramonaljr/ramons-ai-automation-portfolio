@@ -21,6 +21,7 @@ import { PROFILE } from '@/lib/portfolio'
 import { authorNode, breadcrumbLd, countWords, graph, metaDescription, toIsoDateTime } from '@/lib/seo'
 import { abs } from '@/lib/site'
 import { filmOf, orderWork, walkthroughOf } from '@/lib/work-views'
+import { demoHref } from '@/lib/sample-demos'
 
 export async function generateStaticParams() {
   const caseStudies = await getCaseStudies()
@@ -166,7 +167,7 @@ const OtherWork = ({ items }: { items: CaseStudyMetadata[] }) => {
 
 // ── Related service & reading ────────────────────────────────────────────────
 
-type RelatedLink = { label: string; href: string; kind: 'Service' | 'Article' }
+type RelatedLink = { label: string; href: string; kind: 'Service' | 'Article' | 'Live demo' }
 
 const RELATED_LINKS: Record<string, RelatedLink[]> = {
   'ai-invoice-processing-approval': [
@@ -198,7 +199,9 @@ const RELATED_LINKS: Record<string, RelatedLink[]> = {
     { label: 'LLM & RAG Integrations', href: '/services/llm-rag-integrations', kind: 'Service' }
   ],
   'solar-lead-scoring-follow-up': [
-    { label: 'Lead & CRM Automation', href: '/services/lead-crm-automation', kind: 'Service' }
+    { label: 'Lead & CRM Automation', href: '/services/lead-crm-automation', kind: 'Service' },
+    { label: 'Sample solar website', href: demoHref('solar-demo'), kind: 'Live demo' },
+    { label: 'Sample solar CRM', href: demoHref('solar-demo', '/funnel?view=crm'), kind: 'Live demo' }
   ],
   'ai-prospecting-apollo': [
     { label: 'Lead & CRM Automation', href: '/services/lead-crm-automation', kind: 'Service' }
@@ -395,6 +398,7 @@ const CaseStudyDetailsPage = async ({ params }: { params: Promise<{ slug: string
                   <a
                     key={link.href}
                     href={link.href}
+                    {...(link.kind === 'Live demo' && { target: '_blank', rel: 'noopener noreferrer' })}
                     className='group border-rule bg-surface hover:border-rule-strong hover:bg-surface-raised inline-flex items-center gap-3 rounded-full border px-5 py-2.5 text-[13px] transition-all'
                   >
                     <span className='text-ink-3 font-mono text-[10px] tracking-[0.18em] uppercase'>{link.kind}</span>

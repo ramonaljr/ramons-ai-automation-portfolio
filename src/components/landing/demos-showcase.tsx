@@ -33,10 +33,11 @@ const CATEGORY_COUNTS: Record<DemoCategoryFilter, number> = {
   'b2b-retail': SAMPLE_DEMOS.filter(demo => demo.category === 'b2b-retail').length
 }
 
-const CARD_LINKS: { id: Exclude<DemoTierId, 'crm'>; label: string; suffix: string }[] = [
+const CARD_LINKS: { id: DemoTierId; label: string; suffix: string }[] = [
   { id: 'premium', label: 'Premium', suffix: '' },
   { id: 'basic', label: 'Basic', suffix: '/basic' },
-  { id: 'funnel', label: 'Funnel + CRM', suffix: '/funnel' }
+  { id: 'funnel', label: 'Funnel', suffix: '/funnel' },
+  { id: 'crm', label: 'CRM view', suffix: '/funnel?view=crm' }
 ]
 
 const EASE = [0.16, 1, 0.3, 1] as const
@@ -291,7 +292,6 @@ function DemoCard({
   reduced: boolean
 }) {
   const primaryHref = demoHref(demo.slug, tier.suffix)
-  const primaryLabel = tier.id === 'crm' ? 'Open CRM view' : `Open ${tier.shortLabel}`
 
   return (
     <motion.article
@@ -376,19 +376,7 @@ function DemoCard({
           </ul>
         </div>
 
-        <div className='border-rule mt-7 flex flex-col gap-3.5 border-t pt-4'>
-          {tier.id === 'crm' && (
-            <a
-              href={primaryHref}
-              target='_blank'
-              rel='noopener noreferrer'
-              className='bg-ink text-ground hover:bg-ink/90 inline-flex w-fit items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-medium transition-colors'
-            >
-              {primaryLabel}
-              <ArrowUpRight size={14} strokeWidth={ICON_STROKE} aria-hidden='true' />
-            </a>
-          )}
-
+        <div className='border-rule mt-7 border-t pt-4'>
           <div className='flex flex-wrap items-center gap-x-4 gap-y-2'>
             {CARD_LINKS.map(link => {
               const isSelected = tier.id === link.id

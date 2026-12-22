@@ -218,3 +218,37 @@ export const PACKAGE_LAYERS: PackageLayer[] = [
 export function demoHref(slug: string, suffix = '') {
   return `${DEMO_ORIGIN}/${slug}${suffix}`
 }
+
+export type ServiceDemo = { kind: string; title: string; description: string; href: string }
+
+/** Live demos shown on a service page, keyed by service slug. A service without a match shows none. */
+export const SERVICE_DEMOS: Record<string, ServiceDemo[]> = {
+  'lead-crm-automation': [
+    {
+      kind: 'Lead funnel',
+      title: 'Solvale Solar quote funnel',
+      description: 'The page a visitor fills in: one offer, a few questions, then a booking.',
+      href: demoHref('solar-demo', '/funnel')
+    },
+    {
+      kind: 'CRM view',
+      title: 'Solvale Solar pipeline',
+      description: 'The sales side: sample leads, the stages they move through and the follow-ups.',
+      href: demoHref('solar-demo', '/funnel?view=crm')
+    }
+  ],
+  'finance-automation': [
+    {
+      kind: 'Sample website',
+      title: 'Aldergate Advisory',
+      description: 'A made-up accounting firm: services, client intake and booking a first call.',
+      href: demoHref('accounting-demo')
+    },
+    {
+      kind: 'CRM view',
+      title: 'Aldergate Advisory pipeline',
+      description: 'Where new client enquiries land, with sample records at each stage.',
+      href: demoHref('accounting-demo', '/funnel?view=crm')
+    }
+  ]
+}

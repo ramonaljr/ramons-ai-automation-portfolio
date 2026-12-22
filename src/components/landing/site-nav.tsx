@@ -19,13 +19,14 @@ import { PROFILE } from '@/lib/portfolio'
  */
 
 // Services carries both: `href` is where the click goes (its own page) and
-// `hash` is the landing section that lights it while being read. Blog has no
-// landing section, so it only lights on /blog.
+// `hash` is the landing section that lights it while being read. Demos and Blog
+// have no landing section, so they only light on their own pages.
 const NAV_LINKS = [
   { label: 'Home', hash: '#top' },
   { label: 'Portfolio', hash: '#portfolio' },
   { label: 'About', hash: '#about' },
   { label: 'Services', href: '/services', hash: '#services' },
+  { label: 'Demos', href: '/demos' },
   { label: 'Blog', href: '/blog' },
   { label: 'Contact', hash: '#contact' }
 ]
@@ -231,7 +232,7 @@ export function SiteNav() {
                   key={l.label}
                   href={resolve(l)}
                   aria-current={here}
-                  className='site-nav-link text-fine text-ink-2 hover:bg-ink/5 hover:text-ink relative isolate rounded-full px-3.5 py-2 transition-colors duration-200'
+                  className='site-nav-link text-fine text-ink-2 hover:bg-ink/5 hover:text-ink relative isolate rounded-full px-2.5 py-2 transition-colors duration-200 lg:px-3.5'
                 >
                   {/* One shared layoutId, so the pill glides from the link
                       that lost "here" to the one that gained it. */}

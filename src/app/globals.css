@@ -979,7 +979,7 @@ body::after {
 }
 
 .site-nav-glass.site-nav[data-compact] {
-  max-width: 50rem;
+  max-width: 56rem;
   padding: 0.375rem 0.375rem 0.375rem 0.75rem;
   border-color: color-mix(in oklab, var(--ink) 8%, transparent);
   background-color: color-mix(in oklab, var(--ground) 82%, transparent);
@@ -1005,8 +1005,8 @@ body::after {
 }
 
 /* The name gives way to the mark in the pill, which is what lets the pill be
-   narrow. Tablets drop it too: from md the six links and the CTA join the bar,
-   and below lg there is no room left for the name. Phones always keep it,
+   narrow. Tablets drop it too: from md the seven links and the CTA join the bar,
+   and below 70rem there is no room left for the name. Phones always keep it,
    since their bar holds only brand and burger. */
 .nav-brand-name {
   display: inline-block;
@@ -1028,7 +1028,7 @@ body::after {
   }
 }
 
-@media (48rem <= width < 64rem) {
+@media (48rem <= width < 70rem) {
   .nav-brand-name {
     max-width: 0;
     margin-left: 0;
@@ -1039,7 +1039,7 @@ body::after {
 /* The hero's status line, folded into the pill (NavStatus in hero-status.tsx).
    It opens as the name closes, so the pill trades one for the other instead
    of growing; at the top of the page the hero shows the full line, so the
-   wide bar leaves it shut. Below lg the six links and the CTA leave no room.
+   wide bar leaves it shut. Below lg the seven links and the CTA leave no room.
    The left padding keeps the dot's breathing halo clear of the clip. */
 .nav-status {
   display: none;
