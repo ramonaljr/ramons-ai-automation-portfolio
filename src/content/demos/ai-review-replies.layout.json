@@ -1,0 +1,508 @@
+{
+  "platform": "n8n",
+  "name": "Tarn & Thistle - Write And Approve One Reply",
+  "bounds": {
+    "x": -64,
+    "y": -112,
+    "x2": 2480,
+    "y2": 1920
+  },
+  "stickies": [
+    {
+      "x": -64,
+      "y": -112,
+      "w": 1328,
+      "h": 832,
+      "color": 6,
+      "title": "1 · AI reads the review and drafts a reply"
+    },
+    {
+      "x": 1288,
+      "y": -112,
+      "w": 1192,
+      "h": 832,
+      "color": 2,
+      "title": "2 · The owner decides"
+    },
+    {
+      "x": -64,
+      "y": 816,
+      "w": 1600,
+      "h": 560,
+      "color": 5,
+      "title": "3 · Look again, then post"
+    },
+    {
+      "x": 1560,
+      "y": 816,
+      "w": 920,
+      "h": 560,
+      "color": 4,
+      "title": "4 · Write it down"
+    },
+    {
+      "x": -64,
+      "y": 1472,
+      "w": 560,
+      "h": 448,
+      "color": 3,
+      "title": "5 · If a step fails"
+    },
+    {
+      "x": 520,
+      "y": 1472,
+      "w": 1960,
+      "h": 448,
+      "color": 3,
+      "title": "Sample client: Tarn & Thistle (fictional)"
+    }
+  ],
+  "nodes": [
+    {
+      "name": "When A Review Comes In",
+      "type": "executeWorkflowTrigger",
+      "shape": "trigger",
+      "x": 0,
+      "y": 336,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Settings",
+      "type": "set",
+      "shape": "default",
+      "x": 224,
+      "y": 336,
+      "w": 100,
+      "h": 100,
+      "subtitle": "manual"
+    },
+    {
+      "name": "Read It And Draft A Reply",
+      "type": "chainLlm",
+      "shape": "root",
+      "x": 528,
+      "y": 336,
+      "w": 240,
+      "h": 100,
+      "ports": [
+        {
+          "kind": "ai_languageModel",
+          "label": "Chat Model*",
+          "wired": true
+        },
+        {
+          "kind": "ai_outputParser",
+          "label": "Output Parser",
+          "wired": true
+        }
+      ]
+    },
+    {
+      "name": "AI Model",
+      "type": "lmChatOpenAi",
+      "shape": "sub",
+      "x": 448,
+      "y": 560,
+      "w": 80,
+      "h": 80
+    },
+    {
+      "name": "Backup AI Model",
+      "type": "lmChatGroq",
+      "shape": "sub",
+      "x": 592,
+      "y": 560,
+      "w": 80,
+      "h": 80
+    },
+    {
+      "name": "Reply Format",
+      "type": "outputParserStructured",
+      "shape": "sub",
+      "x": 736,
+      "y": 560,
+      "w": 80,
+      "h": 80
+    },
+    {
+      "name": "Check The Draft",
+      "type": "code",
+      "shape": "default",
+      "x": 880,
+      "y": 336,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Save The Draft",
+      "type": "googleSheets",
+      "shape": "default",
+      "x": 1104,
+      "y": 336,
+      "w": 100,
+      "h": 100,
+      "subtitle": "update: sheet"
+    },
+    {
+      "name": "Urgent?",
+      "type": "if",
+      "shape": "default",
+      "x": 1392,
+      "y": 336,
+      "w": 100,
+      "h": 100,
+      "outputs": [
+        "true",
+        "false"
+      ]
+    },
+    {
+      "name": "Ask The Owner",
+      "type": "slack",
+      "shape": "default",
+      "x": 1616,
+      "y": 496,
+      "w": 100,
+      "h": 100,
+      "subtitle": "sendAndWait: message"
+    },
+    {
+      "name": "Urgent: Ask The Owner",
+      "type": "slack",
+      "shape": "default",
+      "x": 1616,
+      "y": 176,
+      "w": 100,
+      "h": 100,
+      "subtitle": "sendAndWait: message"
+    },
+    {
+      "name": "Answered?",
+      "type": "if",
+      "shape": "default",
+      "x": 1840,
+      "y": 176,
+      "w": 100,
+      "h": 100,
+      "outputs": [
+        "true",
+        "false"
+      ]
+    },
+    {
+      "name": "Reminder: Ask Again",
+      "type": "slack",
+      "shape": "default",
+      "x": 2064,
+      "y": 272,
+      "w": 100,
+      "h": 100,
+      "subtitle": "sendAndWait: message"
+    },
+    {
+      "name": "Read The Answer",
+      "type": "code",
+      "shape": "default",
+      "x": 2288,
+      "y": 336,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Approved?",
+      "type": "if",
+      "shape": "default",
+      "x": 0,
+      "y": 1136,
+      "w": 100,
+      "h": 100,
+      "outputs": [
+        "true",
+        "false"
+      ]
+    },
+    {
+      "name": "Read It Again On Google",
+      "type": "googleBusinessProfile",
+      "shape": "default",
+      "x": 224,
+      "y": 1040,
+      "w": 100,
+      "h": 100,
+      "subtitle": "get: review",
+      "disabled": true
+    },
+    {
+      "name": "Read The Review Again",
+      "type": "googleSheets",
+      "shape": "default",
+      "x": 448,
+      "y": 1040,
+      "w": 100,
+      "h": 100,
+      "subtitle": "read: sheet"
+    },
+    {
+      "name": "Still OK To Post?",
+      "type": "code",
+      "shape": "default",
+      "x": 672,
+      "y": 1040,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "OK To Post?",
+      "type": "if",
+      "shape": "default",
+      "x": 896,
+      "y": 1040,
+      "w": 100,
+      "h": 100,
+      "outputs": [
+        "true",
+        "false"
+      ]
+    },
+    {
+      "name": "Save Reply Next To The Review",
+      "type": "googleSheets",
+      "shape": "default",
+      "x": 1120,
+      "y": 944,
+      "w": 100,
+      "h": 100,
+      "subtitle": "update: sheet"
+    },
+    {
+      "name": "Post The Reply On Google",
+      "type": "googleBusinessProfile",
+      "shape": "default",
+      "x": 1344,
+      "y": 944,
+      "w": 100,
+      "h": 100,
+      "subtitle": "reply: review",
+      "disabled": true
+    },
+    {
+      "name": "Write Down The Result",
+      "type": "code",
+      "shape": "default",
+      "x": 1632,
+      "y": 1136,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Update Reply Log",
+      "type": "googleSheets",
+      "shape": "default",
+      "x": 1856,
+      "y": 1136,
+      "w": 100,
+      "h": 100,
+      "subtitle": "update: sheet"
+    },
+    {
+      "name": "Slack: Tell The Team",
+      "type": "slack",
+      "shape": "default",
+      "x": 2080,
+      "y": 1136,
+      "w": 100,
+      "h": 100,
+      "subtitle": "post: message"
+    },
+    {
+      "name": "When A Step Fails",
+      "type": "errorTrigger",
+      "shape": "trigger",
+      "x": 0,
+      "y": 1696,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Slack: A Step Failed",
+      "type": "slack",
+      "shape": "default",
+      "x": 224,
+      "y": 1696,
+      "w": 100,
+      "h": 100,
+      "subtitle": "post: message"
+    }
+  ],
+  "edges": [
+    {
+      "from": "When A Review Comes In",
+      "to": "Settings",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Settings",
+      "to": "Read It And Draft A Reply",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Read It And Draft A Reply",
+      "to": "Check The Draft",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Check The Draft",
+      "to": "Save The Draft",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Save The Draft",
+      "to": "Urgent?",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "AI Model",
+      "to": "Read It And Draft A Reply",
+      "kind": "ai_languageModel",
+      "output": 0
+    },
+    {
+      "from": "Backup AI Model",
+      "to": "Read It And Draft A Reply",
+      "kind": "ai_languageModel",
+      "output": 0
+    },
+    {
+      "from": "Reply Format",
+      "to": "Read It And Draft A Reply",
+      "kind": "ai_outputParser",
+      "output": 0
+    },
+    {
+      "from": "Urgent?",
+      "to": "Urgent: Ask The Owner",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Urgent?",
+      "to": "Ask The Owner",
+      "kind": "main",
+      "output": 1
+    },
+    {
+      "from": "Urgent: Ask The Owner",
+      "to": "Answered?",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Answered?",
+      "to": "Read The Answer",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Answered?",
+      "to": "Reminder: Ask Again",
+      "kind": "main",
+      "output": 1
+    },
+    {
+      "from": "Reminder: Ask Again",
+      "to": "Read The Answer",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Ask The Owner",
+      "to": "Read The Answer",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Read The Answer",
+      "to": "Approved?",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Approved?",
+      "to": "Read It Again On Google",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Approved?",
+      "to": "Write Down The Result",
+      "kind": "main",
+      "output": 1
+    },
+    {
+      "from": "Read It Again On Google",
+      "to": "Read The Review Again",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Read The Review Again",
+      "to": "Still OK To Post?",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Still OK To Post?",
+      "to": "OK To Post?",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "OK To Post?",
+      "to": "Save Reply Next To The Review",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "OK To Post?",
+      "to": "Write Down The Result",
+      "kind": "main",
+      "output": 1
+    },
+    {
+      "from": "Save Reply Next To The Review",
+      "to": "Post The Reply On Google",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Post The Reply On Google",
+      "to": "Write Down The Result",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Write Down The Result",
+      "to": "Update Reply Log",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Update Reply Log",
+      "to": "Slack: Tell The Team",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "When A Step Fails",
+      "to": "Slack: A Step Failed",
+      "kind": "main",
+      "output": 0
+    }
+  ]
+}

@@ -1,0 +1,519 @@
+{
+  "platform": "n8n",
+  "name": "Wrenfield Home Services - Weekly Business Report",
+  "bounds": {
+    "x": -64,
+    "y": -112,
+    "x2": 3128,
+    "y2": 1536
+  },
+  "stickies": [
+    {
+      "x": -64,
+      "y": -112,
+      "w": 1560,
+      "h": 832,
+      "color": 7,
+      "title": "1 · Start and skip repeats"
+    },
+    {
+      "x": 1512,
+      "y": -112,
+      "w": 900,
+      "h": 832,
+      "color": 5,
+      "title": "2 · Collect the numbers"
+    },
+    {
+      "x": 2428,
+      "y": -112,
+      "w": 700,
+      "h": 832,
+      "color": 6,
+      "title": "3 · AI writes the report"
+    },
+    {
+      "x": -64,
+      "y": 800,
+      "w": 960,
+      "h": 736,
+      "color": 2,
+      "title": "4 · The owner approves"
+    },
+    {
+      "x": 912,
+      "y": 800,
+      "w": 1036,
+      "h": 736,
+      "color": 4,
+      "title": "5 · Share and save"
+    },
+    {
+      "x": 1964,
+      "y": 800,
+      "w": 560,
+      "h": 736,
+      "color": 3,
+      "title": "6 · If a step fails"
+    },
+    {
+      "x": 2540,
+      "y": 800,
+      "w": 588,
+      "h": 736,
+      "color": 3,
+      "title": "Sample client: Wrenfield Home Services (fictional)"
+    }
+  ],
+  "nodes": [
+    {
+      "name": "Every Monday At 8 AM",
+      "type": "scheduleTrigger",
+      "shape": "trigger",
+      "x": 0,
+      "y": 240,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Run It Now",
+      "type": "manualTrigger",
+      "shape": "trigger",
+      "x": 0,
+      "y": 432,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Settings",
+      "type": "set",
+      "shape": "default",
+      "x": 224,
+      "y": 336,
+      "w": 100,
+      "h": 100,
+      "subtitle": "manual"
+    },
+    {
+      "name": "Work Out The Dates",
+      "type": "code",
+      "shape": "default",
+      "x": 448,
+      "y": 336,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Load Report Log",
+      "type": "googleSheets",
+      "shape": "default",
+      "x": 672,
+      "y": 336,
+      "w": 100,
+      "h": 100,
+      "subtitle": "read: sheet"
+    },
+    {
+      "name": "Check The Log",
+      "type": "code",
+      "shape": "default",
+      "x": 896,
+      "y": 336,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Already Done?",
+      "type": "if",
+      "shape": "default",
+      "x": 1120,
+      "y": 336,
+      "w": 100,
+      "h": 100,
+      "outputs": [
+        "true",
+        "false"
+      ]
+    },
+    {
+      "name": "Slack: Already Done",
+      "type": "slack",
+      "shape": "default",
+      "x": 1344,
+      "y": 160,
+      "w": 100,
+      "h": 100,
+      "subtitle": "post: message"
+    },
+    {
+      "name": "Get Deals From HubSpot",
+      "type": "hubspot",
+      "shape": "default",
+      "x": 1568,
+      "y": 352,
+      "w": 100,
+      "h": 100,
+      "subtitle": "search: deal"
+    },
+    {
+      "name": "Get Finished Jobs",
+      "type": "googleSheets",
+      "shape": "default",
+      "x": 1792,
+      "y": 352,
+      "w": 100,
+      "h": 100,
+      "subtitle": "read: sheet"
+    },
+    {
+      "name": "Get Ad Results",
+      "type": "googleSheets",
+      "shape": "default",
+      "x": 2016,
+      "y": 352,
+      "w": 100,
+      "h": 100,
+      "subtitle": "read: sheet"
+    },
+    {
+      "name": "Do The Maths",
+      "type": "code",
+      "shape": "default",
+      "x": 2240,
+      "y": 352,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Write The Report",
+      "type": "chainLlm",
+      "shape": "root",
+      "x": 2544,
+      "y": 336,
+      "w": 240,
+      "h": 100,
+      "ports": [
+        {
+          "kind": "ai_languageModel",
+          "label": "Chat Model*",
+          "wired": true
+        },
+        {
+          "kind": "ai_outputParser",
+          "label": "Output Parser",
+          "wired": true
+        }
+      ]
+    },
+    {
+      "name": "AI Model",
+      "type": "lmChatOpenAi",
+      "shape": "sub",
+      "x": 2464,
+      "y": 560,
+      "w": 80,
+      "h": 80
+    },
+    {
+      "name": "Backup AI Model",
+      "type": "lmChatGroq",
+      "shape": "sub",
+      "x": 2608,
+      "y": 560,
+      "w": 80,
+      "h": 80
+    },
+    {
+      "name": "Report Format",
+      "type": "outputParserStructured",
+      "shape": "sub",
+      "x": 2752,
+      "y": 560,
+      "w": 80,
+      "h": 80
+    },
+    {
+      "name": "Check The Report",
+      "type": "code",
+      "shape": "default",
+      "x": 2912,
+      "y": 336,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Save To Report Log",
+      "type": "googleSheets",
+      "shape": "default",
+      "x": 0,
+      "y": 1200,
+      "w": 100,
+      "h": 100,
+      "subtitle": "append: sheet"
+    },
+    {
+      "name": "Ask The Owner",
+      "type": "slack",
+      "shape": "default",
+      "x": 224,
+      "y": 1200,
+      "w": 100,
+      "h": 100,
+      "subtitle": "sendAndWait: message"
+    },
+    {
+      "name": "Read The Answer",
+      "type": "code",
+      "shape": "default",
+      "x": 448,
+      "y": 1200,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Approved?",
+      "type": "if",
+      "shape": "default",
+      "x": 672,
+      "y": 1200,
+      "w": 100,
+      "h": 100,
+      "outputs": [
+        "true",
+        "false"
+      ]
+    },
+    {
+      "name": "Lay Out The Messages",
+      "type": "code",
+      "shape": "default",
+      "x": 992,
+      "y": 1104,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Slack: Share With The Team",
+      "type": "slack",
+      "shape": "default",
+      "x": 1216,
+      "y": 1104,
+      "w": 100,
+      "h": 100,
+      "subtitle": "post: message"
+    },
+    {
+      "name": "Email The Team",
+      "type": "gmail",
+      "shape": "default",
+      "x": 1440,
+      "y": 1104,
+      "w": 100,
+      "h": 100,
+      "subtitle": "send: message"
+    },
+    {
+      "name": "Slack: Not Sent",
+      "type": "slack",
+      "shape": "default",
+      "x": 1216,
+      "y": 1312,
+      "w": 100,
+      "h": 100,
+      "subtitle": "post: message"
+    },
+    {
+      "name": "Update Report Log",
+      "type": "googleSheets",
+      "shape": "default",
+      "x": 1712,
+      "y": 1200,
+      "w": 100,
+      "h": 100,
+      "subtitle": "update: sheet"
+    },
+    {
+      "name": "When A Step Fails",
+      "type": "errorTrigger",
+      "shape": "trigger",
+      "x": 2080,
+      "y": 1200,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Slack: A Step Failed",
+      "type": "slack",
+      "shape": "default",
+      "x": 2304,
+      "y": 1200,
+      "w": 100,
+      "h": 100,
+      "subtitle": "post: message"
+    }
+  ],
+  "edges": [
+    {
+      "from": "Every Monday At 8 AM",
+      "to": "Settings",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Run It Now",
+      "to": "Settings",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Settings",
+      "to": "Work Out The Dates",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Work Out The Dates",
+      "to": "Load Report Log",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Load Report Log",
+      "to": "Check The Log",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Check The Log",
+      "to": "Already Done?",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Already Done?",
+      "to": "Slack: Already Done",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Already Done?",
+      "to": "Get Deals From HubSpot",
+      "kind": "main",
+      "output": 1
+    },
+    {
+      "from": "Get Deals From HubSpot",
+      "to": "Get Finished Jobs",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Get Finished Jobs",
+      "to": "Get Ad Results",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Get Ad Results",
+      "to": "Do The Maths",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Do The Maths",
+      "to": "Write The Report",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Write The Report",
+      "to": "Check The Report",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Check The Report",
+      "to": "Save To Report Log",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Save To Report Log",
+      "to": "Ask The Owner",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Ask The Owner",
+      "to": "Read The Answer",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Read The Answer",
+      "to": "Approved?",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "AI Model",
+      "to": "Write The Report",
+      "kind": "ai_languageModel",
+      "output": 0
+    },
+    {
+      "from": "Backup AI Model",
+      "to": "Write The Report",
+      "kind": "ai_languageModel",
+      "output": 0
+    },
+    {
+      "from": "Report Format",
+      "to": "Write The Report",
+      "kind": "ai_outputParser",
+      "output": 0
+    },
+    {
+      "from": "Approved?",
+      "to": "Lay Out The Messages",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Approved?",
+      "to": "Slack: Not Sent",
+      "kind": "main",
+      "output": 1
+    },
+    {
+      "from": "Lay Out The Messages",
+      "to": "Slack: Share With The Team",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Slack: Share With The Team",
+      "to": "Email The Team",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Email The Team",
+      "to": "Update Report Log",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Slack: Not Sent",
+      "to": "Update Report Log",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "When A Step Fails",
+      "to": "Slack: A Step Failed",
+      "kind": "main",
+      "output": 0
+    }
+  ]
+}

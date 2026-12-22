@@ -1,0 +1,393 @@
+{
+  "platform": "zapier",
+  "name": "Pennock Vale - Meeting Notes to Tasks",
+  "bounds": {
+    "x": -20,
+    "y": -40,
+    "x2": 1220,
+    "y2": 3344
+  },
+  "stickies": [],
+  "nodes": [
+    {
+      "name": "8. Path conditions",
+      "label": "Paths",
+      "type": "BranchingAPI",
+      "shape": "default",
+      "x": 40,
+      "y": 1248,
+      "w": 320,
+      "h": 76
+    },
+    {
+      "name": "9. Tell the team the file was too short",
+      "label": "Slack",
+      "type": "SlackCLIAPI",
+      "shape": "default",
+      "x": 40,
+      "y": 1416,
+      "w": 320,
+      "h": 76
+    },
+    {
+      "name": "14. Path conditions",
+      "label": "Paths",
+      "type": "BranchingAPI",
+      "shape": "default",
+      "x": 440,
+      "y": 1992,
+      "w": 320,
+      "h": 76
+    },
+    {
+      "name": "15. Get the approved text ready",
+      "label": "Code by Zapier",
+      "type": "CodeCLIAPI",
+      "shape": "default",
+      "x": 440,
+      "y": 2160,
+      "w": 320,
+      "h": 76
+    },
+    {
+      "name": "16. Save the notes as a Google Doc",
+      "label": "Google Docs",
+      "type": "GoogleDocsV2CLIAPI",
+      "shape": "default",
+      "x": 440,
+      "y": 2328,
+      "w": 320,
+      "h": 76
+    },
+    {
+      "name": "17. Mark the file as done in the log",
+      "label": "Google Sheets",
+      "type": "GoogleSheetsV2CLIAPI",
+      "shape": "default",
+      "x": 440,
+      "y": 2496,
+      "w": 320,
+      "h": 76
+    },
+    {
+      "name": "18. Post the summary in Slack",
+      "label": "Slack",
+      "type": "SlackCLIAPI",
+      "shape": "default",
+      "x": 440,
+      "y": 2664,
+      "w": 320,
+      "h": 76
+    },
+    {
+      "name": "19. Only continue if there are tasks",
+      "label": "Filter by Zapier",
+      "type": "FilterAPI",
+      "shape": "default",
+      "x": 440,
+      "y": 2832,
+      "w": 320,
+      "h": 76
+    },
+    {
+      "name": "20. Go through the tasks one by one",
+      "label": "Looping by Zapier",
+      "type": "LoopingCLIAPI",
+      "shape": "default",
+      "x": 440,
+      "y": 3000,
+      "w": 320,
+      "h": 76
+    },
+    {
+      "name": "21. Create the ClickUp task",
+      "label": "ClickUp",
+      "type": "ClickUpCLIAPI",
+      "shape": "default",
+      "x": 440,
+      "y": 3168,
+      "w": 320,
+      "h": 76
+    },
+    {
+      "name": "22. Path conditions",
+      "label": "Paths",
+      "type": "BranchingAPI",
+      "shape": "default",
+      "x": 840,
+      "y": 1992,
+      "w": 320,
+      "h": 76
+    },
+    {
+      "name": "23. Mark the file as declined in the log",
+      "label": "Google Sheets",
+      "type": "GoogleSheetsV2CLIAPI",
+      "shape": "default",
+      "x": 840,
+      "y": 2160,
+      "w": 320,
+      "h": 76
+    },
+    {
+      "name": "10. Path conditions",
+      "label": "Paths",
+      "type": "BranchingAPI",
+      "shape": "default",
+      "x": 640,
+      "y": 1248,
+      "w": 320,
+      "h": 76
+    },
+    {
+      "name": "11. Write the meeting notes",
+      "label": "AI by Zapier",
+      "type": "AICLIAPI",
+      "shape": "default",
+      "x": 640,
+      "y": 1416,
+      "w": 320,
+      "h": 76
+    },
+    {
+      "name": "12. Ask a person to approve the notes",
+      "label": "Human in the Loop",
+      "type": "HumanInTheLoopCLIAPI",
+      "shape": "default",
+      "x": 640,
+      "y": 1584,
+      "w": 320,
+      "h": 76
+    },
+    {
+      "name": "13. Split into paths",
+      "label": "Paths",
+      "type": "EngineAPI",
+      "shape": "default",
+      "x": 640,
+      "y": 1752,
+      "w": 320,
+      "h": 76,
+      "outputs": [
+        "Path A: Approved",
+        "Path B: Declined"
+      ]
+    },
+    {
+      "name": "1. New transcript in the Meetings folder",
+      "label": "Google Drive",
+      "type": "GoogleDriveCLIAPI",
+      "shape": "trigger",
+      "x": 340,
+      "y": 0,
+      "w": 320,
+      "h": 76
+    },
+    {
+      "name": "2. Check if this file was used before",
+      "label": "Google Sheets",
+      "type": "GoogleSheetsV2CLIAPI",
+      "shape": "default",
+      "x": 340,
+      "y": 168,
+      "w": 320,
+      "h": 76
+    },
+    {
+      "name": "3. Only continue if the file is new",
+      "label": "Filter by Zapier",
+      "type": "FilterAPI",
+      "shape": "default",
+      "x": 340,
+      "y": 336,
+      "w": 320,
+      "h": 76
+    },
+    {
+      "name": "4. Read the transcript",
+      "label": "Google Docs",
+      "type": "GoogleDocsV2CLIAPI",
+      "shape": "default",
+      "x": 340,
+      "y": 504,
+      "w": 320,
+      "h": 76
+    },
+    {
+      "name": "5. Check there is enough to write up",
+      "label": "Code by Zapier",
+      "type": "CodeCLIAPI",
+      "shape": "default",
+      "x": 340,
+      "y": 672,
+      "w": 320,
+      "h": 76
+    },
+    {
+      "name": "6. Add the file to the log",
+      "label": "Google Sheets",
+      "type": "GoogleSheetsV2CLIAPI",
+      "shape": "default",
+      "x": 340,
+      "y": 840,
+      "w": 320,
+      "h": 76
+    },
+    {
+      "name": "7. Split into paths",
+      "label": "Paths",
+      "type": "EngineAPI",
+      "shape": "default",
+      "x": 340,
+      "y": 1008,
+      "w": 320,
+      "h": 76,
+      "outputs": [
+        "Path A: Too short to write up",
+        "Path B: Enough to write up"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "8. Path conditions",
+      "to": "9. Tell the team the file was too short",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "14. Path conditions",
+      "to": "15. Get the approved text ready",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "15. Get the approved text ready",
+      "to": "16. Save the notes as a Google Doc",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "16. Save the notes as a Google Doc",
+      "to": "17. Mark the file as done in the log",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "17. Mark the file as done in the log",
+      "to": "18. Post the summary in Slack",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "18. Post the summary in Slack",
+      "to": "19. Only continue if there are tasks",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "19. Only continue if there are tasks",
+      "to": "20. Go through the tasks one by one",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "20. Go through the tasks one by one",
+      "to": "21. Create the ClickUp task",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "22. Path conditions",
+      "to": "23. Mark the file as declined in the log",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "10. Path conditions",
+      "to": "11. Write the meeting notes",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "11. Write the meeting notes",
+      "to": "12. Ask a person to approve the notes",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "12. Ask a person to approve the notes",
+      "to": "13. Split into paths",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "13. Split into paths",
+      "to": "14. Path conditions",
+      "kind": "main",
+      "output": 0,
+      "label": "Path A: Approved",
+      "tone": "path"
+    },
+    {
+      "from": "13. Split into paths",
+      "to": "22. Path conditions",
+      "kind": "main",
+      "output": 1,
+      "label": "Path B: Declined",
+      "tone": "path"
+    },
+    {
+      "from": "1. New transcript in the Meetings folder",
+      "to": "2. Check if this file was used before",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "2. Check if this file was used before",
+      "to": "3. Only continue if the file is new",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "3. Only continue if the file is new",
+      "to": "4. Read the transcript",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "4. Read the transcript",
+      "to": "5. Check there is enough to write up",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "5. Check there is enough to write up",
+      "to": "6. Add the file to the log",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "6. Add the file to the log",
+      "to": "7. Split into paths",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "7. Split into paths",
+      "to": "8. Path conditions",
+      "kind": "main",
+      "output": 0,
+      "label": "Path A: Too short to write up",
+      "tone": "path"
+    },
+    {
+      "from": "7. Split into paths",
+      "to": "10. Path conditions",
+      "kind": "main",
+      "output": 1,
+      "label": "Path B: Enough to write up",
+      "tone": "path"
+    }
+  ]
+}

@@ -72,3 +72,10 @@ export const minutesFrom = (now: Date, minutes: number) => new Date(now.getTime(
 /** "$4,250.00". */
 export const usd = (amount: number) =>
   amount.toLocaleString('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2 })
+
+/** "2026-11-09 19:51", Central time: how the newer builds write a moment in a sheet. */
+export const stamp = (moment: Date) =>
+  `${dayFrom(moment)} ${moment.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: CENTRAL })}`
+
+/** A build's own multi-line Slack text, split into the lines the Slack card draws. */
+export const slackLines = (text: string) => text.split('\n').map(line => (line.trim() === '>' ? '> ' : line))

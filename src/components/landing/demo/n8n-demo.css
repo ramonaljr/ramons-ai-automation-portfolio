@@ -201,6 +201,12 @@
   box-shadow: 0 0 0 6px color-mix(in oklab, var(--n8n-waiting) 28%, transparent);
 }
 
+/* A step switched off in the build: n8n greys it out, and items pass straight through. */
+.n8n-node[data-disabled] {
+  border-style: dashed;
+  opacity: 0.55;
+}
+
 .n8n-node-icon {
   display: grid;
   place-items: center;

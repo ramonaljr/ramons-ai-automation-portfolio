@@ -11,6 +11,7 @@ import {
   FileType,
   Folder,
   Hourglass,
+  Layers,
   MapPin,
   MessageCircle,
   Phone,
@@ -29,11 +30,13 @@ const MARK = {
   slack: { name: 'Slack', slug: 'slack', color: '#4A154B' },
   airtable: { name: 'Airtable', slug: 'airtable', color: '#18BFFF' },
   sheets: { name: 'Google Sheets', slug: 'googlesheets', color: '#34A853' },
+  'Google Sheets': { name: 'Google Sheets', slug: 'googlesheets', color: '#34A853' },
   QuickBooks: { name: 'QuickBooks', slug: 'quickbooks', color: '#2CA01C' },
   Pipedrive: { name: 'Pipedrive', color: '#26B67C' },
   PostgreSQL: { name: 'PostgreSQL', slug: 'postgresql', color: '#336791' },
   'Google Drive': { name: 'Google Drive', slug: 'googledrive', color: '#4285F4' },
-  WhatsApp: { name: 'WhatsApp', slug: 'whatsapp', color: '#25D366' }
+  WhatsApp: { name: 'WhatsApp', slug: 'whatsapp', color: '#25D366' },
+  ClickUp: { name: 'ClickUp', slug: 'clickup', color: '#7B68EE' }
 }
 
 const APP_LABEL: Record<DemoOutcome['kind'], string> = {
@@ -72,8 +75,15 @@ const EMOJI: Record<string, string> = {
   information_source: 'ℹ️',
   package: '📦',
   tada: '🎉',
+  clipboard: '📋',
   raising_hand: '🙋',
-  speech_balloon: '💬'
+  speech_balloon: '💬',
+  memo: '📝',
+  fast_forward: '⏩',
+  star: '⭐',
+  alarm_clock: '⏰',
+  seedling: '🌱',
+  bar_chart: '📊'
 }
 
 /** Slack's own emphasis, `*bold*`, and its `:shortcode:` emoji. */
@@ -105,7 +115,7 @@ function Email({ outcome }: { outcome: Extract<DemoOutcome, { kind: 'email' }> }
     <div className='oc-email'>
       <div className='oc-email-subject'>
         <span>{outcome.subject}</span>
-        <span className='oc-email-tag'>Inbox</span>
+        <span className='oc-email-tag'>{outcome.draft ? 'Draft' : 'Inbox'}</span>
       </div>
       <div className='oc-email-meta'>
         <span className='oc-avatar' aria-hidden='true'>
@@ -122,6 +132,12 @@ function Email({ outcome }: { outcome: Extract<DemoOutcome, { kind: 'email' }> }
         </span>
       </div>
       <p className='oc-email-body'>{outcome.body}</p>
+      {outcome.attachment && (
+        <p className='oc-email-file'>
+          <FileType size={16} color='#ea4335' aria-hidden='true' />
+          {outcome.attachment}
+        </p>
+      )}
     </div>
   )
 }
@@ -141,8 +157,8 @@ function Slack({ outcome }: { outcome: Extract<DemoOutcome, { kind: 'slack' }> }
             <span className='oc-slack-time'>{outcome.time}</span>
           </p>
           {outcome.text.map((line, index) => (
-            <p key={index} className='oc-slack-line'>
-              {slackLine(line)}
+            <p key={index} className='oc-slack-line' data-quote={line.startsWith('> ') || undefined}>
+              {slackLine(line.replace(/^> /, ''))}
             </p>
           ))}
           {outcome.buttons && (
@@ -164,12 +180,17 @@ function Slack({ outcome }: { outcome: Extract<DemoOutcome, { kind: 'slack' }> }
 const PILL_COLUMN = /stage|status|outcome|tier/i
 
 function Grid({ outcome }: { outcome: Extract<DemoOutcome, { kind: 'airtable' | 'sheets' }> }) {
-  const sheets = outcome.kind === 'sheets'
+  const inDoc = outcome.app === 'Google Docs'
+  const sheets = outcome.kind === 'sheets' && !inDoc
 
   return (
-    <div className='oc-grid' data-kind={outcome.kind}>
+    <div className='oc-grid' data-kind={outcome.kind} data-doc={inDoc || undefined}>
       <div className='oc-grid-bar'>
-        <ToolMark tool={sheets ? MARK.sheets : MARK.airtable} size={15} />
+        {inDoc ? (
+          <FileText size={15} color='#4285f4' aria-hidden='true' />
+        ) : (
+          <ToolMark tool={sheets ? MARK.sheets : MARK.airtable} size={15} />
+        )}
         <b>{outcome.file}</b>
         <span className='oc-grid-tab'>{outcome.table}</span>
       </div>
@@ -312,7 +333,7 @@ function Form({ outcome }: { outcome: Extract<DemoOutcome, { kind: 'form' }> }) 
           <div>{field.value}</div>
         </div>
       ))}
-      <span className='oc-form-submit'>Submit</span>
+      <span className='oc-form-submit'>{outcome.submit ?? 'Submit'}</span>
     </div>
   )
 }
@@ -388,7 +409,13 @@ function Body({ outcome }: { outcome: DemoOutcome }) {
 function AppMark({ outcome }: { outcome: DemoOutcome }): ReactNode {
   const { kind } = outcome
 
-  if (kind === 'record') return <ToolMark tool={MARK[outcome.app]} size={14} />
+  if (kind === 'record') {
+    if (outcome.app === 'Google Docs') return <FileText size={14} color='#4285f4' aria-hidden='true' />
+    if (outcome.app === 'Buffer') return <Layers size={14} color='#5f6368' aria-hidden='true' />
+
+    return <ToolMark tool={MARK[outcome.app]} size={14} />
+  }
+
   if (kind === 'chat')
     return outcome.app === 'WhatsApp' ? (
       <ToolMark tool={MARK.WhatsApp} size={14} />
@@ -398,6 +425,7 @@ function AppMark({ outcome }: { outcome: DemoOutcome }): ReactNode {
   if (kind === 'email') return <ToolMark tool={MARK.gmail} size={14} />
   if (kind === 'slack') return <ToolMark tool={MARK.slack} size={14} />
   if (kind === 'airtable') return <ToolMark tool={MARK.airtable} size={14} />
+  if (kind === 'sheets' && outcome.app) return <FileText size={14} color='#4285f4' aria-hidden='true' />
   if (kind === 'sheets') return <ToolMark tool={MARK.sheets} size={14} />
   if (kind === 'calendar') return <CalendarDays size={14} color='#4C8BF5' aria-hidden='true' />
   if (kind === 'drive') return <ToolMark tool={MARK['Google Drive']} size={14} />
@@ -407,7 +435,7 @@ function AppMark({ outcome }: { outcome: DemoOutcome }): ReactNode {
 
 /** One line under each card saying where it came from in the build. */
 const caption = (outcome: DemoOutcome) =>
-  `${outcome.kind === 'record' || outcome.kind === 'chat' ? outcome.app : APP_LABEL[outcome.kind]} · from “${outcome.node}”`
+  `${('app' in outcome && outcome.kind !== 'slack' && outcome.app) || APP_LABEL[outcome.kind]} · from “${outcome.node}”`
 
 /**
  * What the run leaves behind, drawn as each app shows it.

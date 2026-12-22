@@ -2,7 +2,20 @@
 
 import type { ComponentType } from 'react'
 
-import { Code, Funnel, Hourglass, RotateCw, Shuffle, Sparkles, Split, TextQuote, Workflow } from 'lucide-react'
+import {
+  Code,
+  FileText,
+  Funnel,
+  Hourglass,
+  Repeat,
+  RotateCw,
+  Shuffle,
+  Sparkles,
+  Split,
+  TextQuote,
+  UserCheck,
+  Workflow
+} from 'lucide-react'
 
 import { ToolMark } from '@/components/landing/tool-stack-section'
 import type { DemoEdge, DemoLayout, DemoNode } from '@/lib/demos/types'
@@ -48,7 +61,13 @@ const ZAPIER: Record<string, Visual> = {
   BranchingAPI: { color: '#FF4F00', Icon: Split },
   EngineAPI: { color: '#FF4F00', Icon: Split },
   DelayCLIAPI: { color: '#FF4F00', Icon: Hourglass },
-  AICLIAPI: { color: '#FF4F00', Icon: Sparkles }
+  AICLIAPI: { color: '#FF4F00', Icon: Sparkles },
+  GoogleSheetsV2CLIAPI: { color: '#34A853', slug: 'googlesheets' },
+  GoogleDocsV2CLIAPI: { color: '#4285F4', Icon: FileText },
+  SlackCLIAPI: { color: '#4A154B', slug: 'slack' },
+  ClickUpCLIAPI: { color: '#7B68EE', slug: 'clickup' },
+  HumanInTheLoopCLIAPI: { color: '#FF4F00', Icon: UserCheck },
+  LoopingCLIAPI: { color: '#FF4F00', Icon: Repeat }
 }
 
 export function visualOf(platform: DemoLayout['platform'], type: string): Visual {

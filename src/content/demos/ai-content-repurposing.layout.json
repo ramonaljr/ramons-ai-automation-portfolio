@@ -1,0 +1,789 @@
+{
+  "platform": "n8n",
+  "name": "Larkmoor HR - Content Repurposing",
+  "bounds": {
+    "x": -64,
+    "y": -208,
+    "x2": 3330,
+    "y2": 2096
+  },
+  "stickies": [
+    {
+      "x": -64,
+      "y": -208,
+      "w": 1076,
+      "h": 1008,
+      "color": 7,
+      "title": "1 · Find new content"
+    },
+    {
+      "x": 1024,
+      "y": -208,
+      "w": 900,
+      "h": 1008,
+      "color": 5,
+      "title": "2 · Read it"
+    },
+    {
+      "x": 1936,
+      "y": -208,
+      "w": 450,
+      "h": 1008,
+      "color": 6,
+      "title": "3 · AI writes 4 drafts"
+    },
+    {
+      "x": 2400,
+      "y": -208,
+      "w": 930,
+      "h": 1008,
+      "color": 2,
+      "title": "4 · Save for approval"
+    },
+    {
+      "x": -64,
+      "y": 832,
+      "w": 2900,
+      "h": 736,
+      "color": 4,
+      "title": "5 · Approved drafts go to Buffer and Gmail"
+    },
+    {
+      "x": -64,
+      "y": 1600,
+      "w": 720,
+      "h": 496,
+      "color": 3,
+      "title": "6 · If a step fails"
+    },
+    {
+      "x": 2880,
+      "y": 832,
+      "w": 450,
+      "h": 736,
+      "color": 3,
+      "title": "Sample client: Larkmoor HR (fictional)"
+    }
+  ],
+  "nodes": [
+    {
+      "name": "Check For New Content",
+      "type": "scheduleTrigger",
+      "shape": "trigger",
+      "x": 0,
+      "y": 416,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Find New Content",
+      "type": "googleSheets",
+      "shape": "default",
+      "x": 208,
+      "y": 416,
+      "w": 100,
+      "h": 100,
+      "subtitle": "read: sheet"
+    },
+    {
+      "name": "Load Saved Drafts",
+      "type": "googleSheets",
+      "shape": "default",
+      "x": 416,
+      "y": 416,
+      "w": 100,
+      "h": 100,
+      "subtitle": "read: sheet"
+    },
+    {
+      "name": "Check Each Link",
+      "type": "code",
+      "shape": "default",
+      "x": 624,
+      "y": 416,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "One Link At A Time",
+      "type": "splitInBatches",
+      "shape": "default",
+      "x": 832,
+      "y": 416,
+      "w": 100,
+      "h": 100,
+      "outputs": [
+        "done",
+        "loop"
+      ]
+    },
+    {
+      "name": "What Kind Of Content?",
+      "type": "switch",
+      "shape": "default",
+      "x": 1072,
+      "y": 400,
+      "w": 100,
+      "h": 100,
+      "outputs": [
+        "Used before",
+        "Pasted text",
+        "YouTube video",
+        "Blog post",
+        "Not a link"
+      ]
+    },
+    {
+      "name": "Watch The Video",
+      "type": "httpRequest",
+      "shape": "default",
+      "x": 1328,
+      "y": 464,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Open The Blog Post",
+      "type": "httpRequest",
+      "shape": "default",
+      "x": 1328,
+      "y": 656,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Get The Text Ready",
+      "type": "code",
+      "shape": "default",
+      "x": 1568,
+      "y": 400,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Enough To Write From?",
+      "type": "if",
+      "shape": "default",
+      "x": 1776,
+      "y": 400,
+      "w": 100,
+      "h": 100,
+      "outputs": [
+        "true",
+        "false"
+      ]
+    },
+    {
+      "name": "Write The 4 Drafts",
+      "type": "chainLlm",
+      "shape": "root",
+      "x": 2064,
+      "y": 384,
+      "w": 240,
+      "h": 100,
+      "outputs": [
+        "success",
+        "error"
+      ],
+      "ports": [
+        {
+          "kind": "ai_languageModel",
+          "label": "Chat Model*",
+          "wired": true
+        },
+        {
+          "kind": "ai_outputParser",
+          "label": "Output Parser",
+          "wired": true
+        }
+      ]
+    },
+    {
+      "name": "AI Model",
+      "type": "lmChatOpenAi",
+      "shape": "sub",
+      "x": 1968,
+      "y": 608,
+      "w": 80,
+      "h": 80
+    },
+    {
+      "name": "Backup AI Model",
+      "type": "lmChatGroq",
+      "shape": "sub",
+      "x": 2112,
+      "y": 608,
+      "w": 80,
+      "h": 80
+    },
+    {
+      "name": "Draft Format",
+      "type": "outputParserStructured",
+      "shape": "sub",
+      "x": 2256,
+      "y": 608,
+      "w": 80,
+      "h": 80
+    },
+    {
+      "name": "Check The Drafts",
+      "type": "code",
+      "shape": "default",
+      "x": 2432,
+      "y": 368,
+      "w": 100,
+      "h": 100,
+      "outputs": [
+        "success",
+        "error"
+      ]
+    },
+    {
+      "name": "Save Drafts For Approval",
+      "type": "googleSheets",
+      "shape": "default",
+      "x": 2640,
+      "y": 352,
+      "w": 100,
+      "h": 100,
+      "subtitle": "append: sheet",
+      "outputs": [
+        "success",
+        "error"
+      ]
+    },
+    {
+      "name": "Result: Drafts Ready",
+      "type": "code",
+      "shape": "default",
+      "x": 2880,
+      "y": 336,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Result: Skipped",
+      "type": "code",
+      "shape": "default",
+      "x": 1328,
+      "y": 240,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Result: Needs Attention",
+      "type": "code",
+      "shape": "default",
+      "x": 2880,
+      "y": 560,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Update Content Row",
+      "type": "googleSheets",
+      "shape": "default",
+      "x": 3120,
+      "y": 416,
+      "w": 100,
+      "h": 100,
+      "subtitle": "update: sheet"
+    },
+    {
+      "name": "Build Content Summary",
+      "type": "code",
+      "shape": "default",
+      "x": 1072,
+      "y": 176,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Slack: Content Update",
+      "type": "slack",
+      "shape": "default",
+      "x": 1280,
+      "y": 64,
+      "w": 100,
+      "h": 100,
+      "subtitle": "post: message"
+    },
+    {
+      "name": "Check For Approved Drafts",
+      "type": "scheduleTrigger",
+      "shape": "trigger",
+      "x": 0,
+      "y": 1312,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Settings",
+      "type": "set",
+      "shape": "default",
+      "x": 208,
+      "y": 1312,
+      "w": 100,
+      "h": 100,
+      "subtitle": "manual"
+    },
+    {
+      "name": "Find Approved Drafts",
+      "type": "googleSheets",
+      "shape": "default",
+      "x": 416,
+      "y": 1312,
+      "w": 100,
+      "h": 100,
+      "subtitle": "read: sheet"
+    },
+    {
+      "name": "Find Buffer Account",
+      "type": "httpRequest",
+      "shape": "default",
+      "x": 624,
+      "y": 1312,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Find Buffer Channels",
+      "type": "httpRequest",
+      "shape": "default",
+      "x": 832,
+      "y": 1312,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Check Each Draft",
+      "type": "code",
+      "shape": "default",
+      "x": 1040,
+      "y": 1312,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "One Draft At A Time",
+      "type": "splitInBatches",
+      "shape": "default",
+      "x": 1248,
+      "y": 1312,
+      "w": 100,
+      "h": 100,
+      "outputs": [
+        "done",
+        "loop"
+      ]
+    },
+    {
+      "name": "Ready To Go?",
+      "type": "if",
+      "shape": "default",
+      "x": 1472,
+      "y": 1328,
+      "w": 100,
+      "h": 100,
+      "outputs": [
+        "true",
+        "false"
+      ]
+    },
+    {
+      "name": "Lock The Row First",
+      "type": "googleSheets",
+      "shape": "default",
+      "x": 1696,
+      "y": 1248,
+      "w": 100,
+      "h": 100,
+      "subtitle": "update: sheet"
+    },
+    {
+      "name": "Is It The Newsletter?",
+      "type": "if",
+      "shape": "default",
+      "x": 1904,
+      "y": 1248,
+      "w": 100,
+      "h": 100,
+      "outputs": [
+        "true",
+        "false"
+      ]
+    },
+    {
+      "name": "Save Gmail Draft",
+      "type": "gmail",
+      "shape": "default",
+      "x": 2144,
+      "y": 1168,
+      "w": 100,
+      "h": 100,
+      "subtitle": "create: draft"
+    },
+    {
+      "name": "Save In Buffer",
+      "type": "httpRequest",
+      "shape": "default",
+      "x": 2144,
+      "y": 1344,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Write Down The Result",
+      "type": "code",
+      "shape": "default",
+      "x": 2384,
+      "y": 1328,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Update Draft Row",
+      "type": "googleSheets",
+      "shape": "default",
+      "x": 2608,
+      "y": 1328,
+      "w": 100,
+      "h": 100,
+      "subtitle": "update: sheet"
+    },
+    {
+      "name": "Build Schedule Summary",
+      "type": "code",
+      "shape": "default",
+      "x": 1472,
+      "y": 1104,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Slack: Approved Drafts",
+      "type": "slack",
+      "shape": "default",
+      "x": 1696,
+      "y": 1040,
+      "w": 100,
+      "h": 100,
+      "subtitle": "post: message"
+    },
+    {
+      "name": "When A Step Fails",
+      "type": "errorTrigger",
+      "shape": "trigger",
+      "x": 0,
+      "y": 1920,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Slack: A Step Failed",
+      "type": "slack",
+      "shape": "default",
+      "x": 240,
+      "y": 1920,
+      "w": 100,
+      "h": 100,
+      "subtitle": "post: message"
+    }
+  ],
+  "edges": [
+    {
+      "from": "Check For New Content",
+      "to": "Find New Content",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Find New Content",
+      "to": "Load Saved Drafts",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Load Saved Drafts",
+      "to": "Check Each Link",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Check Each Link",
+      "to": "One Link At A Time",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "One Link At A Time",
+      "to": "Build Content Summary",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "One Link At A Time",
+      "to": "What Kind Of Content?",
+      "kind": "main",
+      "output": 1
+    },
+    {
+      "from": "Build Content Summary",
+      "to": "Slack: Content Update",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "What Kind Of Content?",
+      "to": "Result: Skipped",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "What Kind Of Content?",
+      "to": "Get The Text Ready",
+      "kind": "main",
+      "output": 1
+    },
+    {
+      "from": "What Kind Of Content?",
+      "to": "Watch The Video",
+      "kind": "main",
+      "output": 2
+    },
+    {
+      "from": "What Kind Of Content?",
+      "to": "Open The Blog Post",
+      "kind": "main",
+      "output": 3
+    },
+    {
+      "from": "What Kind Of Content?",
+      "to": "Result: Needs Attention",
+      "kind": "main",
+      "output": 4
+    },
+    {
+      "from": "Watch The Video",
+      "to": "Get The Text Ready",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Open The Blog Post",
+      "to": "Get The Text Ready",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Get The Text Ready",
+      "to": "Enough To Write From?",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Enough To Write From?",
+      "to": "Write The 4 Drafts",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Enough To Write From?",
+      "to": "Result: Needs Attention",
+      "kind": "main",
+      "output": 1
+    },
+    {
+      "from": "AI Model",
+      "to": "Write The 4 Drafts",
+      "kind": "ai_languageModel",
+      "output": 0
+    },
+    {
+      "from": "Backup AI Model",
+      "to": "Write The 4 Drafts",
+      "kind": "ai_languageModel",
+      "output": 0
+    },
+    {
+      "from": "Draft Format",
+      "to": "Write The 4 Drafts",
+      "kind": "ai_outputParser",
+      "output": 0
+    },
+    {
+      "from": "Write The 4 Drafts",
+      "to": "Check The Drafts",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Write The 4 Drafts",
+      "to": "Result: Needs Attention",
+      "kind": "main",
+      "output": 1
+    },
+    {
+      "from": "Check The Drafts",
+      "to": "Save Drafts For Approval",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Check The Drafts",
+      "to": "Result: Needs Attention",
+      "kind": "main",
+      "output": 1
+    },
+    {
+      "from": "Save Drafts For Approval",
+      "to": "Result: Drafts Ready",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Save Drafts For Approval",
+      "to": "Result: Needs Attention",
+      "kind": "main",
+      "output": 1
+    },
+    {
+      "from": "Result: Drafts Ready",
+      "to": "Update Content Row",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Result: Skipped",
+      "to": "Update Content Row",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Result: Needs Attention",
+      "to": "Update Content Row",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Update Content Row",
+      "to": "One Link At A Time",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Check For Approved Drafts",
+      "to": "Settings",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Settings",
+      "to": "Find Approved Drafts",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Find Approved Drafts",
+      "to": "Find Buffer Account",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Find Buffer Account",
+      "to": "Find Buffer Channels",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Find Buffer Channels",
+      "to": "Check Each Draft",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Check Each Draft",
+      "to": "One Draft At A Time",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "One Draft At A Time",
+      "to": "Build Schedule Summary",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "One Draft At A Time",
+      "to": "Ready To Go?",
+      "kind": "main",
+      "output": 1
+    },
+    {
+      "from": "Build Schedule Summary",
+      "to": "Slack: Approved Drafts",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Ready To Go?",
+      "to": "Lock The Row First",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Ready To Go?",
+      "to": "Write Down The Result",
+      "kind": "main",
+      "output": 1
+    },
+    {
+      "from": "Lock The Row First",
+      "to": "Is It The Newsletter?",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Is It The Newsletter?",
+      "to": "Save Gmail Draft",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Is It The Newsletter?",
+      "to": "Save In Buffer",
+      "kind": "main",
+      "output": 1
+    },
+    {
+      "from": "Save Gmail Draft",
+      "to": "Write Down The Result",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Save In Buffer",
+      "to": "Write Down The Result",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Write Down The Result",
+      "to": "Update Draft Row",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Update Draft Row",
+      "to": "One Draft At A Time",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "When A Step Fails",
+      "to": "Slack: A Step Failed",
+      "kind": "main",
+      "output": 0
+    }
+  ]
+}

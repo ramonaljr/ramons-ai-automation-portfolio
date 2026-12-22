@@ -1,0 +1,117 @@
+{
+  "title": "Pennock Vale - Meeting Notes to Tasks",
+  "steps": [
+    {
+      "app": "GoogleDriveCLIAPI",
+      "label": "New transcript in the Meetings folder"
+    },
+    {
+      "app": "GoogleSheetsV2CLIAPI",
+      "label": "Check if this file was used before"
+    },
+    {
+      "app": "FilterAPI",
+      "label": "Only continue if the file is new"
+    },
+    {
+      "app": "GoogleDocsV2CLIAPI",
+      "label": "Read the transcript"
+    },
+    {
+      "app": "CodeCLIAPI",
+      "label": "Check there is enough to write up"
+    },
+    {
+      "app": "GoogleSheetsV2CLIAPI",
+      "label": "Add the file to the log"
+    },
+    {
+      "app": "EngineAPI",
+      "action": "parallel_paths",
+      "steps": [
+        {
+          "steps": [
+            {
+              "app": "BranchingAPI",
+              "title": "Path A: Too short to write up"
+            },
+            {
+              "app": "SlackCLIAPI",
+              "label": "Tell the team the file was too short"
+            }
+          ]
+        },
+        {
+          "steps": [
+            {
+              "app": "BranchingAPI",
+              "title": "Path B: Enough to write up"
+            },
+            {
+              "app": "AICLIAPI",
+              "label": "Write the meeting notes"
+            },
+            {
+              "app": "HumanInTheLoopCLIAPI",
+              "label": "Ask a person to approve the notes"
+            },
+            {
+              "app": "EngineAPI",
+              "action": "parallel_paths",
+              "steps": [
+                {
+                  "steps": [
+                    {
+                      "app": "BranchingAPI",
+                      "title": "Path A: Approved"
+                    },
+                    {
+                      "app": "CodeCLIAPI",
+                      "label": "Get the approved text ready"
+                    },
+                    {
+                      "app": "GoogleDocsV2CLIAPI",
+                      "label": "Save the notes as a Google Doc"
+                    },
+                    {
+                      "app": "GoogleSheetsV2CLIAPI",
+                      "label": "Mark the file as done in the log"
+                    },
+                    {
+                      "app": "SlackCLIAPI",
+                      "label": "Post the summary in Slack"
+                    },
+                    {
+                      "app": "FilterAPI",
+                      "label": "Only continue if there are tasks"
+                    },
+                    {
+                      "app": "LoopingCLIAPI",
+                      "label": "Go through the tasks one by one"
+                    },
+                    {
+                      "app": "ClickUpCLIAPI",
+                      "label": "Create the ClickUp task"
+                    }
+                  ]
+                },
+                {
+                  "steps": [
+                    {
+                      "app": "BranchingAPI",
+                      "title": "Path B: Declined"
+                    },
+                    {
+                      "app": "GoogleSheetsV2CLIAPI",
+                      "label": "Mark the file as declined in the log"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

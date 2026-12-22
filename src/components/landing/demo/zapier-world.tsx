@@ -14,7 +14,16 @@ import type { DemoNode } from '@/lib/demos/types'
  */
 
 /** Built-in Zapier tools wear an outlined badge; app steps a plain one. */
-const BUILT_IN = new Set(['FilterAPI', 'CodeCLIAPI', 'BranchingAPI', 'EngineAPI', 'DelayCLIAPI', 'AICLIAPI'])
+const BUILT_IN = new Set([
+  'FilterAPI',
+  'CodeCLIAPI',
+  'BranchingAPI',
+  'EngineAPI',
+  'DelayCLIAPI',
+  'AICLIAPI',
+  'HumanInTheLoopCLIAPI',
+  'LoopingCLIAPI'
+])
 
 const bottom = (node: DemoNode) => [node.x + node.w / 2, node.y + node.h] as const
 const top = (node: DemoNode) => [node.x + node.w / 2, node.y] as const

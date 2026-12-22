@@ -1,0 +1,683 @@
+{
+  "platform": "n8n",
+  "name": "Fallowmere - Garden Proposal Builder",
+  "bounds": {
+    "x": -64,
+    "y": -80,
+    "x2": 3328,
+    "y2": 2240
+  },
+  "stickies": [
+    {
+      "x": -64,
+      "y": -80,
+      "w": 1616,
+      "h": 800,
+      "color": 7,
+      "title": "1 · Fill in the form"
+    },
+    {
+      "x": 1584,
+      "y": -80,
+      "w": 1376,
+      "h": 800,
+      "color": 6,
+      "title": "2 · AI picks the items, the workflow does the math"
+    },
+    {
+      "x": -64,
+      "y": 784,
+      "w": 1200,
+      "h": 752,
+      "color": 5,
+      "title": "3 · Make the proposal"
+    },
+    {
+      "x": 1168,
+      "y": 784,
+      "w": 1376,
+      "h": 752,
+      "color": 2,
+      "title": "4 · The owner decides"
+    },
+    {
+      "x": -64,
+      "y": 1584,
+      "w": 1200,
+      "h": 656,
+      "color": 4,
+      "title": "5 · Check it once more, then make the email"
+    },
+    {
+      "x": 1168,
+      "y": 1584,
+      "w": 784,
+      "h": 656,
+      "color": 4,
+      "title": "6 · Write it down"
+    },
+    {
+      "x": 1984,
+      "y": 1584,
+      "w": 560,
+      "h": 656,
+      "color": 3,
+      "title": "7 · If a step fails"
+    },
+    {
+      "x": 2576,
+      "y": 784,
+      "w": 752,
+      "h": 1456,
+      "color": 3,
+      "title": "Sample client: Fallowmere (fictional)"
+    }
+  ],
+  "nodes": [
+    {
+      "name": "Proposal Form",
+      "type": "formTrigger",
+      "shape": "trigger",
+      "x": 0,
+      "y": 336,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Settings",
+      "type": "set",
+      "shape": "default",
+      "x": 224,
+      "y": 336,
+      "w": 100,
+      "h": 100,
+      "subtitle": "manual"
+    },
+    {
+      "name": "Tidy The Form",
+      "type": "code",
+      "shape": "default",
+      "x": 448,
+      "y": 336,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Add To Proposal Log",
+      "type": "googleSheets",
+      "shape": "default",
+      "x": 672,
+      "y": 336,
+      "w": 100,
+      "h": 100,
+      "subtitle": "append: sheet"
+    },
+    {
+      "name": "Read Proposal Log",
+      "type": "googleSheets",
+      "shape": "default",
+      "x": 896,
+      "y": 336,
+      "w": 100,
+      "h": 100,
+      "subtitle": "read: sheet"
+    },
+    {
+      "name": "Already Working On It?",
+      "type": "code",
+      "shape": "default",
+      "x": 1120,
+      "y": 336,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "New Proposal?",
+      "type": "if",
+      "shape": "default",
+      "x": 1344,
+      "y": 336,
+      "w": 100,
+      "h": 100,
+      "outputs": [
+        "true",
+        "false"
+      ]
+    },
+    {
+      "name": "Get Price List",
+      "type": "googleSheets",
+      "shape": "default",
+      "x": 1680,
+      "y": 336,
+      "w": 100,
+      "h": 100,
+      "subtitle": "read: sheet"
+    },
+    {
+      "name": "Read The Price List",
+      "type": "code",
+      "shape": "default",
+      "x": 1904,
+      "y": 336,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Read The Notes",
+      "type": "chainLlm",
+      "shape": "root",
+      "x": 2192,
+      "y": 336,
+      "w": 240,
+      "h": 100,
+      "ports": [
+        {
+          "kind": "ai_languageModel",
+          "label": "Chat Model*",
+          "wired": true
+        },
+        {
+          "kind": "ai_outputParser",
+          "label": "Output Parser",
+          "wired": true
+        }
+      ]
+    },
+    {
+      "name": "AI Model",
+      "type": "lmChatOpenAi",
+      "shape": "sub",
+      "x": 2112,
+      "y": 560,
+      "w": 80,
+      "h": 80
+    },
+    {
+      "name": "Backup AI Model",
+      "type": "lmChatGroq",
+      "shape": "sub",
+      "x": 2256,
+      "y": 560,
+      "w": 80,
+      "h": 80
+    },
+    {
+      "name": "Answer Format",
+      "type": "outputParserStructured",
+      "shape": "sub",
+      "x": 2400,
+      "y": 560,
+      "w": 80,
+      "h": 80
+    },
+    {
+      "name": "Do The Math",
+      "type": "code",
+      "shape": "default",
+      "x": 2544,
+      "y": 336,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Can We Make It?",
+      "type": "if",
+      "shape": "default",
+      "x": 2768,
+      "y": 336,
+      "w": 100,
+      "h": 100,
+      "outputs": [
+        "true",
+        "false"
+      ]
+    },
+    {
+      "name": "Copy The Template",
+      "type": "googleDrive",
+      "shape": "default",
+      "x": 0,
+      "y": 1136,
+      "w": 100,
+      "h": 100,
+      "subtitle": "copy: file"
+    },
+    {
+      "name": "Read The New Copy",
+      "type": "httpRequest",
+      "shape": "default",
+      "x": 224,
+      "y": 1136,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Plan The Changes",
+      "type": "code",
+      "shape": "default",
+      "x": 448,
+      "y": 1136,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Fill In The Proposal",
+      "type": "httpRequest",
+      "shape": "default",
+      "x": 672,
+      "y": 1136,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Save The Draft",
+      "type": "googleSheets",
+      "shape": "default",
+      "x": 896,
+      "y": 1136,
+      "w": 100,
+      "h": 100,
+      "subtitle": "update: sheet"
+    },
+    {
+      "name": "Prepare The Message",
+      "type": "code",
+      "shape": "default",
+      "x": 1232,
+      "y": 1136,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Ask The Owner",
+      "type": "slack",
+      "shape": "default",
+      "x": 1456,
+      "y": 1136,
+      "w": 100,
+      "h": 100,
+      "subtitle": "sendAndWait: message"
+    },
+    {
+      "name": "Answered?",
+      "type": "if",
+      "shape": "default",
+      "x": 1680,
+      "y": 1136,
+      "w": 100,
+      "h": 100,
+      "outputs": [
+        "true",
+        "false"
+      ]
+    },
+    {
+      "name": "Remind The Owner",
+      "type": "slack",
+      "shape": "default",
+      "x": 1904,
+      "y": 1280,
+      "w": 100,
+      "h": 100,
+      "subtitle": "sendAndWait: message"
+    },
+    {
+      "name": "Read The Answer",
+      "type": "code",
+      "shape": "default",
+      "x": 2128,
+      "y": 1136,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Approved?",
+      "type": "if",
+      "shape": "default",
+      "x": 2352,
+      "y": 1136,
+      "w": 100,
+      "h": 100,
+      "outputs": [
+        "true",
+        "false"
+      ]
+    },
+    {
+      "name": "Read The Document Again",
+      "type": "httpRequest",
+      "shape": "default",
+      "x": 0,
+      "y": 1936,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Check The Document",
+      "type": "code",
+      "shape": "default",
+      "x": 224,
+      "y": 1936,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Does It Add Up?",
+      "type": "if",
+      "shape": "default",
+      "x": 448,
+      "y": 1936,
+      "w": 100,
+      "h": 100,
+      "outputs": [
+        "true",
+        "false"
+      ]
+    },
+    {
+      "name": "Make The PDF",
+      "type": "googleDrive",
+      "shape": "default",
+      "x": 672,
+      "y": 1840,
+      "w": 100,
+      "h": 100,
+      "subtitle": "download: file"
+    },
+    {
+      "name": "Make The Gmail Draft",
+      "type": "gmail",
+      "shape": "default",
+      "x": 896,
+      "y": 1840,
+      "w": 100,
+      "h": 100,
+      "subtitle": "create: draft"
+    },
+    {
+      "name": "Write Down The Result",
+      "type": "code",
+      "shape": "default",
+      "x": 1232,
+      "y": 1936,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Update Proposal Log",
+      "type": "googleSheets",
+      "shape": "default",
+      "x": 1456,
+      "y": 1936,
+      "w": 100,
+      "h": 100,
+      "subtitle": "update: sheet"
+    },
+    {
+      "name": "Slack: Tell The Team",
+      "type": "slack",
+      "shape": "default",
+      "x": 1680,
+      "y": 1936,
+      "w": 100,
+      "h": 100,
+      "subtitle": "post: message"
+    },
+    {
+      "name": "When A Step Fails",
+      "type": "errorTrigger",
+      "shape": "trigger",
+      "x": 2080,
+      "y": 1936,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "name": "Slack: A Step Failed",
+      "type": "slack",
+      "shape": "default",
+      "x": 2304,
+      "y": 1936,
+      "w": 100,
+      "h": 100,
+      "subtitle": "post: message"
+    }
+  ],
+  "edges": [
+    {
+      "from": "Proposal Form",
+      "to": "Settings",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Settings",
+      "to": "Tidy The Form",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Tidy The Form",
+      "to": "Add To Proposal Log",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Add To Proposal Log",
+      "to": "Read Proposal Log",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Read Proposal Log",
+      "to": "Already Working On It?",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Already Working On It?",
+      "to": "New Proposal?",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "New Proposal?",
+      "to": "Get Price List",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "New Proposal?",
+      "to": "Write Down The Result",
+      "kind": "main",
+      "output": 1
+    },
+    {
+      "from": "Get Price List",
+      "to": "Read The Price List",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Read The Price List",
+      "to": "Read The Notes",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Read The Notes",
+      "to": "Do The Math",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Do The Math",
+      "to": "Can We Make It?",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "AI Model",
+      "to": "Read The Notes",
+      "kind": "ai_languageModel",
+      "output": 0
+    },
+    {
+      "from": "Backup AI Model",
+      "to": "Read The Notes",
+      "kind": "ai_languageModel",
+      "output": 0
+    },
+    {
+      "from": "Answer Format",
+      "to": "Read The Notes",
+      "kind": "ai_outputParser",
+      "output": 0
+    },
+    {
+      "from": "Can We Make It?",
+      "to": "Copy The Template",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Can We Make It?",
+      "to": "Write Down The Result",
+      "kind": "main",
+      "output": 1
+    },
+    {
+      "from": "Copy The Template",
+      "to": "Read The New Copy",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Read The New Copy",
+      "to": "Plan The Changes",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Plan The Changes",
+      "to": "Fill In The Proposal",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Fill In The Proposal",
+      "to": "Save The Draft",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Save The Draft",
+      "to": "Prepare The Message",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Prepare The Message",
+      "to": "Ask The Owner",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Ask The Owner",
+      "to": "Answered?",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Answered?",
+      "to": "Read The Answer",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Answered?",
+      "to": "Remind The Owner",
+      "kind": "main",
+      "output": 1
+    },
+    {
+      "from": "Remind The Owner",
+      "to": "Read The Answer",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Read The Answer",
+      "to": "Approved?",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Approved?",
+      "to": "Read The Document Again",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Approved?",
+      "to": "Write Down The Result",
+      "kind": "main",
+      "output": 1
+    },
+    {
+      "from": "Read The Document Again",
+      "to": "Check The Document",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Check The Document",
+      "to": "Does It Add Up?",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Does It Add Up?",
+      "to": "Make The PDF",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Does It Add Up?",
+      "to": "Prepare The Message",
+      "kind": "main",
+      "output": 1
+    },
+    {
+      "from": "Make The PDF",
+      "to": "Make The Gmail Draft",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Make The Gmail Draft",
+      "to": "Write Down The Result",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Write Down The Result",
+      "to": "Update Proposal Log",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "Update Proposal Log",
+      "to": "Slack: Tell The Team",
+      "kind": "main",
+      "output": 0
+    },
+    {
+      "from": "When A Step Fails",
+      "to": "Slack: A Step Failed",
+      "kind": "main",
+      "output": 0
+    }
+  ]
+}

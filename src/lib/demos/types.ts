@@ -46,6 +46,9 @@ export type DemoNode = {
   h: number
   subtitle?: string
 
+  /** Switched off in the build: greyed out, and items pass straight through it. */
+  disabled?: boolean
+
   /** Named outputs on a branching node (If: true, false). */
   outputs?: string[]
 
@@ -106,6 +109,12 @@ export type DemoOutcome =
       subject: string
       body: string
       time: string
+
+      /** Saved as a draft, not sent. */
+      draft?: boolean
+
+      /** A file on the email, by name. */
+      attachment?: string
     }
   | {
       kind: 'slack'
@@ -123,6 +132,9 @@ export type DemoOutcome =
   | {
       kind: 'airtable' | 'sheets'
       node: string
+
+      /** A table inside a Google Doc rather than a spreadsheet. */
+      app?: 'Google Docs'
 
       /** Base or spreadsheet name, and the table or tab. */
       file: string
@@ -154,6 +166,12 @@ export type DemoOutcome =
   | {
       kind: 'form'
       node: string
+
+      /** Where the form lives, when it is not n8n's own. */
+      app?: string
+
+      /** What its button says, when it is not "Submit". */
+      submit?: string
       title: string
       fields: { label: string; value: string }[]
     }
@@ -162,7 +180,15 @@ export type DemoOutcome =
       /** One record in an app without a grid of its own: a bill, a deal, a database row. */
       kind: 'record'
       node: string
-      app: 'QuickBooks' | 'Pipedrive' | 'PostgreSQL' | 'Google Drive'
+      app:
+        | 'QuickBooks'
+        | 'Pipedrive'
+        | 'PostgreSQL'
+        | 'Google Drive'
+        | 'Google Docs'
+        | 'Google Sheets'
+        | 'ClickUp'
+        | 'Buffer'
       title: string
       badge?: string
       fields: { label: string; value: string }[]

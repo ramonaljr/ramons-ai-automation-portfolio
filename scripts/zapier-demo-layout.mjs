@@ -10,6 +10,9 @@
  * and Error (its handler) on the right. Each parent sits centred over its
  * branches. Steps are numbered in the editor's order: a step, then its error
  * handler, then what follows on success.
+ *
+ * A Zap with no saved export can be written out by hand in the same shape
+ * (scripts/demo-sources/); there `label` gives a step its own name.
  */
 
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -39,7 +42,13 @@ const APP = {
   GoogleDriveCLIAPI: 'Google Drive',
   GoogleMailV2CLIAPI: 'Gmail',
   DelayCLIAPI: 'Delay by Zapier',
-  AICLIAPI: 'AI by Zapier'
+  AICLIAPI: 'AI by Zapier',
+  GoogleSheetsV2CLIAPI: 'Google Sheets',
+  GoogleDocsV2CLIAPI: 'Google Docs',
+  SlackCLIAPI: 'Slack',
+  ClickUpCLIAPI: 'ClickUp',
+  HumanInTheLoopCLIAPI: 'Human in the Loop',
+  LoopingCLIAPI: 'Looping by Zapier'
 }
 
 const ACTION = {
@@ -56,6 +65,7 @@ const ACTION = {
 const appOf = step => APP[step.app.split('@')[0]] ?? step.app.split('@')[0]
 
 function titleOf(step) {
+  if (step.label) return step.label
   if (step.app.startsWith('BranchingAPI')) return 'Path conditions'
   if (step.app.startsWith('CodeCLIAPI')) return 'Run Javascript'
 

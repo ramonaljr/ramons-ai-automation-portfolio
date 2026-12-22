@@ -32,8 +32,8 @@ const ROOTS = new Set(['agent', 'chainLlm', 'informationExtractor', 'vectorStore
 
 /** Nodes that plug into a root node's base rather than the main flow. */
 const isSub = type =>
-  !ROOTS.has(type) &&
-  /^(lmChat|embeddings|outputParser|memory|documentDefaultDataLoader|tool[A-Z])/.test(type) || /Tool$/.test(type)
+  (!ROOTS.has(type) && /^(lmChat|embeddings|outputParser|memory|documentDefaultDataLoader|tool[A-Z])/.test(type)) ||
+  /Tool$/.test(type)
 
 const isTrigger = type => /Trigger$/.test(type) || type === 'webhook'
 
@@ -58,7 +58,9 @@ const DEFAULTS = {
   googleCalendarTool: ['create', 'event'],
   gmail: ['send', 'message'],
   slack: ['post', 'message'],
-  googleSheets: ['append', 'sheet'],
+  googleSheets: ['read', 'sheet'],
+  hubspot: ['upsert', 'contact'],
+  googleBusinessProfile: ['create', 'post'],
   postgres: ['executeQuery', ''],
   pipedrive: ['create', 'deal'],
   quickbooks: ['get', 'invoice']
@@ -77,8 +79,10 @@ function subtitle(type, params) {
 
   if (!fallback) return undefined
 
-  const operation = params.operation ?? fallback[0]
   const resource = params.resource ?? fallback[1]
+
+  // Gmail's default operation depends on the resource: a message is sent, a draft is created.
+  const operation = params.operation ?? (type === 'gmail' && resource === 'draft' ? 'create' : fallback[0])
 
   return resource ? `${operation}: ${resource}` : operation
 }
@@ -163,6 +167,7 @@ for (const node of workflow.nodes) {
 
   if (caption) entry.subtitle = caption
   if (named) entry.outputs = named
+  if (node.disabled) entry.disabled = true
 
   if (shape === 'root') {
     const wired = incoming.get(node.name) ?? new Set()

@@ -37,6 +37,7 @@ import {
   Reply,
   SearchCode,
   Split,
+  Store,
   TriangleAlert,
   Webhook,
   Workflow,
@@ -76,6 +77,8 @@ const ICONS: Record<string, Brand | Glyph> = {
   postgres: brand('PostgreSQL', 'postgresql', '#5B8FD9'),
   quickbooks: brand('QuickBooks', 'quickbooks', '#2CA01C'),
   pipedrive: brand('Pipedrive', undefined, '#26B67C'),
+  hubspot: brand('HubSpot', 'hubspot', '#FF7A59'),
+  googleBusinessProfile: { Icon: Store, color: '#4C8BF5' },
   lmChatOpenAi: brand('OpenAI', 'openai', '#F2F2F2'),
   embeddingsOpenAi: brand('OpenAI', 'openai', '#F2F2F2'),
   lmChatGroq: brand('groq', undefined, '#F55036'),
@@ -438,15 +441,7 @@ function DemoGuide({
   )
 }
 
-function DemoCard({
-  platform,
-  guide,
-  children
-}: {
-  platform: string
-  guide?: ReactNode
-  children: ReactNode
-}) {
+function DemoCard({ platform, guide, children }: { platform: string; guide?: ReactNode; children: ReactNode }) {
   const chrome = CHROME[platformOf(platform)]
 
   return (
@@ -780,6 +775,22 @@ function Canvas({
   const stateOf = (node: DemoNode): NodeState => {
     if (!run) return 'idle'
 
+    // A second model on the same input is a backup: with a sample of its own only for the first, it never ran.
+    if (inside(node) && !(node.name in run.scenario.output)) {
+      const plug = layout.edges.find(edge => edge.from === node.name && edge.kind !== 'main')
+
+      const ranInstead = layout.edges.some(
+        edge =>
+          edge.from !== node.name &&
+          edge.kind === plug?.kind &&
+          edge.to === plug.to &&
+          edge.kind === 'ai_languageModel' &&
+          edge.from in run.scenario.output
+      )
+
+      if (ranInstead) return 'idle'
+    }
+
     // A sub-node works while its root node does.
     const name = inside(node)
       ? layout.edges.find(edge => edge.from === node.name && edge.kind !== 'main')?.to
@@ -869,8 +880,7 @@ function Canvas({
   const phase: Phase = !run ? 'idle' : run.done ? 'done' : 'running'
   const hasResults = Boolean(shown?.outcomes?.length)
 
-  const toResults = () =>
-    resultsRef.current?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
+  const toResults = () => resultsRef.current?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
 
   return (
     <>
@@ -989,7 +999,8 @@ function Canvas({
                       className='n8n-node'
                       data-shape={node.shape}
                       data-state={state}
-                      aria-label={`${node.name}${state === 'success' ? ', ran' : ''}. Show output`}
+                      data-disabled={node.disabled || undefined}
+                      aria-label={`${node.name}${node.disabled ? ', switched off' : state === 'success' ? ', ran' : ''}. Show output`}
                       style={{ left: node.x, top: node.y, width: node.w, height: node.h } as CSSProperties}
                       onClick={() => setOpen(node.name)}
                     >
@@ -1036,7 +1047,10 @@ function Canvas({
 
                       {(node.shape === 'default' || node.shape === 'trigger' || node.shape === 'sub') && (
                         <span className='n8n-node-label'>
-                          <span className='n8n-node-name'>{node.name}</span>
+                          <span className='n8n-node-name'>
+                            {node.name}
+                            {node.disabled && ' (Deactivated)'}
+                          </span>
                           {node.subtitle && <span className='n8n-node-subtitle'>{node.subtitle}</span>}
                         </span>
                       )}

@@ -41,7 +41,7 @@ const slugs = readdirSync('src/content/demos')
   .map(file => file.replace('.layout.json', ''))
 
 test('every layout belongs to a demo', () => {
-  assert.equal(slugs.length, 11)
+  assert.equal(slugs.length, 16)
   for (const slug of slugs) assert.ok(loadDemo(slug), slug)
 })
 

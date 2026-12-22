@@ -233,6 +233,15 @@
   line-height: 1.5;
 }
 
+.oc-slack-line[data-quote] {
+  padding-left: 12px;
+  border-left: 4px solid #ddd;
+}
+
+.oc-slack-line:empty {
+  height: 0.6em;
+}
+
 .oc-slack-buttons {
   display: flex;
   flex-wrap: wrap;
@@ -331,6 +340,11 @@
   background: #fff8db;
 }
 
+/* A table in a Google Doc has no row numbers, and its last row is a total. */
+.oc-grid[data-doc] .oc-grid-index {
+  display: none;
+}
+
 .oc-grid[data-kind='sheets'] tr[data-new] td {
   background: #e8f0fe;
 }
@@ -340,7 +354,11 @@
 .oc-pill[data-value='chased'],
 .oc-pill[data-value='od_8_14'],
 .oc-pill[data-value='od_30_plus'],
-.oc-pill[data-value='requested'] {
+.oc-pill[data-value='requested'],
+.oc-pill[data-value='waiting for approval'],
+.oc-pill[data-value='needs attention'],
+.oc-pill[data-value='too short'],
+.oc-pill[data-value='new'] {
   background: #ffeab6;
 }
 
@@ -366,7 +384,12 @@
 .oc-pill[data-value='added'],
 .oc-pill[data-value='received'],
 .oc-pill[data-value='hot'],
-.oc-pill[data-value='complete'] {
+.oc-pill[data-value='complete'],
+.oc-pill[data-value='done'],
+.oc-pill[data-value='sent'],
+.oc-pill[data-value='scheduled'],
+.oc-pill[data-value='drafts ready'],
+.oc-pill[data-value='email draft ready'] {
   background: #d1f7c4;
 }
 
@@ -376,8 +399,23 @@
 .oc-pill[data-value='cancelled'],
 .oc-pill[data-value='disputed'],
 .oc-pill[data-value='escalated'],
-.oc-pill[data-value='final notice'] {
+.oc-pill[data-value='final notice'],
+.oc-pill[data-value='declined'],
+.oc-pill[data-value='not sent'] {
   background: #ffdce5;
+}
+
+/* ── A file on an email ────────────────────────────────────────────────── */
+
+.oc-email-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 20px 18px 44px;
+  padding: 8px 12px;
+  border: 1px solid #dadce0;
+  border-radius: 8px;
+  font-size: 13px;
 }
 
 /* ── Google Calendar ───────────────────────────────────────────────────── */
@@ -592,6 +630,7 @@
   color: #444;
   font-size: 13px;
   line-height: 1.45;
+  white-space: pre-line;
 }
 
 .oc-form-submit {
@@ -655,6 +694,24 @@
   font-size: 13.5px;
   line-height: 1.4;
   overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.oc-record[data-app='Google Docs'] .oc-record-head {
+  border-top: 4px solid #4285f4;
+}
+
+.oc-record[data-app='Google Sheets'] .oc-record-head {
+  border-top: 4px solid #34a853;
+}
+
+.oc-record[data-app='ClickUp'] .oc-record-head {
+  border-top: 4px solid #7b68ee;
+}
+
+/* A document reads down the page, and task lines need the full width. */
+.oc-record:is([data-app='Google Docs'], [data-app='Google Sheets'], [data-app='ClickUp'], [data-app='Buffer']) .oc-record-fields {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 /* ── A conversation: VAPI call transcript, n8n chat, WhatsApp ───────────────────── */
