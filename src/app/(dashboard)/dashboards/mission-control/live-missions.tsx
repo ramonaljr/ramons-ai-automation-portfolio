@@ -351,7 +351,9 @@ function AssignmentRow({
             <span className='mc-pill' data-status={assignment.status}>
               {display(assignment.status)}
             </span>
-            <span className='mc-pill mc-pill-subtle'>{display(assignment.executionMode)}</span>
+            {assignment.executionMode !== 'worker' && (
+              <span className='mc-pill mc-pill-subtle'>{display(assignment.executionMode)}</span>
+            )}
             {errorLabel && (
               <span className='mc-pill mc-pill-error' title={`Error code: ${attempt?.errorCode}`}>
                 <AlertTriangle size={12} aria-hidden='true' /> {errorLabel}
@@ -359,7 +361,13 @@ function AssignmentRow({
             )}
           </div>
           <p className='mc-assignment-meta'>
-            {assignment.department} · {assignment.assignee || 'Unassigned'} · Due {formatDate(assignment.dueAt)}
+            {[
+              assignment.department,
+              assignment.assignee ? null : 'Unassigned',
+              assignment.dueAt ? `due ${formatDate(assignment.dueAt)}` : null
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           </p>
         </div>
         {canReassign && (
@@ -379,14 +387,20 @@ function AssignmentRow({
       <ConsultThread assignmentId={assignment.id} consults={consults} onChanged={onConsultChanged} />
       <ProposedMemories assignmentId={assignment.id} memories={memories} onChanged={onMemoryChanged} />
 
-      <div className='mc-assignment-links'>
-        <span>
-          <b>Depends on:</b> {dependsOnText}
-        </span>
-        <span>
-          <b>Handoff to:</b> {handoffToText}
-        </span>
-      </div>
+      {(assignment.dependsOn.length > 0 || assignment.handoffTo.length > 0) && (
+        <div className='mc-assignment-links'>
+          {assignment.dependsOn.length > 0 && (
+            <span>
+              <b>After:</b> {dependsOnText}
+            </span>
+          )}
+          {assignment.handoffTo.length > 0 && (
+            <span>
+              <b>Then:</b> {handoffToText}
+            </span>
+          )}
+        </div>
+      )}
 
       {assignment.artifact && (
         <div className='mc-artifact-card'>
@@ -1073,7 +1087,7 @@ function MissionDetail({ mission }: { mission: Mission }) {
   const [detailPriority, setDetailPriority] = useState<string>(mission.priority)
   const [lifecycleNote, setLifecycleNote] = useState('')
   const [detailTab, setDetailTab] = useState<'steps' | 'timeline'>('steps')
-  const [vizMode, setVizMode] = useState<'all' | 'canvas' | 'trace' | 'goal'>('all')
+  const [vizMode, setVizMode] = useState<'canvas' | 'trace' | 'goal'>('canvas')
   const [highlightedId, setHighlightedId] = useState<string | null>(null)
 
   const events = mission.audit || []
@@ -1082,15 +1096,14 @@ function MissionDetail({ mission }: { mission: Mission }) {
     <section className='mc-panel mc-live-section mc-mission-detail'>
       <div className='mc-panel-heading'>
         <div>
-          <span>MISSION DETAIL</span>
           <h3>{mission.title}</h3>
         </div>
         <div className='mc-detail-badges'>
           <span className='mc-pill' data-status={mission.status}>
             {display(mission.status)}
           </span>
-          <span className='mc-pill mc-pill-subtle'>{mission.priority}</span>
-          <span className='mc-pill mc-pill-subtle'>{mission.lifecycle}</span>
+          {mission.priority !== 'normal' && <span className='mc-pill mc-pill-subtle'>{mission.priority} priority</span>}
+          {mission.lifecycle === 'paused' && <span className='mc-pill mc-pill-subtle'>Paused</span>}
         </div>
       </div>
 
@@ -1106,29 +1119,106 @@ function MissionDetail({ mission }: { mission: Mission }) {
             <p>{mission.sourceContext}</p>
           </div>
         )}
-        <div>
-          <b>Due</b>
-          <p>{formatDate(mission.dueAt)}</p>
-        </div>
+        {mission.dueAt && (
+          <div>
+            <b>Due</b>
+            <p>{formatDate(mission.dueAt)}</p>
+          </div>
+        )}
       </div>
 
-      <div className='mc-viz-switcher' role='tablist' aria-label='Mission execution visualizers'>
-        <button type='button' role='tab' aria-selected={vizMode === 'all'} onClick={() => setVizMode('all')}>
-          All
+      <div className='mc-detail-tabs' role='tablist' aria-label='Mission detail sections'>
+        <button
+          type='button'
+          role='tab'
+          aria-selected={detailTab === 'steps'}
+          className='mc-tab-btn'
+          onClick={() => setDetailTab('steps')}
+        >
+          <Layers size={15} aria-hidden='true' /> Steps ({mission.assignments.length})
         </button>
+        <button
+          type='button'
+          role='tab'
+          aria-selected={detailTab === 'timeline'}
+          className='mc-tab-btn'
+          onClick={() => setDetailTab('timeline')}
+        >
+          <History size={15} aria-hidden='true' /> Timeline ({events.length})
+        </button>
+      </div>
+
+      {detailTab === 'steps' ? (
+        <div className='mc-assignments-list'>
+          {mission.assignments.map(a => (
+            <AssignmentRow
+              key={a.id}
+              assignment={a}
+              mission={mission}
+              highlighted={highlightedId === a.id}
+              consults={consults}
+              onConsultChanged={() => {
+                reloadConsults()
+                void refreshAll()
+              }}
+              memories={memories}
+              onMemoryChanged={reloadMemories}
+            />
+          ))}
+          <MissionApprovals missionId={mission.id} mission={mission} />
+        </div>
+      ) : (
+        <div className='mc-timeline-panel'>
+          {events.length ? (
+            events.map(e => {
+              const targetAssignment = e.assignmentId
+                ? mission.assignments.find(a => a.id === e.assignmentId)
+                : undefined
+
+              return (
+                <div className='mc-timeline-row' key={e.id}>
+                  <span className='mc-timeline-dot' aria-hidden='true'>
+                    <Clock size={13} />
+                  </span>
+                  <div>
+                    <div className='mc-timeline-head'>
+                      <b>{display(e.action)}</b>
+                      <span>
+                        {e.actor} · {formatDate(e.createdAt)}
+                        {targetAssignment ? ` · ${targetAssignment.title}` : ''}
+                      </span>
+                    </div>
+                    {e.note && <p>{e.note}</p>}
+                    {e.artifact && (
+                      <p className='mc-note'>
+                        {e.artifact.summary} · <code>{e.artifact.reference}</code>
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )
+            })
+          ) : (
+            <p className='mc-note'>No events recorded for this mission.</p>
+          )}
+        </div>
+      )}
+      <details className='mc-fold'>
+        <summary>Workflow, time and cost</summary>
+      <div className='mc-viz-switcher' role='tablist' aria-label='Mission execution visualizers'>
         <button type='button' role='tab' aria-selected={vizMode === 'canvas'} onClick={() => setVizMode('canvas')}>
-          Workflow Canvas
+          Workflow
         </button>
         <button type='button' role='tab' aria-selected={vizMode === 'trace'} onClick={() => setVizMode('trace')}>
-          Trace Waterfall
+          Time and cost
         </button>
         <button type='button' role='tab' aria-selected={vizMode === 'goal'} onClick={() => setVizMode('goal')}>
-          Goal &amp; Run Card
+          Progress
         </button>
       </div>
 
       <div className='mc-viz-stack'>
-        {(vizMode === 'all' || vizMode === 'canvas') && (
+        {vizMode === 'canvas' && (
           <MissionWorkflowCanvas
             mission={mission}
             consults={consults}
@@ -1136,10 +1226,11 @@ function MissionDetail({ mission }: { mission: Mission }) {
             onSelectAssignment={id => {
               setDetailTab('steps')
               setHighlightedId(id)
+              document.getElementById(`assignment-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
             }}
           />
         )}
-        {(vizMode === 'all' || vizMode === 'goal') && (
+        {vizMode === 'goal' && (
           <MissionGoalRunCard
             mission={mission}
             onSelectAssignment={id => {
@@ -1149,11 +1240,12 @@ function MissionDetail({ mission }: { mission: Mission }) {
             }}
           />
         )}
-        {(vizMode === 'all' || vizMode === 'trace') && <MissionTraceWaterfall mission={mission} />}
+        {vizMode === 'trace' && <MissionTraceWaterfall mission={mission} />}
       </div>
+      </details>
 
-      <details className='mc-mission-controls-disclosure'>
-        <summary>Mission schedule, priority &amp; lifecycle controls</summary>
+      <details className='mc-fold'>
+        <summary>Due date, priority, pause or cancel</summary>
         <div className='mc-mission-controls-body'>
           <div className='mc-live-form'>
             <label>
@@ -1287,83 +1379,6 @@ function MissionDetail({ mission }: { mission: Mission }) {
           </div>
         </div>
       </details>
-
-      <div className='mc-detail-tabs' role='tablist' aria-label='Mission detail sections'>
-        <button
-          type='button'
-          role='tab'
-          aria-selected={detailTab === 'steps'}
-          className='mc-tab-btn'
-          onClick={() => setDetailTab('steps')}
-        >
-          <Layers size={15} aria-hidden='true' /> Steps ({mission.assignments.length})
-        </button>
-        <button
-          type='button'
-          role='tab'
-          aria-selected={detailTab === 'timeline'}
-          className='mc-tab-btn'
-          onClick={() => setDetailTab('timeline')}
-        >
-          <History size={15} aria-hidden='true' /> Timeline ({events.length})
-        </button>
-      </div>
-
-      {detailTab === 'steps' ? (
-        <div className='mc-assignments-list'>
-          {mission.assignments.map(a => (
-            <AssignmentRow
-              key={a.id}
-              assignment={a}
-              mission={mission}
-              highlighted={highlightedId === a.id}
-              consults={consults}
-              onConsultChanged={() => {
-                reloadConsults()
-                void refreshAll()
-              }}
-              memories={memories}
-              onMemoryChanged={reloadMemories}
-            />
-          ))}
-          <MissionApprovals missionId={mission.id} mission={mission} />
-        </div>
-      ) : (
-        <div className='mc-timeline-panel'>
-          {events.length ? (
-            events.map(e => {
-              const targetAssignment = e.assignmentId
-                ? mission.assignments.find(a => a.id === e.assignmentId)
-                : undefined
-
-              return (
-                <div className='mc-timeline-row' key={e.id}>
-                  <span className='mc-timeline-dot' aria-hidden='true'>
-                    <Clock size={13} />
-                  </span>
-                  <div>
-                    <div className='mc-timeline-head'>
-                      <b>{display(e.action)}</b>
-                      <span>
-                        {e.actor} · {formatDate(e.createdAt)}
-                        {targetAssignment ? ` · ${targetAssignment.title}` : ''}
-                      </span>
-                    </div>
-                    {e.note && <p>{e.note}</p>}
-                    {e.artifact && (
-                      <p className='mc-note'>
-                        {e.artifact.summary} · <code>{e.artifact.reference}</code>
-                      </p>
-                    )}
-                  </div>
-                </div>
-              )
-            })
-          ) : (
-            <p className='mc-note'>No events recorded for this mission.</p>
-          )}
-        </div>
-      )}
     </section>
   )
 }

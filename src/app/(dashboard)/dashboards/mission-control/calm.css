@@ -694,6 +694,20 @@
     flex-basis: 100%;
   }
 
+  .mc-shell.mc .mc-ops-seg {
+    flex-wrap: nowrap;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .mc-shell.mc .mc-ops-seg-btn > svg {
+    display: none;
+  }
+
+  .mc-shell.mc .mc-cmd-actions {
+    flex-wrap: nowrap;
+  }
+
   .mc-more-title {
     flex: 1;
   }
@@ -859,4 +873,34 @@
   font-size: 1rem;
   font-weight: 600;
   letter-spacing: 0;
+}
+
+/* Steps read as one list instead of a stack of boxes. */
+.mc-shell.mc .mc-live-assignment {
+  padding: 18px 0;
+  border: 0;
+  border-top: 1px solid var(--mc-line);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.mc-shell.mc .mc-assignments-list > .mc-live-assignment:first-child {
+  border-top: 0;
+}
+
+.mc-shell.mc .mc-live-assignment[data-highlighted='true'] {
+  background: var(--mc-accent-soft);
+  box-shadow: 0 0 0 10px var(--mc-accent-soft);
+  border-radius: 4px;
+}
+
+.mc-shell.mc.mc.mc .mc-mission-detail .mc-panel {
+  padding: 18px 0 0;
+  border: 0;
+  border-top: 1px solid var(--mc-line);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
 }

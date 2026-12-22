@@ -6,7 +6,7 @@ import { FileText, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 
 import { relativeTimeShort } from '@/lib/mission-control/agentos-metrics'
 import type { LibraryItem, LibrarySnapshot, LibraryVersion } from '@/lib/mission-control/library'
-import { isOpenMission, missionAssignees } from '@/lib/mission-control/missions'
+import { missionAssignees } from '@/lib/mission-control/missions'
 import { getSupabase } from '@/lib/supabase'
 
 import { BrainSection } from '../components/brain-section'
@@ -174,32 +174,6 @@ export function ContentView() {
 
   // KPI computations
   const totalDocs = allItems.length
-
-    for (const item of allItems) {
-      const current = getCurrentVersion(item)
-
-      if (getPublicationBadge(item as LibraryItemWithMeta, current).label === 'Owner SOP') continue
-
-      for (const dept of item.departments ?? []) {
-        uniqueDepts.add(dept)
-      }
-    }
-
-    if (uniqueDepts.size > 0) return uniqueDepts.size
-
-    // Fallback to open mission assignees if no agent-published docs are scoped yet
-    const activeAssignees = new Set<string>()
-
-    for (const m of missionsData?.missions ?? []) {
-      if (!isOpenMission(m)) continue
-
-      for (const a of m.assignments) {
-        if (a.status === 'in_progress' || a.status === 'submitted') activeAssignees.add(a.assignee)
-      }
-    }
-
-    return activeAssignees.size
-  }, [allItems, missionsData])
 
   const latestDocTitle = allItems[0] ? getCurrentVersion(allItems[0])?.title ?? 'Untitled' : 'No docs yet'
 

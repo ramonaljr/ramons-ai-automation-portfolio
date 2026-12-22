@@ -518,7 +518,7 @@ test('Mission Control and Ideas Tab wire real backend-backed agentic UI patterns
 
   assert.equal(liveMissionsSource.includes('MissionTraceWaterfall'), true)
   assert.equal(liveMissionsSource.includes('MissionGoalRunCard'), true)
-  assert.match(liveMissionsSource, /useState<'all' \| 'canvas' \| 'trace' \| 'goal'>\('all'\)/)
+  assert.match(liveMissionsSource, /useState<'canvas' \| 'trace' \| 'goal'>\('canvas'\)/)
   assert.equal(liveMissionsSource.includes('mc-viz-stack'), true)
 
   const traceWaterfallSource = await readFile(
