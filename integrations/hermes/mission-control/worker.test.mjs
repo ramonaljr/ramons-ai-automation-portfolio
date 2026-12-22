@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { createWorker, readConfiguration } from './worker.mjs'
+import { createWorker, describeError, parseReply, readConfiguration, replyProblem } from './worker.mjs'
 
 const env = {
   MISSION_CONTROL_HERMES_WORKER_ENABLED: 'true',
@@ -57,6 +57,10 @@ function fixture({
   toolPolicy,
   status,
   output,
+  // Replies of the first and second run, when a test needs them to differ.
+  outputs = null,
+  now,
+  log,
   requestedLease = lease,
   allowReviews = false,
   versionMissing = false,
@@ -91,8 +95,12 @@ function fixture({
     MISSION_CONTROL_HERMES_AUTO_REVIEW_ENABLED: String(allowReviews)
   })
 
+  let started = 0
+
   const worker = createWorker(config, {
     wait: async () => {},
+    ...(now && { now }),
+    ...(log && { log }),
     fetcher: async (url, options) => {
       const path = new URL(url).pathname
       const payload = options.body ? JSON.parse(options.body) : undefined
@@ -120,7 +128,21 @@ function fixture({
       if (path.endsWith('_follow_up')) return rpcReply(followUpOutcome)
       if (path.endsWith('_progress')) return rpcReply(progressOutcome)
       if (path.endsWith('_outbox')) return rpcReply(outboxOutcome)
-      if (path.endsWith('/v1/runs')) return Response.json({ run_id: 'run_hermes123' }, { status: 202 })
+      if (path.endsWith('/v1/runs')) {
+        started += 1
+
+        return Response.json({ run_id: started === 1 ? 'run_hermes123' : 'run_second' }, { status: 202 })
+      }
+
+      if (path.endsWith('/stop')) return Response.json({ ok: true })
+      if (path.endsWith('/v1/runs/run_second'))
+        return Response.json({
+          run_id: 'run_second',
+          session_id: `mc-${attemptId}-r2`,
+          status: 'completed',
+          output: outputs?.[1] ?? output,
+          usage: { input_tokens: 30, output_tokens: 6 }
+        })
       if (path.endsWith('_record_run')) return Response.json(true)
       if (path.endsWith('_record_billing') && billingAccepted !== null) return Response.json(billingAccepted)
       if (path.endsWith('_finish')) return Response.json(acceptResult)
@@ -150,6 +172,7 @@ function fixture({
           session_id: `mc-${attemptId}`,
           status: status ?? 'completed',
           output:
+            outputs?.[0] ??
             output ??
             JSON.stringify({
               status: 'submitted',
@@ -2712,4 +2735,137 @@ test('a direct answer is answer-only: no consult, memories, actions, spawn or qu
   assert.equal(await notify.worker.tick(), 'submitted')
   assert.deepEqual(notify.calls.filter(({ path }) => path.endsWith('_outbox')).map(({ payload }) => payload.p_item), [null])
   assert.equal(called(notify.calls, 'follow_up') || called(notify.calls, 'progress'), false)
+})
+
+const goodReply = JSON.stringify({ status: 'submitted', text: 'Qualified: the site has no booking form.' })
+
+test('a reply is read through a code fence, a stray sentence or raw line breaks, but never by guessing', () => {
+  const expected = { status: 'submitted', text: 'One\nTwo {braces} "quoted"' }
+  const json = JSON.stringify(expected)
+
+  assert.deepEqual(parseReply(json), expected)
+  assert.deepEqual(parseReply(`\`\`\`json\n${json}\n\`\`\``), expected)
+  assert.deepEqual(parseReply(`Here is the draft:\n${json}\nThanks.`), expected)
+  assert.deepEqual(parseReply('{"status":"submitted","text":"One\nTwo {braces} \\"quoted\\""}'), expected)
+
+  for (const unusable of [null, undefined, '', "I'll start by searching.", `${json}\n${json}`, '{"status":"submitted"', '{"a":1]}']) {
+    assert.equal(parseReply(unusable), null)
+  }
+})
+
+test('the reason for an unusable reply names the problem and never quotes the reply', () => {
+  const reason = value => replyProblem(typeof value === 'string' ? value : JSON.stringify(value))
+  const action = payload => ({ status: 'submitted', text: 'ok', proposedActions: [{ actionType: 'email_draft', title: 'Hi', payload }] })
+
+  assert.match(reason("I'll check private@client.test first."), /not one valid JSON object/)
+  assert.match(reason(`${goodReply}${goodReply}`), /more than one JSON object/)
+  assert.match(reason({ tool_calls: [] }), /status was missing/)
+  assert.match(reason(action('Dear private@client.test')), /payload was text/)
+  assert.match(reason({ status: 'submitted', text: 'ok', libraryEntry: { kind: 'playbook' } }), /libraryEntry/)
+  assert.doesNotMatch(reason(action('Dear private@client.test')), /private@/)
+})
+
+test('an unusable reply is asked for once more, with the reason, and the second reply is used', async () => {
+  const lines = []
+  const { worker, calls } = fixture({ outputs: ["I'll start by searching.", goodReply], log: line => lines.push(line) })
+
+  assert.equal(await worker.tick(), 'submitted')
+
+  const runs = calls.filter(({ path }) => path.endsWith('/v1/runs'))
+
+  assert.equal(runs.length, 2)
+  assert.notEqual(runs[0].headers['Idempotency-Key'], runs[1].headers['Idempotency-Key'])
+  assert.equal(runs[1].payload.input, runs[0].payload.input)
+  assert.match(runs[1].payload.instructions, /could not be used\. The reply was not one valid JSON object\./)
+
+  // The database only accepts the run it was first told about, and gets the tokens of both.
+  const reports = calls.filter(({ path }) => path.endsWith('_record_run'))
+
+  assert.deepEqual([...new Set(reports.map(({ payload }) => payload.p_run_id))], ['run_hermes123'])
+  assert.deepEqual(reports.at(-1).payload.p_usage, { input_tokens: 50, output_tokens: 10, cost_usd: 0.001 })
+  assert.equal(calls.at(-1).payload.p_output, 'Qualified: the site has no booking form.')
+  assert.equal(lines.length, 2)
+  assert.doesNotMatch(lines.join(' '), /searching/)
+})
+
+test('a second unusable reply blocks the step, and there is never a third run', async () => {
+  const { worker, calls } = fixture({ outputs: ['Not JSON', 'Still not JSON'] })
+
+  assert.equal(await worker.tick(), 'blocked')
+  assert.equal(calls.filter(({ path }) => path.endsWith('/v1/runs')).length, 2)
+  assert.equal(calls.at(-1).payload.p_block_reason, 'output')
+})
+
+test('there is no second run when the lease has too little time left', async () => {
+  let clock = 0
+
+  const { worker, calls } = fixture({ outputs: ['Not JSON', goodReply], now: () => (clock += 110_000) })
+
+  assert.equal(await worker.tick(), 'blocked')
+  assert.equal(calls.filter(({ path }) => path.endsWith('/v1/runs')).length, 1)
+})
+
+test('a run without tools is told so and given the exact email format', async () => {
+  const { worker, calls } = fixture()
+
+  await worker.tick()
+  const { instructions } = calls.find(({ path }) => path.endsWith('/v1/runs')).payload
+
+  assert.match(instructions, /You have no tools in this run/)
+  assert.match(instructions, /"recipient":"<email address from the evidence>"/)
+  assert.match(instructions, /no square-bracket placeholders/)
+})
+
+test('a failed call is described by its path and status, never by the response body', async () => {
+  const config = readConfiguration(env)
+
+  const worker = createWorker(config, {
+    wait: async () => {},
+    fetcher: async () => Response.json({ message: 'secret row for private@client.test' }, { status: 503 })
+  })
+
+  await assert.rejects(worker.tick(), error => {
+    const line = describeError(error)
+
+    assert.match(line, /^mc_worker_\w+ · HTTP 503/)
+    assert.doesNotMatch(line, /secret|private@/)
+
+    return true
+  })
+})
+
+test('an email draft with one misplaced brace or flat fields is read, and still waits for approval', async () => {
+  const mail = { recipient: 'hello@client.test', subject: 'After hours', body: 'Hi there.' }
+
+  const early =
+    '{"status":"submitted","text":"Qualified."},"proposedActions":[{"actionType":"email_draft","title":"First email","payload":' +
+    `${JSON.stringify(mail)}}]}`
+
+  const flat = JSON.stringify({ status: 'submitted', text: 'Qualified.', proposedActions: [{ actionType: 'email_draft', ...mail }] })
+
+  for (const [output, title] of [[early, 'First email'], [flat, 'Email draft: After hours']]) {
+    const { worker, calls } = fixture({ output })
+
+    assert.equal(await worker.tick(), 'submitted')
+    assert.equal(calls.filter(({ path }) => path.endsWith('/v1/runs')).length, 1)
+    assert.deepEqual(calls.find(({ path }) => path.endsWith('_finish')).payload.p_proposed_actions, [
+      { actionType: 'email_draft', title, payload: mail }
+    ])
+  }
+
+  // Other actions are never rearranged, and an email with no subject is still refused.
+  assert.match(replyProblem(JSON.stringify({ status: 'submitted', text: 'ok', proposedActions: [{ actionType: 'crm_update', subject: 'a', body: 'b' }] })), /allowed format/)
+  assert.match(replyProblem(JSON.stringify({ status: 'submitted', text: 'ok', proposedActions: [{ actionType: 'email_draft', body: 'b' }] })), /allowed format/)
+})
+
+test('a stuck run is stopped and a second one gets the rest of the window', async () => {
+  let clock = 0
+
+  const { worker, calls } = fixture({ status: 'running', output: goodReply, now: () => (clock += 5_000) })
+
+  assert.equal(await worker.tick(), 'submitted')
+  assert.equal(calls.filter(({ path }) => path.endsWith('/v1/runs')).length, 2)
+  assert.equal(calls.filter(({ path }) => path.endsWith('/v1/runs/run_hermes123/stop')).length, 1)
+  assert.doesNotMatch(calls.filter(({ path }) => path.endsWith('/v1/runs'))[1].payload.instructions, /could not be used/)
+  assert.equal(calls.find(({ path }) => path.endsWith('_finish')).payload.p_output, 'Qualified: the site has no booking form.')
 })
