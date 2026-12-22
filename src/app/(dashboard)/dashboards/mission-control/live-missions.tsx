@@ -1059,11 +1059,11 @@ function MissionWorkflowCanvas({
               {footerLabel} · {acceptedCount} of {totalSteps} steps
             </span>
           </span>
-          <span className='mc-pill mc-pill-subtle'>
-            {blockedAssignments.length > 0
-              ? `${blockedAssignments.length} blocker${blockedAssignments.length === 1 ? '' : 's'}`
-              : mission.lifecycle}
-          </span>
+          {blockedAssignments.length > 0 && (
+            <span className='mc-pill mc-pill-subtle'>
+              {`${blockedAssignments.length} blocker${blockedAssignments.length === 1 ? '' : 's'}`}
+            </span>
+          )}
         </div>
         <Progress
           value={acceptedCount}
@@ -1305,7 +1305,7 @@ function MissionDetail({ mission }: { mission: Mission }) {
               />
             </label>
             <div className='mc-live-actions'>
-              {mission.lifecycle === 'active' && (
+              {mission.lifecycle === 'active' && mission.status !== 'completed' && (
                 <button
                   type='button'
                   className='mc-btn-secondary'
@@ -1337,7 +1337,7 @@ function MissionDetail({ mission }: { mission: Mission }) {
                   Resume mission
                 </button>
               )}
-              {mission.lifecycle !== 'canceled' && (
+              {mission.lifecycle !== 'canceled' && mission.status !== 'completed' && (
                 <button
                   type='button'
                   className='mc-btn-secondary'

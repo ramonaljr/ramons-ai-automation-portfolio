@@ -7,6 +7,16 @@ on:
       - '**/mission_control*.sql'
       - 'supabase/migrations/*mission_control*.sql'
       - 'tests/mission-control*'
+      - '**/client-desk/**'
+      - '**/dashboards/pipeline/**'
+      - 'tests/client-desk*'
+      - 'supabase/migrations/*client_desk*.sql'
+      - 'supabase/migrations/*desk*.sql'
+      - 'public/dashboard/**'
+      - 'scripts/seal-dashboard*'
+      - 'next.config.ts'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
       - '.github/workflows/mission-control.yml'
   pull_request:
     paths:
@@ -14,6 +24,16 @@ on:
       - '**/mission_control*.sql'
       - 'supabase/migrations/*mission_control*.sql'
       - 'tests/mission-control*'
+      - '**/client-desk/**'
+      - '**/dashboards/pipeline/**'
+      - 'tests/client-desk*'
+      - 'supabase/migrations/*client_desk*.sql'
+      - 'supabase/migrations/*desk*.sql'
+      - 'public/dashboard/**'
+      - 'scripts/seal-dashboard*'
+      - 'next.config.ts'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
       - '.github/workflows/mission-control.yml'
 permissions:
   contents: read
@@ -33,6 +53,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec next typegen && pnpm check-types
       - run: pnpm test:mission-control
+      - run: node --test scripts/seal-dashboard.test.mjs
       - name: Test PostgreSQL migrations, workflows, and backup restore
         run: |
           export PATH="$(pg_config --bindir):$PATH"

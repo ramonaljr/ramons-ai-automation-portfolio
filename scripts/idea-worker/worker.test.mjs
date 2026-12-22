@@ -1,5 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { runWorker, tick } from "./lib.mjs";
 
 function fakeDb(jobs) {
@@ -11,6 +14,9 @@ function fakeDb(jobs) {
     claim: async (id, from) => { s.claims.push([id, from]); const r = q.shift(); return r ? { ...r, status: "running" } : null; },
   };
 }
+// Its own folder, so these tests never meet the lock of a real worker running from this repo.
+const runsDir = mkdtempSync(join(tmpdir(), "idea-worker-"));
+test.after(() => rmSync(runsDir, { recursive: true, force: true }));
 const quiet = () => {};
 
 test("a paused worker leaves queued work alone until resumed", async () => {
@@ -52,7 +58,7 @@ test("runWorker re-queues on start, heartbeats during a long job, and stops on a
   const db = fakeDb([{ id: "a", status: "queued" }]);
   const ac = new AbortController(); let beatsDuringJob = 0;
   const advanceFn = async () => { const b = db.s.beats; await new Promise(r => setTimeout(r, 80)); beatsDuringJob = db.s.beats - b; ac.abort(); };
-  await runWorker({ db, deps: {}, log: quiet, pollMs: 10, heartbeatMs: 10, signal: ac.signal, advanceFn });
+  await runWorker({ db, deps: { runsDir }, log: quiet, pollMs: 10, heartbeatMs: 10, signal: ac.signal, advanceFn });
   assert.equal(db.s.requeued, 1);
   assert.ok(beatsDuringJob >= 3, `heartbeats during job: ${beatsDuringJob}`);
 });
@@ -61,7 +67,7 @@ test("runWorker keeps polling after a poll error", async () => {
   let n = 0; const ac = new AbortController();
   const db = { requeueRunning: async () => 0, heartbeat: async () => { throw new Error("hb"); },
     nextJob: async () => { if (++n >= 3) ac.abort(); throw new Error("poll"); } };
-  await runWorker({ db, deps: {}, log: quiet, pollMs: 5, heartbeatMs: 1000, signal: ac.signal });
+  await runWorker({ db, deps: { runsDir }, log: quiet, pollMs: 5, heartbeatMs: 1000, signal: ac.signal });
   assert.ok(n >= 3);
 });
 
@@ -81,7 +87,7 @@ test("the requeue is best effort: a dead database does not throw", async () => {
 
 test("runWorker hands the shutdown signal to advance", async () => {
   const db = fakeDb([{ id: "a", status: "queued" }]); const ac = new AbortController(); let got;
-  await runWorker({ db, deps: {}, log: quiet, pollMs: 5, heartbeatMs: 1000, signal: ac.signal, advanceFn: async (_r, d) => { got = d.signal; ac.abort(); } });
+  await runWorker({ db, deps: { runsDir }, log: quiet, pollMs: 5, heartbeatMs: 1000, signal: ac.signal, advanceFn: async (_r, d) => { got = d.signal; ac.abort(); } });
   assert.equal(got, ac.signal);
 });
 
