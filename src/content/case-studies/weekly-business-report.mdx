@@ -1,0 +1,83 @@
+---
+slug: 'weekly-business-report'
+title: 'Weekly Business Report'
+description: 'Every Monday at 8 AM, sales from HubSpot, finished jobs and ad results become one short report in plain English. Fixed rules do the math, the numbers in the text are checked, and the owner approves it before the team sees it.'
+organisation: 'Home Services'
+role: 'AI Automation Specialist'
+tools: ['n8n', 'HubSpot', 'Google Sheets', 'OpenAI', 'Groq', 'Slack', 'Gmail']
+publishedAt: '2026-12-22'
+image: '/images/workflows/weekly-business-report-build.webp'
+heroImage: '/images/workflows/weekly-business-report-build.webp'
+heroLabel: 'n8n build'
+sample: false
+sampleClient: true
+
+platform: 'n8n'
+categories: ['Operations', 'CRM & Leads']
+workflowImage: '/images/workflows/weekly-business-report-map.svg'
+canvasLabel: 'Process map'
+canvasTheme: 'light'
+logicSummary: 'Monday 8 AM → sales from HubSpot, jobs and ads from Google Sheets → fixed rules do the math → AI writes the report → numbers checked → the owner approves → Slack and email.'
+keyOutcome:
+  value: '8 AM'
+  label: 'Report ready every Monday'
+integrations: ['n8n', 'HubSpot', 'Google Sheets', 'OpenAI', 'Slack', 'Gmail']
+problem: 'Sales were in HubSpot, finished jobs in a spreadsheet and ad results in two more places. The owner rarely saw the full picture, so problems and forgotten quotes were noticed late.'
+solution: 'Built an n8n workflow that collects last week from HubSpot and Google Sheets every Monday, compares it with the week before, and works out the numbers with fixed rules. AI writes a short summary with the wins, the problems and 3 next steps, and the numbers it uses are checked against the data. The owner reads it, changes anything they like and approves it. Only then does the team get it in Slack and by email.'
+stepCount: 5
+impactHighlight: 'One clear report to start the week, with nothing to put together by hand.'
+impactHighlightDesc: 'It also points out big quotes nobody has followed up.'
+roi:
+  - value: '4'
+    label: 'Places the numbers came from'
+    desc: 'Sales, finished jobs and two kinds of ads are read together, so the owner no longer opens four screens to see one week.'
+  - value: '3'
+    label: 'Next steps each week'
+    desc: 'The report ends with three things to do, based on that week, such as a big quote that has had no contact.'
+  - value: '1'
+    label: 'Report per week'
+    desc: 'A week that was already sent, or is still waiting for an answer, is never reported twice.'
+failsafeHeadline: 'The math is done by rules, not AI'
+failsafeDesc: 'AI writes the words. The totals come from fixed rules, and the numbers in the text are checked against the data.'
+failsafes:
+  - title: 'Missing is not zero'
+    desc: 'If a source is empty, the report says so instead of showing zero.'
+  - title: 'The owner decides'
+    desc: 'Nothing reaches the team without approval. No answer in 2 days means it is not sent.'
+  - title: 'Names stay private'
+    desc: 'Customer names are not sent to the AI.'
+---
+
+## About this build
+
+Built in n8n for **Wrenfield Home Services, a fictional sample client** that does heating, plumbing and electrical work. The workflow is real and has been tested with made-up deals in HubSpot and made-up jobs. Ad results come from a sheet laid out like an ads export, so no ad account was needed.
+
+## The problem
+
+- **Numbers in four places.** Nobody had time to put them side by side.
+- **Problems noticed late.** A slow week only showed up at the end of the month.
+- **Forgotten quotes.** Large quotes went quiet and nobody called back.
+- **Reports by hand.** When a report was made, it took part of a day.
+
+## What I built
+
+1. **Start on Monday at 8 AM.** The workflow picks the last full week and checks the log. A week that is already done is skipped.
+2. **Collect the numbers.** New enquiries, jobs won and lost and open quotes come from HubSpot. Finished jobs and ad results come from Google Sheets.
+3. **Write the report.** Fixed rules do the math and compare the week with the one before. AI writes the summary, wins, problems and 3 next steps, and the numbers it uses are checked.
+4. **Ask the owner.** Slack shows a button that opens the report. The owner can edit it, then approve or decline.
+5. **Share and save.** The approved report goes to the team in Slack and by email. Every report is kept in a log.
+
+## Safeguards
+
+- **AI never does the sums.** It only writes about numbers it was given.
+- **Each week is sent once,** even if the workflow is started twice.
+- **Missing data is named,** so a gap is never mistaken for a bad week.
+- **A failed step sends a Slack alert** with the step and the reason.
+
+## Outcomes
+
+- The owner starts the week with one page that covers sales, jobs and ads.
+- Quotes with no follow-up are pointed out while they can still be won.
+- The team reads the same report, already checked by the owner.
+
+If your numbers live in different tools, see [SaaS and API integrations](/services/saas-api-integrations) and [business process automation](/services/business-process-automation).

@@ -6,7 +6,7 @@ import dynamic from 'next/dynamic'
 
 import type { CaseStudyMetadata } from '@/lib/case-studies'
 import { CONTAINER, DISPLAY_FONT, Reveal, usePrefersReducedMotion } from '@/components/landing/motion'
-import { hasWalkthroughVideo, WorkShowcase, WorkWalkthrough } from '@/components/landing/work-showcase'
+import { hasShowcaseFilm, hasWalkthroughVideo, WorkShowcase, WorkWalkthrough } from '@/components/landing/work-showcase'
 import { CaseStudyScrubChapter } from '@/components/landing/case-study-scrub-chapter'
 import { SupportDemoChat } from '@/components/landing/support-demo-chat'
 import { ToolMark } from '@/components/landing/tool-stack-section'
@@ -54,7 +54,8 @@ export function CaseStudyBody({ study }: { study: CaseStudyMetadata }) {
     return () => mq.removeEventListener('change', sync)
   }, [])
 
-  const canScrub = isDesktop && !reduced
+  // The scroll tour and the live film both need a film; without one the workflow leads.
+  const canScrub = isDesktop && !reduced && hasShowcaseFilm(study)
   const activeMode = mode === 'scrub' && !canScrub ? 'film' : mode
 
   const roi = study.roi ?? []

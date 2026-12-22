@@ -777,7 +777,10 @@ const CASE_STUDY_TOOLS: Tool[] = [
   { name: 'Apollo', color: '#F5B700' },
   { name: 'Groq', color: '#F55036' },
   { name: 'Gemini', slug: 'googlegemini', color: '#8E75B2' },
-  { name: 'AI by Zapier', slug: 'zapier', color: '#FF4F00' }
+  { name: 'AI by Zapier', slug: 'zapier', color: '#FF4F00' },
+  { name: 'Buffer', color: '#231F20' },
+  { name: 'ClickUp', color: '#7B68EE' },
+  { name: 'Google Docs', color: '#4285F4' }
 ]
 
 const TOOLS_BY_NAME = new Map(

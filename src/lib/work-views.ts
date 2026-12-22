@@ -20,7 +20,12 @@ export const WORK_TONES: Record<string, string> = {
   'ai-unpaid-invoice-reminders': 'oklch(0.542 0.11 158)',
   'airtable-crm-lead-engagement': 'oklch(0.555 0.13 352)',
   'gmail-attachment-filing': 'oklch(0.545 0.09 192)',
-  'ai-customer-support-agent': 'oklch(0.55 0.12 250)'
+  'ai-customer-support-agent': 'oklch(0.55 0.12 250)',
+  'ai-content-repurposing': 'oklch(0.555 0.13 8)',
+  'ai-meeting-notes-sops': 'oklch(0.555 0.13 288)',
+  'weekly-business-report': 'oklch(0.545 0.1 236)',
+  'ai-review-replies': 'oklch(0.56 0.13 46)',
+  'ai-proposal-builder': 'oklch(0.545 0.11 138)'
 }
 
 export type WorkView = {

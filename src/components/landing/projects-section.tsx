@@ -47,7 +47,12 @@ const WORK_LABELS: Record<string, string> = {
   'ai-unpaid-invoice-reminders': 'Payment reminders',
   'airtable-crm-lead-engagement': 'Client pipeline',
   'gmail-attachment-filing': 'Document filing',
-  'ai-customer-support-agent': 'WhatsApp support'
+  'ai-customer-support-agent': 'WhatsApp support',
+  'ai-content-repurposing': 'Content repurposing',
+  'ai-meeting-notes-sops': 'Meeting notes',
+  'weekly-business-report': 'Weekly reporting',
+  'ai-review-replies': 'Review replies',
+  'ai-proposal-builder': 'Client proposals'
 }
 
 const WORK_USE_CASES: Record<string, string> = {
@@ -72,7 +77,17 @@ const WORK_USE_CASES: Record<string, string> = {
   'gmail-attachment-filing':
     'Label a client email once, and every attachment is named by AI, filed in Drive, logged, and confirmed to the sender.',
   'ai-customer-support-agent':
-    'Customers answered on WhatsApp at any hour from your own policies and order records, with every refund left to a person in Slack.'
+    'Customers answered on WhatsApp at any hour from your own policies and order records, with every refund left to a person in Slack.',
+  'ai-content-repurposing':
+    'One article turned into four drafts for LinkedIn, Facebook, X and your newsletter, each one approved by you before it goes anywhere.',
+  'ai-meeting-notes-sops':
+    'Every call written up with its decisions and tasks, and every process turned into a guide, once a person has checked the draft.',
+  'weekly-business-report':
+    'Sales, finished jobs and ad results in one short report every Monday, approved by the owner before the team sees it.',
+  'ai-review-replies':
+    'Every review answered with a reply you approve, with bad ones and safety problems sent to you first as urgent alerts.',
+  'ai-proposal-builder':
+    'Rough visit notes turned into a proposal with three priced options, using your own price list and your approval.'
 }
 
 export const workLabel = (cs: CaseStudyMetadata) => WORK_LABELS[cs.slug] ?? cs.title

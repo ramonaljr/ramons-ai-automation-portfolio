@@ -221,6 +221,26 @@ const RELATED_LINKS: Record<string, RelatedLink[]> = {
   'order-stock-check': [
     { label: 'Business Process Automation', href: '/services/business-process-automation', kind: 'Service' },
     { label: 'SaaS & API Integrations', href: '/services/saas-api-integrations', kind: 'Service' }
+  ],
+  'ai-content-repurposing': [
+    { label: 'n8n AI Agents', href: '/services/n8n-ai-agents', kind: 'Service' },
+    { label: 'Business Process Automation', href: '/services/business-process-automation', kind: 'Service' }
+  ],
+  'ai-meeting-notes-sops': [
+    { label: 'Business Process Automation', href: '/services/business-process-automation', kind: 'Service' },
+    { label: 'SaaS & API Integrations', href: '/services/saas-api-integrations', kind: 'Service' }
+  ],
+  'weekly-business-report': [
+    { label: 'SaaS & API Integrations', href: '/services/saas-api-integrations', kind: 'Service' },
+    { label: 'Business Process Automation', href: '/services/business-process-automation', kind: 'Service' }
+  ],
+  'ai-review-replies': [
+    { label: 'n8n AI Agents', href: '/services/n8n-ai-agents', kind: 'Service' },
+    { label: 'Business Process Automation', href: '/services/business-process-automation', kind: 'Service' }
+  ],
+  'ai-proposal-builder': [
+    { label: 'Business Process Automation', href: '/services/business-process-automation', kind: 'Service' },
+    { label: 'n8n AI Agents', href: '/services/n8n-ai-agents', kind: 'Service' }
   ]
 }
 

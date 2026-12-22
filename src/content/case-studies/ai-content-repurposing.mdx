@@ -1,0 +1,84 @@
+---
+slug: 'ai-content-repurposing'
+title: 'AI Content Repurposing'
+description: 'Turns one blog post into a LinkedIn post, a Facebook post, an X thread and a short newsletter. AI writes only from the source, a person approves each draft in a Google Sheet, and approved posts go to Buffer and Gmail as drafts.'
+organisation: 'HR Services'
+role: 'AI Automation Specialist'
+tools: ['n8n', 'Google Sheets', 'OpenAI', 'Groq', 'Gemini', 'Buffer', 'Gmail', 'Slack']
+publishedAt: '2026-12-22'
+image: '/images/workflows/ai-content-repurposing-build.webp'
+heroImage: '/images/workflows/ai-content-repurposing-build.webp'
+heroLabel: 'n8n build'
+sample: false
+sampleClient: true
+
+platform: 'n8n'
+categories: ['Marketing', 'AI Agents']
+workflowImage: '/images/workflows/ai-content-repurposing-map.svg'
+canvasLabel: 'Process map'
+canvasTheme: 'light'
+logicSummary: 'New link in the sheet → skip it if used before → read the article → AI writes 4 drafts → a person approves in the sheet → posts to Buffer, newsletter to a Gmail draft.'
+keyOutcome:
+  value: '4'
+  label: 'Drafts from one article'
+integrations: ['n8n', 'Google Sheets', 'OpenAI', 'Buffer', 'Gmail', 'Slack']
+problem: 'The team wrote useful articles, but turning each one into posts for every channel took time they did not have. Most articles were shared once and then forgotten.'
+solution: 'Built an n8n workflow that checks a Google Sheet every 15 minutes for new links or text. It reads the article, and AI writes four drafts using only what the source says. The drafts wait in the sheet until a person edits and approves them. Approved social posts go to Buffer with their date, and the newsletter becomes a Gmail draft. Links used before are skipped, and Slack gets a message when drafts are ready or a step fails.'
+stepCount: 5
+impactHighlight: 'One article becomes four drafts, ready for a person to check.'
+impactHighlightDesc: 'Nothing is scheduled or sent until someone sets that draft to Approved.'
+roi:
+  - value: '4'
+    label: 'Drafts per article'
+    desc: 'A LinkedIn post, a Facebook post, an X thread and a short newsletter, each written for its own channel instead of copied across.'
+  - value: '15 min'
+    label: 'Between checks'
+    desc: 'New rows and approved drafts are picked up every 15 minutes, up to 5 articles each time, so nobody has to start anything by hand.'
+  - value: '100%'
+    label: 'Approved by a person'
+    desc: 'Every draft waits in the sheet as Waiting for approval. The team can edit the words before saying yes.'
+failsafeHeadline: 'Nothing goes out without a yes'
+failsafeDesc: 'Every draft waits for a person, and anything the AI cannot base on the source is flagged instead of guessed.'
+failsafes:
+  - title: 'Only facts from the source'
+    desc: 'If there is not enough text to write from, the row is flagged and no drafts are made.'
+  - title: 'No repeats'
+    desc: 'A link used before is skipped, even when it is written a little differently.'
+  - title: 'Slack alert on failure'
+    desc: 'If a step fails, Slack names the step and the reason. A second AI takes over when the main one is busy.'
+---
+
+## About this build
+
+Built in n8n for **Larkmoor HR, a fictional sample client** that helps small businesses hire and look after their staff. The workflow is real and has been run on made-up articles from start to finish. Two parts still need an account before they go live: the Buffer step was tested with stand-in answers, and the YouTube step is built but not tested yet.
+
+## The problem
+
+- **One and done.** Each article was shared once, on one channel.
+- **Too many formats.** Every channel needs its own length and tone.
+- **No clear approval.** Drafts moved around in messages, and nobody was sure which version was final.
+- **Easy to repeat.** Nothing showed which articles had already been used.
+
+## What I built
+
+1. **Add a link.** Someone pastes a blog link, a video link or the text into a Google Sheet and sets it to New. A link that was used before is skipped.
+2. **Read it.** The workflow opens the page and keeps only the article. If there is too little to write from, the row is flagged.
+3. **Write four drafts.** AI writes a LinkedIn post, a Facebook post, an X thread and a short newsletter, using only facts from the source.
+4. **Wait for approval.** All four go into the sheet as Waiting for approval, and Slack says they are ready. If one is missing, none are saved.
+5. **Send approved drafts on.** Social posts go to Buffer with the chosen date. The newsletter becomes a Gmail draft with no address on it.
+6. **Write it down.** Each row shows what happened to it, and Slack gets one short summary per run.
+
+## Safeguards
+
+- **A person approves each draft,** and can edit it first.
+- **Buffer posts are saved as drafts** while test mode is on.
+- **Each row is locked before it is sent,** so the same draft is never made twice.
+- **A second AI takes over** when the main one is busy.
+
+## Outcomes
+
+- One article gives the team four drafts to check instead of a blank page.
+- Every approval happens in one sheet, with a clear status for each draft.
+- Nothing is posted or sent without a person saying yes.
+
+If your team writes good content but rarely has time to share it well, see [n8n AI agents](/services/n8n-ai-agents) and [business process automation](/services/business-process-automation).

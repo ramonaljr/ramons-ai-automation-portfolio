@@ -1,0 +1,84 @@
+---
+slug: 'ai-proposal-builder'
+title: 'AI Proposal Builder'
+description: 'Rough notes from a site visit become a finished proposal with three priced options in about a minute. Prices come from the company price list, never from AI, and the owner approves it before it becomes a PDF in a Gmail draft.'
+organisation: 'Garden Design & Build'
+role: 'AI Automation Specialist'
+tools: ['n8n', 'OpenAI', 'Groq', 'Google Sheets', 'Google Docs', 'Google Drive', 'Slack', 'Gmail']
+publishedAt: '2026-12-22'
+image: '/images/workflows/ai-proposal-builder-build.webp'
+heroImage: '/images/workflows/ai-proposal-builder-build.webp'
+heroLabel: 'n8n build'
+sample: false
+sampleClient: true
+
+platform: 'n8n'
+categories: ['Sales', 'AI Agents']
+workflowImage: '/images/workflows/ai-proposal-builder-map.svg'
+canvasLabel: 'Process map'
+canvasTheme: 'light'
+logicSummary: 'Notes in a form → AI picks the items → prices from the price list → three options added up → Google Doc → the owner approves in Slack → totals checked again → PDF in a Gmail draft.'
+keyOutcome:
+  value: '3'
+  label: 'Priced options in each proposal'
+integrations: ['n8n', 'OpenAI', 'Google Sheets', 'Google Docs', 'Slack', 'Gmail']
+problem: 'Every site visit ended with a page of rough notes, and turning them into a proposal took an evening. Clients waited, and some had chosen another company by the time the price arrived.'
+solution: 'Built an n8n workflow that starts with a short form. AI reads the notes, writes the summary, the work and the timeline, and picks items from the price list. Fixed rules look up each price and add up three options. The finished proposal waits in Google Docs, and Slack shows the owner the totals and what to check first. The owner can change anything and approve it. The totals are added up once more, then the PDF goes into a Gmail draft for a person to send.'
+stepCount: 5
+impactHighlight: 'A finished proposal about a minute after the notes go in.'
+impactHighlightDesc: 'The owner checks and approves it, and a person presses Send.'
+roi:
+  - value: '1 min'
+    label: 'Notes to finished draft'
+    desc: 'In test runs, the finished proposal was waiting in Google Docs about a minute after the form was sent.'
+  - value: '3'
+    label: 'Options to choose from'
+    desc: 'Essential, Recommended and Complete are priced side by side, so the client can compare and pick instead of asking for a new quote.'
+  - value: '2'
+    label: 'Checks on the totals'
+    desc: 'Once when the proposal is made, and again after the owner approves, in case a price was changed by hand.'
+failsafeHeadline: 'Prices never come from AI'
+failsafeDesc: 'AI picks items and writes the text. Every price comes from the company price list, and the owner approves the result.'
+failsafes:
+  - title: 'Gaps are shown'
+    desc: 'A missing size becomes a question for the client. An item with no price is flagged for the owner.'
+  - title: 'No made-up offers'
+    desc: 'Discounts and guarantees the AI may have written are taken out.'
+  - title: 'Totals must match'
+    desc: 'If a changed price no longer matches its total, the proposal goes back to the owner before any email is made.'
+---
+
+## About this build
+
+Built in n8n for **Fallowmere, a fictional sample client** that designs and builds gardens and patios. The workflow is real and has been run from the form to a real Gmail draft with the PDF attached, using a made-up client and made-up prices.
+
+## The problem
+
+- **Evenings lost to paperwork.** Each proposal was written from rough notes after work.
+- **Slow answers.** Clients waited days for a price.
+- **Mistakes in the math.** Prices were copied and added up by hand.
+- **Guesses.** Missing sizes were filled in from memory instead of asked about.
+
+## What I built
+
+1. **Fill in the form.** The owner types the client name, project and budget, and pastes the notes. A client with an open proposal for the same project is not started twice.
+2. **Read the notes.** AI writes the summary, the work and the timeline, and picks items and amounts from the price list.
+3. **Do the math.** Fixed rules take each price from the price list and add up three options: Essential, Recommended and Complete.
+4. **Make the proposal.** A copy of the company template in Google Docs is filled in, with the price table and what is not included.
+5. **Ask the owner.** Slack shows the three totals, a Check first list and a link. The owner can change the document, then approve it or choose not to send.
+6. **Check again and draft the email.** The totals are added up once more. Then the PDF goes into a Gmail draft, and a person presses Send.
+
+## Safeguards
+
+- **A total over the budget is pointed out** to the owner.
+- **Amounts not written in the notes are listed** under Check first.
+- **No answer in 2 days sends a reminder.** After 3 more days it stops, and no email is made.
+- **A failed step sends a Slack alert** with the step and the reason.
+
+## Outcomes
+
+- The proposal can go out the same day as the visit.
+- Every price can be traced to the price list.
+- The client gets three clear options and honest questions about anything missing.
+
+If quotes and proposals take up your evenings, see [business process automation](/services/business-process-automation) and [n8n AI agents](/services/n8n-ai-agents).

@@ -1,0 +1,83 @@
+---
+slug: 'ai-meeting-notes-sops'
+title: 'AI Meeting Notes & Process Guides'
+description: 'Turns call transcripts into a summary, decisions and tasks with owners and due dates, and turns spoken explanations into step-by-step guides. A person edits and approves each draft before anything reaches Google Docs, ClickUp or Slack.'
+organisation: 'Marketing Agency'
+role: 'AI Automation Specialist'
+tools: ['Zapier', 'AI by Zapier', 'Google Drive', 'Google Docs', 'Google Sheets', 'ClickUp', 'Slack']
+publishedAt: '2026-12-22'
+image: '/images/workflows/ai-meeting-notes-sops-build.webp'
+heroImage: '/images/workflows/ai-meeting-notes-sops-build.webp'
+heroLabel: 'Zapier build'
+sample: false
+sampleClient: true
+
+platform: 'Zapier'
+categories: ['Operations', 'AI Agents']
+workflowImage: '/images/workflows/ai-meeting-notes-sops-map.svg'
+canvasLabel: 'Process map'
+canvasTheme: 'light'
+logicSummary: 'Transcript in a Drive folder → skip it if used before → AI writes the notes → a person edits and approves → Google Doc, Slack summary and one ClickUp task per action.'
+keyOutcome:
+  value: '1'
+  label: 'Approval before anything is shared'
+integrations: ['Zapier', 'Google Drive', 'Google Docs', 'Google Sheets', 'ClickUp', 'Slack']
+problem: 'After every client call, someone had to write up the notes, work out who promised what, and type the tasks into ClickUp. The way the team did its jobs was never written down, so every new person had to ask.'
+solution: 'Built three Zaps. The first turns a call transcript dropped into a Drive folder into a summary, the decisions, and action items with owners and due dates. The second turns a spoken explanation of a process into a step-by-step guide. In both, a person edits and approves the draft before the Google Doc and ClickUp tasks are created and the summary is posted in Slack. The third sends a Slack alert when a step fails.'
+stepCount: 5
+impactHighlight: 'Every call ends with clear notes and tasks in the right place.'
+impactHighlightDesc: 'Anything nobody agreed on is marked Not set instead of guessed.'
+roi:
+  - value: '3'
+    label: 'Zaps working together'
+    desc: 'One for meetings, one for process guides, and one that watches both and tells the team in Slack when a step fails.'
+  - value: '1'
+    label: 'Task per action item'
+    desc: 'Each action the team agreed on becomes its own ClickUp task, with the owner and due date written in it.'
+  - value: '100%'
+    label: 'Drafts checked by a person'
+    desc: 'The notes and the guides both wait on an approval page. What the person changes there is what gets saved and shared.'
+failsafeHeadline: 'A person reads every draft first'
+failsafeDesc: 'No document, task or Slack summary is created until someone approves, and gaps are shown as gaps.'
+failsafes:
+  - title: 'Not set, never guessed'
+    desc: 'If nobody agreed an owner or a date on the call, the notes say Not set.'
+  - title: 'Each file used once'
+    desc: 'Every file goes in a log. A file already in the log is skipped.'
+  - title: 'Too short to write up'
+    desc: 'A file with too little in it gets a Slack note instead of made-up minutes.'
+---
+
+## About this build
+
+Built on Zapier for **Pennock Vale, a fictional sample client**, a marketing agency with client calls every day. The three Zaps are real and have been tested from start to finish with made-up transcripts.
+
+## The problem
+
+- **Slow write-ups.** Notes were written hours after the call, or not at all.
+- **Lost promises.** Nobody was sure who had agreed to do what, or by when.
+- **Typing it twice.** Tasks were copied from notes into ClickUp by hand.
+- **Know-how in heads.** The way jobs were done was never written down.
+
+## What I built
+
+1. **Drop the file in a folder.** A new transcript in the Meetings folder, or a spoken explanation in the Processes folder, starts the right Zap. Files used before are skipped.
+2. **Write the draft.** AI writes the summary, decisions and action items, or a step-by-step guide. Anything not said on the call is marked Not set.
+3. **Ask a person.** An approval page shows the draft. The person can edit any part, then approve or decline.
+4. **Save and share.** After approval, the notes are saved as a Google Doc and the summary is posted in Slack.
+5. **Create the tasks.** Each action item from a meeting becomes a ClickUp task with its owner and due date in the description.
+
+## Safeguards
+
+- **Only the approved words are used.** Edits made on the approval page go into the document, the tasks and the Slack post.
+- **Declined drafts stop there,** and the log says so.
+- **Every file has a log row** with its status and a link to the finished document.
+- **A failed step alerts the team in Slack.**
+
+## Outcomes
+
+- Calls end with notes the team can trust, not a recording nobody replays.
+- Tasks land in ClickUp without being typed again.
+- The way the agency works is written down as guides a new person can follow.
+
+If your calls create work that gets lost afterwards, see [business process automation](/services/business-process-automation) and [SaaS and API integrations](/services/saas-api-integrations).

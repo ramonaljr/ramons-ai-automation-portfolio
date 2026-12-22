@@ -148,6 +148,51 @@ export const RUN_LOGS: Record<string, RunLog> = {
       { label: 'Folder, emails or nudge' },
       { label: 'Failed steps retried, then alert' }
     ]
+  },
+  'ai-content-repurposing': {
+    steps: [
+      { label: 'New link in the sheet' },
+      { label: 'Article read, repeats skipped' },
+      { label: 'Four drafts written by AI' },
+      { label: 'Approved in the sheet by a person' },
+      { label: 'Saved to Buffer and Gmail' }
+    ]
+  },
+  'ai-meeting-notes-sops': {
+    steps: [
+      { label: 'Transcript dropped in Drive' },
+      { label: 'Notes and actions written by AI' },
+      { label: 'Edited and approved by a person' },
+      { label: 'Saved as a Google Doc' },
+      { label: 'Tasks in ClickUp, summary in Slack' }
+    ]
+  },
+  'weekly-business-report': {
+    steps: [
+      { label: 'Last week picked, repeats skipped' },
+      { label: 'Sales, jobs and ads collected' },
+      { label: 'Rules do the math, AI writes' },
+      { label: 'Approved by the owner' },
+      { label: 'Sent in Slack and by email' }
+    ]
+  },
+  'ai-review-replies': {
+    steps: [
+      { label: 'New reviews found' },
+      { label: 'Reply drafted, promises removed' },
+      { label: 'Normal or urgent alert in Slack' },
+      { label: 'Approved by the owner' },
+      { label: 'Checked again, saved and logged' }
+    ]
+  },
+  'ai-proposal-builder': {
+    steps: [
+      { label: 'Notes in from the form' },
+      { label: 'Items picked, prices looked up' },
+      { label: 'Three options in a Google Doc' },
+      { label: 'Approved by the owner' },
+      { label: 'PDF in a Gmail draft' }
+    ]
   }
 }
 

@@ -1,0 +1,84 @@
+---
+slug: 'ai-review-replies'
+title: 'AI Review Replies'
+description: 'Every new review gets a drafted reply within the hour, in the language the guest used. Bad reviews and safety problems reach the owner as urgent Slack alerts, and nothing is posted until the owner approves it.'
+organisation: 'Restaurant'
+role: 'AI Automation Specialist'
+tools: ['n8n', 'Google Sheets', 'OpenAI', 'Groq', 'Slack']
+publishedAt: '2026-12-22'
+image: '/images/workflows/ai-review-replies-build.webp'
+heroImage: '/images/workflows/ai-review-replies-build.webp'
+heroLabel: 'n8n build'
+sample: false
+sampleClient: true
+
+platform: 'n8n'
+categories: ['Customer Service', 'AI Agents']
+workflowImage: '/images/workflows/ai-review-replies-map.svg'
+canvasLabel: 'Process map'
+canvasTheme: 'light'
+logicSummary: 'New review → AI reads it and drafts a reply → fixed rules remove any promise → normal or urgent Slack message → the owner edits and approves → checked again → posted and logged.'
+keyOutcome:
+  value: '1 hour'
+  label: 'Longest wait for a drafted reply'
+integrations: ['n8n', 'Google Sheets', 'OpenAI', 'Slack']
+problem: 'Reviews were answered late or not at all, and unhappy guests waited the longest. A serious complaint could sit online for days before anyone at the restaurant saw it.'
+solution: 'Built two n8n workflows. The first checks for new reviews every hour and starts one reply for each. The second has AI read the review, note the tone and the topic, and draft a short reply in the language the guest used. Fixed rules take out any refund, discount or promise. Reviews with 4 or 5 stars come as a normal Slack message, and low stars or safety problems come as an urgent alert. The owner edits and approves each reply before it is posted.'
+stepCount: 5
+impactHighlight: 'No review is forgotten, and serious problems reach the owner fast.'
+impactHighlightDesc: 'A review that mentions illness or safety is urgent even when it has 5 stars.'
+roi:
+  - value: '1 hour'
+    label: 'Between review checks'
+    desc: 'New reviews are picked up every hour, lowest stars first, so an unhappy guest is never at the back of the line.'
+  - value: '24 h'
+    label: 'Until a reminder'
+    desc: 'If nobody answers an urgent review within a day, Slack asks again, so it cannot slip past a busy shift.'
+  - value: '100%'
+    label: 'Replies approved by the owner'
+    desc: 'The owner sees every draft in a simple form and can change it, approve it or choose not to post.'
+failsafeHeadline: 'The owner approves every reply'
+failsafeDesc: 'AI writes the draft, rules check it, and only the owner can post it.'
+failsafes:
+  - title: 'No promises from AI'
+    desc: 'Fixed rules remove refunds, discounts and free offers the owner never agreed to.'
+  - title: 'Checked again before posting'
+    desc: 'If the guest changed or deleted the review, or someone already replied, nothing is posted.'
+  - title: 'One reply per review'
+    desc: 'Each review goes in the log before the work starts, so it is never picked up twice.'
+---
+
+## About this build
+
+Built in n8n for **Tarn & Thistle, a fictional sample client**, a busy neighborhood restaurant. Both workflows are real and have been tested with made-up reviews in a sheet laid out like Google reviews. The steps that read and post on Google itself are built in but switched off and not tested, because they need a real, verified business.
+
+## The problem
+
+- **Late replies.** Reviews were answered when someone remembered.
+- **Bad reviews waited longest.** They were the hardest to write, so they were put off.
+- **Serious complaints looked like any other.** Nothing made a safety problem stand out.
+- **Risky wording.** A rushed reply could promise a refund nobody had agreed to.
+
+## What I built
+
+1. **Find new reviews.** Every hour, new reviews are collected. Ones that already have a reply or are in the log are left out.
+2. **Read and draft.** AI notes the tone, the topic and whether it is serious, then drafts a short reply in the language the guest used.
+3. **Check the draft.** Fixed rules take out refunds, discounts and promises.
+4. **Tell the owner.** 4 and 5 stars come as a normal message. 1 to 3 stars, or anything about illness or safety, come as an urgent alert with the likely problem.
+5. **Approve.** The owner opens a form, changes the reply if they like, and approves it or chooses not to post.
+6. **Look again, then post.** The review is read once more before the reply is saved, and the result is written in the log.
+
+## Safeguards
+
+- **Nothing is posted without the owner,** which also fits the Google rules on automated replies.
+- **One unanswered review never holds up the others.** Each has its own run.
+- **A second AI takes over** when the main one is busy.
+- **A failed step sends a Slack alert** with the step and the reason.
+
+## Outcomes
+
+- Every review has a drafted reply within the hour.
+- The owner hears about serious problems first, with the likely cause.
+- Every reply, and every choice not to reply, is on record.
+
+If customer messages wait too long for an answer, see [n8n AI agents](/services/n8n-ai-agents) and [business process automation](/services/business-process-automation).
