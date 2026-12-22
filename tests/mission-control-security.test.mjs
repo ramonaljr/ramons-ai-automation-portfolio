@@ -171,6 +171,24 @@ test('Client Desk only runs its own inline script, never an injected one', async
   assert.doesNotMatch(html.replace(/<script[\s\S]*?<\/script>/g, ''), /\son[a-z]+=["']/)
 })
 
+test('demos open only on their own address, which shows nothing else', async () => {
+  const redirects = await config.redirects()
+  const forHost = host => redirects.filter(rule => rule.has?.some(({ value }) => new RegExp(`^${value}$`).test(host)))
+  const [toDemos] = forHost('ramonvallejera.com')
+  const [toSite] = forHost('demos.ramonvallejera.com')
+
+  assert.ok(toDemos.destination.startsWith('https://demos.ramonvallejera.com/'))
+  assert.equal(toSite.destination, 'https://ramonvallejera.com/')
+  assert.equal(forHost('demosXramonvallejera.com').length, 0)
+
+  const kept = new RegExp(`^/${toSite.source.slice('/:path('.length, -1)}$`)
+
+  for (const path of ['/dashboard', '/dashboards/mission-control', '/login', '/api/client-desk', '/', '/solar-demos']) assert.match(path, kept, path)
+  for (const { source } of await config.rewrites()) {
+    if (source.endsWith('-demo')) assert.doesNotMatch(source, kept, source)
+  }
+})
+
 test('only Leads & Pipeline may sit in a frame, and only inside this site', async () => {
   const rules = await config.headers()
   const index = source => rules.findIndex(rule => rule.source === source)

@@ -37,7 +37,10 @@ export const SITE_SECURITY_HEADERS = [
   { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()' }
+  {
+    key: 'Permissions-Policy',
+    value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()'
+  }
 ]
 
 // Pictures and films in public/. Vercel's default makes the browser ask again on every visit; this keeps
@@ -102,6 +105,15 @@ const PIPELINE_HEADERS = [
   { key: 'Content-Security-Policy', value: PIPELINE_CSP }
 ]
 
+// The concept demos (Solvale Solar, Aldergate Advisory, Vela Dental, Solene Aesthetics, Marlowe Studio, Kaeva
+// Atelier, Hearth & Desk) are separate Next.js apps shown through this one. They live on their own address:
+// a page on ramonvallejera.com can read the sign-in the dashboards keep in the browser, a page on
+// demos.ramonvallejera.com cannot.
+const DEMOS = ['solar', 'accounting', 'dental', 'medspa', 'salon', 'retail', 'cafe'].map(name => `${name}-demo`)
+const DEMOS_HOST = 'demos.ramonvallejera.com'
+const SITE_HOST = 'ramonvallejera.com'
+const onHost = (host: string) => [{ type: 'host' as const, value: host.replaceAll('.', '\\.') }]
+
 const nextConfig: NextConfig = {
   basePath: process.env.BASEPATH ?? '',
   reactStrictMode: true,
@@ -109,23 +121,12 @@ const nextConfig: NextConfig = {
 
   // The private dashboard is a standalone page in public/dashboard/ (built in the
   // client-playbook repo), so its own CSS never meets the site's. /login sends you here.
-  // The Solvale Solar, Aldergate Advisory, Vela Dental, Solene Aesthetics, Marlowe Studio, Kaeva Atelier, and Hearth & Desk concept demos run as separate Next.js zones.
   rewrites: async () => [
     { source: '/dashboard', destination: '/dashboard/index.html' },
-    { source: '/solar-demo', destination: 'https://raijuu-solar-demo.vercel.app/solar-demo' },
-    { source: '/solar-demo/:path*', destination: 'https://raijuu-solar-demo.vercel.app/solar-demo/:path*' },
-    { source: '/accounting-demo', destination: 'https://raijuu-accounting-demo.vercel.app/accounting-demo' },
-    { source: '/accounting-demo/:path*', destination: 'https://raijuu-accounting-demo.vercel.app/accounting-demo/:path*' },
-    { source: '/dental-demo', destination: 'https://raijuu-dental-demo.vercel.app/dental-demo' },
-    { source: '/dental-demo/:path*', destination: 'https://raijuu-dental-demo.vercel.app/dental-demo/:path*' },
-    { source: '/medspa-demo', destination: 'https://raijuu-medspa-demo.vercel.app/medspa-demo' },
-    { source: '/medspa-demo/:path*', destination: 'https://raijuu-medspa-demo.vercel.app/medspa-demo/:path*' },
-    { source: '/salon-demo', destination: 'https://raijuu-salon-demo.vercel.app/salon-demo' },
-    { source: '/salon-demo/:path*', destination: 'https://raijuu-salon-demo.vercel.app/salon-demo/:path*' },
-    { source: '/retail-demo', destination: 'https://raijuu-retail-demo.vercel.app/retail-demo' },
-    { source: '/retail-demo/:path*', destination: 'https://raijuu-retail-demo.vercel.app/retail-demo/:path*' },
-    { source: '/cafe-demo', destination: 'https://raijuu-cafe-demo.vercel.app/cafe-demo' },
-    { source: '/cafe-demo/:path*', destination: 'https://raijuu-cafe-demo.vercel.app/cafe-demo/:path*' }
+    ...DEMOS.flatMap(demo => [
+      { source: `/${demo}`, destination: `https://raijuu-${demo}.vercel.app/${demo}` },
+      { source: `/${demo}/:path*`, destination: `https://raijuu-${demo}.vercel.app/${demo}/:path*` }
+    ])
   ],
 
   headers: async () => [
@@ -133,36 +134,52 @@ const nextConfig: NextConfig = {
     { source: '/images/:path*', headers: MEDIA_HEADERS },
     { source: '/video/:path*', headers: MEDIA_HEADERS },
     { source: '/api/:path*', headers: API_HEADERS },
-    { source: '/solar-demo', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
-    { source: '/solar-demo/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
-    { source: '/accounting-demo', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
-    { source: '/accounting-demo/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
-    { source: '/dental-demo', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
-    { source: '/dental-demo/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
-    { source: '/medspa-demo', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
-    { source: '/medspa-demo/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
-    { source: '/salon-demo', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
-    { source: '/salon-demo/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
-    { source: '/retail-demo', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
-    { source: '/retail-demo/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
-    { source: '/cafe-demo', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
-    { source: '/cafe-demo/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
-    { source: '/dashboard/:path*', headers: [...BASE_PRIVATE_HEADERS, { key: 'Content-Security-Policy', value: DESK_CSP }] },
+    ...DEMOS.flatMap(demo =>
+      [`/${demo}`, `/${demo}/:path*`].map(source => ({
+        source,
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }]
+      }))
+    ),
+    {
+      source: '/dashboard/:path*',
+      headers: [...BASE_PRIVATE_HEADERS, { key: 'Content-Security-Policy', value: DESK_CSP }]
+    },
     { source: '/dashboard', headers: [...BASE_PRIVATE_HEADERS, { key: 'Content-Security-Policy', value: DESK_CSP }] },
-    { source: '/dashboards/:path*', headers: [...BASE_PRIVATE_HEADERS, { key: 'Content-Security-Policy', value: DASHBOARDS_CSP }] },
-    { source: '/dashboards', headers: [...BASE_PRIVATE_HEADERS, { key: 'Content-Security-Policy', value: DASHBOARDS_CSP }] },
+    {
+      source: '/dashboards/:path*',
+      headers: [...BASE_PRIVATE_HEADERS, { key: 'Content-Security-Policy', value: DASHBOARDS_CSP }]
+    },
+    {
+      source: '/dashboards',
+      headers: [...BASE_PRIVATE_HEADERS, { key: 'Content-Security-Policy', value: DASHBOARDS_CSP }]
+    },
 
     // After the /dashboards rules on purpose: for the same header, the later rule wins.
     { source: '/dashboards/pipeline', headers: PIPELINE_HEADERS },
     { source: '/login', headers: [...BASE_PRIVATE_HEADERS, { key: 'Content-Security-Policy', value: DASHBOARDS_CSP }] }
   ],
 
-  redirects: async () =>
-    Object.entries(RETIRED_CASE_STUDIES).map(([from, to]) => ({
+  redirects: async () => [
+    ...Object.entries(RETIRED_CASE_STUDIES).map(([from, to]) => ({
       source: `/case-study/${from}`,
       destination: to,
       permanent: true
-    }))
+    })),
+
+    // Demo links already shared keep working, and the demos address shows nothing but demos.
+    {
+      source: `/:demo(${DEMOS.join('|')})/:path*`,
+      has: onHost(SITE_HOST),
+      destination: `https://${DEMOS_HOST}/:demo/:path*`,
+      permanent: false
+    },
+    {
+      source: `/:path((?!(?:${DEMOS.join('|')})(?:/|$)|_vercel/).*)`,
+      has: onHost(DEMOS_HOST),
+      destination: `https://${SITE_HOST}/`,
+      permanent: false
+    }
+  ]
 }
 
 export default nextConfig
