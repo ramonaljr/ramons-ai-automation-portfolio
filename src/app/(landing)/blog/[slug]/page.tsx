@@ -253,7 +253,7 @@ const BlogPostPage = async ({ params }: { params: Promise<{ slug: string }> }) =
                 <div className='border-rule bg-surface-raised rounded-2xl border p-3'>
                   <Image
                     src={metadata.coverImage}
-                    alt={`${metadata.title ?? metadata.slug} — editorial illustration`}
+                    alt={`Cover image for ${metadata.title ?? metadata.slug}`}
                     width={1586}
                     height={992}
                     sizes='(min-width: 1280px) 1100px, 100vw'
