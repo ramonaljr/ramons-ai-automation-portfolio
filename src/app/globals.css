@@ -1103,8 +1103,10 @@ body::after {
   text-shadow: 0 10px 42px color-mix(in oklab, var(--ground) 72%, transparent);
 }
 
+/* The accent is deepened with ink: at 12px the plain terracotta fell just
+   under 4.5:1 on the hero's slate. */
 .koisei-hero-copy .eyebrow {
-  color: var(--accent);
+  color: color-mix(in oklch, var(--accent) 82%, var(--ink));
   letter-spacing: 0.28em;
 }
 
@@ -2897,11 +2899,14 @@ a.work-aux-link:hover {
 }
 
 /* The blossom tree's own layer. It arrives a moment after the mountain, so it
-   fades up rather than popping in. The blend lives here, not on the video: a
-   fading wrapper is its own group, and a blend inside it would only meet the
-   wrapper until the fade ended, then jump. */
+   fades up rather than popping in. The screen blend needs something light to
+   lighten: the sticky frame around this layer is its own transparent group, so
+   without the ground here the video met nothing and painted as plain dark
+   footage behind the headline. `isolation` keeps the blend inside this layer
+   for the whole fade, so nothing jumps when the fade ends. */
 .blossom-story-tree {
-  mix-blend-mode: screen;
+  isolation: isolate;
+  background: var(--scene-ground);
   opacity: 0;
   transition: opacity 1.2s var(--ease-standard);
 }
@@ -2912,6 +2917,7 @@ a.work-aux-link:hover {
 
 .blossom-story-video {
   object-position: 68% 52%;
+  mix-blend-mode: screen;
   filter: grayscale(1) contrast(1.06) brightness(0.92);
   will-change: transform;
 }
@@ -5127,6 +5133,11 @@ div#experience.about-journey {
    written inline by the scroll motion, hence the !important. */
 .blossom-story-root[data-scene='close'] .blossom-story-video {
   opacity: 0 !important;
+}
+
+/* The tree layer carries its own ground, so it steps aside with the video. */
+.blossom-story-root[data-scene='close'] .blossom-story-tree {
+  opacity: 0;
 }
 
 .blossom-story-root[data-scene='close'] .blossom-story-foreground {

@@ -6,10 +6,10 @@ import { ChevronLeft, ChevronRight, Columns3, LayoutGrid } from 'lucide-react'
 import {
   animate,
   motion,
+  scroll,
   useInView as useMotionInView,
   useMotionValue,
   useMotionValueEvent,
-  useScroll,
   useTransform
 } from 'motion/react'
 
@@ -415,10 +415,22 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
 
   const useRail = wantRail && (measuredKey !== currentKey || metrics.overflow > 48)
 
-  const { scrollYProgress: panProgress } = useScroll({
-    target: panTrackRef,
-    offset: ['start start', 'end end']
-  })
+  // Tracked by hand rather than with `useScroll`, which looks for its target
+  // once, when the section mounts. The first render is always the grid (the
+  // screen width is only known afterwards), so the track did not exist yet and
+  // the rail never moved. This starts, and restarts, whenever the rail is up.
+  const panProgress = useMotionValue(0)
+
+  useEffect(() => {
+    const track = panTrackRef.current
+
+    if (!wantRail || !track) return
+
+    return scroll((_: number, info: { y: { progress: number } }) => panProgress.set(info.y.progress), {
+      target: track,
+      offset: ['start start', 'end end']
+    })
+  }, [wantRail, panProgress])
 
   const panX = useTransform(panProgress, [0, 1], [0, -metrics.overflow])
 
@@ -576,6 +588,7 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
             <div
               ref={panStageRef}
               className={useRail ? 'wk-pan-stage' : 'wk-pan-stage wk-pan-stage--static'}
+              data-sc-verify-state='x:0/0'
             >
               <div className={`${CONTAINER} w-full px-6 md:px-12 lg:px-20`}>
                 {toolbar}
