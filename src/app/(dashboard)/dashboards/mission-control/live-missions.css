@@ -212,6 +212,10 @@
   grid-column: 1 / -1;
 }
 
+/* A date field's built-in minimum width would otherwise push its label over the button beside it. */
+.mc-live-form > label {
+  grid-template-columns: minmax(0, 1fr);
+}
 .mc-live-form label,
 .mc-live-select,
 .mc-inline-note-label {

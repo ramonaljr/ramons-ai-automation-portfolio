@@ -1244,141 +1244,144 @@ function MissionDetail({ mission }: { mission: Mission }) {
       </div>
       </details>
 
-      <details className='mc-fold'>
-        <summary>Due date, priority, pause or cancel</summary>
-        <div className='mc-mission-controls-body'>
-          <div className='mc-live-form'>
-            <label>
-              Update due date
-              <input type='datetime-local' value={detailDue} onChange={e => setDetailDue(e.target.value)} />
-            </label>
-            <button
-              type='button'
-              className='mc-btn-secondary'
-              disabled={busy}
-              onClick={() =>
-                void submitMissionCommand({
-                  action: 'set_mission_due',
-                  missionId: mission.id,
-                  expectedVersion: mission.version,
-                  dueAt: detailDue ? new Date(detailDue).toISOString() : null
-                })
-              }
-            >
-              Save due date
-            </button>
-            <label>
-              Update priority
-              <select value={detailPriority} onChange={e => setDetailPriority(e.target.value)}>
-                {['low', 'normal', 'high', 'urgent'].map(p => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button
-              type='button'
-              className='mc-btn-secondary'
-              disabled={busy}
-              onClick={() =>
-                void submitMissionCommand({
-                  action: 'set_priority',
-                  missionId: mission.id,
-                  expectedVersion: mission.version,
-                  priority: detailPriority
-                })
-              }
-            >
-              Save priority
-            </button>
-          </div>
+      {/* Finished work has nothing left to schedule, pause or cancel. */}
+      {mission.status !== 'completed' && (
+        <details className='mc-fold'>
+          <summary>Due date, priority, pause or cancel</summary>
+          <div className='mc-mission-controls-body'>
+            <div className='mc-live-form'>
+              <label>
+                Update due date
+                <input type='datetime-local' value={detailDue} onChange={e => setDetailDue(e.target.value)} />
+              </label>
+              <button
+                type='button'
+                className='mc-btn-secondary'
+                disabled={busy}
+                onClick={() =>
+                  void submitMissionCommand({
+                    action: 'set_mission_due',
+                    missionId: mission.id,
+                    expectedVersion: mission.version,
+                    dueAt: detailDue ? new Date(detailDue).toISOString() : null
+                  })
+                }
+              >
+                Save due date
+              </button>
+              <label>
+                Update priority
+                <select value={detailPriority} onChange={e => setDetailPriority(e.target.value)}>
+                  {['low', 'normal', 'high', 'urgent'].map(p => (
+                    <option key={p} value={p}>
+                      {p}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type='button'
+                className='mc-btn-secondary'
+                disabled={busy}
+                onClick={() =>
+                  void submitMissionCommand({
+                    action: 'set_priority',
+                    missionId: mission.id,
+                    expectedVersion: mission.version,
+                    priority: detailPriority
+                  })
+                }
+              >
+                Save priority
+              </button>
+            </div>
 
-          <div className='mc-live-form mc-lifecycle-row'>
-            <label>
-              Reason (required to cancel or reopen)
-              <input
-                value={lifecycleNote}
-                onChange={e => setLifecycleNote(e.target.value)}
-                placeholder='Enter reason…'
-                maxLength={3000}
-              />
-            </label>
-            <div className='mc-live-actions'>
-              {mission.lifecycle === 'active' && mission.status !== 'completed' && (
-                <button
-                  type='button'
-                  className='mc-btn-secondary'
-                  disabled={busy}
-                  onClick={() =>
-                    void submitMissionCommand({
-                      action: 'pause',
-                      missionId: mission.id,
-                      expectedVersion: mission.version
-                    })
-                  }
-                >
-                  Pause mission
-                </button>
-              )}
-              {mission.lifecycle === 'paused' && (
-                <button
-                  type='button'
-                  className='mc-btn-secondary'
-                  disabled={busy}
-                  onClick={() =>
-                    void submitMissionCommand({
-                      action: 'resume',
-                      missionId: mission.id,
-                      expectedVersion: mission.version
-                    })
-                  }
-                >
-                  Resume mission
-                </button>
-              )}
-              {mission.lifecycle !== 'canceled' && mission.status !== 'completed' && (
-                <button
-                  type='button'
-                  className='mc-btn-secondary'
-                  disabled={busy || !lifecycleNote.trim()}
-                  onClick={async () => {
-                    const res = await submitMissionCommand({
-                      action: 'cancel',
-                      missionId: mission.id,
-                      expectedVersion: mission.version,
-                      note: lifecycleNote.trim()
-                    })
+            <div className='mc-live-form mc-lifecycle-row'>
+              <label>
+                Reason (required to cancel or reopen)
+                <input
+                  value={lifecycleNote}
+                  onChange={e => setLifecycleNote(e.target.value)}
+                  placeholder='Enter reason…'
+                  maxLength={3000}
+                />
+              </label>
+              <div className='mc-live-actions'>
+                {mission.lifecycle === 'active' && (
+                  <button
+                    type='button'
+                    className='mc-btn-secondary'
+                    disabled={busy}
+                    onClick={() =>
+                      void submitMissionCommand({
+                        action: 'pause',
+                        missionId: mission.id,
+                        expectedVersion: mission.version
+                      })
+                    }
+                  >
+                    Pause mission
+                  </button>
+                )}
+                {mission.lifecycle === 'paused' && (
+                  <button
+                    type='button'
+                    className='mc-btn-secondary'
+                    disabled={busy}
+                    onClick={() =>
+                      void submitMissionCommand({
+                        action: 'resume',
+                        missionId: mission.id,
+                        expectedVersion: mission.version
+                      })
+                    }
+                  >
+                    Resume mission
+                  </button>
+                )}
+                {mission.lifecycle !== 'canceled' && (
+                  <button
+                    type='button'
+                    className='mc-btn-secondary'
+                    disabled={busy || !lifecycleNote.trim()}
+                    onClick={async () => {
+                      const res = await submitMissionCommand({
+                        action: 'cancel',
+                        missionId: mission.id,
+                        expectedVersion: mission.version,
+                        note: lifecycleNote.trim()
+                      })
 
-                    if (res.ok) setLifecycleNote('')
-                  }}
-                >
-                  Cancel mission
-                </button>
-              )}
-              {mission.lifecycle === 'canceled' && (
-                <button
-                  type='button'
-                  className='mc-btn-secondary'
-                  disabled={busy || !lifecycleNote.trim()}
-                  onClick={async () => {
-                    const res = await submitMissionCommand({
-                      action: 'reopen',
-                      missionId: mission.id,
-                      expectedVersion: mission.version,
-                      note: lifecycleNote.trim()
-                    })
+                      if (res.ok) setLifecycleNote('')
+                    }}
+                  >
+                    Cancel mission
+                  </button>
+                )}
+                {mission.lifecycle === 'canceled' && (
+                  <button
+                    type='button'
+                    className='mc-btn-secondary'
+                    disabled={busy || !lifecycleNote.trim()}
+                    onClick={async () => {
+                      const res = await submitMissionCommand({
+                        action: 'reopen',
+                        missionId: mission.id,
+                        expectedVersion: mission.version,
+                        note: lifecycleNote.trim()
+                      })
 
-                    if (res.ok) setLifecycleNote('')
-                  }}
-                >
-                  Reopen mission
-                </button>
-              )}
+                      if (res.ok) setLifecycleNote('')
+                    }}
+                  >
+                    Reopen mission
+                  </button>
+                )}
+              </div>
             </div>
           </div>
-        </div>
-      </details>
+        </details>
+      )}
     </section>
   )
 }

@@ -136,6 +136,17 @@
   box-shadow: var(--cdp-shadow);
   max-width: 100%;
 }
+/* On a phone the tabs stay in one row and slide sideways, instead of wrapping inside the pill. */
+@media (max-width: 640px) {
+  .cdp-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .cdp-tabs .cdp-tab {
+    flex: none;
+  }
+}
 .cdp-tabs .cdp-tab {
   border: 0;
   background: transparent;
