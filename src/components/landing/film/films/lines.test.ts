@@ -15,6 +15,11 @@ import * as hiring from './hr-evaluation-assistant-lines'
 import * as onboarding from './hotel-employee-onboarding-lines'
 import * as filing from './gmail-attachment-filing-lines'
 import * as support from './ai-customer-support-agent-lines'
+import * as content from './ai-content-repurposing-lines'
+import * as meetings from './ai-meeting-notes-sops-lines'
+import * as weekly from './weekly-business-report-lines'
+import * as reviews from './ai-review-replies-lines'
+import * as proposals from './ai-proposal-builder-lines'
 
 /** Every film's talk, by its case study's slug. */
 const FILMS: Record<string, { IMPACT: string; LINES: readonly Line[] }> = {
@@ -28,7 +33,12 @@ const FILMS: Record<string, { IMPACT: string; LINES: readonly Line[] }> = {
   'hr-evaluation-assistant': hiring,
   'hotel-employee-onboarding': onboarding,
   'gmail-attachment-filing': filing,
-  'ai-customer-support-agent': support
+  'ai-customer-support-agent': support,
+  'ai-content-repurposing': content,
+  'ai-meeting-notes-sops': meetings,
+  'weekly-business-report': weekly,
+  'ai-review-replies': reviews,
+  'ai-proposal-builder': proposals
 }
 
 /** The case study's own impactHighlight, read from its .mdx. */

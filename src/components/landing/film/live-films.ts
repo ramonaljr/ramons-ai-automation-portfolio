@@ -14,13 +14,18 @@ export const LIVE_FILMS = [
   'hr-evaluation-assistant',
   'hotel-employee-onboarding',
   'gmail-attachment-filing',
-  'ai-customer-support-agent'
+  'ai-customer-support-agent',
+  'ai-content-repurposing',
+  'ai-meeting-notes-sops',
+  'weekly-business-report',
+  'ai-review-replies',
+  'ai-proposal-builder'
 ] as const
 
 export type LiveFilmSlug = (typeof LIVE_FILMS)[number]
 
 /**
- * The live films the dialog plays in place of the MP4: all ten (Ramon,
+ * The live films the dialog plays in place of the MP4: all of them (Ramon,
  * 2026-11-10). Take a slug out to put its dialog back on the hand-drawn MP4,
  * which stays in public/films for the Walkthrough link either way.
  */

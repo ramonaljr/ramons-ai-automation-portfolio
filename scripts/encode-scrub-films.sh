@@ -7,7 +7,7 @@
 # seeks instantaneously from a fetched Blob without waiting on sparse GOPs.
 #
 # Usage:
-#   bash scripts/encode-scrub-films.sh                        # all 11 films
+#   bash scripts/encode-scrub-films.sh                        # every film
 #   bash scripts/encode-scrub-films.sh ai-invoice-processing-approval  # one slug
 set -euo pipefail
 

@@ -6,6 +6,7 @@ export const TOOLS = {
   openai: { slug: 'openai', color: '#141821', name: 'OpenAI' },
   claude: { slug: 'anthropic', color: '#191919', name: 'Claude' },
   airtable: { slug: 'airtable', color: '#18BFFF', name: 'Airtable' },
+  googledrive: { slug: 'googledrive', color: '#4285F4', name: 'Google Drive' },
   googlesheets: { slug: 'googlesheets', color: '#34A853', name: 'Google Sheets' },
   hubspot: { slug: 'hubspot', color: '#FF7A59', name: 'HubSpot' },
   slack: { slug: 'slack', color: '#4A154B', name: 'Slack' },

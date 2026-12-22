@@ -13,6 +13,11 @@ import { HrEvaluationFilm } from '@/components/landing/film/films/hr-evaluation-
 import { OnboardingFilm } from '@/components/landing/film/films/hotel-employee-onboarding'
 import { AttachmentFilingFilm } from '@/components/landing/film/films/gmail-attachment-filing'
 import { CustomerSupportFilm } from '@/components/landing/film/films/ai-customer-support-agent'
+import { ContentRepurposingFilm } from '@/components/landing/film/films/ai-content-repurposing'
+import { MeetingNotesFilm } from '@/components/landing/film/films/ai-meeting-notes-sops'
+import { WeeklyReportFilm } from '@/components/landing/film/films/weekly-business-report'
+import { ReviewRepliesFilm } from '@/components/landing/film/films/ai-review-replies'
+import { ProposalBuilderFilm } from '@/components/landing/film/films/ai-proposal-builder'
 import type { LiveFilmSlug } from '@/components/landing/film/live-films'
 
 const FILMS: Record<LiveFilmSlug, ComponentType> = {
@@ -26,7 +31,12 @@ const FILMS: Record<LiveFilmSlug, ComponentType> = {
   'hr-evaluation-assistant': HrEvaluationFilm,
   'hotel-employee-onboarding': OnboardingFilm,
   'gmail-attachment-filing': AttachmentFilingFilm,
-  'ai-customer-support-agent': CustomerSupportFilm
+  'ai-customer-support-agent': CustomerSupportFilm,
+  'ai-content-repurposing': ContentRepurposingFilm,
+  'ai-meeting-notes-sops': MeetingNotesFilm,
+  'weekly-business-report': WeeklyReportFilm,
+  'ai-review-replies': ReviewRepliesFilm,
+  'ai-proposal-builder': ProposalBuilderFilm
 }
 
 /**
