@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 
 import {
   FOLLOW_UP_AFTER_DAYS,
@@ -226,47 +226,20 @@ export function ClientPipeline() {
       ) : null}
       <div className='cdp-wrap'>
         <header className='cdp-head'>
-          <div>
-            <p className='cdp-eyebrow'>Client desk · Stage 1, before the discovery call</p>
-            <h1>Leads &amp; Pipeline</h1>
-            <p>New leads, follow-ups, your daily scorecard and Upwork bids in one place.</p>
-          </div>
+          <h1>Leads &amp; Pipeline</h1>
+          {summary ? (
+            <p>
+              {[
+                `${summary.newLeads} new ${summary.newLeads === 1 ? 'lead' : 'leads'}`,
+                summary.dueToday ? `${summary.dueToday} follow-${summary.dueToday === 1 ? 'up' : 'ups'} due` : null,
+                summary.needsNudge ? `${summary.needsNudge} with no reply in ${FOLLOW_UP_AFTER_DAYS}+ days` : null,
+                `${summary.sentThisWeek} sent this week`
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+          ) : null}
         </header>
-
-        {summary ? (
-          <section className='cdp-today' aria-label='Today'>
-            <button type='button' className='cdp-today-item' onClick={() => choose('leads')}>
-              <strong>{summary.newLeads}</strong>
-              <span>New {summary.newLeads === 1 ? 'lead' : 'leads'}</span>
-            </button>
-            <button
-              type='button'
-              className='cdp-today-item'
-              data-alert={summary.dueToday > 0 ? 'true' : undefined}
-              onClick={() => choose('outreach')}
-            >
-              <strong>{summary.dueToday}</strong>
-              <span>Follow-ups due</span>
-            </button>
-            <button
-              type='button'
-              className='cdp-today-item'
-              data-alert={summary.needsNudge > 0 ? 'true' : undefined}
-              onClick={() => choose('outreach')}
-            >
-              <strong>{summary.needsNudge}</strong>
-              <span>No reply in {FOLLOW_UP_AFTER_DAYS}+ days</span>
-            </button>
-            <button type='button' className='cdp-today-item' onClick={() => choose('upwork')}>
-              <strong>{summary.openProposals}</strong>
-              <span>Open Upwork bids</span>
-            </button>
-            <button type='button' className='cdp-today-item' onClick={() => choose('scorecard')}>
-              <strong>{summary.sentThisWeek}</strong>
-              <span>Sent in 7 days</span>
-            </button>
-          </section>
-        ) : null}
 
         <div className='cdp-tabs' role='tablist' aria-label='Pipeline sections'>
           {TABS.map(item => (
@@ -318,6 +291,28 @@ export function ClientPipeline() {
         {snapshot && tab === 'upwork' ? <UpworkTab snapshot={snapshot} busy={busy} run={run} /> : null}
       </div>
     </main>
+  )
+}
+
+const ROWS_SHOWN = 10
+
+/** The one action a row usually needs stays visible; the rest wait behind "More". */
+function RowMore({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <details className='cdp-more'>
+      <summary aria-label={`More actions for ${name}`}>More</summary>
+      <div>{children}</div>
+    </details>
+  )
+}
+
+function ShowAll({ total, open, onToggle }: { total: number; open: boolean; onToggle: () => void }) {
+  if (total <= ROWS_SHOWN) return null
+
+  return (
+    <button type='button' className='cdp-btn cdp-show-all' aria-expanded={open} onClick={onToggle}>
+      {open ? 'Show fewer' : `Show all ${total}`}
+    </button>
   )
 }
 
@@ -571,6 +566,7 @@ function LeadsTab({
   const [editingLeadId, setEditingLeadId] = useState<string | null>(null)
   const [addingOutreachId, setAddingOutreachId] = useState<string | null>(null)
   const [outreachNotice, setOutreachNotice] = useState('')
+  const [showAll, setShowAll] = useState(false)
   const fresh = snapshot.leads.filter(lead => lead.status === 'new').length
 
   // The Hermes column shows only once lead states load; until then one muted line says why.
@@ -663,7 +659,7 @@ function LeadsTab({
                 </tr>
               </thead>
               <tbody>
-                {snapshot.leads.map(lead =>
+                {(showAll ? snapshot.leads : snapshot.leads.slice(0, ROWS_SHOWN)).map(lead =>
                   editingLeadId === lead.id ? (
                     <LeadEditRow
                       key={lead.id}
@@ -684,7 +680,11 @@ function LeadsTab({
                         {lead.source}
                         {lead.channel ? <div className='cdp-muted'>{lead.channel}</div> : null}
                       </td>
-                      <td>{lead.note ?? ''}</td>
+                      <td>
+                        <span className='cdp-clamp' title={lead.note ?? undefined}>
+                          {lead.note ?? ''}
+                        </span>
+                      </td>
                       <td>
                         <select
                           className='cdp-select'
@@ -724,6 +724,7 @@ function LeadsTab({
                             {addingOutreachId === lead.id ? 'Adding…' : 'Add to outreach'}
                           </button>
                         )}{' '}
+                        <RowMore name={lead.name}>
                         <ClientActions
                           row={lead}
                           kind='lead'
@@ -751,6 +752,7 @@ function LeadsTab({
                         >
                           Delete
                         </button>
+                        </RowMore>
                       </td>
                     </tr>
                   )
@@ -759,10 +761,11 @@ function LeadsTab({
             </table>
           </div>
         )}
+        <ShowAll total={snapshot.leads.length} open={showAll} onToggle={() => setShowAll(open => !open)} />
       </section>
 
-      <section className='cdp-card'>
-        <h2>Add a lead</h2>
+      <details className='cdp-card cdp-fold'>
+        <summary>Add a lead</summary>
         <form className='cdp-form' onSubmit={event => void addLead(event)}>
           <label>
             Name
@@ -788,10 +791,10 @@ function LeadsTab({
             Add lead
           </button>
         </form>
-      </section>
+      </details>
 
-      <section className='cdp-card'>
-        <h2>Connect a lead source</h2>
+      <details className='cdp-card cdp-fold'>
+        <summary>Connect a lead source</summary>
         <p className='cdp-muted'>
           Forms and n8n flows send leads to <code>/api/client-desk/leads</code> with the inbox key in the{' '}
           <code>X-Client-Desk-Key</code> header. Each lead needs a <code>leadKey</code> and a <code>name</code>; a
@@ -808,7 +811,7 @@ function LeadsTab({
           </div>
         ) : null}
         {keyError ? <p className='cdp-error'>{keyError}</p> : null}
-      </section>
+      </details>
     </>
   )
 }
@@ -829,6 +832,7 @@ function OutreachTab({
   const [editing, setEditing] = useState<OutreachRow | null>(null)
   const [drafting, setDrafting] = useState<string | null>(null)
   const [draftNote, setDraftNote] = useState<string | null>(null)
+  const [showAll, setShowAll] = useState(false)
   const today = manilaToday()
   const due = dueFollowUps(rows, today)
 
@@ -899,10 +903,8 @@ function OutreachTab({
               <thead>
                 <tr>
                   <th>Name</th>
-                  <th>Relationship</th>
                   <th>Company</th>
                   <th>Likely problem</th>
-                  <th>Channel</th>
                   <th>Status</th>
                   <th>Last touch</th>
                   <th>Next action</th>
@@ -910,7 +912,7 @@ function OutreachTab({
                 </tr>
               </thead>
               <tbody>
-                {rows.map(row => {
+                {(showAll ? rows : rows.slice(0, ROWS_SHOWN)).map(row => {
                   const overdue =
                     row.nextActionOn !== null &&
                     row.nextActionOn <= today &&
@@ -922,16 +924,17 @@ function OutreachTab({
                     <tr key={row.id}>
                       <td>
                         {row.name} <SampleTag show={row.isSample} />
+                        {row.relationship || row.channel ? (
+                          <div className='cdp-muted'>{[row.relationship, row.channel].filter(Boolean).join(' · ')}</div>
+                        ) : null}
                         {row.leadId && leadStates.state === 'ok' ? (
                           <div>
                             <LeadStateChip state={leadStates.data[row.leadId]} />
                           </div>
                         ) : null}
                       </td>
-                      <td>{row.relationship ?? ''}</td>
                       <td>{row.company ?? ''}</td>
                       <td>{row.likelyProblem ?? ''}</td>
-                      <td>{row.channel ?? ''}</td>
                       <td>{outreachStatusLabels[row.status]}</td>
                       <td>{row.lastTouch ?? ''}</td>
                       <td>
@@ -953,6 +956,7 @@ function OutreachTab({
                             </button>{' '}
                           </>
                         )}
+                        <RowMore name={row.name}>
                         <ClientActions
                           row={row}
                           kind='outreach'
@@ -975,6 +979,7 @@ function OutreachTab({
                         >
                           Remove
                         </button>
+                        </RowMore>
                       </td>
                     </tr>
                   )
@@ -983,10 +988,11 @@ function OutreachTab({
             </table>
           </div>
         )}
+        <ShowAll total={rows.length} open={showAll} onToggle={() => setShowAll(open => !open)} />
       </section>
 
-      <section className='cdp-card'>
-        <h2>{editing ? `Edit ${editing.name}` : 'Add someone to the tracker'}</h2>
+      <details className='cdp-card cdp-fold' key={editing?.id ?? 'add'} open={editing !== null}>
+        <summary>{editing ? `Edit ${editing.name}` : 'Add someone to the tracker'}</summary>
         <form key={editing?.id ?? 'new'} className='cdp-form' onSubmit={event => void save(event)}>
           <label>
             Name
@@ -1049,7 +1055,7 @@ function OutreachTab({
             </button>
           ) : null}
         </form>
-      </section>
+      </details>
     </>
   )
 }
