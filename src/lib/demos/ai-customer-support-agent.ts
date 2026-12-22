@@ -381,6 +381,7 @@ function scenarios(now: Date): DemoScenario[] {
       'Person Has This Case?': 1,
       'Reply Failed?': 1,
       'Waiting On Approval?': [1, 0],
+      'Saving Details?': 1,
       'Route The Request': 1,
       'Test Address Only?': 0
     },
@@ -414,6 +415,12 @@ function scenarios(now: Date): DemoScenario[] {
       'Team Request In': refundRequest,
       'Waiting On Approval?': refundRequest,
       'Verify Order': orderRecord('recFH1017', {
+        'Order Number': 'FH-1017',
+        'Customer Email': damaged.email,
+        Status: 'Delivered',
+        'Order Total': damaged.total
+      }),
+      'Saving Details?': orderRecord('recFH1017', {
         'Order Number': 'FH-1017',
         'Customer Email': damaged.email,
         Status: 'Delivered',
@@ -566,6 +573,7 @@ function scenarios(now: Date): DemoScenario[] {
       'Person Has This Case?': 1,
       'Reply Failed?': 1,
       'Waiting On Approval?': 1,
+      'Saving Details?': 1,
       'Route The Request': 2,
       'What Did They Do?': 2,
       'Send Team Reply': 0
@@ -596,6 +604,7 @@ function scenarios(now: Date): DemoScenario[] {
       },
       'Waiting On Approval?': { action: 'request' },
       'Verify Order': orderRecord('recFH1007', { 'Order Number': 'FH-1007', Status: 'Delayed', 'Order Total': 148 }),
+      'Saving Details?': orderRecord('recFH1007', { 'Order Number': 'FH-1007', Status: 'Delayed', 'Order Total': 148 }),
       'Apply Rules': handoverRules,
       'Route The Request': handoverRules,
       'Post Handover To Slack': { ok: true, channel: 'support', ts: HANDOVER_TS },
