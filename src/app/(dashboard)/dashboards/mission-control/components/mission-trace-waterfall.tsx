@@ -153,7 +153,7 @@ export function MissionTraceWaterfall({ mission }: { mission: Mission }) {
                 <strong
                   style={{
                     display: 'block',
-                    fontSize: '0.82rem',
+                    fontSize: '0.875rem',
                     whiteSpace: 'nowrap',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis'
@@ -161,7 +161,7 @@ export function MissionTraceWaterfall({ mission }: { mission: Mission }) {
                 >
                   {span.assignment.title}
                 </strong>
-                <span style={{ fontSize: '0.73rem', color: 'var(--mc-muted)' }}>{span.assignment.department}</span>
+                <span style={{ fontSize: '0.75rem', color: 'var(--mc-muted)' }}>{span.assignment.department}</span>
               </div>
               <div className='mc-trace-track'>
                 <div
@@ -171,7 +171,7 @@ export function MissionTraceWaterfall({ mission }: { mission: Mission }) {
                   style={{ left: `${span.leftPct}%`, width: `${span.widthPct}%` }}
                 />
               </div>
-              <span style={{ fontFamily: 'var(--mc-mono)', fontSize: '0.74rem', color: 'var(--mc-secondary)' }}>
+              <span style={{ fontFamily: 'var(--mc-mono)', fontSize: '0.75rem', color: 'var(--mc-secondary)' }}>
                 {span.tokens > 0 ? `${span.tokens} tok` : span.durText}
               </span>
             </button>
@@ -181,8 +181,8 @@ export function MissionTraceWaterfall({ mission }: { mission: Mission }) {
         {selected && (
           <aside className='mc-trace-inspector' aria-label='Span inspector'>
             <div>
-              <strong style={{ fontSize: '0.92rem' }}>{selected.assignment.title}</strong>
-              <div style={{ fontSize: '0.76rem', color: 'var(--mc-muted)' }}>
+              <strong style={{ fontSize: '0.875rem' }}>{selected.assignment.title}</strong>
+              <div style={{ fontSize: '0.75rem', color: 'var(--mc-muted)' }}>
                 {selected.assignment.department} · {selected.assignment.assignee}
               </div>
             </div>
@@ -202,7 +202,7 @@ export function MissionTraceWaterfall({ mission }: { mission: Mission }) {
             </dl>
             <div
               style={{
-                fontSize: '0.78rem',
+                fontSize: '0.75rem',
                 color: 'var(--mc-secondary)',
                 padding: '8px 10px',
                 borderRadius: 10,

@@ -2,12 +2,12 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore, type FormEvent } from 'react'
 
-import { ArrowRight, Check, MessageSquare } from 'lucide-react'
+import { Check } from 'lucide-react'
 
 import { formatCountdown } from '@/lib/mission-control/agentos-metrics'
 import type { WaitingItem, WaitingOnYou } from '@/lib/mission-control/always-on-types'
+import { approvalState, type ApprovalState } from '@/lib/mission-control/approval-state'
 import { blockedSteps } from '@/lib/mission-control/missions'
-import { formatStamp } from '@/lib/mission-control/time'
 
 import { useMissionControl, type ExtendedMissionAction } from '../mission-control-context'
 import { formatErrorCode, getLatestBlockReason } from '../today-triage-card'
@@ -131,7 +131,7 @@ export type MergedWaitingItem = {
   expiresAt: string | null
   actionId?: string
   checklist?: string[]
-  canQuickApprove?: boolean
+  approval?: ApprovalState
   rawAction?: ExtendedMissionAction
   assignmentId?: string
   assignmentVersion?: number
@@ -210,7 +210,6 @@ export function useMergedWaitingItems(nowMs = 0) {
         const actionType = raw.actionType ?? rawAction?.action_type ?? 'clickup_kickoff'
         const connector = actionsInbox?.connectors?.find(c => c.actionType === actionType)
         const connectorEnabled = connector?.enabled ?? Boolean(actionsInbox?.enabled)
-        const isHighRisk = actionType === 'invoice_draft' || actionType === 'contract_send'
 
         push({
           key: `action:${raw.id}`,
@@ -231,7 +230,7 @@ export function useMergedWaitingItems(nowMs = 0) {
           expiresAt: raw.expiresAt ?? rawAction?.expires_at ?? null,
           actionId: raw.id,
           checklist: rawAction?.checklist,
-          canQuickApprove: Boolean(rawAction) && connectorEnabled && !isHighRisk,
+          approval: rawAction && approvalState(rawAction, { connectorEnabled, defaultList: actionsInbox?.destination, now: nowMs }),
           rawAction
         })
       } else if (kind === 'review') {
@@ -328,7 +327,6 @@ export function useMergedWaitingItems(nowMs = 0) {
       const actionType = action.action_type || 'clickup_kickoff'
       const connector = actionsInbox?.connectors?.find(c => c.actionType === actionType)
       const connectorEnabled = connector?.enabled ?? Boolean(actionsInbox?.enabled)
-      const isHighRisk = actionType === 'invoice_draft' || actionType === 'contract_send'
       const mission = missionMap.get(action.mission_id)
 
       push({
@@ -350,7 +348,7 @@ export function useMergedWaitingItems(nowMs = 0) {
         expiresAt: action.expires_at,
         actionId: action.id,
         checklist: action.checklist,
-        canQuickApprove: connectorEnabled && !isHighRisk,
+        approval: approvalState(action, { connectorEnabled, defaultList: actionsInbox?.destination, now: nowMs }),
         rawAction: action
       })
     }
@@ -534,6 +532,42 @@ function QuestionCard({ item, onAnswered }: { item: MergedWaitingItem; onAnswere
   )
 }
 
+const FIRST_ITEMS = 5
+
+type WaitingFilter = 'all' | MergedWaitingKind
+
+const FILTERS: { id: WaitingFilter; label: string }[] = [
+  { id: 'question', label: 'Questions' },
+  { id: 'action', label: 'Approvals' },
+  { id: 'review', label: 'Reviews' },
+  { id: 'spawn', label: 'Task agents' },
+  { id: 'blocked', label: 'Blocked' }
+]
+
+/** Quick decisions first: questions, approvals that can go out now, then the slower ones. */
+function waitingRank(item: MergedWaitingItem) {
+  if (item.kind === 'question') return 0
+  if (item.kind === 'action') return item.approval === 'ready' ? 1 : 4
+  if (item.kind === 'spawn') return 2
+
+  return item.kind === 'review' ? 3 : 5
+}
+
+/** The line under the title: what is being asked, in a few words. */
+function waitingNote(item: MergedWaitingItem) {
+  if (item.kind === 'action') {
+    const check = item.rawAction?.emailCheck
+
+    if (check) return item.approval === 'fix' ? 'The email needs a fix first' : `Email draft to ${check.recipient}`
+
+    return item.actionType?.replaceAll('_', ' ') ?? ''
+  }
+
+  if (item.kind === 'blocked') return item.lastError || item.reason || item.context || 'No error recorded.'
+
+  return item.reason || item.context || ''
+}
+
 /**
  * Unified "Waiting on you" inbox: questions Hermes asked, connector actions, step reviews,
  * blocked/returned steps (with last error + Retry + Cancel), and task-agent spawn requests.
@@ -544,7 +578,7 @@ export function WaitingOnYouPanel({
   approvingActionId
 }: {
   onOpenMission: (missionId: string, tab: 'missions' | 'approvals') => void
-  onQuickApproveAction?: (action: ExtendedMissionAction) => Promise<void>
+  onQuickApproveAction?: (action: ExtendedMissionAction) => Promise<string | null>
   approvingActionId?: string | null
 }) {
   const { busy, pendingCommand, submitMissionCommand } = useMissionControl()
@@ -554,6 +588,8 @@ export function WaitingOnYouPanel({
   const [decidingId, setDecidingId] = useState<string | null>(null)
   const [cancelingMissionId, setCancelingMissionId] = useState<string | null>(null)
   const [cancelReason, setCancelReason] = useState('Canceled from Waiting on you.')
+  const [filter, setFilter] = useState<WaitingFilter>('all')
+  const [showAll, setShowAll] = useState(false)
 
   useEffect(() => {
     const initial = window.setTimeout(() => setNowMs(Date.now()), 0)
@@ -566,6 +602,28 @@ export function WaitingOnYouPanel({
   }, [])
 
   const { items, status, error, reload } = useMergedWaitingItems(nowMs)
+
+  const filters = FILTERS.map(option => ({ ...option, count: items.filter(item => item.kind === option.id).length })).filter(
+    option => option.count > 0
+  )
+
+  // A filter whose last item was just dealt with falls back to the whole list.
+  const activeFilter = filters.some(option => option.id === filter) ? filter : 'all'
+
+  const matching = items
+    .filter(item => activeFilter === 'all' || item.kind === activeFilter)
+    .sort((a, b) => waitingRank(a) - waitingRank(b))
+
+  const visible = showAll ? matching : matching.slice(0, FIRST_ITEMS)
+
+  async function approve(action: ExtendedMissionAction) {
+    if (!onQuickApproveAction) return
+    setActionError('')
+    const problem = await onQuickApproveAction(action)
+
+    if (problem) setActionError(`${action.title}: ${problem}`)
+    else setReceipt(`Approved · ${action.title}`)
+  }
 
   async function decideSpawn(runId: string, approve: boolean) {
     setDecidingId(runId)
@@ -628,55 +686,52 @@ export function WaitingOnYouPanel({
   }
 
   return (
-    <section className='aos-card mc-ao-card' id='mc-waiting' tabIndex={-1} aria-labelledby='mc-waiting-title'>
-      <header className='aos-card-head'>
-        <div>
-          <span className='aos-eyebrow'>Needs you</span>
-          <h2 id='mc-waiting-title'>Waiting on you</h2>
-        </div>
-        <span className='mc-pill' data-tone={items.length ? 'warn' : 'ok'}>
-          {status === 'loading' && items.length === 0 ? 'Checking' : `${items.length} waiting`}
-        </span>
+    <section className='aos-card mc-wait' id='mc-waiting' tabIndex={-1} aria-labelledby='mc-waiting-title'>
+      <header className='mc-wait-head'>
+        <h1 id='mc-waiting-title'>
+          {status === 'loading' && items.length === 0
+            ? 'Checking what needs you…'
+            : items.length === 0
+              ? 'Nothing needs you'
+              : `${items.length} ${items.length === 1 ? 'thing needs' : 'things need'} you`}
+        </h1>
+        {filters.length > 1 && (
+          <div className='mc-wait-filters' role='group' aria-label='Show'>
+            {[{ id: 'all' as WaitingFilter, label: 'All', count: items.length }, ...filters].map(option => (
+              <button
+                key={option.id}
+                type='button'
+                aria-pressed={activeFilter === option.id}
+                onClick={() => {
+                  setFilter(option.id)
+                  setShowAll(false)
+                }}
+              >
+                {option.label} <span>{option.count}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </header>
 
-      {status === 'loading' && items.length === 0 ? (
-        <p className='mc-ao-muted'>Checking what needs you…</p>
-      ) : items.length === 0 ? (
-        <p className='mc-ao-muted'>
-          {status === 'error'
-            ? error
-            : 'Nothing waiting on you. Questions, approvals, reviews, blocked steps and task-agent requests land here.'}
-        </p>
+      {items.length === 0 ? (
+        status !== 'loading' && (
+          <p className='mc-ao-muted'>
+            {status === 'error' ? error : 'Questions, approvals, reviews and blocked steps show up here.'}
+          </p>
+        )
       ) : (
-        <ul className='mc-ao-list mc-ao-scroll'>
-          {items.map(item => {
-            const kindAttr =
-              item.kind === 'action' ? 'approval' : item.kind === 'spawn' ? 'task_agent' : item.kind
+        <ul className='mc-wait-list'>
+          {visible.map(item => {
+            const label = item.kind === 'blocked' && item.isReturned ? 'Returned' : waitingKindLabel(item.kind)
 
-            const kindLabel = item.kind === 'blocked' && item.isReturned ? 'Returned' : waitingKindLabel(item.kind)
+            // Steps share one title across every lead, so the mission name is what tells them apart.
+            const named = item.kind === 'review' || item.kind === 'blocked'
+            const title = (named ? item.missionTitle || item.title : item.title) || label
 
-            const metaLine = [item.missionTitle, item.client, item.assignee ? `@${item.assignee}` : null]
-              .filter(Boolean)
-              .join(' · ')
-
-            return (
-              <li key={item.key} className='mc-ao-row'>
-                <div className='mc-ao-row-head'>
-                  <span className='aos-ops-kind' data-kind={kindAttr}>
-                    {item.kind === 'question' && <MessageSquare size={11} aria-hidden='true' />}
-                    {kindLabel}
-                  </span>
-                  {metaLine && <span className='mc-ao-row-meta'>{metaLine}</span>}
-                  {item.createdAt && (
-                    <span className='mc-ao-row-meta'>
-                      {item.expiresAt && nowMs > 0
-                        ? `Expires ${formatCountdown(item.expiresAt, nowMs)}`
-                        : `Since ${formatStamp(item.createdAt)}`}
-                    </span>
-                  )}
-                </div>
-
-                {item.kind === 'question' ? (
+            if (item.kind === 'question') {
+              return (
+                <li key={item.key} className='mc-wait-row' data-kind='question'>
                   <QuestionCard
                     item={item}
                     onAnswered={question => {
@@ -685,174 +740,168 @@ export function WaitingOnYouPanel({
                       void reload()
                     }}
                   />
-                ) : (
-                  <div className='mc-ao-row-main'>
-                    <div className='mc-ao-row-body'>
-                      <strong>
-                        {item.title ||
-                          (item.kind === 'action'
-                            ? 'Action to approve'
-                            : item.kind === 'blocked'
-                              ? 'Blocked step'
-                              : item.kind === 'spawn'
-                                ? 'Task agent request'
-                                : 'Step to review')}
-                      </strong>
-                      {item.kind === 'action' && item.actionType && (
-                        <span className='mc-ao-row-note'>{item.actionType.replaceAll('_', ' ')}</span>
-                      )}
-                      {item.kind === 'blocked' ? (
-                        <span className='mc-ao-row-note'>
-                          {item.lastError || item.reason || item.context || 'No error recorded. Open the mission to see the run.'}
-                        </span>
-                      ) : (
-                        (item.reason || item.context) && (
-                          <span className='mc-ao-row-note'>{item.reason || item.context}</span>
-                        )
-                      )}
+                </li>
+              )
+            }
 
-                      {item.kind === 'blocked' && item.missionId && cancelingMissionId === item.missionId && (
-                        <div className='mc-ao-answer' style={{ marginTop: 6 }}>
-                          <input
-                            value={cancelReason}
-                            maxLength={3000}
-                            onChange={event => setCancelReason(event.target.value)}
-                            aria-label='Reason to cancel mission'
-                            disabled={busy}
-                          />
-                          <button
-                            type='button'
-                            className='mc-btn-primary'
-                            disabled={busy || !cancelReason.trim()}
-                            onClick={() => void cancelMission(item)}
-                          >
-                            {pendingCommand?.action === 'cancel' ? 'Canceling…' : 'Confirm cancel'}
-                          </button>
-                          <button
-                            type='button'
-                            className='mc-btn-ghost'
-                            disabled={busy}
-                            onClick={() => setCancelingMissionId(null)}
-                          >
-                            Keep
-                          </button>
-                        </div>
-                      )}
-                    </div>
+            const canceling = item.kind === 'blocked' && Boolean(item.missionId) && cancelingMissionId === item.missionId
 
-                    <div className='mc-ao-row-actions'>
-                      {item.kind === 'action' && item.canQuickApprove && item.rawAction && onQuickApproveAction && (
-                        <button
-                          type='button'
-                          className='mc-inline-approve-btn'
-                          disabled={approvingActionId === item.actionId}
-                          onClick={() => void onQuickApproveAction(item.rawAction as ExtendedMissionAction)}
-                        >
-                          {approvingActionId === item.actionId ? 'Approving…' : 'Approve'}
-                        </button>
-                      )}
+            return (
+              <li key={item.key} className='mc-wait-row' data-kind={item.kind}>
+                <div className='mc-wait-text'>
+                  <strong>{title}</strong>
+                  <span>
+                    {[
+                      label,
+                      item.client,
+                      waitingNote(item),
+                      item.expiresAt && nowMs > 0 ? `expires ${formatCountdown(item.expiresAt, nowMs)}` : null
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                </div>
 
-                      {item.kind === 'review' && item.missionId && item.assignmentId && item.assignmentVersion && (
-                        <button
-                          type='button'
-                          className='mc-inline-approve-btn'
-                          disabled={busy}
-                          onClick={() =>
-                            void submitMissionCommand({
-                              action: 'accept',
-                              missionId: item.missionId,
-                              assignmentId: item.assignmentId,
-                              expectedVersion: item.assignmentVersion
-                            }).then(res => {
-                              if (res.ok) {
-                                setReceipt(`Accepted · ${item.title ?? 'step'}`)
-                                void reload()
-                              } else if (res.error) {
-                                setActionError(res.error)
-                              }
-                            })
+                <div className='mc-wait-actions'>
+                  {item.missionId && (
+                    <button
+                      type='button'
+                      className={
+                        item.kind === 'action' && item.approval !== 'ready' ? 'mc-btn-secondary' : 'mc-btn-ghost'
+                      }
+                      aria-label={`Open ${title}`}
+                      onClick={() =>
+                        onOpenMission(item.missionId as string, item.kind === 'action' ? 'approvals' : 'missions')
+                      }
+                    >
+                      {item.kind === 'action' && item.approval === 'fix' ? 'Fix draft' : 'Open'}
+                    </button>
+                  )}
+
+                  {item.kind === 'action' && item.approval === 'ready' && item.rawAction && onQuickApproveAction && (
+                    <button
+                      type='button'
+                      className='mc-btn-secondary'
+                      disabled={Boolean(approvingActionId)}
+                      onClick={() => void approve(item.rawAction as ExtendedMissionAction)}
+                    >
+                      {approvingActionId === item.actionId ? 'Approving…' : 'Approve'}
+                    </button>
+                  )}
+
+                  {item.kind === 'review' && item.missionId && item.assignmentId && item.assignmentVersion && (
+                    <button
+                      type='button'
+                      className='mc-btn-secondary'
+                      disabled={busy}
+                      onClick={() =>
+                        void submitMissionCommand({
+                          action: 'accept',
+                          missionId: item.missionId as string,
+                          assignmentId: item.assignmentId as string,
+                          expectedVersion: item.assignmentVersion as number
+                        }).then(res => {
+                          if (res.ok) {
+                            setReceipt(`Accepted · ${title}`)
+                            void reload()
+                          } else if (res.error) {
+                            setActionError(res.error)
                           }
-                        >
-                          {pendingCommand?.action === 'accept' && pendingCommand.assignmentId === item.assignmentId
-                            ? 'Accepting…'
-                            : 'Accept'}
-                        </button>
-                      )}
+                        })
+                      }
+                    >
+                      {pendingCommand?.action === 'accept' && pendingCommand.assignmentId === item.assignmentId
+                        ? 'Accepting…'
+                        : 'Accept'}
+                    </button>
+                  )}
 
-                      {item.kind === 'blocked' && (
-                        <>
-                          {item.canRetry && item.missionId && item.assignmentId && item.assignmentVersion && (
-                            <button
-                              type='button'
-                              className='mc-inline-approve-btn'
-                              disabled={busy}
-                              onClick={() => void retryBlocked(item)}
-                            >
-                              {pendingCommand?.action === 'retry' && pendingCommand.assignmentId === item.assignmentId
-                                ? 'Retrying…'
-                                : 'Retry'}
-                            </button>
-                          )}
-                          {item.missionId && item.missionVersion && cancelingMissionId !== item.missionId && (
-                            <button
-                              type='button'
-                              className='mc-inline-open-btn'
-                              disabled={busy}
-                              onClick={() => {
-                                setCancelReason('Canceled from Waiting on you.')
-                                setCancelingMissionId(item.missionId)
-                              }}
-                            >
-                              Cancel
-                            </button>
-                          )}
-                        </>
-                      )}
+                  {item.kind === 'blocked' && item.missionId && item.missionVersion && !canceling && (
+                    <button
+                      type='button'
+                      className='mc-btn-ghost'
+                      disabled={busy}
+                      onClick={() => {
+                        setCancelReason('Canceled from Waiting on you.')
+                        setCancelingMissionId(item.missionId)
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  )}
 
-                      {item.kind === 'spawn' && item.requestId && (
-                        <>
-                          <button
-                            type='button'
-                            className='mc-inline-approve-btn'
-                            disabled={decidingId === item.requestId}
-                            onClick={() => void decideSpawn(item.requestId as string, true)}
-                          >
-                            {decidingId === item.requestId ? 'Saving…' : 'Approve'}
-                          </button>
-                          <button
-                            type='button'
-                            className='mc-inline-open-btn'
-                            disabled={decidingId === item.requestId}
-                            onClick={() => void decideSpawn(item.requestId as string, false)}
-                          >
-                            Decline
-                          </button>
-                        </>
-                      )}
+                  {item.kind === 'blocked' && item.canRetry && item.missionId && item.assignmentId && item.assignmentVersion && (
+                    <button
+                      type='button'
+                      className='mc-btn-secondary'
+                      disabled={busy}
+                      onClick={() => void retryBlocked(item)}
+                    >
+                      {pendingCommand?.action === 'retry' && pendingCommand.assignmentId === item.assignmentId
+                        ? 'Retrying…'
+                        : 'Retry'}
+                    </button>
+                  )}
 
-                      {item.missionId && (
-                        <button
-                          type='button'
-                          className='mc-inline-open-btn'
-                          onClick={() =>
-                            onOpenMission(item.missionId as string, item.kind === 'action' ? 'approvals' : 'missions')
-                          }
-                        >
-                          {item.kind === 'action'
-                            ? 'Open approval'
-                            : item.kind === 'review'
-                              ? 'Review / return'
-                              : 'Open'}{' '}
-                          <ArrowRight size={12} aria-hidden='true' />
-                        </button>
-                      )}
-                    </div>
+                  {item.kind === 'spawn' && item.requestId && (
+                    <>
+                      <button
+                        type='button'
+                        className='mc-btn-ghost'
+                        disabled={decidingId === item.requestId}
+                        onClick={() => void decideSpawn(item.requestId as string, false)}
+                      >
+                        Decline
+                      </button>
+                      <button
+                        type='button'
+                        className='mc-btn-secondary'
+                        disabled={decidingId === item.requestId}
+                        onClick={() => void decideSpawn(item.requestId as string, true)}
+                      >
+                        {decidingId === item.requestId ? 'Saving…' : 'Approve'}
+                      </button>
+                    </>
+                  )}
+                </div>
+
+                {canceling && (
+                  <div className='mc-ao-answer mc-wait-cancel'>
+                    <input
+                      value={cancelReason}
+                      maxLength={3000}
+                      onChange={event => setCancelReason(event.target.value)}
+                      aria-label='Reason to cancel mission'
+                      disabled={busy}
+                    />
+                    <button
+                      type='button'
+                      className='mc-btn-primary'
+                      disabled={busy || !cancelReason.trim()}
+                      onClick={() => void cancelMission(item)}
+                    >
+                      {pendingCommand?.action === 'cancel' ? 'Canceling…' : 'Cancel mission'}
+                    </button>
+                    <button
+                      type='button'
+                      className='mc-btn-ghost'
+                      disabled={busy}
+                      onClick={() => setCancelingMissionId(null)}
+                    >
+                      Keep it
+                    </button>
                   </div>
                 )}
               </li>
             )
           })}
         </ul>
+      )}
+
+      {matching.length > FIRST_ITEMS && (
+        <button type='button' className='mc-btn-ghost mc-show-all' onClick={() => setShowAll(value => !value)}>
+          {showAll ? 'Show fewer' : `Show all ${matching.length}`}
+        </button>
       )}
 
       {status === 'unavailable' && (

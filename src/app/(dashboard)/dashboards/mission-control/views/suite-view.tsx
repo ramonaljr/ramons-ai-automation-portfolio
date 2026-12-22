@@ -679,7 +679,7 @@ export function SuiteView({ onNavigate }: { onNavigate: (view: View) => void }) 
                         <button
                           type='button'
                           className='mc-suite-link'
-                          style={{ justifySelf: 'start', fontSize: '0.78rem' }}
+                          style={{ justifySelf: 'start', fontSize: '0.75rem' }}
                           onClick={() =>
                             setExpandedSpendIds(prev => ({ ...prev, [project.id]: !prev[project.id] }))
                           }

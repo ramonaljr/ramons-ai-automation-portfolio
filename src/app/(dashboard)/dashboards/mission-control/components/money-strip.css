@@ -29,16 +29,16 @@
   align-items: center;
   gap: 6px;
   color: var(--mc-muted);
-  font-size: 0.76rem;
+  font-size: 0.75rem;
 }
 
 .mc-money-block strong {
-  font-size: 1.05rem;
+  font-size: 1rem;
 }
 
 .mc-money-meta {
   color: var(--mc-secondary);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   overflow-wrap: anywhere;
 }
 

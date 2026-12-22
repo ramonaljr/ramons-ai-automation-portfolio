@@ -12,6 +12,7 @@ import './agentos-studio.css'
 import './appearance.css'
 import './hover.css'
 import './readability.css'
+import './calm.css'
 
 export const metadata: Metadata = { title: 'Mission Control' }
 

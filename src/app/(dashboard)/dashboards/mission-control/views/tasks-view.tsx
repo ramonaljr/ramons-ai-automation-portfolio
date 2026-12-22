@@ -193,54 +193,26 @@ export function TasksView({
 
   return (
     <section className='mc-ops-view' aria-label='Execution and Task Board'>
-      <header className='mc-ops-header'>
+      <header className='mc-page-head'>
         <div>
-          <span className='mc-ops-eyebrow'>Execution</span>
-          <h1 className='mc-ops-title'>Task board.</h1>
+          <h1>Tasks</h1>
+          <p>
+            {missionStats.activeMissions} open {missionStats.activeMissions === 1 ? 'mission' : 'missions'} ·{' '}
+            {boardCounts.total} {boardCounts.total === 1 ? 'task' : 'tasks'}
+            {missionBoardTasks.length === 0 && liveTasks.length === 0 ? ' · sample board' : ''}
+          </p>
         </div>
-
-        <div className='mc-ops-header-actions'>
-          <div className='mc-ops-status-pills' aria-label='Task status summary'>
-            <span className='mc-ops-pill'>
-              <i aria-hidden='true' />
-              {boardCounts.backlog} Backlog
-            </span>
-            <span className='mc-ops-pill mc-ops-pill-warn'>
-              <i aria-hidden='true' />
-              {boardCounts.todo} To Do
-            </span>
-            <span className='mc-ops-pill mc-ops-pill-info'>
-              <i aria-hidden='true' />
-              {boardCounts.inProgress} In Progress
-            </span>
-            {boardCounts.blocked > 0 ? (
-              <span className='mc-ops-pill mc-ops-pill-warn'>
-                <i aria-hidden='true' />
-                {boardCounts.blocked} Blocked
-              </span>
-            ) : null}
-            <span className='mc-ops-pill mc-ops-pill-info'>
-              <i aria-hidden='true' />
-              {boardCounts.review} Needs Review
-            </span>
-            <span className='mc-ops-pill mc-ops-pill-ok'>
-              <i aria-hidden='true' />
-              {boardCounts.done} Done
-            </span>
-          </div>
-
-          <button
-            type='button'
-            className='mc-ops-primary-btn'
-            onClick={() => {
-              setFormError('')
-              setDialogOpen(true)
-            }}
-          >
-            <Plus size={16} aria-hidden='true' />
-            Add Task
-          </button>
-        </div>
+        <button
+          type='button'
+          className='mc-btn-secondary'
+          onClick={() => {
+            setFormError('')
+            setDialogOpen(true)
+          }}
+        >
+          <Plus size={16} aria-hidden='true' />
+          Add task
+        </button>
       </header>
 
       {launchSuccess && (
@@ -252,40 +224,6 @@ export function TasksView({
         </div>
       )}
 
-      <div className='mc-ops-kpis' role='region' aria-label='Execution metrics'>
-        <article className='mc-ops-kpi' data-tone='accent'>
-          <span className='mc-ops-kpi-label'>Kanban Tasks</span>
-          <strong className='mc-ops-kpi-value'>{boardCounts.total}</strong>
-          <span className='mc-ops-kpi-sub'>
-            {missionBoardTasks.length > 0
-              ? 'Live mission tasks'
-              : overview?.status === 'connected' && liveTasks.length > 0
-                ? 'Live Hermes board'
-                : 'Sample board'}
-          </span>
-        </article>
-
-        <article className='mc-ops-kpi' data-tone='info'>
-          <span className='mc-ops-kpi-label'>Active Missions</span>
-          <strong className='mc-ops-kpi-value'>{missionStats.activeMissions}</strong>
-          <span className='mc-ops-kpi-sub'>Orchestrated workflows</span>
-        </article>
-
-        <article className='mc-ops-kpi' data-tone='ok'>
-          <span className='mc-ops-kpi-label'>Done</span>
-          <strong className='mc-ops-kpi-value'>{boardCounts.done}</strong>
-          <span className='mc-ops-kpi-sub'>
-            {missionStats.completedMissions} completed mission{missionStats.completedMissions === 1 ? '' : 's'}
-          </span>
-        </article>
-
-        <article className='mc-ops-kpi' data-tone='warn'>
-          <span className='mc-ops-kpi-label'>Pending Approvals</span>
-          <strong className='mc-ops-kpi-value'>{missionStats.totalApprovals}</strong>
-          <span className='mc-ops-kpi-sub'>Actions &amp; reviews awaiting gate</span>
-        </article>
-      </div>
-
       <div className='mc-ops-subnav'>
         <div className='mc-ops-seg' role='tablist' aria-label='Execution sub-views'>
           <button
@@ -296,7 +234,7 @@ export function TasksView({
             onClick={() => setSubView('kanban')}
           >
             <Kanban size={15} aria-hidden='true' />
-            Kanban Board
+            Board
           </button>
           <button
             type='button'
@@ -306,7 +244,7 @@ export function TasksView({
             onClick={() => setSubView('missions')}
           >
             <GitBranch size={15} aria-hidden='true' />
-            Missions &amp; DAG
+            Missions
           </button>
           <button
             type='button'
@@ -326,19 +264,13 @@ export function TasksView({
 
       <div className='mc-ops-stage'>
         {subView === 'kanban' && (
-          <p className='agent-board-live' data-live={liveUpdates ? 'on' : 'off'}>
-            <span aria-hidden='true' />
-            {liveUpdates ? 'Live: cards move as soon as the work changes' : 'Checking for changes every minute'}
-          </p>
-        )}
-
-        {subView === 'kanban' && (
           <AgentBoard
             tasks={sampleTasks}
             liveTasks={liveTasks}
             missionTasks={missionBoardTasks}
             live={liveBoardMeta}
             onOpenTask={onOpenTask}
+            liveUpdates={liveUpdates}
           />
         )}
 

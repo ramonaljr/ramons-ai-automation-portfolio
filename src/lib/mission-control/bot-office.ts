@@ -340,11 +340,13 @@ export function officeRoute(layout: OfficeLayout, from: OfficePoint, to: OfficeP
   const toDesk = inDeskBlock(layout, to)
 
   if (!fromDesk && !toDesk) return [end]
+
   if (fromDesk && toDesk) {
     if (Math.abs(from.z - to.z) < 0.05) return [end]
 
     return [...deskToWalkway(layout, from), ...deskToWalkway(layout, to).reverse(), end]
   }
+
   if (fromDesk) return [...deskToWalkway(layout, from), end]
 
   const inward = deskToWalkway(layout, to).reverse()

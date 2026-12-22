@@ -6,7 +6,7 @@
 .mc-shell.mc .aos-eyebrow {
   color: var(--mc-secondary);
   font-family: inherit;
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.01em;
   text-transform: none;
@@ -27,7 +27,7 @@
 /* Helper text that measured 3.3:1: muted ink becomes secondary ink. */
 .mc-shell.mc :is(.agent-board-live, .aos-filter-meta) {
   color: var(--mc-secondary);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
 }
 
 /* Blue count pills measured 4.1:1 on their tint; deepen the ink in light mode only. */

@@ -3,7 +3,7 @@
   align-items: center;
   gap: 8px;
   margin: 0 0 8px;
-  font-size: 0.95rem;
+  font-size: 1rem;
 }
 
 .mc-subs-overlaps,
@@ -22,7 +22,7 @@
   gap: 4px;
   margin: 0;
   padding-left: 18px;
-  font-size: 0.88rem;
+  font-size: 0.875rem;
 }
 
 .mc-subs-form {
@@ -41,7 +41,7 @@
   display: grid;
   gap: 4px;
   color: var(--mc-muted);
-  font-size: 0.76rem;
+  font-size: 0.75rem;
 }
 
 .mc-subs-wide {
@@ -70,7 +70,7 @@
 .mc-subs-covers legend {
   margin-bottom: 6px;
   color: var(--mc-muted);
-  font-size: 0.76rem;
+  font-size: 0.75rem;
 }
 
 .mc-subs-covers label {
@@ -80,7 +80,7 @@
   padding: 5px 10px;
   border: 1px solid var(--mc-line);
   border-radius: 999px;
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   cursor: pointer;
 }
 
@@ -96,7 +96,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 .mc-subs-actions {
@@ -144,7 +144,7 @@
 .mc-subs-name span,
 .mc-subs-price span {
   color: var(--mc-muted);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
 }
 
 .mc-subs-price {
@@ -165,7 +165,7 @@
 
 .mc-subs-rate span {
   color: var(--mc-muted);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
 }
 
 @media (max-width: 560px) {

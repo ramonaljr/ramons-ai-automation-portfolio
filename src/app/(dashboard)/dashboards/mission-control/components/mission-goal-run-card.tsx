@@ -58,8 +58,8 @@ export function MissionGoalRunCard({
             </text>
           </svg>
           <div style={{ minWidth: 0, flex: 1 }}>
-            <strong style={{ display: 'block', fontSize: '0.98rem' }}>{mission.title}</strong>
-            <span style={{ fontSize: '0.8rem', color: 'var(--mc-muted)' }}>
+            <strong style={{ display: 'block', fontSize: '1rem' }}>{mission.title}</strong>
+            <span style={{ fontSize: '0.875rem', color: 'var(--mc-muted)' }}>
               {accepted} of {mission.assignments.length} sub-goals done
             </span>
           </div>
@@ -85,7 +85,7 @@ export function MissionGoalRunCard({
                 )}
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{step.title}</span>
               </span>
-              <span style={{ fontFamily: 'var(--mc-mono)', fontSize: '0.74rem', color: 'var(--mc-muted)' }}>
+              <span style={{ fontFamily: 'var(--mc-mono)', fontSize: '0.75rem', color: 'var(--mc-muted)' }}>
                 {step.department}
               </span>
             </div>
@@ -96,8 +96,8 @@ export function MissionGoalRunCard({
           <div className='mc-goal-next-box'>
             <div>
               <span className='aos-eyebrow'>Next step</span>
-              <strong style={{ display: 'block', fontSize: '0.88rem' }}>{nextStep.title}</strong>
-              <span style={{ fontSize: '0.76rem', color: 'var(--mc-muted)' }}>{nextStep.department}</span>
+              <strong style={{ display: 'block', fontSize: '0.875rem' }}>{nextStep.title}</strong>
+              <span style={{ fontSize: '0.75rem', color: 'var(--mc-muted)' }}>{nextStep.department}</span>
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
               <button type='button' className='mc-btn-ghost' onClick={() => onSelectAssignment(nextStep.id)}>
@@ -130,7 +130,7 @@ export function MissionGoalRunCard({
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
           <div>
             <span className='aos-eyebrow'>Step log · {mission.template.replaceAll('_', ' ')}</span>
-            <strong style={{ display: 'block', fontSize: '0.96rem' }}>Step execution log</strong>
+            <strong style={{ display: 'block', fontSize: '1rem' }}>Step execution log</strong>
           </div>
           <button
             type='button'
@@ -159,14 +159,14 @@ export function MissionGoalRunCard({
               return (
                 <div key={step.id} className='mc-run-step-row' data-status={step.status}>
                   <div style={{ minWidth: 0 }}>
-                    <strong style={{ display: 'block', fontSize: '0.84rem' }}>{step.title}</strong>
-                    <code style={{ fontSize: '0.73rem', color: 'var(--mc-muted)' }}>
+                    <strong style={{ display: 'block', fontSize: '0.875rem' }}>{step.title}</strong>
+                    <code style={{ fontSize: '0.75rem', color: 'var(--mc-muted)' }}>
                       {step.key}({step.assignee})
                     </code>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                     {attempt?.modelServed && (
-                      <span style={{ fontFamily: 'var(--mc-mono)', fontSize: '0.72rem', color: 'var(--mc-muted)' }}>
+                      <span style={{ fontFamily: 'var(--mc-mono)', fontSize: '0.75rem', color: 'var(--mc-muted)' }}>
                         {attempt.modelServed}
                       </span>
                     )}
@@ -181,7 +181,7 @@ export function MissionGoalRunCard({
         )}
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingTop: 6, borderTop: '1px solid var(--mc-line)' }}>
-          <span style={{ fontSize: '0.78rem', color: 'var(--mc-muted)' }}>
+          <span style={{ fontSize: '0.75rem', color: 'var(--mc-muted)' }}>
             Started {formatStamp(mission.createdAt)}
           </span>
           {mission.lifecycle === 'active' ? (

@@ -66,7 +66,7 @@ export function EvalScorecard({
       <div className='mc-eval-hero'>
         <div className='mc-eval-rate'>
           <strong>{stats.evaluated > 0 ? `${stats.passRate.toFixed(1)}%` : '—'}</strong>
-          <span style={{ color: 'var(--mc-muted)', fontSize: '0.85rem' }}>
+          <span style={{ color: 'var(--mc-muted)', fontSize: '0.875rem' }}>
             {stats.evaluated > 0 ? 'acceptance rate' : 'No evaluated deliverables yet'}
           </span>
         </div>
@@ -74,7 +74,7 @@ export function EvalScorecard({
           <span
             style={{
               fontFamily: 'var(--mc-mono)',
-              fontSize: '0.82rem',
+              fontSize: '0.875rem',
               color: stats.delta >= 0 ? 'var(--mc-ok)' : 'var(--danger)'
             }}
           >

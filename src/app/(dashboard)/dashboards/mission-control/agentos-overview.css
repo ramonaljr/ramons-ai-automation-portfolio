@@ -13,7 +13,7 @@
   display: inline-block;
   color: var(--mc-muted);
   font-family: var(--mc-mono);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.11em;
   text-transform: uppercase;
@@ -202,13 +202,13 @@
 .aos-directive-tag {
   color: var(--mc-accent);
   font-family: var(--mc-mono);
-  font-size: 0.688rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.09em;
 }
 
 .aos-directive-copy strong {
-  font-size: 0.96rem;
+  font-size: 1rem;
   font-weight: 650;
   white-space: nowrap;
   overflow: hidden;
@@ -217,7 +217,7 @@
 
 .aos-directive-copy p {
   color: var(--mc-secondary);
-  font-size: 0.813rem;
+  font-size: 0.875rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -229,7 +229,7 @@
   gap: 5px;
   flex-shrink: 0;
   color: var(--mc-accent);
-  font-size: 0.813rem;
+  font-size: 0.875rem;
   font-weight: 650;
 }
 
@@ -250,7 +250,7 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 6px;
-  font-size: 0.78rem;
+  font-size: 0.75rem;
 }
 
 .aos-health-bar-head span {
@@ -306,7 +306,7 @@
 .aos-inline-counter dt {
   color: var(--mc-muted);
   font-family: var(--mc-mono);
-  font-size: 0.688rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
@@ -314,7 +314,7 @@
 .aos-inline-counter dd {
   color: var(--mc-ink);
   font-family: var(--mc-mono);
-  font-size: 0.95rem;
+  font-size: 1rem;
   font-weight: 700;
 }
 
@@ -381,7 +381,7 @@
   align-items: center;
   justify-content: space-between;
   color: var(--mc-secondary);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 
@@ -423,7 +423,7 @@
 
 .aos-card-head h2 {
   margin-top: 2px;
-  font-size: 1.15rem;
+  font-size: 1.25rem;
 }
 
 .aos-peak-pill {
@@ -451,7 +451,7 @@
   border-radius: 999px;
   background: var(--mc-raised);
   color: var(--mc-ink);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   font-weight: 600;
   transition: border-color 0.15s ease;
 }
@@ -494,7 +494,7 @@
   background: color-mix(in srgb, var(--mc-accent) 16%, var(--mc-surface));
   color: var(--mc-accent);
   font-family: var(--mc-mono);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 700;
 }
 
@@ -512,13 +512,13 @@
 }
 
 .aos-feed-top strong {
-  font-size: 0.84rem;
+  font-size: 0.875rem;
   font-weight: 650;
 }
 
 .aos-feed-body p {
   color: var(--mc-secondary);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -531,7 +531,7 @@
   border: 1px solid var(--mc-line);
   color: var(--mc-secondary);
   font-family: var(--mc-mono);
-  font-size: 0.688rem;
+  font-size: 0.75rem;
   text-transform: lowercase;
 }
 
@@ -552,7 +552,7 @@
 .aos-feed-time {
   color: var(--mc-muted);
   font-family: var(--mc-mono);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   white-space: nowrap;
 }
 
@@ -603,7 +603,7 @@
   border: 1px solid var(--mc-line);
   border-radius: 999px;
   background: var(--mc-raised);
-  font-size: 0.813rem;
+  font-size: 0.875rem;
 }
 
 .aos-strip-pill strong {
@@ -661,7 +661,7 @@
   background: var(--mc-raised);
   color: var(--mc-secondary);
   font-family: var(--mc-mono);
-  font-size: 0.69rem;
+  font-size: 0.75rem;
   font-weight: 600;
   text-transform: capitalize;
   white-space: nowrap;
@@ -732,7 +732,7 @@
   background: color-mix(in srgb, var(--mc-accent) 14%, var(--mc-raised));
   color: var(--mc-accent);
   font-family: var(--mc-mono);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   font-weight: 700;
 }
 
@@ -748,7 +748,7 @@
 }
 
 .aos-agent-identity strong {
-  font-size: 0.94rem;
+  font-size: 1rem;
   font-weight: 650;
   white-space: nowrap;
   overflow: hidden;
@@ -757,7 +757,7 @@
 
 .aos-agent-identity span {
   color: var(--mc-muted);
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -809,14 +809,14 @@
 .aos-agent-metrics dt {
   color: var(--mc-muted);
   font-family: var(--mc-mono);
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
 }
 
 .aos-agent-metrics dd {
   color: var(--mc-ink);
   font-family: var(--mc-mono);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   font-weight: 650;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -836,7 +836,7 @@
   flex: 1;
   min-width: 0;
   color: var(--mc-secondary);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -845,7 +845,7 @@
 .aos-agent-latest time {
   color: var(--mc-muted);
   font-family: var(--mc-mono);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   flex-shrink: 0;
 }
 
@@ -874,14 +874,14 @@
 
 .aos-mini-stat span {
   color: var(--mc-secondary);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 
 .aos-mini-stat strong {
   color: var(--mc-ink);
   font-family: var(--mc-display);
-  font-size: 1.45rem;
+  font-size: 1.25rem;
   font-weight: 600;
   line-height: 1.15;
   overflow: hidden;
@@ -924,7 +924,7 @@
 
 .aos-donut-center strong {
   font-family: var(--mc-display);
-  font-size: 1.45rem;
+  font-size: 1.25rem;
   font-weight: 650;
   line-height: 1;
 }
@@ -933,7 +933,7 @@
   margin-top: 3px;
   color: var(--mc-muted);
   font-family: var(--mc-mono);
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   letter-spacing: 0.08em;
 }
 
@@ -950,7 +950,7 @@
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
-  font-size: 0.813rem;
+  font-size: 0.875rem;
 }
 
 .aos-donut-dot {
@@ -969,13 +969,13 @@
 .aos-donut-val {
   color: var(--mc-ink);
   font-family: var(--mc-mono);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   font-weight: 650;
 }
 
 .aos-donut-empty {
   color: var(--mc-muted);
-  font-size: 0.813rem;
+  font-size: 0.875rem;
 }
 
 /* Collapsible Agent Logs Panel */
@@ -995,7 +995,7 @@
   border: 0;
   background: transparent;
   color: var(--mc-ink);
-  font-size: 0.95rem;
+  font-size: 1rem;
   font-weight: 650;
 }
 
@@ -1006,7 +1006,7 @@
   border: 1px solid var(--mc-line);
   color: var(--mc-secondary);
   font-family: var(--mc-mono);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 
 .aos-filter-clear {
@@ -1018,7 +1018,7 @@
   border-radius: 999px;
   background: color-mix(in srgb, var(--mc-accent) 10%, var(--mc-raised));
   color: var(--mc-accent);
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 
@@ -1038,7 +1038,7 @@
   border: 1px solid var(--mc-line);
   border-radius: 10px;
   background: color-mix(in srgb, var(--mc-raised) 62%, transparent);
-  font-size: 0.813rem;
+  font-size: 0.875rem;
 }
 
 .aos-log-agent {

@@ -192,7 +192,7 @@ test('mission-approvals supports multi-action staging, Agent-staged badge, and c
   )
 
   assert.equal(approvalsSource.includes('Agent-staged'), true)
-  assert.equal(approvalsSource.includes('Approve all staged'), true)
+  assert.match(approvalsSource, /for \(const action of readyActions\)/)
   assert.match(approvalsSource, /cc:\s*cc\.trim\(\)/)
   assert.match(approvalsSource, /threadId:\s*threadId\.trim\(\)/)
 
@@ -450,10 +450,9 @@ test('Mission Control and Ideas Tab wire installed UI Stacks primitives and work
     'utf8'
   )
 
-  assert.match(approvalsSource, /from ['"]@\/components\/ui\/approval-request['"]/)
   assert.match(approvalsSource, /from ['"]@\/components\/ui\/alert-banner['"]/)
   assert.match(approvalsSource, /from ['"]@\/components\/ui\/empty-state['"]/)
-  assert.equal(approvalsSource.includes('allowAlways={false}'), true)
+  assert.match(approvalsSource, /from '\.\/components\/approval-item'/)
   assert.equal(approvalsSource.includes("'invoice_draft'"), true)
   assert.equal(approvalsSource.includes("'contract_send'"), true)
 
@@ -500,9 +499,8 @@ test('Mission Control and Ideas Tab wire real backend-backed agentic UI patterns
   )
 
   assert.equal(overviewSource.includes('quickApproveAction'), true)
-  assert.equal(overviewSource.includes('mc-live-filter-pills'), true)
   assert.equal(overviewSource.includes('MissionGoalRunCard'), true)
-  assert.equal(overviewSource.includes('mc-overview-spotlight'), true)
+  assert.match(overviewSource, /<AccordionItem value='numbers'>/)
 
   const agentsSource = await readFile(
     new URL('../src/app/(dashboard)/dashboards/mission-control/views/agents-view.tsx', import.meta.url),
@@ -532,12 +530,13 @@ test('Mission Control and Ideas Tab wire real backend-backed agentic UI patterns
   assert.equal(traceWaterfallSource.includes('attempt?.startedAt'), true)
   assert.equal(traceWaterfallSource.includes('attempt?.finishedAt'), true)
 
-  const approvalsSource = await readFile(
-    new URL('../src/app/(dashboard)/dashboards/mission-control/mission-approvals.tsx', import.meta.url),
+  const approvalSource = await readFile(
+    new URL('../src/app/(dashboard)/dashboards/mission-control/components/approval-item.tsx', import.meta.url),
     'utf8'
   )
 
-  assert.equal(approvalsSource.includes('mc-preflight-confirm-box'), true)
+  // Invoices and contracts still need the owner to tick that they checked them.
+  assert.match(approvalSource, /disabled=\{disabled \|\| !confirmed\}/)
 
   const scheduleSource = await readFile(
     new URL('../src/app/(dashboard)/dashboards/mission-control/views/schedule-view.tsx', import.meta.url),
@@ -552,7 +551,7 @@ test('Mission Control and Ideas Tab wire real backend-backed agentic UI patterns
     'utf8'
   )
 
-  assert.equal(contentSource.includes('Agent Memory'), true)
+  assert.equal(contentSource.includes('What Hermes remembers'), true)
   assert.equal(contentSource.includes('Pause memory'), false)
   assert.equal(contentSource.includes('mc-content-split'), true)
   assert.equal(contentSource.includes('mc-memory-sidebar-group'), true)

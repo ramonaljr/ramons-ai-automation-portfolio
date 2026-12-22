@@ -4,7 +4,7 @@
   gap: 8px;
   margin: 0;
   color: var(--mc-secondary);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 .mc-suite h3 {
@@ -29,7 +29,7 @@
   display: grid;
   gap: 4px;
   color: var(--mc-muted);
-  font-size: 0.76rem;
+  font-size: 0.75rem;
 }
 
 .mc-suite-wide {
@@ -85,7 +85,7 @@
   border: 1px solid var(--mc-line);
   border-radius: 999px;
   color: var(--mc-secondary);
-  font-size: 0.74rem;
+  font-size: 0.75rem;
 }
 
 .mc-suite-stage[data-stage='live'] {
@@ -100,7 +100,7 @@
 
 .mc-suite-offer {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -111,7 +111,7 @@
   gap: 6px;
   margin: 0;
   color: var(--mc-muted);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   overflow-wrap: anywhere;
 }
 
@@ -128,7 +128,7 @@
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 6px;
-  font-size: 0.82rem;
+  font-size: 0.875rem;
 }
 
 .mc-suite-bar {
@@ -156,7 +156,7 @@
   padding: 0;
   list-style: none;
   color: var(--mc-muted);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
 }
 
 .mc-suite-spend-item {
@@ -202,7 +202,7 @@
   flex: 1 1 88px;
   min-width: 0;
   padding: 5px 8px;
-  font-size: 0.78rem;
+  font-size: 0.75rem;
 }
 
 .mc-suite-spend-form {
@@ -230,7 +230,7 @@
 .mc-suite-warn {
   margin: 0;
   color: var(--mc-warn);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
 }
 
 .mc-suite-link {

@@ -57,7 +57,7 @@
   background: var(--mc-surface);
   color: var(--mc-secondary);
   font-family: var(--mc-mono);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 650;
   text-transform: uppercase;
   white-space: nowrap;
@@ -100,7 +100,7 @@
   -webkit-line-clamp: 2;
   margin-top: 2px;
   color: var(--mc-secondary);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
 }
 
 .aos-ops-body {
@@ -110,7 +110,7 @@
 }
 
 .aos-ops-body strong {
-  font-size: 0.86rem;
+  font-size: 0.875rem;
   font-weight: 650;
   white-space: nowrap;
   overflow: hidden;
@@ -119,7 +119,7 @@
 
 .aos-ops-body span {
   color: var(--mc-secondary);
-  font-size: 0.77rem;
+  font-size: 0.75rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -142,7 +142,7 @@
   background: color-mix(in srgb, var(--mc-ok) 11%, var(--mc-surface));
   color: var(--mc-ok);
   font-family: var(--mc-mono);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
@@ -150,7 +150,7 @@
 .aos-ops-due {
   color: var(--mc-muted);
   font-family: var(--mc-mono);
-  font-size: 0.71rem;
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -207,7 +207,7 @@
 .aos-filter-meta {
   color: var(--mc-muted);
   font-family: var(--mc-mono);
-  font-size: 0.74rem;
+  font-size: 0.75rem;
 }
 
 /* Agent & Connector Map strip */
@@ -238,7 +238,7 @@
 }
 
 .aos-map-stage-head strong {
-  font-size: 0.84rem;
+  font-size: 0.875rem;
   font-weight: 650;
   color: var(--mc-ink);
 }
@@ -274,13 +274,13 @@
 }
 
 .aos-map-lead-meta strong {
-  font-size: 0.86rem;
+  font-size: 0.875rem;
   font-weight: 650;
 }
 
 .aos-map-lead-meta span {
   color: var(--mc-secondary);
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -301,7 +301,7 @@
   border-radius: 999px;
   background: var(--mc-surface);
   color: var(--mc-secondary);
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   font-weight: 600;
   cursor: pointer;
   transition:
@@ -329,7 +329,7 @@
   border-radius: 999px;
   background: var(--mc-surface);
   color: var(--mc-muted);
-  font-size: 0.73rem;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 
@@ -404,14 +404,14 @@
 .mc-wf-eyebrow {
   color: var(--mc-muted);
   font-family: var(--mc-mono);
-  font-size: 0.688rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.09em;
   text-transform: uppercase;
 }
 
 .mc-wf-head-title strong {
-  font-size: 0.96rem;
+  font-size: 1rem;
   font-weight: 650;
   color: var(--mc-ink);
 }
@@ -555,7 +555,7 @@
   flex: 1;
   min-width: 0;
   color: var(--mc-muted);
-  font-size: 0.71rem;
+  font-size: 0.75rem;
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -563,7 +563,7 @@
 }
 
 .mc-wf-title {
-  font-size: 0.82rem;
+  font-size: 0.875rem;
   font-weight: 650;
   line-height: 1.25;
   display: -webkit-box;
@@ -578,7 +578,7 @@
   justify-content: space-between;
   gap: 6px;
   font-family: var(--mc-mono);
-  font-size: 0.66rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
   color: var(--mc-secondary);
 }
@@ -636,7 +636,7 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 0.813rem;
+  font-size: 0.875rem;
   font-weight: 650;
   color: var(--mc-ink);
 }
@@ -696,7 +696,7 @@
 .aos-roster-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.82rem;
+  font-size: 0.875rem;
 }
 
 .aos-roster-table th,
@@ -710,7 +710,7 @@
 
 .aos-roster-table thead th {
   color: var(--mc-muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -743,7 +743,7 @@
   border: 1px solid color-mix(in srgb, var(--mc-warn) 40%, var(--mc-line));
   border-radius: 8px;
   color: var(--mc-warn);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
 }
 
 /* Onboarding wizard (Phase 7 S3), opened from the Roster section. */
@@ -770,7 +770,7 @@
   border-radius: 999px;
   background: transparent;
   color: var(--mc-muted);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   cursor: pointer;
 }
 
@@ -781,7 +781,7 @@
 
 .aos-wizard-steps button > span {
   font-family: var(--mc-mono);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
 }
 
 .aos-wizard-steps li[data-state='current'] button {
@@ -821,7 +821,7 @@
 .aos-wizard-note {
   margin: 0;
   color: var(--mc-muted);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   line-height: 1.5;
 }
 
@@ -839,7 +839,7 @@
   align-items: center;
   gap: 8px;
   color: var(--mc-ink);
-  font-size: 0.82rem;
+  font-size: 0.875rem;
 }
 
 .aos-wizard-tag {
@@ -847,7 +847,7 @@
   border: 1px solid var(--mc-line);
   border-radius: 999px;
   color: var(--mc-muted);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
 }
 
 .aos-wizard-tag[data-access='write'] {
@@ -860,7 +860,7 @@
   grid-template-columns: max-content 1fr;
   gap: 4px 14px;
   margin: 0;
-  font-size: 0.82rem;
+  font-size: 0.875rem;
 }
 
 .aos-wizard-summary dt {
@@ -887,7 +887,7 @@
   margin: 0;
   padding-left: 1.2rem;
   color: var(--mc-secondary);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
 }
 
 .aos-wizard-pre {
@@ -900,7 +900,7 @@
   background: var(--mc-raised);
   color: var(--mc-ink);
   font-family: var(--mc-mono);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   line-height: 1.5;
   white-space: pre;
 }
@@ -915,7 +915,7 @@
 .aos-wizard-check h3 {
   margin: 0;
   color: var(--mc-ink);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
 }
 
 .aos-wizard-checks {
@@ -924,7 +924,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 0.82rem;
+  font-size: 0.875rem;
 }
 
 .aos-wizard-checks li[data-ok='yes'] {
@@ -948,7 +948,7 @@
 /* Worker agents section (Nash and Miku) */
 .aos-workers-note {
   margin: 0 0 0.75rem;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   color: var(--mc-muted);
 }
 
@@ -1041,7 +1041,7 @@
 
 .aos-cap-meta {
   color: var(--mc-muted);
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
 }
 
 .aos-cap-instruction {
@@ -1077,7 +1077,7 @@
   align-items: center;
   gap: 0.375rem;
   color: var(--mc-muted);
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
 }
 
 @media (max-width: 40rem) {
@@ -1091,7 +1091,7 @@
 /* Token capital section */
 .aos-capital-note {
   margin: 0 0 0.75rem;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   color: var(--mc-muted);
 }
 
@@ -1127,13 +1127,13 @@
 .aos-gov-engaged {
   margin: 0 0 0.5rem;
   color: var(--mc-warn);
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
 }
 
 .aos-gov-matrix .aos-gov-tool {
   min-width: 2.5rem;
   max-width: 5rem;
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.2;
   text-align: center;

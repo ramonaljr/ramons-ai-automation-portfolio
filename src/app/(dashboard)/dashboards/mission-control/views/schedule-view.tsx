@@ -409,25 +409,35 @@ export function ScheduleView({ onNavigate }: { onNavigate?: (v: View) => void })
 
   return (
     <section className='mc-ops-view' aria-label='Cron Calendar and Schedule'>
-      <header className='mc-ops-header'>
+      <header className='mc-page-head'>
         <div>
-          <span className='mc-ops-eyebrow'>Cron Calendar</span>
-          <h1 className='mc-ops-title'>Schedule.</h1>
+          <h1>Schedule</h1>
+          <p>
+            {stats.total === 0
+              ? 'Nothing runs on a schedule yet'
+              : [
+                  `${stats.activeCount} running`,
+                  stats.pausedCount ? `${stats.pausedCount} paused` : null,
+                  stats.nextRunIso ? `next ${formatCountdown(stats.nextRunIso, nowMs)}` : null
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+          </p>
         </div>
 
-        <div className='mc-ops-header-actions'>
+        <div className='mc-page-actions'>
           <button
             type='button'
-            className='mc-ops-ghost-btn'
+            className='mc-btn-ghost'
             disabled={loading || busy}
             onClick={() => void loadSchedules()}
           >
             <RefreshCw size={15} aria-hidden='true' />
             Refresh
           </button>
-          <button type='button' className='mc-ops-primary-btn' onClick={openNewModal}>
+          <button type='button' className='mc-btn-secondary' onClick={openNewModal}>
             <Plus size={16} aria-hidden='true' />
-            New Schedule
+            New schedule
           </button>
         </div>
       </header>
@@ -450,48 +460,18 @@ export function ScheduleView({ onNavigate }: { onNavigate?: (v: View) => void })
         </div>
       )}
 
-      <div className='mc-ops-kpis' role='region' aria-label='Schedule metrics'>
-        <article className='mc-ops-kpi' data-tone='accent'>
-          <span className='mc-ops-kpi-label'>Total Jobs</span>
-          <strong className='mc-ops-kpi-value'>{stats.total}</strong>
-          <span className='mc-ops-kpi-sub'>Configured operating rhythms</span>
-        </article>
-
-        <article className='mc-ops-kpi' data-tone='ok'>
-          <span className='mc-ops-kpi-label'>Active Rhythms</span>
-          <strong className='mc-ops-kpi-value'>{stats.activeCount}</strong>
-          <span className='mc-ops-kpi-sub'>Worker-monitored cron jobs</span>
-        </article>
-
-        <article className='mc-ops-kpi' data-tone='warn'>
-          <span className='mc-ops-kpi-label'>Paused</span>
-          <strong className='mc-ops-kpi-value'>{stats.pausedCount}</strong>
-          <span className='mc-ops-kpi-sub'>Suspended until re-enabled</span>
-        </article>
-
-        <article className='mc-ops-kpi' data-tone='info'>
-          <span className='mc-ops-kpi-label'>Next Run</span>
-          <strong className='mc-ops-kpi-value mc-ops-kpi-value-sm'>
-            {stats.nextRunIso ? formatCountdown(stats.nextRunIso, nowMs) : 'None'}
-          </strong>
-          <span className='mc-ops-kpi-sub'>
-            {stats.nextRunIso ? formatStamp(stats.nextRunIso) : 'No active jobs'}
-          </span>
-        </article>
-      </div>
-
-      <CronTimeline schedules={schedules} nowMs={nowMs} />
+      {schedules.length > 0 && <CronTimeline schedules={schedules} nowMs={nowMs} />}
 
       {loading && schedules.length === 0 ? (
         <div className='mc-ops-card mc-ops-empty'>
           <CalendarClock size={22} aria-hidden='true' />
-          <p>Loading operating rhythms…</p>
+          <p>Loading schedules…</p>
         </div>
       ) : schedules.length === 0 ? (
         <div className='mc-ops-card mc-ops-empty'>
           <CalendarClock size={22} aria-hidden='true' />
-          <h3>No scheduled rhythms yet</h3>
-          <p>Create a recurring daily or weekly mission cadence to automate briefs, reviews, and audits.</p>
+          <h3>No schedules yet</h3>
+          <p>Set a daily or weekly mission and it starts on its own.</p>
           <button type='button' className='mc-ops-primary-btn' onClick={openNewModal}>
             <Plus size={16} aria-hidden='true' />
             New Schedule
@@ -501,7 +481,7 @@ export function ScheduleView({ onNavigate }: { onNavigate?: (v: View) => void })
         <div className='mc-sched-groups'>
           <section className='mc-sched-group' aria-label='Daily schedules'>
             <div className='mc-sched-group-head'>
-              <h2>Daily Rhythms</h2>
+              <h2>Every day</h2>
               <span className='mc-sched-group-count'>{dailySchedules.length}</span>
             </div>
             {dailySchedules.length === 0 ? (
@@ -513,7 +493,7 @@ export function ScheduleView({ onNavigate }: { onNavigate?: (v: View) => void })
 
           <section className='mc-sched-group' aria-label='Periodic and weekly schedules'>
             <div className='mc-sched-group-head'>
-              <h2>Periodic / Weekly / Monthly</h2>
+              <h2>Weekly, monthly and other</h2>
               <span className='mc-sched-group-count'>{periodicSchedules.length}</span>
             </div>
             {periodicSchedules.length === 0 ? (
@@ -530,19 +510,23 @@ export function ScheduleView({ onNavigate }: { onNavigate?: (v: View) => void })
         onOpenMission={openMissionInTasks}
       />
 
-      <IntakeKeysPanel />
+      <details className='mc-fold aos-card'>
+        <summary>Always-on settings and your rules</summary>
+        <AlwaysOnSettingsPanel />
+      </details>
 
-      <AlwaysOnSettingsPanel />
+      <details className='mc-fold aos-card'>
+        <summary>Who plans the work</summary>
+        <RoutingSettings />
+      </details>
 
-      <RoutingSettings />
+      <details className='mc-fold aos-card'>
+        <summary>Keys for apps that send events in</summary>
+        <IntakeKeysPanel />
+      </details>
 
-      <section className='mc-ops-card' aria-label='Connected n8n Automation Flows'>
-        <div className='mc-sched-group-head' style={{ marginBottom: 12 }}>
-          <div>
-            <span className='mc-ops-eyebrow'>N8N Multi-App Connectors</span>
-            <h2>Connected n8n Automation Flows</h2>
-          </div>
-        </div>
+      <details className='mc-fold aos-card'>
+        <summary>Connected n8n apps</summary>
         <AutomationFlowCards
           layout='grid'
           onViewRuns={
@@ -554,7 +538,7 @@ export function ScheduleView({ onNavigate }: { onNavigate?: (v: View) => void })
               : undefined
           }
         />
-      </section>
+      </details>
 
       {settings?.configuredList && (
         <section className='mc-ops-card mc-sched-proposals' aria-label='Automatic kickoff proposals'>

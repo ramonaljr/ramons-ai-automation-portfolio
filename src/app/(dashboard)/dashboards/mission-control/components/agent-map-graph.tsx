@@ -681,10 +681,10 @@ export function AgentMapGraph({
                   <strong>{inspectedNode.title}</strong>
                   <span className='mc-pill mc-pill-subtle'>{inspectedNode.status}</span>
                 </div>
-                <span style={{ fontSize: '0.8rem', color: 'var(--mc-secondary)' }}>{inspectedNode.subtitle}</span>
+                <span style={{ fontSize: '0.875rem', color: 'var(--mc-secondary)' }}>{inspectedNode.subtitle}</span>
               </div>
             </div>
-            <span style={{ fontSize: '0.82rem', color: 'var(--mc-ink)' }}>{inspectedNode.detail}</span>
+            <span style={{ fontSize: '0.875rem', color: 'var(--mc-ink)' }}>{inspectedNode.detail}</span>
           </div>
           <div className='mc-map-conn-list'>
             <span className='aos-eyebrow'>Connections ({inspectedNode.connections.length})</span>

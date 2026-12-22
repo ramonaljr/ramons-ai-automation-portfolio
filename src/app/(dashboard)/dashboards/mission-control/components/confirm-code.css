@@ -28,7 +28,7 @@
 .mc-confirm p {
   margin: 0;
   color: var(--mc-secondary);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 .mc-confirm code {
@@ -46,7 +46,7 @@
   border-radius: 10px;
   background: var(--mc-bg);
   color: var(--mc-ink);
-  font-size: 1.1rem;
+  font-size: 1rem;
   letter-spacing: 0.3em;
   text-transform: uppercase;
 }

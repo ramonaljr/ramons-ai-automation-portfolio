@@ -679,8 +679,7 @@ export function ConsoleView({ onNavigate }: { onNavigate: (v: View) => void }) {
     <div className='mc-studio-view'>
       <header className='mc-studio-head'>
         <div>
-          <span className='mc-studio-eyebrow'>MISSION CONTROL · HERMES</span>
-          <h2>Ask Hermes, switch tools and see every run.</h2>
+          <h1>Hermes</h1>
         </div>
 
         <div className='mc-console-toggle' role='tablist' aria-label='Console mode'>
@@ -843,7 +842,7 @@ export function ConsoleView({ onNavigate }: { onNavigate: (v: View) => void }) {
 
                   {entry.stats && (
                     <details className='mc-thread-trace' open>
-                      <summary style={{ cursor: 'pointer', fontSize: '0.76rem', color: '#9ba5c2', fontWeight: 600 }}>
+                      <summary style={{ cursor: 'pointer', fontSize: '0.75rem', color: '#9ba5c2', fontWeight: 600 }}>
                         Execution trace · {entry.stats.activeMissions} active · {entry.stats.pendingApprovals} approvals · {entry.stats.blocked} blocked
                       </summary>
                       <div
@@ -877,7 +876,7 @@ export function ConsoleView({ onNavigate }: { onNavigate: (v: View) => void }) {
                         borderRadius: '8px',
                         background: '#111522',
                         border: '1px solid rgb(148 163 199 / 16%)',
-                        fontSize: '0.76rem'
+                        fontSize: '0.75rem'
                       }}
                     >
                       {preview.items.map((item, idx) => (
@@ -1198,7 +1197,7 @@ export function ConsoleView({ onNavigate }: { onNavigate: (v: View) => void }) {
                 </span>
               </div>
               {dagPreview.length > 0 ? (
-                <ol style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 6, fontSize: '0.84rem' }}>
+                <ol style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 6, fontSize: '0.875rem' }}>
                   {dagPreview.map(step => (
                     <li key={step.id}>
                       <strong>{step.title}</strong> · <span style={{ color: 'var(--mc-muted)' }}>@{step.assignee}</span>
@@ -1233,7 +1232,7 @@ export function ConsoleView({ onNavigate }: { onNavigate: (v: View) => void }) {
                       border: '1px solid var(--mc-line)',
                       borderRadius: '12px',
                       background: 'var(--mc-surface)',
-                      fontSize: '0.8rem'
+                      fontSize: '0.875rem'
                     }}
                   >
                     {dagPreview.map((step, index) => {

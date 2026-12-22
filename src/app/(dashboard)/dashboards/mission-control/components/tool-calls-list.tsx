@@ -48,7 +48,7 @@ export function ToolCallsList({ assignmentId, refreshKey }: { assignmentId: stri
 
   return (
     <section className='mc-trace-tools' aria-label='Tool calls'>
-      <strong style={{ fontSize: '0.8rem' }}>Tool calls{current ? ` (${current.calls.length})` : ''}</strong>
+      <strong style={{ fontSize: '0.875rem' }}>Tool calls{current ? ` (${current.calls.length})` : ''}</strong>
       {!current && <span className='mc-trace-tools-note'>Loading tool calls...</span>}
       {current?.failed && <span className='mc-trace-tools-note'>Tool calls could not be loaded.</span>}
       {current && !current.failed && current.calls.length === 0 && (

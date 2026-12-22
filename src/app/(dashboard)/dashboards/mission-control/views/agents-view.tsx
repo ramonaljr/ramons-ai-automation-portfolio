@@ -47,7 +47,7 @@ export function AgentsView({
   const { missionsData, runtime, actionsInbox, roster, rosterAvailable, reloadRoster, selectMission } = useMissionControl()
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<string[]>([])
-  const [logsOpen, setLogsOpen] = useState(true)
+  const [logsOpen, setLogsOpen] = useState(false)
   const [tab, setTab] = useState<AgentsTab>('roster')
 
   // Consults between agents follow the mission data: reload whenever any mission changes.
@@ -104,10 +104,10 @@ export function AgentsView({
       { value: 'blocked', label: 'Blocked', count: countOf('blocked') },
       { value: 'error', label: 'Error', count: countOf('error') },
       { value: 'dormant', label: 'Dormant', count: countOf('dormant') }
-    ]
-  }, [enrichedCollectives])
+    ].filter(option => option.count > 0 || statusFilter.includes(option.value))
+  }, [enrichedCollectives, statusFilter])
 
-  // The header strip counts the same board status the filter chips use, so the two never disagree.
+  // The header line counts the same board status the filter chips use, so the two never disagree.
   const statusCounts = useMemo(() => {
     const countOf = (...states: string[]) => enrichedCollectives.filter(c => states.includes(c.boardStatus)).length
 
@@ -168,6 +168,9 @@ export function AgentsView({
 
   const selectedAgent = summary.collectives.find(c => c.id === selectedAgentId) ?? null
 
+  // Picking an agent is asking about it, so its log opens with it.
+  const logsVisible = logsOpen || selectedAgent !== null
+
   function openMission(missionId: string) {
     selectMission(missionId)
     onNavigate('tasks')
@@ -176,38 +179,18 @@ export function AgentsView({
 
   return (
     <div className='aos-agents'>
-      {/* Header with Active / Idle / Dormant counter strip */}
-      <header className='aos-agents-head'>
+      <header className='mc-page-head'>
         <div>
-          <h1 className='aos-page-title'>Autonomous Departments</h1>
-          <p className='aos-page-sub'>
-            Filter by status or click any department agent to inspect mission audit logs below.
+          <h1>Agents</h1>
+          <p>
+            {[
+              statusCounts.working ? `${statusCounts.working} working` : null,
+              `${statusCounts.idle} idle`,
+              statusCounts.attention ? `${statusCounts.attention} need a look` : null
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           </p>
-        </div>
-
-        <div className='aos-status-strip' aria-label='Collective status summary'>
-          <div className='aos-strip-pill' data-status='active'>
-            <span className='aos-dot' aria-hidden='true' />
-            <strong>{statusCounts.working}</strong>
-            <span>Working</span>
-          </div>
-          <div className='aos-strip-pill' data-status='idle'>
-            <span className='aos-dot' aria-hidden='true' />
-            <strong>{statusCounts.idle}</strong>
-            <span>Idle</span>
-          </div>
-          {statusCounts.attention > 0 ? (
-            <div className='aos-strip-pill' data-status='blocked'>
-              <span className='aos-dot' aria-hidden='true' />
-              <strong>{statusCounts.attention}</strong>
-              <span>Blocked</span>
-            </div>
-          ) : null}
-          <div className='aos-strip-pill' data-status='dormant'>
-            <span className='aos-dot' aria-hidden='true' />
-            <strong>{statusCounts.dormant}</strong>
-            <span>Dormant</span>
-          </div>
         </div>
       </header>
 
@@ -243,9 +226,6 @@ export function AgentsView({
             size='sm'
             aria-label='Filter collective by status'
           />
-          <span className='aos-filter-meta'>
-            Showing {filteredCollectives.length} of {summary.collectives.length} departments
-          </span>
         </div>
 
         {/* Collective Card Grid */}
@@ -297,7 +277,7 @@ export function AgentsView({
                     </span>
                   </div>
 
-                  {/* 7-day scaled activity bubble strip */}
+                  {isSelected && (
                   <div className='aos-bubble-strip' aria-label='7-day activity'>
                     {agent.daily7.map((count, idx) => {
                       const ratio = count > 0 ? Math.max(0.35, count / maxDaily) : 0.22
@@ -322,7 +302,10 @@ export function AgentsView({
                       )
                     })}
                   </div>
+                  )}
 
+                  {/* An idle agent with nothing assigned has no progress to show. */}
+                  {(agent.totalSteps > 0 || isSelected) && (
                   <Progress
                     className='aos-agent-progress'
                     size='sm'
@@ -338,7 +321,10 @@ export function AgentsView({
                           : 'Standby'
                     }
                   />
+                  )}
 
+                  {isSelected && (
+                  <>
                   <dl className='aos-agent-metrics'>
                     <div>
                       <dt>Runs</dt>
@@ -358,6 +344,8 @@ export function AgentsView({
                     <p>{agent.latestAction || 'Standing by for mission assignment'}</p>
                     {agent.latestAt && <time dateTime={agent.latestAt}>{relativeTimeShort(agent.latestAt)}</time>}
                   </div>
+                  </>
+                  )}
                 </button>
               )
             })}
@@ -365,7 +353,14 @@ export function AgentsView({
         )}
 
         {/* Roster: the registry with pause, resume and retire */}
-        {rosterAvailable && <AgentRosterTable agents={roster} onChanged={reloadRoster} />}
+        {rosterAvailable && (
+          <details className='mc-fold aos-card'>
+            <summary>
+              Add, pause or retire agents <span>{roster.length}</span>
+            </summary>
+            <AgentRosterTable agents={roster} onChanged={reloadRoster} />
+          </details>
+        )}
 
         {/* Worker agents: Nash and Miku, inbox counts and always-on triggers */}
         <WorkerAgentsSection refreshKey={latestMissionUpdate} />
@@ -476,12 +471,12 @@ export function AgentsView({
               type='button'
               className='aos-logs-toggle'
               onClick={() => setLogsOpen(prev => !prev)}
-              aria-expanded={logsOpen}
+              aria-expanded={logsVisible}
             >
               <Terminal size={15} aria-hidden='true' />
-              <span>Agent Mission Logs</span>
+              <span>{selectedAgent ? `What ${selectedAgent.name} did` : 'What agents did'}</span>
               <span className='aos-count-badge'>{filteredLogs.length}</span>
-              {logsOpen ? <ChevronUp size={15} aria-hidden='true' /> : <ChevronDown size={15} aria-hidden='true' />}
+              {logsVisible ? <ChevronUp size={15} aria-hidden='true' /> : <ChevronDown size={15} aria-hidden='true' />}
             </button>
 
             {selectedAgent && (
@@ -492,7 +487,7 @@ export function AgentsView({
             )}
           </header>
 
-          {logsOpen && (
+          {logsVisible && (
             <div className='aos-logs-body'>
               {filteredLogs.length === 0 ? (
                 <div className='aos-empty-center'>

@@ -20,7 +20,7 @@
 
 .mc-brain-head h3 {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: 1rem;
 }
 
 .mc-brain-head p,
@@ -28,7 +28,7 @@
 .mc-brain-meta {
   margin: 4px 0 0;
   color: var(--mc-muted);
-  font-size: 0.82rem;
+  font-size: 0.875rem;
 }
 
 .mc-brain-head button,
@@ -87,7 +87,7 @@
   border-radius: 999px;
   background: transparent;
   color: var(--mc-muted);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   cursor: pointer;
 }
 
@@ -116,7 +116,7 @@
   border-radius: 12px;
   background: var(--mc-bg);
   color: var(--mc-ink);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   text-align: left;
   cursor: pointer;
 }
@@ -129,7 +129,7 @@
 
 .mc-brain-open {
   padding: 8px 12px;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 .mc-brain-open p {

@@ -31,7 +31,7 @@
   border-radius: 999px;
   background: var(--mc-surface);
   color: var(--mc-secondary);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -83,7 +83,7 @@
   border: 1px solid color-mix(in oklab, var(--mc-warn) 40%, var(--mc-line));
   border-radius: 999px;
   color: var(--mc-warn);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 
@@ -96,7 +96,7 @@
 
 .mc-tools-what {
   color: var(--mc-secondary);
-  font-size: 0.82rem;
+  font-size: 0.875rem;
 }
 
 .mc-tools-switch {
@@ -158,7 +158,7 @@
 
 .mc-tools-kicker {
   color: var(--mc-muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -179,14 +179,14 @@
 
 .mc-tool-facts dt {
   color: var(--mc-muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
 }
 
 .mc-tool-facts dd {
   margin: 4px 0 0;
   color: var(--mc-ink);
-  font-size: 0.86rem;
+  font-size: 0.875rem;
 }
 
 .mc-tool-run {
@@ -199,7 +199,7 @@
 .mc-tools-error {
   margin: 0;
   color: var(--mc-warn);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 .mc-runs-totals {
@@ -219,7 +219,7 @@
 
 .mc-runs-totals strong {
   color: var(--mc-ink);
-  font-size: 1.15rem;
+  font-size: 1.25rem;
 }
 
 .mc-runs-totals span {
@@ -240,7 +240,7 @@
 .mc-runs-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.84rem;
+  font-size: 0.875rem;
 }
 
 .mc-runs-table th,
@@ -253,7 +253,7 @@
 
 .mc-runs-table th {
   color: var(--mc-muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
   text-transform: uppercase;
 }
@@ -265,14 +265,14 @@
 
 .mc-runs-step {
   color: var(--mc-muted);
-  font-size: 0.76rem;
+  font-size: 0.75rem;
 }
 
 .mc-runs-status {
   padding: 2px 8px;
   border-radius: 999px;
   background: var(--mc-raised);
-  font-size: 0.74rem;
+  font-size: 0.75rem;
 }
 
 .mc-runs-status.is-submitted {

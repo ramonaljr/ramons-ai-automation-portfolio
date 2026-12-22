@@ -31,9 +31,13 @@ type AgentBoardProps = {
   liveTasks: AgentBoardTask[]
   missionTasks?: AgentBoardTask[]
   live: { stale: boolean; fetchedAt: string | null } | null
+  liveUpdates?: boolean
   initialSource?: 'missions' | 'live' | 'sample'
   onOpenTask: (task: AgentBoardTask) => void
 }
+
+// A long lane shows its newest few; the rest open in place.
+const FIRST_CARDS = 5
 
 export const KANBAN_LANES = [
   { id: 'backlog', label: 'Backlog' },
@@ -97,6 +101,7 @@ export function AgentBoard({
   liveTasks,
   missionTasks = [],
   live,
+  liveUpdates = false,
   initialSource,
   onOpenTask
 }: AgentBoardProps) {
@@ -105,6 +110,7 @@ export function AgentBoard({
   const [owner, setOwner] = useState('')
   const [status, setStatus] = useState('')
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const [openLanes, setOpenLanes] = useState<string[]>([])
 
   const defaultSource: 'missions' | 'live' | 'sample' =
     missionTasks.length > 0 ? 'missions' : live && liveTasks.length > 0 ? 'live' : 'sample'
@@ -159,99 +165,78 @@ export function AgentBoard({
 
   return (
     <section className='agent-board' aria-label='Task board'>
-      <div className='agent-board-toolbar'>
-        <div className='agent-board-top'>
-          <div className='agent-board-sources' role='group' aria-label='Board data source'>
-            <button type='button' aria-pressed={source === 'missions'} onClick={() => changeSource('missions')}>
-              Live Missions
-            </button>
-            <button type='button' aria-pressed={source === 'live'} onClick={() => changeSource('live')}>
-              Live Hermes
-            </button>
-            <button type='button' aria-pressed={source === 'sample'} onClick={() => changeSource('sample')}>
-              Sample board
-            </button>
-          </div>
-          <span className='agent-board-badge'>{source === 'missions' ? 'Live missions' : 'Read only'}</span>
-        </div>
-        <p className='agent-board-source-note'>
-          {source === 'missions' ? (
-            'Active mission assignments mapped across all 6 workflow stages.'
-          ) : source === 'sample' ? (
-            'Fictional, read-only Agency OS sample tasks across all 6 workflow stages.'
-          ) : live ? (
-            <>
-              {live.stale ? 'Showing the last successful read-only snapshot.' : 'Read-only Hermes snapshot.'}{' '}
-              {live.fetchedAt && (
-                <>
-                  Updated <time dateTime={live.fetchedAt}>{formatStamp(live.fetchedAt)}</time>.
-                </>
-              )}
-            </>
-          ) : (
-            'A live Hermes snapshot is unavailable.'
-          )}
+      <div className='mc-board-bar'>
+        {activeTasks.length > 0 && (
+          <input
+            type='search'
+            value={query}
+            onChange={event => setQuery(event.target.value)}
+            placeholder='Find a task'
+            aria-label='Search tasks by title, mission or keyword'
+          />
+        )}
+        <button
+          type='button'
+          className='mc-btn-ghost'
+          aria-expanded={filtersOpen}
+          aria-controls='mc-board-filters'
+          onClick={() => setFiltersOpen(open => !open)}
+        >
+          {filtersOpen ? 'Hide filters' : 'Filters'}
+        </button>
+        {filtering && (
+          <button type='button' className='mc-btn-ghost' onClick={clearFilters}>
+            Clear filters
+          </button>
+        )}
+        <p aria-live='polite'>
+          {filtering ? `${filtered.length} of ${activeTasks.length} tasks · ` : ''}
+          {source === 'missions'
+            ? liveUpdates
+              ? 'Updates live'
+              : 'Updates every minute'
+            : source === 'sample'
+              ? 'Sample tasks, for looking around'
+              : live
+                ? `Read only${live.stale ? ', last good copy' : ''}${live.fetchedAt ? ` · ${formatStamp(live.fetchedAt)}` : ''}`
+                : 'Hermes board unavailable'}
         </p>
-        {activeTasks.length > 0 && (
-          <div id='mc-board-filters' className='agent-board-filters' data-expanded={filtersOpen}>
-            <label>
-              Search tasks
-              <input
-                type='search'
-                value={query}
-                onChange={event => setQuery(event.target.value)}
-                placeholder='Title, mission, or keyword'
-              />
-            </label>
-            <label>
-              Assignee
-              <select value={selectedOwner} onChange={event => setOwner(event.target.value)}>
-                <option value=''>All assignees</option>
-                {owners.map(item => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Status
-              <select value={selectedStatus} onChange={event => setStatus(event.target.value)}>
-                <option value=''>All statuses</option>
-                {allLanes.map(item => (
-                  <option key={item} value={item}>
-                    {kanbanLaneLabel(item)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-        )}
-        {activeTasks.length > 0 && (
-          <div className='agent-board-results'>
-            <p aria-live='polite'>
-              Showing {filtered.length} of {activeTasks.length} {activeTasks.length === 1 ? 'task' : 'tasks'}
-            </p>
-            <div>
-              <button
-                className='agent-board-filter-toggle'
-                type='button'
-                aria-label={filtersOpen ? 'Hide filters' : 'Filter tasks'}
-                aria-expanded={filtersOpen}
-                aria-controls='mc-board-filters'
-                onClick={() => setFiltersOpen(open => !open)}
-              >
-                {filtersOpen ? 'Hide filters' : 'Filters'}
-              </button>
-              {filtering && (
-                <button type='button' onClick={clearFilters}>
-                  Clear filters
-                </button>
-              )}
-            </div>
-          </div>
-        )}
       </div>
+
+      {filtersOpen && (
+        <div id='mc-board-filters' className='mc-board-filters'>
+          <label>
+            Assignee
+            <select value={selectedOwner} onChange={event => setOwner(event.target.value)}>
+              <option value=''>Everyone</option>
+              {owners.map(item => (
+                <option key={item} value={item}>
+                  {item}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Status
+            <select value={selectedStatus} onChange={event => setStatus(event.target.value)}>
+              <option value=''>Any status</option>
+              {allLanes.map(item => (
+                <option key={item} value={item}>
+                  {kanbanLaneLabel(item)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Tasks from
+            <select value={source} onChange={event => changeSource(event.target.value as 'missions' | 'live' | 'sample')}>
+              <option value='missions'>Missions</option>
+              <option value='live'>Hermes board</option>
+              <option value='sample'>Sample tasks</option>
+            </select>
+          </label>
+        </div>
+      )}
 
       {activeTasks.length === 0 ? (
         <div className='agent-board-empty'>
@@ -301,7 +286,7 @@ export function AgentBoard({
                     {laneTasks.length === 0 ? (
                       <p className='agent-board-lane-empty'>No tasks</p>
                     ) : (
-                      laneTasks.map((task, index) => (
+                      (openLanes.includes(lane) ? laneTasks : laneTasks.slice(0, FIRST_CARDS)).map((task, index) => (
                         <button
                           type='button'
                           className='agent-board-card'
@@ -309,37 +294,30 @@ export function AgentBoard({
                           aria-haspopup='dialog'
                           onClick={() => onOpenTask(task)}
                         >
-                          {(task.missionTitle || task.priority) && (
-                            <span className='agent-board-card-meta'>
-                              {task.missionTitle && (
-                                <span className='agent-board-mission-tag'>{task.missionTitle}</span>
-                              )}
-                              {task.priority && (
-                                <span className='agent-board-priority' data-priority={task.priority}>
-                                  {task.priority}
-                                </span>
-                              )}
-                            </span>
-                          )}
                           <strong>
-                            {task.title}
-                            {task.repeatCount && task.repeatCount > 1 ? (
-                              <span
-                                className='agent-board-repeat'
-                                title={`${task.repeatCount} identical steps in this lane`}
-                              >
-                                {' '}
-                                ×{task.repeatCount}
-                              </span>
-                            ) : null}
+                            {task.missionTitle || task.title}
+                            {task.repeatCount && task.repeatCount > 1 ? ` ×${task.repeatCount}` : ''}
                           </strong>
-                          <span className='agent-board-description'>{task.description}</span>
+                          {task.missionTitle && <span className='agent-board-description'>{task.title}</span>}
                           <span className='agent-board-owner'>
-                            <span aria-hidden='true'>{task.owner.charAt(0).toUpperCase()}</span>
                             {task.owner}
+                            {task.priority && task.priority !== 'normal' ? ` · ${task.priority}` : ''}
                           </span>
                         </button>
                       ))
+                    )}
+                    {laneTasks.length > FIRST_CARDS && (
+                      <button
+                        type='button'
+                        className='mc-btn-ghost mc-show-all'
+                        onClick={() =>
+                          setOpenLanes(lanes =>
+                            lanes.includes(lane) ? lanes.filter(item => item !== lane) : [...lanes, lane]
+                          )
+                        }
+                      >
+                        {openLanes.includes(lane) ? 'Show fewer' : `${laneTasks.length - FIRST_CARDS} more`}
+                      </button>
                     )}
                   </section>
                 )

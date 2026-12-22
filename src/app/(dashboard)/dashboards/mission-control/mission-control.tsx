@@ -15,7 +15,6 @@ import {
   FileText,
   LayoutGrid,
   ListTodo,
-  LockKeyhole,
   LogOut,
   MoreHorizontal,
   Plug,
@@ -32,10 +31,8 @@ import { getSupabase } from '@/lib/supabase'
 import { computeAgentOsSummary } from '@/lib/mission-control/agentos-metrics'
 import { liveConnectorCount } from '@/lib/mission-control/connector-light'
 import { boardDownLabel, boardOnlyDown, parseWorkerPollStatus } from '@/lib/mission-control/connection'
-import { blockedOpenMissions } from '@/lib/mission-control/missions'
 import type { MissionControlOverview } from '@/lib/mission-control/types'
 import { missionControlSample } from '@/lib/mission-control/sample'
-import { formatClock } from '@/lib/mission-control/time'
 import { parseView, type View } from '@/lib/mission-control/views'
 
 import { type AgentBoardTask } from './agent-board'
@@ -122,7 +119,6 @@ function MissionShellInner({
   const [searchOpen, setSearchOpen] = useState(false)
   const [connectorsOpen, setConnectorsOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [clock, setClock] = useState('')
   const [brandMenuOpen, setBrandMenuOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
   const brandMenuRef = useRef<HTMLDivElement>(null)
@@ -155,17 +151,6 @@ function MissionShellInner({
     if (shellRef.current) {
       shellRef.current.style.setProperty('--mc-spring', getSpringCurve())
     }
-  }, [])
-
-  useEffect(() => {
-    const tick = () => {
-      setClock(formatClock(new Date()))
-    }
-
-    tick()
-    const timer = setInterval(tick, 1000)
-
-    return () => clearInterval(timer)
   }, [])
 
   useLayoutEffect(() => {
@@ -293,7 +278,7 @@ function MissionShellInner({
 
   const badgeFor = (id: View): string | null => {
     if (id === 'tasks' && openMissionsCount > 0) return String(openMissionsCount)
-    if (id === 'agents' && totalAgentsCount > 0) return `${onlineAgentsCount}/${totalAgentsCount}`
+    if (id === 'agents' && onlineAgentsCount < totalAgentsCount) return `${onlineAgentsCount}/${totalAgentsCount}`
 
     return null
   }
@@ -309,27 +294,10 @@ function MissionShellInner({
     overview?.status === 'error' ||
     overview?.status === 'disconnected')
 
-  // Systems can be up while work has stopped: blocked missions keep the pill from saying all is well.
-  const blockedCount = blockedOpenMissions(missionsData?.missions ?? []).length
-  const needsAttention = !isChecking && !isDegraded && blockedCount > 0
-
-  const opState = isChecking ? 'checking' : isDegraded ? 'true' : needsAttention ? 'attention' : 'false'
-
-  const opLabel = isChecking
-    ? 'CHECKING SYSTEMS'
-    : isDegraded
-      ? 'DEGRADED'
-      : needsAttention
-        ? `${blockedCount} MISSION${blockedCount === 1 ? '' : 'S'} BLOCKED`
-        : 'ALL SYSTEMS OPERATIONAL'
-
-  const opTitle = isChecking
-    ? 'Checking Hermes and telemetry'
-    : isDegraded
-      ? `Runtime or telemetry degraded · ${connection}`
-      : needsAttention
-        ? `Systems are up, but ${blockedCount} open mission${blockedCount === 1 ? ' is' : 's are'} blocked and need you`
-        : 'All systems operational'
+  // Only the connection shows here. Work that needs Ramon is counted once, in Waiting on you.
+  const opState = isChecking ? 'checking' : isDegraded ? 'down' : 'ok'
+  const opLabel = isChecking ? 'Checking' : isDegraded ? 'Hermes is having trouble' : 'Connected'
+  const opTitle = isChecking ? 'Checking Hermes' : connection
 
   const activeMoreItem = moreNav.find(item => item.id === view) ?? null
 
@@ -425,6 +393,13 @@ function MissionShellInner({
                   </span>
                   <Check size={15} aria-hidden='true' />
                 </button>
+                <Link role='menuitem' href='/dashboards' onClick={() => setBrandMenuOpen(false)}>
+                  <span>
+                    <strong>All dashboards</strong>
+                    <small>Pick another workspace</small>
+                  </span>
+                  <LayoutGrid size={15} aria-hidden='true' />
+                </Link>
                 <button type='button' role='menuitem' onClick={() => void handleSignOut()}>
                   <span>
                     <strong>Sign out</strong>
@@ -537,18 +512,6 @@ function MissionShellInner({
             >
               <RuntimeLimits />
             </AppearanceSettings>
-            <Link href='/dashboards' className='mc-switch' aria-label='Switch dashboard' title='Switch dashboard'>
-              <LayoutGrid size={18} aria-hidden='true' />
-            </Link>
-            <button
-              type='button'
-              className='mc-switch mc-signout'
-              aria-label='Sign out'
-              title='Sign out'
-              onClick={() => void handleSignOut()}
-            >
-              <LogOut size={17} aria-hidden='true' />
-            </button>
             <span className='mc-avatar-owner' aria-hidden='true'>
               RV
             </span>
@@ -558,64 +521,13 @@ function MissionShellInner({
       </header>
 
       <main ref={mainRef} className='mc-wrap mc-content'>
-        <div className='mc-workspace'>
-          <span>
-            <LockKeyhole size={16} aria-hidden='true' />
-            <span className='mc-private-label'>Private workspace</span>
-            <span className='mc-private-short'>Private</span>
-          </span>
-          {/* System state lives here, beside the connection, so the top bar has room for labelled nav. */}
-          <span className='mc-workspace-state'>
-          {waitingCount > 0 && (
-            <button
-              type='button'
-              className='mc-waiting-pill'
-              title='Open Waiting on you on the Overview'
-              onClick={openInbox}
-            >
-              {waitingCount} waiting on you
-            </button>
-          )}
-          {needsAttention ? (
-
-            // Blocked work is a place to go, not just a status: the pill opens the inbox.
-            <button
-              type='button'
-              className='mc-op-pill'
-              data-degraded={opState}
-              title={`${opTitle}. Open Waiting on you.`}
-              onClick={openInbox}
-            >
-              <span className='mc-op-dot' aria-hidden='true' />
-              <span className='mc-op-label'>
-                {opLabel}
-                {clock ? ' ·' : ''}
-              </span>
-              {clock ? <span className='mc-op-clock'>{clock}</span> : null}
-            </button>
-          ) : (
-            <span className='mc-op-pill' data-degraded={opState} role='status' title={opTitle} aria-label={opTitle}>
-              <span className='mc-op-dot' aria-hidden='true' />
-              <span className='mc-op-label'>
-                {opLabel}
-                {clock ? ' ·' : ''}
-              </span>
-              {clock ? <span className='mc-op-clock'>{clock}</span> : null}
-            </span>
-          )}
-            <span className='mc-status' data-live={overview?.source === 'hermes' && !overview.stale} role='status'>
-              <span aria-hidden='true' /> {connection}
-            </span>
-          </span>
-        </div>
-
         <div className='mc-cmdbar'>
           <div className='mc-cmd-search-wrap'>
             <Search size={15} className='mc-cmd-search-icon' aria-hidden='true' />
             <input
               type='search'
               className='mc-cmd-search'
-              placeholder='Search missions, departments, or tasks…'
+              placeholder='Search missions and tasks'
               value={search}
               onFocus={() => setSearchOpen(true)}
               onBlur={() => setTimeout(() => setSearchOpen(false), 160)}
@@ -652,6 +564,15 @@ function MissionShellInner({
           </div>
 
           <div className='mc-cmd-actions'>
+            <span className='mc-conn' data-state={opState} role='status' title={opTitle}>
+              <i aria-hidden='true' />
+              {opLabel}
+            </span>
+            {waitingCount > 0 && view !== 'overview' && (
+              <button type='button' className='mc-btn-ghost' onClick={openInbox}>
+                {waitingCount} waiting on you
+              </button>
+            )}
             <button
               type='button'
               className='mc-cmd-new-btn'
@@ -668,16 +589,16 @@ function MissionShellInner({
               className='mc-live-refresh'
               disabled={busy}
               onClick={() => void refreshAll()}
-              title='Refresh live data'
+              aria-label='Refresh'
+              title='Refresh'
             >
               <RefreshCw size={14} className={busy ? 'mc-spin' : undefined} aria-hidden='true' />
-              <span className='mc-refresh-label'>Refresh</span>
             </button>
           </div>
         </div>
 
         <div key={view} className='mc-view'>
-          {view === 'overview' && <OverviewView overview={overview} connection={connection} onNavigate={setView} />}
+          {view === 'overview' && <OverviewView overview={overview} onNavigate={setView} />}
           {view === 'agents' && <AgentsView overview={overview} onNavigate={setView} />}
           {view === 'tasks' && (
             <TasksView overview={overview} sampleTasks={tasks} liveTasks={liveTasks} onOpenTask={openTask} />
@@ -688,7 +609,6 @@ function MissionShellInner({
           {view === 'subscriptions' && <SubscriptionsView />}
           {view === 'suite' && <SuiteView onNavigate={setView} />}
         </div>
-        <footer className='mc-footer'>Ramon AI Automation</footer>
       </main>
 
       <ConnectorsModal

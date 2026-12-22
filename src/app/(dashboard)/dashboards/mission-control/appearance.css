@@ -290,7 +290,7 @@
 
 .mc-wallpaper-picker legend {
   margin-bottom: 8px;
-  font-size: 0.938rem;
+  font-size: 0.875rem;
   font-weight: 650;
 }
 
@@ -369,7 +369,7 @@
   display: grid;
   gap: 3px;
   color: var(--mc-secondary);
-  font-size: 0.938rem;
+  font-size: 0.875rem;
 }
 
 .mc-appearance-control span {
@@ -573,7 +573,7 @@
   border-radius: 999px;
   background: rgb(15 9 12 / 62%);
   color: #fff;
-  font-size: 0.8rem;
+  font-size: 0.875rem;
 }
 
 .mc-wallpaper-delete:hover {

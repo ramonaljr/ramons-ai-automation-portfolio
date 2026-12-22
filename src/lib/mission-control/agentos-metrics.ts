@@ -372,6 +372,7 @@ export function computeAgentOsSummary({
       // BEFORE falling back to linkedAssignment?.assignee.
       const rawActor = (event.actor ?? '').trim()
       const actorLower = rawActor.toLowerCase()
+
       const agentId =
         !rawActor || nonAgentActors.has(actorLower)
           ? null
@@ -380,6 +381,7 @@ export function computeAgentOsSummary({
             : linkedAssignment?.assignee && (rawActor === 'worker' || rawActor === 'agent' || rawActor === linkedAssignment.assignee)
               ? linkedAssignment.assignee
               : null
+
       const actorId = agentId ?? `actor:${actorLower}`
       const dayIdx = dayIndexForIso(event.createdAt, indexByKey)
 
@@ -558,6 +560,7 @@ export function computeAgentOsSummary({
 
   const openErrorAssignments = allAssignments.filter(a => a.status === 'blocked' || a.status === 'returned')
   const openErrorAssignmentIds = new Set(openErrorAssignments.map(a => a.id))
+
   const extraErrorAttempts = dedupedAttempts.filter(
     attempt =>
       isErrorAttempt(attempt) &&

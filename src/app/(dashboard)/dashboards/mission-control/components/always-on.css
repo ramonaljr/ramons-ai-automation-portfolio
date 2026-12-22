@@ -16,7 +16,7 @@
 .mc-ao-help {
   margin: 0;
   color: var(--mc-muted);
-  font-size: 0.82rem;
+  font-size: 0.875rem;
 }
 
 .mc-ao-help {
@@ -29,13 +29,13 @@
 .mc-ao-error {
   margin: 0;
   color: var(--mc-warn);
-  font-size: 0.82rem;
+  font-size: 0.875rem;
 }
 
 .mc-ao-notice {
   margin: 0;
   color: var(--mc-ok);
-  font-size: 0.82rem;
+  font-size: 0.875rem;
 }
 
 /* Rows */
@@ -81,7 +81,7 @@
   align-items: center;
   gap: 4px;
   color: var(--mc-muted);
-  font-size: 0.76rem;
+  font-size: 0.75rem;
 }
 
 .mc-ao-row-main {
@@ -100,7 +100,7 @@
 
 .mc-ao-row-summary {
   overflow-wrap: anywhere;
-  font-size: 0.88rem;
+  font-size: 0.875rem;
 }
 
 .mc-ao-row-note {
@@ -109,7 +109,7 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   color: var(--mc-secondary);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   overflow-wrap: anywhere;
 }
 
@@ -151,7 +151,7 @@
 
 .mc-ao-counts dt {
   color: var(--mc-muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 
 .mc-ao-counts dd {
@@ -299,7 +299,7 @@
   padding: 0;
   border: 0;
   color: var(--mc-secondary);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
 }
 
 .mc-ao-field > span,
@@ -397,7 +397,7 @@
 
 .mc-ao-layer-title small {
   color: var(--mc-muted);
-  font-size: 0.76rem;
+  font-size: 0.75rem;
 }
 
 .mc-ao-layer-body {
@@ -412,7 +412,7 @@
   margin: 0;
   padding-left: 18px;
   color: var(--mc-ink);
-  font-size: 0.84rem;
+  font-size: 0.875rem;
   overflow-wrap: anywhere;
 }
 
@@ -442,7 +442,7 @@
   border-radius: 999px;
   background: transparent;
   color: var(--mc-secondary);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -467,7 +467,7 @@
   border: 1px dashed var(--mc-line);
   border-radius: 14px;
   color: var(--mc-secondary);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 /* Overview: Inbox and Outbox side by side */

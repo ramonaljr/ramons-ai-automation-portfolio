@@ -18,14 +18,14 @@
 
 .mc-city-head h2 {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: 1rem;
 }
 
 .mc-city-head p {
   max-width: 62ch;
   margin: 4px 0 0;
   color: var(--mc-muted);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 /* Agents waiting on you, as quick jumps into the office */
@@ -41,7 +41,7 @@
   border-radius: 999px;
   background: var(--mc-warn-soft);
   color: var(--mc-warn);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -81,7 +81,7 @@
   height: 100%;
   place-items: center;
   color: #cbd5e1;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 .mc-office-sign {
@@ -179,7 +179,7 @@
 
 .mc-office-panel header span {
   color: var(--mc-muted);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
 }
 
 .mc-office-dot {
@@ -211,14 +211,14 @@
   padding: 8px 10px;
   border-radius: 10px;
   background: var(--mc-raised);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 .mc-office-facts {
   display: grid;
   gap: 6px;
   margin: 0;
-  font-size: 0.82rem;
+  font-size: 0.875rem;
 }
 
 .mc-office-facts div {
@@ -251,7 +251,7 @@
 .mc-office-reject label {
   display: grid;
   gap: 4px;
-  font-size: 0.8rem;
+  font-size: 0.875rem;
 }
 
 .mc-office-reject input {
@@ -265,7 +265,7 @@
 .mc-office-error {
   margin: 0;
   color: var(--mc-accent);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
 }
 
 .mc-office-link {
@@ -277,7 +277,7 @@
   border-radius: 999px;
   background: transparent;
   color: var(--mc-secondary);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   cursor: pointer;
 }
 
@@ -293,7 +293,7 @@
   align-items: center;
   gap: 6px 14px;
   color: var(--mc-muted);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
 }
 
 .mc-office-status [data-attention='true'] {
@@ -327,7 +327,7 @@
 .mc-office-fallback p {
   margin: 0;
   color: var(--mc-muted);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 .mc-office-fallback ul {
@@ -348,7 +348,7 @@
   border-radius: 999px;
   background: var(--mc-raised);
   color: var(--mc-ink);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   cursor: pointer;
 }
 
@@ -383,7 +383,7 @@
   align-items: center;
   gap: 6px;
   color: var(--mc-muted);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
 }
 
 .mc-office-jump select {
@@ -393,7 +393,7 @@
   border-radius: 8px;
   background: var(--mc-raised);
   color: var(--mc-ink);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
 }
 
 /* Camera buttons over the office */

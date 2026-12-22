@@ -17,13 +17,13 @@
 
 .mc-hub-head h3 {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: 1rem;
 }
 
 .mc-hub-head p {
   margin: 4px 0 0;
   color: var(--mc-muted);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 .mc-hub-state {
@@ -63,7 +63,7 @@
 }
 
 .mc-hub-usage strong {
-  font-size: 0.9rem;
+  font-size: 0.875rem;
 }
 
 .mc-hub-usage i {
@@ -130,7 +130,7 @@
 .mc-hub-error {
   margin: 0;
   color: var(--mc-warn);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 .mc-hub-run {
@@ -150,14 +150,14 @@
 
 .mc-hub-status {
   color: var(--mc-muted);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   text-transform: capitalize;
 }
 
 .mc-hub-step {
   display: grid;
   gap: 6px;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 .mc-hub-step > span {
@@ -205,7 +205,7 @@
   margin: 0;
   padding-left: 18px;
   color: var(--mc-muted);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
 }
 
 .mc-hub-events time {
@@ -215,7 +215,7 @@
 .mc-hub-recent summary {
   cursor: pointer;
   color: var(--mc-muted);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 .mc-hub-recent ul {
@@ -230,7 +230,7 @@
   display: flex;
   justify-content: space-between;
   gap: 10px;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 .mc-hub-recent button {
@@ -251,13 +251,13 @@
 .mc-hub-brain summary {
   cursor: pointer;
   color: var(--mc-muted);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
 }
 
 .mc-hub-brain ul {
   margin: 6px 0 0;
   padding-left: 18px;
-  font-size: 0.82rem;
+  font-size: 0.875rem;
 }
 
 .mc-hub-brain span {

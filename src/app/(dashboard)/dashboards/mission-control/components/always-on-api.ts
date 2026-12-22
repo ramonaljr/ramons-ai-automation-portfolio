@@ -49,6 +49,7 @@ export async function requestAlwaysOn<T>(path: string, body?: object): Promise<T
 export const isNotApplied = (cause: unknown) => cause instanceof AlwaysOnError && cause.status === 503
 
 export type ResourceState<T> = {
+
   /** loading: first load; ready: data is current; unavailable: the route answered 503; error: anything else. */
   status: 'loading' | 'ready' | 'unavailable' | 'error'
   data: T | null

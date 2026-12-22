@@ -1,30 +1,15 @@
 'use client'
 
-import { useEffect, useState, type ReactNode } from 'react'
-
-import {
-  AlertTriangle,
-  CheckCircle2,
-  CheckSquare,
-  FileSignature,
-  FolderOpen,
-  Mail,
-  MessageSquare,
-  Receipt,
-  ShieldAlert,
-  Table,
-  Users,
-  XCircle
-} from 'lucide-react'
+import { useEffect, useState } from 'react'
 
 import { AlertBanner } from '@/components/ui/alert-banner'
-import { ApprovalRequest, type ApprovalStatus } from '@/components/ui/approval-request'
 import { EmptyState } from '@/components/ui/empty-state'
-import { liveConnectorCount } from '@/lib/mission-control/connector-light'
+import { approvalState, missingDetails, type ApprovalState } from '@/lib/mission-control/approval-state'
+import type { EmailDraftEdit } from '@/lib/mission-control/email-draft'
 import type { Mission } from '@/lib/mission-control/missions'
-import { formatStamp } from '@/lib/mission-control/time'
 import { getSupabase } from '@/lib/supabase'
 
+import { ApprovalItem, type ApprovalDetail } from './components/approval-item'
 import { isConfirmRequest, requestConfirmCode } from './components/confirm-code'
 import { useMissionControl, type ActionsInbox, type ExtendedMissionAction } from './mission-control-context'
 import './mission-approvals-uistacks.css'
@@ -54,31 +39,8 @@ const actionTypeLabels: Record<string, { label: string; tone: string }> = Object
   ACTION_TYPE_OPTIONS.map(opt => [opt.value, { label: opt.label, tone: opt.tone }])
 )
 
-const HIGH_RISK_ACTION_TYPES = new Set<string>(['invoice_draft', 'contract_send'])
-const MONO_PAYLOAD_KEYS = new Set<string>(['amount', 'threadId', 'record', 'destination'])
-
-function getActionIcon(actionType: string): ReactNode {
-  switch (actionType) {
-    case 'clickup_kickoff':
-      return <CheckSquare size={20} strokeWidth={1.5} />
-    case 'email_draft':
-      return <Mail size={20} strokeWidth={1.5} />
-    case 'invoice_draft':
-      return <Receipt size={20} strokeWidth={1.5} />
-    case 'crm_update':
-      return <Users size={20} strokeWidth={1.5} />
-    case 'drive_artifact':
-      return <FolderOpen size={20} strokeWidth={1.5} />
-    case 'sheet_row':
-      return <Table size={20} strokeWidth={1.5} />
-    case 'slack_brief':
-      return <MessageSquare size={20} strokeWidth={1.5} />
-    case 'contract_send':
-      return <FileSignature size={20} strokeWidth={1.5} />
-    default:
-      return <ShieldAlert size={20} strokeWidth={1.5} />
-  }
-}
+const STATE_ORDER: ApprovalState[] = ['ready', 'confirm', 'fix', 'off', 'expired']
+const FIRST_ITEMS = 6
 
 function getHttpsUrl(value: unknown): string | null {
   if (typeof value !== 'string') return null
@@ -156,92 +118,15 @@ function formatPayloadValue(value: unknown): string {
   return JSON.stringify(value)
 }
 
-function hasNonEmptyField(record: Record<string, unknown>, key: string): boolean {
-  const val = record[key]
-
-  if (typeof val === 'string') return val.trim().length > 0
-  if (typeof val === 'number') return Number.isFinite(val)
-  if (Array.isArray(val)) return val.length > 0
-
-  return Boolean(val)
-}
-
-function arePayloadFieldsVerified(
-  action: ExtendedMissionAction,
-  actionType: string,
-  payloadEntries: [string, unknown][],
-  inboxDestination?: string | null
-): boolean {
+function buildApprovalDetails(action: ExtendedMissionAction): ApprovalDetail[] {
   const payload =
     action.payload && typeof action.payload === 'object' && !Array.isArray(action.payload) ? action.payload : {}
 
-  switch (actionType) {
-    case 'clickup_kickoff': {
-      const hasChecklist = Array.isArray(payload.checklist) ? payload.checklist.length > 0 : action.checklist.length > 0
+  const rows = Object.entries(payload)
+    .filter(([, value]) => value !== undefined && value !== null && value !== '')
+    .map(([key, value]) => ({ label: PAYLOAD_FIELD_LABELS[key] ?? key, value: formatPayloadValue(value) }))
 
-      return hasChecklist && Boolean(action.destination || action.list_id || inboxDestination)
-    }
-
-    case 'email_draft':
-      return (
-        hasNonEmptyField(payload, 'recipient') &&
-        hasNonEmptyField(payload, 'subject') &&
-        hasNonEmptyField(payload, 'body')
-      )
-    case 'invoice_draft':
-      return (
-        hasNonEmptyField(payload, 'client') &&
-        hasNonEmptyField(payload, 'amount') &&
-        hasNonEmptyField(payload, 'description')
-      )
-    case 'crm_update':
-      return hasNonEmptyField(payload, 'record') && hasNonEmptyField(payload, 'stage')
-    case 'drive_artifact':
-      return (
-        hasNonEmptyField(payload, 'folder') &&
-        hasNonEmptyField(payload, 'docTitle') &&
-        hasNonEmptyField(payload, 'content')
-      )
-    case 'sheet_row':
-      return hasNonEmptyField(payload, 'tab') && hasNonEmptyField(payload, 'row')
-    case 'slack_brief':
-      return hasNonEmptyField(payload, 'channel') && hasNonEmptyField(payload, 'message')
-    case 'contract_send':
-      return hasNonEmptyField(payload, 'signerEmail') && hasNonEmptyField(payload, 'sowTitle')
-    default:
-      return payloadEntries.length > 0 || action.checklist.length > 0
-  }
-}
-
-function buildApprovalDetails(
-  action: ExtendedMissionAction,
-  currentActionType: string,
-  payloadEntries: [string, unknown][]
-): { label: string; value: string; mono?: boolean }[] {
-  const rows: { label: string; value: string; mono?: boolean }[] = [
-    { label: 'Action type', value: currentActionType, mono: true }
-  ]
-
-  const destinationValue =
-    action.destination ||
-    (currentActionType === 'clickup_kickoff' && action.list_id ? `ClickUp list ${action.list_id}` : '')
-
-  if (destinationValue) {
-    rows.push({ label: 'Destination', value: destinationValue, mono: true })
-  }
-
-  for (const [key, val] of payloadEntries) {
-    rows.push({
-      label: PAYLOAD_FIELD_LABELS[key] ?? key,
-      value: formatPayloadValue(val),
-      mono: MONO_PAYLOAD_KEYS.has(key)
-    })
-  }
-
-  const hasChecklistInPayload =
-    action.payload && typeof action.payload === 'object' && !Array.isArray(action.payload) && 'checklist' in action.payload
-
-  if (action.checklist.length > 0 && !hasChecklistInPayload) {
+  if (action.checklist.length > 0 && !('checklist' in payload)) {
     rows.push({ label: 'Checklist', value: action.checklist.join(', ') })
   }
 
@@ -281,19 +166,6 @@ async function exchange(missionId?: string, body?: object) {
   return data as ActionsInbox
 }
 
-type PreflightCheck = {
-  key: string
-  label: string
-  state: 'pass' | 'warn' | 'fail'
-}
-
-function PreflightIcon({ state }: { state: PreflightCheck['state'] }) {
-  if (state === 'pass') return <CheckCircle2 size={13} strokeWidth={2} aria-hidden />
-  if (state === 'warn') return <AlertTriangle size={13} strokeWidth={2} aria-hidden />
-
-  return <XCircle size={13} strokeWidth={2} aria-hidden />
-}
-
 export function MissionApprovals({ missionId, mission }: { missionId?: string; mission?: Mission }) {
   const { actionsInbox, missionsData, refreshAll, selectMission } = useMissionControl()
   const [message, setMessage] = useState('')
@@ -301,8 +173,8 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
   const [busyIds, setBusyIds] = useState<Record<string, boolean>>({})
   const [busyCommands, setBusyCommands] = useState<Record<string, string>>({})
   const [actionErrors, setActionErrors] = useState<Record<string, string>>({})
-  const [reasons, setReasons] = useState<Record<string, string>>({})
-  const [confirmedRisk, setConfirmedRisk] = useState<Record<string, boolean>>({})
+  const [showAll, setShowAll] = useState(false)
+  const [now, setNow] = useState(() => Date.now())
 
   const [actionType, setActionType] = useState<ActionType>('clickup_kickoff')
   const [title, setTitle] = useState('')
@@ -369,6 +241,12 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
       if (!client && salesSummary) setClient(mission.title)
     }
   }, [mission?.id, mission?.title, draft, missionId, actionsInbox?.destination]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000)
+
+    return () => window.clearInterval(timer)
+  }, [])
 
   function handleActionTypeChange(nextType: ActionType) {
     setActionType(nextType)
@@ -454,7 +332,7 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
     })
   }
 
-  async function decide(command: string, action?: ExtendedMissionAction, reasonOverride?: string) {
+  async function decide(command: string, action?: ExtendedMissionAction, reason?: string, draft?: EmailDraftEdit) {
     setBusy(true)
 
     if (action) {
@@ -478,12 +356,14 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
           destination: resolvedDestination,
           payload
         })
+      } else if (command === 'edit') {
+        await exchange(undefined, { command, missionId: action?.mission_id, actionId: action?.id, draft })
       } else {
         await exchange(undefined, {
           command,
           missionId: action?.mission_id ?? missionId,
           actionId: action?.id,
-          reason: action ? (reasonOverride ?? reasons[action.id]) : undefined,
+          reason,
           title: action?.title ?? title,
           checklist:
             action?.checklist ??
@@ -500,9 +380,9 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
 
       if (action) {
         setActionErrors(prev => ({ ...prev, [action.id]: errMessage }))
+      } else {
+        setMessage(errMessage)
       }
-
-      setMessage(errMessage)
     } finally {
       setBusy(false)
 
@@ -520,147 +400,52 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
   }
 
   const getConnector = (type: string) => inbox?.connectors?.find(c => c.actionType === type)
-  const isConnectorEnabled = (type: string) => getConnector(type)?.enabled ?? Boolean(inbox?.enabled)
-
-  const pendingActions = (inbox?.actions ?? []).filter(action => action.status === 'pending')
   const historyActions = (inbox?.actions ?? []).filter(action => action.status !== 'pending')
 
-  const recentNonPendingActions = (actionsInbox?.actions ?? [])
-    .filter(action => action.status !== 'pending')
-    .slice()
-    .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
-    .slice(0, 5)
+  const pendingActions = (inbox?.actions ?? [])
+    .filter(action => action.status === 'pending')
+    .map(action => {
+      const type = action.action_type || 'clickup_kickoff'
+      const connector = getConnector(type)
 
-  const gateConnectors = inbox?.connectors ?? []
-  const liveGateCount = liveConnectorCount(gateConnectors)
-  const totalGateCount = gateConnectors.length
+      return {
+        action,
+        app: connector?.app ?? actionTypeLabels[type]?.label ?? type.replaceAll('_', ' '),
+        missing: missingDetails(action, inbox?.destination),
+        state: approvalState(action, {
+          connectorEnabled: connector?.enabled ?? Boolean(inbox?.enabled),
+          defaultList: inbox?.destination,
+          now
+        })
+      }
+    })
+    .sort(
+      (a, b) =>
+        STATE_ORDER.indexOf(a.state) - STATE_ORDER.indexOf(b.state) ||
+        Date.parse(a.action.expires_at) - Date.parse(b.action.expires_at)
+    )
 
-  const renderGateSummary = () => (
-    <div
-      className='mc-receipt-box'
-      aria-label='Recent Verified Dispatches and Gate Policy'
-      style={{ marginTop: 12, textAlign: 'left' }}
-    >
-      <div
-        className='mc-receipt-meta'
-        style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}
-      >
-        <strong style={{ fontSize: '0.84rem' }}>Recent Verified Dispatches &amp; Gate Policy</strong>
-        <span className='mc-pill' data-tone={liveGateCount > 0 ? 'ok' : 'neutral'}>
-          {liveGateCount}/{totalGateCount} live · approval-gated
-        </span>
-      </div>
-      {recentNonPendingActions.length === 0 ? (
-        <p className='mc-note' style={{ margin: 0 }}>
-          No non-pending dispatches recorded yet. All outbound connector actions remain gated for owner approval.
-        </p>
-      ) : (
-        <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 6 }}>
-          {recentNonPendingActions.map(action => {
-            const actionType = action.action_type || 'clickup_kickoff'
-            const connector = getConnector(actionType)
+  const countOf = (state: ApprovalState) => pendingActions.filter(item => item.state === state).length
+  const readyActions = pendingActions.filter(item => item.state === 'ready').map(item => item.action)
 
-            const typeMeta = actionTypeLabels[actionType] || {
-              label: actionType.replaceAll('_', ' '),
-              tone: 'neutral'
-            }
-
-            const appLabel = connector?.app ? `${connector.app} · ${actionType}` : `${typeMeta.label} · ${actionType}`
-
-            return (
-              <li
-                key={action.id}
-                style={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 8,
-                  fontSize: '0.8rem'
-                }}
-              >
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                  <span className='mc-pill' data-status={action.status}>
-                    {action.status.replaceAll('_', ' ')}
-                  </span>
-                  <span className='mc-pill mc-pill-subtle'>{appLabel}</span>
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {action.title}
-                  </span>
-                </span>
-                <time dateTime={action.updated_at} style={{ color: 'var(--mc-muted)', fontSize: '0.75rem' }}>
-                  {formatStamp(action.updated_at)}
-                </time>
-              </li>
-            )
-          })}
-        </ul>
-      )}
-    </div>
-  )
-
-  const pendingNonExpired = pendingActions.filter(
-    action =>
-      new Date(action.expires_at).getTime() > Date.now() && isConnectorEnabled(action.action_type || 'clickup_kickoff')
-  )
-
-  async function handleAuthorize(
-    action: ExtendedMissionAction,
-    opts: { expired: boolean; connectorEnabled: boolean; label: string; needsConfirm?: boolean }
-  ) {
-    if (busy || busyIds[action.id]) return
-
-    if (opts.needsConfirm && !confirmedRisk[action.id]) {
-      const err = 'Tick the pre-flight confirmation box before dispatching this high-risk action.'
-
-      setActionErrors(prev => ({ ...prev, [action.id]: err }))
-      setMessage(err)
-
-      return
-    }
-
-    if (opts.expired) {
-      const err = 'This proposal has expired. Close it or stage a new proposal.'
-
-      setActionErrors(prev => ({ ...prev, [action.id]: err }))
-      setMessage(err)
-
-      return
-    }
-
-    if (!opts.connectorEnabled) {
-      const err = `Connector "${opts.label}" is currently disabled.`
-
-      setActionErrors(prev => ({ ...prev, [action.id]: err }))
-      setMessage(err)
-
-      return
-    }
-
-    await decide('approve', action)
-  }
-
-  async function handleCancel(action: ExtendedMissionAction, opts: { expired: boolean }) {
-    if (busy || busyIds[action.id]) return
-
-    if (opts.expired) {
-      await decide('expire', action)
-
-      return
-    }
-
-    const cancelReason = reasons[action.id]?.trim() || 'Denied by owner'
-
-    await decide('reject', action, cancelReason)
-  }
+  const summary = [
+    [readyActions.length, 'ready'],
+    [countOf('confirm'), 'to check first'],
+    [countOf('fix'), 'to fix'],
+    [countOf('off'), 'waiting for an app that is off'],
+    [countOf('expired'), 'expired']
+  ]
+    .filter(([count]) => Number(count) > 0)
+    .map(([count, label]) => `${count} ${label}`)
+    .join(' · ')
 
   async function approveAllPending() {
-    if (!pendingNonExpired.length) return
+    if (!readyActions.length) return
     setBusy(true)
     setMessage('')
     const failures: string[] = []
 
-    for (const action of pendingNonExpired) {
+    for (const action of readyActions) {
       setBusyIds(prev => ({ ...prev, [action.id]: true }))
       setBusyCommands(prev => ({ ...prev, [action.id]: 'approve' }))
       clearActionError(action.id)
@@ -693,7 +478,7 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
     await refreshAll()
 
     if (failures.length) {
-      setMessage(`Some staged approvals failed: ${failures.join('; ')}`)
+      setMessage(`Some approvals did not go through: ${failures.join('; ')}`)
     }
 
     setBusy(false)
@@ -707,27 +492,25 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
 
   return (
     <section className='mc-panel mc-live-section' aria-label='Mission approvals'>
-      <div className='mc-panel-heading'>
+      <div className='mc-panel-heading mc-appr-heading'>
         <div>
-          <span>APPROVAL QUEUE</span>
-          <h3>{missionId ? 'Action approvals' : 'Mission approvals'}</h3>
+          <h3>Approvals</h3>
+          <p className='mc-note'>
+            {summary || 'Nothing is waiting for your approval.'}
+            {pendingActions.some(item => item.action.emailCheck)
+              ? '. Approving an email saves it as a Gmail draft. Nothing is sent.'
+              : ''}
+          </p>
         </div>
-        {pendingNonExpired.length > 0 && (
-          <div className='mc-live-actions' style={{ marginTop: 0 }}>
-            <span className='mc-pill' data-tone='accent'>
-              {pendingNonExpired.length} staged
-            </span>
-            {pendingNonExpired.length > 1 && (
-              <button
-                type='button'
-                className='mc-btn-primary'
-                disabled={busy || !inbox?.enabled}
-                onClick={() => void approveAllPending()}
-              >
-                Approve all staged ({pendingNonExpired.length})
-              </button>
-            )}
-          </div>
+        {readyActions.length > 1 && (
+          <button
+            type='button'
+            className='mc-btn-secondary'
+            disabled={busy || !inbox?.enabled}
+            onClick={() => void approveAllPending()}
+          >
+            Approve all {readyActions.length} ready
+          </button>
         )}
       </div>
 
@@ -736,7 +519,7 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
           {message && (
             <AlertBanner
               variant='danger'
-              title='Approval queue error'
+              title='Something went wrong'
               dismissible
               action={{
                 label: 'Refresh',
@@ -753,308 +536,67 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
             </AlertBanner>
           )}
           {inbox && !inbox.enabled && (
-            <AlertBanner variant='warning' title='External dispatch is disabled'>
-              Enable Mission Control connector webhooks before authorizing outbound dispatches.
+            <AlertBanner variant='warning' title='Apps are switched off'>
+              Approvals can’t go out until the n8n connectors are switched on.
             </AlertBanner>
           )}
           {!inbox && !message && (
-            <AlertBanner variant='info' title='Loading decisions…'>
-              Syncing pending approval requests and connector readiness.
+            <AlertBanner variant='info' title='Loading approvals…'>
+              Checking what is waiting and which apps are on.
             </AlertBanner>
           )}
         </div>
       )}
 
-      {inbox && inbox.actions.length === 0 && (
-        <div className='mc-approvals-subsection'>
-          <div className='mc-approvals-empty'>
-            <EmptyState
-              variant='first-use'
-              size='sm'
-              meta='Queue clear'
-              title='No proposals recorded'
-              description={
-                propose
-                  ? 'Use Stage External Action below to propose a connector action for owner review.'
-                  : 'Agent-staged proposals and owner-queued external actions will appear here for authorization.'
+      {pendingActions.length > 0 && (
+        <div className='mc-appr-list'>
+          {(showAll ? pendingActions : pendingActions.slice(0, FIRST_ITEMS)).map(({ action, app, missing, state }) => (
+            <ApprovalItem
+              key={action.id}
+              action={action}
+              appLabel={app}
+              missing={missing}
+              state={state}
+              missionTitle={mission?.id === action.mission_id ? undefined : missionTitleById.get(action.mission_id)}
+              details={buildApprovalDetails(action)}
+              disabled={busy || Boolean(busyIds[action.id])}
+              running={busyIds[action.id] ? busyCommands[action.id] : undefined}
+              error={actionErrors[action.id]}
+              now={now}
+              onDecide={(command, reason) => void decide(command, action, reason)}
+              onSaveDraft={draft => void decide('edit', action, undefined, draft)}
+              onOpenMission={
+                missionId
+                  ? undefined
+                  : () => {
+                      selectMission(action.mission_id)
+                      window.dispatchEvent(new Event('mc-open-missions-tab'))
+                    }
               }
             />
-            {renderGateSummary()}
-          </div>
+          ))}
+          {pendingActions.length > FIRST_ITEMS && (
+            <button type='button' className='mc-btn-ghost mc-show-all' onClick={() => setShowAll(value => !value)}>
+              {showAll ? 'Show fewer' : `Show all ${pendingActions.length}`}
+            </button>
+          )}
         </div>
       )}
 
-      {inbox && inbox.actions.length > 0 && (
+      {inbox && (
         <>
-          <div className='mc-approvals-subsection'>
-            <div className='mc-approvals-subsection-head'>
-              <span>Pending authorizations ({pendingActions.length})</span>
-            </div>
-
-            {pendingActions.length === 0 ? (
-              <div className='mc-approvals-empty'>
-                <EmptyState
-                  variant='no-results'
-                  size='sm'
-                  meta='0 pending'
-                  title='No pending approvals'
-                  description='All staged proposals have been resolved. Receipts and history appear below.'
-                />
-                {renderGateSummary()}
-              </div>
-            ) : (
-              <div className='mc-approvals-list'>
-                {pendingActions.map(action => {
-                  const expired = new Date(action.expires_at).getTime() <= Date.now()
-                  const currentActionType = action.action_type || 'clickup_kickoff'
-
-                  const typeMeta = actionTypeLabels[currentActionType] || {
-                    label: currentActionType.replaceAll('_', ' '),
-                    tone: 'neutral'
-                  }
-
-                  const connector = getConnector(currentActionType)
-                  const connectorEnabled = isConnectorEnabled(currentActionType)
-                  const agentStaged = isAgentStagedAction(action)
-                  const isHighRisk = HIGH_RISK_ACTION_TYPES.has(currentActionType)
-
-                  const payloadEntries =
-                    action.payload && typeof action.payload === 'object' && !Array.isArray(action.payload)
-                      ? Object.entries(action.payload).filter(([, v]) => v !== undefined && v !== null && v !== '')
-                      : []
-
-                  const payloadVerified = arePayloadFieldsVerified(
-                    action,
-                    currentActionType,
-                    payloadEntries,
-                    inbox.destination
-                  )
-
-                  const linkedMissionTitle =
-                    mission?.id === action.mission_id ? mission.title : missionTitleById.get(action.mission_id)
-
-                  const missionLinked = Boolean(action.mission_id)
-
-                  const preflightChecks: PreflightCheck[] = [
-                    {
-                      key: 'connector',
-                      label: connectorEnabled
-                        ? `Connector: ${connector?.app ?? typeMeta.label} enabled`
-                        : `Connector: ${connector?.app ?? typeMeta.label} disabled`,
-                      state: connectorEnabled ? 'pass' : 'fail'
-                    },
-                    {
-                      key: 'payload',
-                      label: payloadVerified
-                        ? `Payload verified (${payloadEntries.length || action.checklist.length})`
-                        : 'Payload incomplete',
-                      state: payloadVerified ? 'pass' : 'warn'
-                    },
-                    {
-                      key: 'mission',
-                      label: missionLinked
-                        ? linkedMissionTitle
-                          ? `Mission: ${linkedMissionTitle}`
-                          : 'Mission linked'
-                        : 'Mission unlinked',
-                      state: missionLinked ? 'pass' : 'fail'
-                    }
-                  ]
-
-                  const passedCount = preflightChecks.filter(c => c.state === 'pass').length
-
-                  const preflightState: PreflightCheck['state'] = preflightChecks.some(c => c.state === 'fail')
-                    ? 'fail'
-                    : preflightChecks.some(c => c.state === 'warn')
-                      ? 'warn'
-                      : 'pass'
-
-                  const cardBusy = busy || Boolean(busyIds[action.id])
-                  const activeCommand = busyCommands[action.id]
-                  const actionError = actionErrors[action.id]
-
-                  const approvalStatus: ApprovalStatus =
-                    activeCommand === 'approve' ? 'approved' : activeCommand === 'reject' ? 'denied' : 'pending'
-
-                  const details = buildApprovalDetails(action, currentActionType, payloadEntries)
-                  const originLabel = agentStaged ? 'Agent-staged' : 'Owner-queued'
-
-                  return (
-                    <article key={action.id} className='mc-approval-pending-item'>
-                      <div className='mc-approval-pending-meta'>
-                        <div className='mc-approval-badges'>
-                          <span className='mc-pill' data-tone={typeMeta.tone}>
-                            {typeMeta.label}
-                          </span>
-                          <span className='mc-pill' data-status={action.status}>
-                            {busyIds[action.id]
-                              ? activeCommand === 'approve'
-                                ? 'Dispatching…'
-                                : 'Updating…'
-                              : action.status.replaceAll('_', ' ')}
-                          </span>
-                          {agentStaged && (
-                            <span className='mc-pill' data-tone='accent'>
-                              Agent-staged
-                            </span>
-                          )}
-                          {expired && (
-                            <span className='mc-pill' data-tone='warn'>
-                              Expired
-                            </span>
-                          )}
-                          <span className='mc-pill mc-pill-subtle'>Rev {action.revision}</span>
-                        </div>
-                        {!missionId && (
-                          <button
-                            type='button'
-                            className='mc-approval-link'
-                            onClick={() => {
-                              selectMission(action.mission_id)
-                              window.dispatchEvent(new Event('mc-open-missions-tab'))
-                            }}
-                          >
-                            Open mission
-                          </button>
-                        )}
-                      </div>
-
-                      <div className='mc-preflight-panel' aria-label='Pre-flight checks'>
-                        <div className='mc-preflight-panel-head'>
-                          <span>Checks before dispatch</span>
-                          <span className='mc-preflight-summary' data-state={preflightState}>
-                            {passedCount} of {preflightChecks.length} passed
-                            {isHighRisk && !confirmedRisk[action.id] ? ' · 1 needs you' : ''}
-                          </span>
-                        </div>
-                        <div className='mc-preflight-rows'>
-                          {preflightChecks.map(check => (
-                            <div key={check.key} className='mc-preflight-row'>
-                              <span className='mc-preflight-row-left' data-state={check.state}>
-                                <PreflightIcon state={check.state} />
-                                <span>{check.label}</span>
-                              </span>
-                              <span className='mc-preflight-row-evidence'>
-                                {check.state === 'pass' ? 'Verified' : check.state === 'warn' ? 'Review' : 'Blocked'}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                        {isHighRisk && (
-                          <label className='mc-preflight-confirm-box'>
-                            <input
-                              type='checkbox'
-                              checked={Boolean(confirmedRisk[action.id])}
-                              onChange={e => {
-                                clearActionError(action.id)
-                                setConfirmedRisk(prev => ({ ...prev, [action.id]: e.target.checked }))
-                              }}
-                            />
-                            <span>I verified the recipient, amount, and details for this irreversible action</span>
-                          </label>
-                        )}
-                      </div>
-
-                      <ApprovalRequest
-                        className='mc-approval-request-card'
-                        overline={`${originLabel} · ${typeMeta.label}`}
-                        title={action.title}
-                        description={action.reason ?? undefined}
-                        risk={isHighRisk ? 'high' : 'low'}
-                        warning={
-                          isHighRisk
-                            ? 'External financial or e-signature action — cannot be automatically undone after dispatch.'
-                            : undefined
-                        }
-                        expiry={
-                          expired
-                            ? `Expired ${formatStamp(action.expires_at)}`
-                            : `Expires ${formatStamp(action.expires_at)}`
-                        }
-                        details={details}
-                        icon={getActionIcon(currentActionType)}
-                        allowAlways={false}
-                        status={approvalStatus}
-                        onApprove={() =>
-                          void handleAuthorize(action, {
-                            expired,
-                            connectorEnabled,
-                            label: typeMeta.label,
-                            needsConfirm: isHighRisk
-                          })
-                        }
-                        onDeny={() => void handleCancel(action, { expired })}
-                      />
-
-                      {actionError && (
-                        <AlertBanner
-                          variant='danger'
-                          title='Action failed'
-                          dismissible
-                          onOpenChange={open => {
-                            if (!open) clearActionError(action.id)
-                          }}
-                        >
-                          {actionError}
-                        </AlertBanner>
-                      )}
-
-                      {expired ? (
-                        <AlertBanner
-                          variant='warning'
-                          title='Proposal window expired'
-                          action={{
-                            label: cardBusy ? 'Closing…' : 'Close expired proposal',
-                            onClick: () => {
-                              if (!cardBusy) void decide('expire', action)
-                            }
-                          }}
-                        >
-                          This proposal expired before authorization. Close it or stage a fresh proposal.
-                        </AlertBanner>
-                      ) : (
-                        <div className='mc-approval-secondary-controls'>
-                          <label className='mc-approval-reason-field'>
-                            <span>Optional cancel reason (required for revision)</span>
-                            <input
-                              maxLength={1000}
-                              placeholder='Explain why to deny or what to revise…'
-                              value={reasons[action.id] || ''}
-                              onChange={e => setReasons(prev => ({ ...prev, [action.id]: e.target.value }))}
-                            />
-                          </label>
-                          <button
-                            type='button'
-                            className='mc-btn-secondary'
-                            disabled={cardBusy || !reasons[action.id]?.trim()}
-                            onClick={() => void decide('revise', action)}
-                          >
-                            {busyIds[action.id] && activeCommand === 'revise'
-                              ? 'Requesting…'
-                              : 'Request revision'}
-                          </button>
-                        </div>
-                      )}
-                    </article>
-                  )
-                })}
-              </div>
-            )}
-          </div>
-
-          <div className='mc-approvals-subsection'>
-            <div className='mc-approvals-subsection-head'>
-              <span>History &amp; receipts ({historyActions.length})</span>
-            </div>
-
+          <details className='mc-fold'>
+            <summary>
+              History and receipts <span>{historyActions.length}</span>
+            </summary>
             {historyActions.length === 0 ? (
               <div className='mc-approvals-empty'>
                 <EmptyState
                   variant='first-use'
                   size='sm'
-                  meta='0 completed'
-                  title='No history or receipts yet'
-                  description='Authorized dispatches, verified receipts, and closed proposals will be logged here.'
+                  meta='Empty'
+                  title='No history yet'
+                  description='Approved, rejected and expired items land here, with a link to what was created.'
                 />
               </div>
             ) : (
@@ -1161,7 +703,7 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
                       {payloadEntries.length > 0 && (
                         <div className='mc-receipt-box' aria-label='Staged action payload'>
                           {payloadEntries.map(([key, val]) => (
-                            <div key={key} style={{ fontSize: '0.82rem', overflowWrap: 'anywhere' }}>
+                            <div key={key} style={{ fontSize: '0.875rem', overflowWrap: 'anywhere' }}>
                               <strong style={{ marginRight: '6px', color: 'var(--mc-muted)' }}>
                                 {PAYLOAD_FIELD_LABELS[key] ?? key}:
                               </strong>
@@ -1222,11 +764,13 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
                 })}
               </div>
             )}
-          </div>
+          </details>
         </>
       )}
 
       {propose && (
+        <details className='mc-fold'>
+          <summary>Prepare an action yourself</summary>
         <form
           className='mc-live-form mc-approval-propose mc-action-composer'
           onSubmit={e => {
@@ -1235,8 +779,7 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
           }}
         >
           <div className='mc-form-span-full mc-composer-head'>
-            <span>STAGE EXTERNAL ACTION</span>
-            <p className='mc-note'>Choose an external connector action and review pre-filled mission details.</p>
+            <p className='mc-note'>Pick an app and check the details filled in from the mission. It still waits for your approval.</p>
           </div>
 
           <label className='mc-form-span-full'>
@@ -1422,6 +965,7 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
             </button>
           </div>
         </form>
+        </details>
       )}
     </section>
   )

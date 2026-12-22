@@ -131,6 +131,7 @@ export function PlanReview({
   summary: string
   busy: boolean
   kind?: 'route_plan' | 'replan'
+
   /** Who planned it: Miku (Orchestrator) for new missions, Nash for missions created before the hand-off. */
   assignee?: string
   onAccept: () => void

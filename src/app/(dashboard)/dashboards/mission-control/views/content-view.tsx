@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 
-import { FileText, Pencil, Plus, Search, Sparkles, Trash2, Users } from 'lucide-react'
+import { FileText, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 
 import { relativeTimeShort } from '@/lib/mission-control/agentos-metrics'
 import type { LibraryItem, LibrarySnapshot, LibraryVersion } from '@/lib/mission-control/library'
@@ -174,9 +174,6 @@ export function ContentView() {
 
   // KPI computations
   const totalDocs = allItems.length
-
-  const agentsWritingCount = useMemo(() => {
-    const uniqueDepts = new Set<string>()
 
     for (const item of allItems) {
       const current = getCurrentVersion(item)
@@ -352,48 +349,21 @@ export function ContentView() {
 
   return (
     <div className='mc-studio-view'>
-      <header className='mc-studio-head'>
+      <header className='mc-page-head'>
         <div>
-          <span className='aos-eyebrow'>AgentOS · Knowledge &amp; artifacts</span>
-          <h2>Agent Output / Library.</h2>
+          <h1>Content</h1>
+          <p>
+            {totalDocs === 0
+              ? 'No documents yet'
+              : `${totalDocs} ${totalDocs === 1 ? 'document' : 'documents'} · latest: ${latestDocTitle}${
+                  allItems[0] ? `, ${relativeTimeShort(allItems[0].updatedAt)}` : ''
+                }`}
+          </p>
         </div>
-        <div className='mc-studio-head-actions'>
-          <button type='button' className='mc-btn-primary' onClick={startCreate}>
-            <Plus size={15} aria-hidden='true' /> New Doc
-          </button>
-        </div>
+        <button type='button' className='mc-btn-secondary' onClick={startCreate}>
+          <Plus size={15} aria-hidden='true' /> New document
+        </button>
       </header>
-
-      <section className='mc-studio-kpis' aria-label='Library summary'>
-        <article className='mc-studio-kpi' data-tone='accent'>
-          <div className='mc-studio-kpi-top'>
-            <span>Total Docs</span>
-            <FileText size={16} aria-hidden='true' />
-          </div>
-          <strong>{totalDocs}</strong>
-          <small>{snapshot?.engagements.length ?? 0} client engagements indexed</small>
-        </article>
-
-        <article className='mc-studio-kpi' data-tone='ok'>
-          <div className='mc-studio-kpi-top'>
-            <span>Agents Writing</span>
-            <Users size={16} aria-hidden='true' />
-          </div>
-          <strong>{agentsWritingCount}</strong>
-          <small>Departments contributing to memory</small>
-        </article>
-
-        <article className='mc-studio-kpi' data-tone='warn'>
-          <div className='mc-studio-kpi-top'>
-            <span>Latest Doc</span>
-            <Sparkles size={16} aria-hidden='true' />
-          </div>
-          <strong className='mc-studio-kpi-title' title={latestDocTitle}>
-            {latestDocTitle}
-          </strong>
-          <small>{allItems[0] ? `Updated ${relativeTimeShort(allItems[0].updatedAt)}` : 'Create your first output'}</small>
-        </article>
-      </section>
 
       {error && (
         <p className='mc-live-alert' role='alert'>
@@ -406,21 +376,12 @@ export function ContentView() {
         </p>
       )}
 
-      <BrainSection refreshKey={missionsData?.missions.map(m => `${m.id}:${m.version}`).join(',') ?? ''} />
-
-      <MemoryLayersView refreshKey={missionsData?.missions.map(m => `${m.id}:${m.version}`).join(',') ?? ''} />
-
       <div className='mc-content-split'>
         <aside className='mc-content-sidebar' aria-label='Agent Memory filters and list'>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-            <span className='aos-eyebrow'>Agent Memory</span>
+            <h2 className='mc-side-title'>Documents</h2>
             <span className='mc-doc-ver'>{filteredItems.length} docs</span>
           </div>
-
-          <AgentMemoryRail
-            engagements={missionsData?.engagements ?? []}
-            refreshKey={missionsData?.missions.map(m => `${m.id}:${m.version}`).join(',') ?? ''}
-          />
 
           <div className='mc-content-search'>
             <Search size={14} aria-hidden='true' />
@@ -428,37 +389,22 @@ export function ContentView() {
               type='search'
               value={query}
               onChange={e => setQuery(e.target.value)}
-              placeholder='Search docs or agents…'
+              placeholder='Search documents'
               aria-label='Search documents'
             />
           </div>
 
-          <div className='mc-agent-pills' role='group' aria-label='Filter by agent department'>
-            <button
-              type='button'
-              className='mc-filter-pill'
-              aria-pressed={agentFilter === 'all'}
-              onClick={() => setAgentFilter('all')}
-            >
-              ALL ({allItems.length})
-            </button>
-            {missionAssignees.map(assignee => {
-              const count = allItems.filter(i => (i.departments ?? []).includes(assignee.id)).length
-
-              return (
-                <button
-                  key={assignee.id}
-                  type='button'
-                  className='mc-filter-pill'
-                  aria-pressed={agentFilter === assignee.id}
-                  onClick={() => setAgentFilter(assignee.id)}
-                >
-                  {assignee.department}
-                  {count > 0 ? ` (${count})` : ''}
-                </button>
-              )
-            })}
-          </div>
+          <label className='mc-content-filter'>
+            Written by
+            <select value={agentFilter} onChange={event => setAgentFilter(event.target.value as typeof agentFilter)}>
+              <option value='all'>Everyone ({allItems.length})</option>
+              {missionAssignees.map(assignee => (
+                <option key={assignee.id} value={assignee.id}>
+                  {assignee.department} ({allItems.filter(item => (item.departments ?? []).includes(assignee.id)).length})
+                </option>
+              ))}
+            </select>
+          </label>
 
           <div className='mc-doc-list' aria-label='Agent Memory groups'>
             {loading && <p className='mc-note'>Loading library…</p>}
@@ -494,7 +440,7 @@ export function ContentView() {
                       }}
                     >
                       <div style={{ minWidth: 0 }}>
-                        <strong style={{ display: 'block', fontSize: '0.88rem' }}>{ver?.title ?? 'Untitled'}</strong>
+                        <strong style={{ display: 'block', fontSize: '0.875rem' }}>{ver?.title ?? 'Untitled'}</strong>
                         <span style={{ fontSize: '0.75rem', color: 'var(--mc-muted)' }}>
                           {ver?.kind.toUpperCase() ?? 'DOC'} · {badge.label} · v{item.currentVersion}
                           {item.departments.length > 0 ? ` · ${deptLabel(item.departments[0])}` : ''} ·{' '}
@@ -752,6 +698,16 @@ export function ContentView() {
           )}
         </section>
       </div>
+
+      <details className='mc-fold aos-card'>
+        <summary>What Hermes remembers</summary>
+        <BrainSection refreshKey={missionsData?.missions.map(m => `${m.id}:${m.version}`).join(',') ?? ''} />
+        <MemoryLayersView refreshKey={missionsData?.missions.map(m => `${m.id}:${m.version}`).join(',') ?? ''} />
+        <AgentMemoryRail
+          engagements={missionsData?.engagements ?? []}
+          refreshKey={missionsData?.missions.map(m => `${m.id}:${m.version}`).join(',') ?? ''}
+        />
+      </details>
     </div>
   )
 }

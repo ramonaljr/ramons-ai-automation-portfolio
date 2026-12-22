@@ -16,13 +16,13 @@
 .mc-intake-head p {
   margin: 0;
   color: var(--mc-secondary);
-  font-size: 0.84rem;
+  font-size: 0.875rem;
 }
 
 .mc-intake code {
   overflow-wrap: anywhere;
   font-family: var(--mc-mono);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
 }
 
 .mc-intake-fresh {
@@ -50,7 +50,7 @@
   display: grid;
   gap: 4px;
   color: var(--mc-muted);
-  font-size: 0.76rem;
+  font-size: 0.75rem;
 }
 
 .mc-intake-form select,
@@ -87,11 +87,11 @@
 .mc-intake-meta {
   flex: 1;
   color: var(--mc-muted);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
 }
 
 .mc-intake-error {
   margin: 0;
   color: var(--mc-warn);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }

@@ -171,6 +171,7 @@ export function SplineTrendChart({
 
   const pts = toPoints(series)
   const linePath = buildSmoothPath(pts)
+
   const areaPath =
     pts.length > 0
       ? `${linePath} L ${pts[pts.length - 1].x.toFixed(1)} ${(padTop + plotH).toFixed(1)} L ${pts[0].x.toFixed(1)} ${(padTop + plotH).toFixed(1)} Z`

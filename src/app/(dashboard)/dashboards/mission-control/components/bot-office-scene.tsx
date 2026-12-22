@@ -797,6 +797,7 @@ function CameraRig({
     maxZoom: number
     update: () => void
   } | null
+
   const camera = useThree(state => state.camera)
   const size = useThree(state => state.size)
   const gl = useThree(state => state.gl)

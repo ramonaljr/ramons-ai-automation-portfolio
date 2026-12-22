@@ -144,7 +144,7 @@
 .mc-ops-btn-sm {
   min-height: 32px;
   padding: 0 12px;
-  font-size: 0.813rem;
+  font-size: 0.875rem;
 }
 
 .mc-ops-icon-btn {
@@ -257,7 +257,7 @@
 
 .mc-ops-kpi-sub {
   color: var(--mc-secondary);
-  font-size: 0.813rem;
+  font-size: 0.875rem;
 }
 
 /* Segmented sub-view toggle pill */
@@ -377,7 +377,7 @@
   flex-wrap: wrap;
   gap: 14px;
   color: var(--mc-secondary);
-  font-size: 0.813rem;
+  font-size: 0.875rem;
 }
 
 .mc-cron-legend-item {
@@ -530,7 +530,7 @@
   border: 1px solid var(--mc-line);
   border-radius: 999px;
   background: var(--mc-surface);
-  font-size: 0.813rem;
+  font-size: 0.875rem;
 }
 
 .mc-cron-detail-name {
@@ -566,7 +566,7 @@
 
 .mc-sched-group-head h2 {
   font-family: var(--mc-display);
-  font-size: 1.2rem;
+  font-size: 1.25rem;
   font-weight: 500;
   color: var(--mc-ink);
 }
@@ -675,7 +675,7 @@
   flex-wrap: wrap;
   gap: 6px 14px;
   color: var(--mc-secondary);
-  font-size: 0.813rem;
+  font-size: 0.875rem;
 }
 
 .mc-sched-mission-link {
@@ -748,7 +748,7 @@
 
 .mc-ops-modal-head h2 {
   font-family: var(--mc-display);
-  font-size: 1.45rem;
+  font-size: 1.25rem;
   font-weight: 500;
 }
 
@@ -767,7 +767,7 @@
   display: grid;
   gap: 6px;
   color: var(--mc-secondary);
-  font-size: 0.813rem;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 

@@ -1507,11 +1507,19 @@ export function LiveMissions({ view = 'missions' }: { view?: 'missions' }) {
                           </span>
                         </div>
                         <span className='mc-mission-list-meta'>
-                          {done}/{total} steps · {m.priority} · {m.dueAt ? `Due ${formatDate(m.dueAt)}` : 'No due date'}
+                          {[
+                            total > 1 ? `${done} of ${total} steps` : null,
+                            m.priority === 'normal' ? null : `${m.priority} priority`,
+                            m.dueAt ? `due ${formatDate(m.dueAt)}` : null
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
                         </span>
-                        <span className='mc-progress' aria-hidden='true'>
-                          <i style={{ width: `${pct}%` }} />
-                        </span>
+                        {total > 1 && (
+                          <span className='mc-progress' aria-hidden='true'>
+                            <i style={{ width: `${pct}%` }} />
+                          </span>
+                        )}
                       </button>
                     )
                   })

@@ -264,7 +264,7 @@
     gap: 3px;
     padding: 6px 2px;
     border-radius: 0;
-    font-size: 0.68rem;
+    font-size: 0.75rem;
   }
 
   .mc-shell .mc-nav button svg {
@@ -432,7 +432,7 @@
   justify-content: space-between;
   gap: 8px;
   padding-left: 15px;
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   color: var(--mc-muted);
 }
 
@@ -455,7 +455,7 @@
   background: var(--mc-raised);
   color: var(--mc-ink);
   font-family: var(--mc-mono);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 
@@ -533,7 +533,7 @@
   background: transparent;
   color: var(--mc-ink);
   text-align: left;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 .mc-cmd-results button:hover {
@@ -542,7 +542,7 @@
 
 .mc-cmd-results button span {
   color: var(--mc-muted);
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   text-transform: capitalize;
 }
 
@@ -563,7 +563,7 @@
   border-radius: 10px;
   background: var(--mc-accent);
   color: var(--mc-accent-ink);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 
@@ -627,7 +627,7 @@
   justify-content: space-between;
   gap: 10px;
   color: var(--mc-ink);
-  font-size: 0.92rem;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 
@@ -641,7 +641,7 @@
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 8px;
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   color: var(--mc-muted);
 }
 
@@ -661,7 +661,7 @@
 }
 
 .mc-bento-sub {
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   color: var(--mc-muted);
 }
 
@@ -690,14 +690,14 @@
 .mc-radial-readout strong {
   display: block;
   font-family: var(--mc-display);
-  font-size: 1.6rem;
+  font-size: 1.75rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--mc-ink);
 }
 
 .mc-radial-readout strong span {
-  font-size: 0.95rem;
+  font-size: 1rem;
   color: var(--mc-muted);
   margin-left: 2px;
 }
@@ -705,7 +705,7 @@
 .mc-radial-readout small {
   display: block;
   margin-top: 2px;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   color: var(--mc-muted);
 }
 
@@ -787,7 +787,7 @@
 
 .mc-dot-col-label {
   font-family: var(--mc-mono);
-  font-size: 0.66rem;
+  font-size: 0.75rem;
   color: var(--mc-muted);
 }
 
@@ -810,7 +810,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   color: var(--mc-muted);
 }
 
@@ -829,7 +829,7 @@
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  font-size: 0.82rem;
+  font-size: 0.875rem;
 }
 
 .mc-tick-head span {
@@ -838,7 +838,7 @@
 
 .mc-tick-head strong {
   font-family: var(--mc-mono);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   color: var(--mc-ink);
 }
 
@@ -890,7 +890,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 
@@ -913,7 +913,7 @@
   border: 1px solid var(--mc-line);
   border-radius: 999px;
   background: var(--mc-raised);
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   color: var(--mc-ink);
 }
 
@@ -985,7 +985,7 @@
   background: var(--mc-raised);
   color: var(--mc-ink);
   font-family: var(--mc-mono);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 
 .mc-subtabs button[aria-selected='true'] .mc-subtab-badge {
@@ -1003,7 +1003,7 @@
   border-radius: 999px;
   background: var(--mc-surface);
   color: var(--mc-ink);
-  font-size: 0.84rem;
+  font-size: 0.875rem;
   font-weight: 500;
 }
 
@@ -1060,12 +1060,12 @@
 
 .mc-connector-modal-info small {
   color: var(--mc-muted);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
 }
 
 .mc-connector-modal-info code {
   font-family: var(--mc-mono);
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   color: var(--mc-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1141,14 +1141,14 @@
 .mc-drawer-head span {
   display: block;
   font-family: var(--mc-mono);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   letter-spacing: 0.08em;
   color: var(--mc-accent);
 }
 
 .mc-drawer-head h3 {
   margin-top: 4px;
-  font-size: 1.2rem;
+  font-size: 1.25rem;
 }
 
 .mc-drawer-stats {
@@ -1160,7 +1160,7 @@
   border: 1px solid var(--mc-line);
   border-radius: 14px;
   background: var(--mc-raised);
-  font-size: 0.82rem;
+  font-size: 0.875rem;
   color: var(--mc-secondary);
 }
 
@@ -1192,7 +1192,7 @@
   border-radius: 10px;
   background: var(--mc-raised);
   color: var(--mc-ink);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
 }
 
 .mc-drawer-chip:hover {
@@ -1219,7 +1219,7 @@
   background: var(--mc-bg);
   color: var(--mc-ink);
   font: inherit;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   resize: vertical;
 }
 

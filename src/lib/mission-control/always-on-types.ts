@@ -171,12 +171,14 @@ export type WaitingItem = {
   actionType: string | null
   createdAt: string
   expiresAt: string | null
+
   // Fields for kind === 'blocked'
   assignmentId?: string | null
   stepTitle?: string | null
   reason?: string | null
   lastError?: string | null
   canRetry?: boolean
+
   // Fields for kind === 'spawn'
   requestId?: string | null
   capabilityId?: string | null

@@ -55,7 +55,7 @@ export function AutomationFlowCards({
                     {connectorLight(connector).label}
                   </span>
                 </div>
-                <small style={{ color: 'var(--mc-muted)', fontSize: '0.76rem' }}>
+                <small style={{ color: 'var(--mc-muted)', fontSize: '0.75rem' }}>
                   {matchingActions.length} run{matchingActions.length === 1 ? '' : 's'}
                   {lastAction?.status ? ` · latest: ${lastAction.status.replaceAll('_', ' ')}` : ''}
                 </small>

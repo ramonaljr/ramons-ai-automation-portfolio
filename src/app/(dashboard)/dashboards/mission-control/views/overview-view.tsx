@@ -2,29 +2,18 @@
 
 import { useEffect, useMemo, useState } from 'react'
 
-import {
-  Activity,
-  ArrowRight,
-  Clock,
-  Cpu,
-  Loader2,
-  Radio,
-  ShieldCheck,
-  Sparkles,
-  Zap
-} from 'lucide-react'
+import { ArrowRight, ChevronDown, Loader2 } from 'lucide-react'
 
+import { Accordion, AccordionItem, AccordionPanel, AccordionTrigger } from '@/components/ui/accordion'
 import { AlertBanner } from '@/components/ui/alert-banner'
 import { CompareBars } from '@/components/ui/compare-bars'
-import { EmptyState } from '@/components/ui/empty-state'
 import { RingStats } from '@/components/ui/ring-stats'
 import {
   computeAgentOsSummary,
   formatCompactNumber,
-  formatCountdown,
   relativeTimeShort
 } from '@/lib/mission-control/agentos-metrics'
-import { blockedOpenMissions, missionAssignees } from '@/lib/mission-control/missions'
+import { missionAssignees } from '@/lib/mission-control/missions'
 import type { MissionControlOverview } from '@/lib/mission-control/types'
 import type { View } from '@/lib/mission-control/views'
 import { getSupabase } from '@/lib/supabase'
@@ -35,12 +24,24 @@ import { MissionGoalRunCard } from '../components/mission-goal-run-card'
 import { MoneyStrip } from '../components/money-strip'
 import { OutboxPanel } from '../components/outbox-panel'
 import { postWithConfirm } from '../components/confirm-code'
-import { useMergedWaitingItems, WaitingOnYouPanel } from '../components/waiting-on-you'
+import { useWaitingOnYou, WaitingOnYouPanel } from '../components/waiting-on-you'
 import { useMissionControl, type ExtendedMissionAction } from '../mission-control-context'
 import { boardOnlyDown } from '@/lib/mission-control/connection'
 import '../agentos-uistacks.css'
 
 const MS_PER_DAY = 86_400_000
+const OPEN_SECTIONS_KEY = 'mc-overview-open'
+
+/** The sections left open last time, on this device. */
+function readOpenSections(): string[] {
+  try {
+    const saved: unknown = JSON.parse(window.localStorage.getItem(OPEN_SECTIONS_KEY) ?? '[]')
+
+    return Array.isArray(saved) ? saved.filter(value => typeof value === 'string') : []
+  } catch {
+    return []
+  }
+}
 
 function formatElapsed(startedAt: string, nowMs: number): string {
   if (nowMs <= 0) return '0s'
@@ -97,11 +98,9 @@ function computeMissionAudit7DayCounts(missions: { audit: { createdAt: string }[
 
 export function OverviewView({
   overview,
-  connection,
   onNavigate
 }: {
   overview: MissionControlOverview | null
-  connection: string
   onNavigate: (v: View) => void
 }) {
   const {
@@ -114,7 +113,7 @@ export function OverviewView({
   } = useMissionControl()
 
   const [nowMs, setNowMs] = useState<number>(0)
-  const [liveFilter, setLiveFilter] = useState<'all' | 'running' | 'needs_you'>('all')
+  const [openSections, setOpenSections] = useState<string[]>(readOpenSections)
   const [approvingId, setApprovingId] = useState<string | null>(null)
 
   const summary = useMemo(
@@ -123,7 +122,7 @@ export function OverviewView({
   )
 
   const missions = useMemo(() => missionsData?.missions ?? [], [missionsData])
-  const { items: waitingItems, reload: reloadWaiting } = useMergedWaitingItems(nowMs)
+  const { reload: reloadWaiting } = useWaitingOnYou()
   const alwaysOnRefreshKey = useMemo(() => missions.map(m => `${m.id}:${m.version}`).join(','), [missions])
 
   const liveRuns = useMemo(() => {
@@ -183,16 +182,13 @@ export function OverviewView({
     }
   }, [hasLiveRuns])
 
-  const activeDirective =
+  const spotlightMission =
     missions.find(m => m.status === 'in_progress') ??
     missions.find(m => !['completed', 'canceled'].includes(m.status)) ??
+    missions[0] ??
     null
 
-  const spotlightMission =
-    missions.find(m => !['completed', 'canceled'].includes(m.status)) ?? missions[0] ?? null
-
   const maxConcurrent = Math.max(1, runtime?.maxConcurrent ?? runtime?.settings?.maxConcurrent ?? 2)
-  const concurrencyPct = Math.min(100, Math.round((summary.activeRunsCount / maxConcurrent) * 100))
   const totalCollectives = Math.max(1, summary.collectives.length)
 
   const readinessPct = Math.min(
@@ -201,12 +197,6 @@ export function OverviewView({
   )
 
   const openMissionsCount = missions.filter(m => !['completed', 'canceled'].includes(m.status)).length
-  const nonCanceledMissionsCount = missions.filter(m => m.status !== 'canceled' && m.lifecycle !== 'canceled').length
-
-  const activeMissionsPct =
-    nonCanceledMissionsCount > 0 ? Math.min(100, Math.round((openMissionsCount / nonCanceledMissionsCount) * 100)) : 0
-
-  const blockedCount = blockedOpenMissions(missions).length
 
   // A missing Kanban board view is not an outage while the worker is checking in.
   const boardOnly = !runtimeUnavailable && boardOnlyDown(overview, runtime)
@@ -222,8 +212,8 @@ export function OverviewView({
     runtime?.status === 'unavailable' ||
     (!boardOnly && (overview?.status === 'error' || overview?.status === 'disconnected'))
 
-  async function quickApproveAction(action: ExtendedMissionAction) {
-    if (approvingId) return
+  async function quickApproveAction(action: ExtendedMissionAction): Promise<string | null> {
+    if (approvingId) return null
     setApprovingId(action.id)
 
     try {
@@ -248,10 +238,16 @@ export function OverviewView({
         })
       )
 
-      if (result.ok) {
-        await refreshAll()
-        await reloadWaiting()
+      if (!result.ok) {
+        return typeof result.data.error === 'string' ? result.data.error : 'The approval did not go through.'
       }
+
+      await refreshAll()
+      await reloadWaiting()
+
+      return null
+    } catch {
+      return 'The approval service did not answer. Check your connection and try again.'
     } finally {
       setApprovingId(null)
     }
@@ -266,15 +262,15 @@ export function OverviewView({
     () => [
       {
         id: 'events',
-        label: 'All Events',
-        range: 'Last 7 days · Audit & board',
+        label: 'Everything',
+        range: 'Missions and board',
         values: summary.throughput.counts,
         days: summary.throughput.dayLabels
       },
       {
         id: 'missions',
         label: 'Missions',
-        range: 'Last 7 days · Mission audit',
+        range: 'Missions only',
         values: missionAudit7Days,
         days: summary.throughput.dayLabels
       }
@@ -285,21 +281,21 @@ export function OverviewView({
   const rings = useMemo(
     () => [
       {
-        label: 'Integrity',
+        label: 'Accepted work',
         value: summary.integrityPct,
         goal: 100,
         format: (v: number) => `${Math.round(v)}%`,
         color: 'var(--success)'
       },
       {
-        label: 'Readiness',
+        label: 'Agents ready',
         value: readinessPct,
         goal: 100,
         format: (v: number) => `${Math.round(v)}%`,
         color: 'var(--select)'
       },
       {
-        label: 'Concurrency',
+        label: 'Running now',
         value: summary.activeRunsCount,
         goal: maxConcurrent,
         format: (v: number) => `${Math.round(v)}`
@@ -308,84 +304,27 @@ export function OverviewView({
     [maxConcurrent, readinessPct, summary.activeRunsCount, summary.integrityPct]
   )
 
-  const healthBars = [
-    {
-      label: 'Concurrency',
-      valueLabel: `${summary.activeRunsCount}/${maxConcurrent} slots`,
-      pct: concurrencyPct,
-      tone: 'ok' as const
-    },
-    {
-      label: 'Readiness',
-      valueLabel: `${readinessPct}% collective`,
-      pct: readinessPct,
-      tone: 'accent' as const
-    },
-    {
-      label: 'Active Missions',
-      valueLabel: `${openMissionsCount} open`,
-      pct: activeMissionsPct,
-      tone: 'warn' as const
+  const numbers = [
+    { label: 'Open missions', value: openMissionsCount },
+    { label: 'In the queue', value: summary.queueCount },
+    { label: 'Running now', value: summary.activeRunsCount },
+    { label: 'Blocked or failed', value: summary.errorCount },
+    { label: 'Events today', value: summary.todayCount },
+    { label: 'Last check-in', value: summary.uptimeLabel },
+    { label: 'Agent runs', value: formatCompactNumber(summary.totalRuns) },
+    { label: 'Logged events', value: formatCompactNumber(summary.totalEvents) },
+    { label: 'Tokens read', value: formatCompactNumber(summary.tokensIn) },
+    { label: 'Tokens reused', value: formatCompactNumber(summary.cacheHits) }
+  ]
+
+  const changeSections = (next: string[]) => {
+    setOpenSections(next)
+
+    try {
+      window.localStorage.setItem(OPEN_SECTIONS_KEY, JSON.stringify(next))
+    } catch {
+      // Private browsing: the sections still open and close, they are just not remembered.
     }
-  ]
-
-  const inlineCounters = [
-    { label: 'Queue', value: summary.queueCount },
-    { label: 'Active Runs', value: summary.activeRunsCount },
-    { label: 'Errors', value: summary.errorCount, warn: summary.errorCount > 0 },
-    { label: 'Today', value: summary.todayCount },
-    { label: 'Heartbeat', value: summary.uptimeLabel }
-  ]
-
-  const kpis = [
-    {
-      id: 'integrity',
-      label: 'Integrity',
-      value: `${summary.integrityPct}%`,
-      sub: 'Accepted vs blocked',
-      tone: 'ok',
-      icon: ShieldCheck
-    },
-    {
-      id: 'runs',
-      label: 'Agent Runs',
-      value: formatCompactNumber(summary.totalRuns),
-      sub: 'Total collective runs',
-      tone: 'accent',
-      icon: Cpu
-    },
-    {
-      id: 'events',
-      label: 'Audit Events',
-      value: formatCompactNumber(summary.totalEvents),
-      sub: 'Mission trail entries',
-      tone: 'info',
-      icon: Activity
-    },
-    {
-      id: 'tokens',
-      label: 'Tokens In',
-      value: formatCompactNumber(summary.tokensIn),
-      sub: 'Prompt volume served',
-      tone: 'warn',
-      icon: Sparkles
-    },
-    {
-      id: 'cache',
-      label: 'Cache Hits',
-      value: formatCompactNumber(summary.cacheHits),
-      sub: 'Context tokens reused',
-      tone: 'purple',
-      icon: Zap
-    }
-  ]
-
-  const focusWaitingPanel = () => {
-    const el = document.getElementById('mc-waiting')
-
-    if (!el) return
-    el.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    el.focus({ preventScroll: true })
   }
 
   const jumpToMission = (missionId: string, tab: 'missions' | 'approvals' = 'missions') => {
@@ -403,372 +342,168 @@ export function OverviewView({
         <div className='aos-alert-slot'>
           <AlertBanner
             variant={isHardOffline ? 'danger' : 'warning'}
-            title={isHardOffline ? 'Hermes runtime or telemetry unavailable' : 'Hermes telemetry snapshot is stale'}
-            action={{ label: 'Open Console', onClick: () => onNavigate('console') }}
+            title={isHardOffline ? 'Hermes is not answering' : 'These numbers may be out of date'}
+            action={{ label: 'Open Hermes', onClick: () => onNavigate('console') }}
           >
             {isHardOffline
-              ? 'Live worker execution or board synchronization is currently degraded. Check runtime diagnostics or retry.'
-              : 'Showing the most recent telemetry snapshot while the Hermes runtime sync catches up.'}
+              ? 'New work may not start until it is back. Open Hermes to see what is wrong.'
+              : 'Showing the last update while Hermes catches up.'}
           </AlertBanner>
         </div>
       )}
 
-      {/* Top Telemetry Hero */}
-      <section className='aos-hero' aria-label='Hermes Orchestrator Telemetry'>
-        <div className='aos-hero-radar'>
-          <AgentRadar
-            collectives={summary.collectives}
-            activeCount={summary.activeAgents}
-            onlineCount={summary.activeAgents + summary.idleAgents}
-            totalCount={summary.collectives.length}
-          />
-        </div>
+      <WaitingOnYouPanel
+        onOpenMission={jumpToMission}
+        onQuickApproveAction={quickApproveAction}
+        approvingActionId={approvingId}
+      />
 
-        <div className='aos-hero-main'>
-          <div className='aos-hero-top'>
-            <div>
-              <h1 className='aos-hero-title'>Hermes Orchestrator</h1>
-            </div>
-            <div
-              className='aos-hero-status-pill'
-              data-state={isDegraded ? 'degraded' : blockedCount > 0 ? 'attention' : 'live'}
-            >
-              <Radio size={13} aria-hidden='true' />
-              <span>
-                {runtimeUnavailable
-                  ? 'Runtime Degraded'
-                  : isDegraded
-                    ? connection
-                    : blockedCount > 0
-                      ? `${blockedCount} mission${blockedCount === 1 ? '' : 's'} blocked · ${connection}`
-                      : connection}
-              </span>
-            </div>
-          </div>
-
-          <button
-            type='button'
-            className='aos-directive-banner'
-            onClick={() => {
-              if (activeDirective) jumpToMission(activeDirective.id, 'missions')
-              else onNavigate('tasks')
-            }}
-            title={activeDirective ? `Open ${activeDirective.title} in Missions & DAG` : 'Open Execution Task Board'}
-          >
-            <div className='aos-directive-copy'>
-              <span className='aos-directive-tag'>CURRENT DIRECTIVE</span>
-              <strong>
-                {activeDirective ? activeDirective.title : 'No active directive — Launch or review tasks'}
-              </strong>
-              {activeDirective?.objective && <p>{activeDirective.objective}</p>}
-            </div>
-            <span className='aos-directive-cta'>
-              {activeDirective ? 'Open mission' : 'Tasks'} <ArrowRight size={15} aria-hidden='true' />
-            </span>
-          </button>
-
-          <div className='aos-health-bars'>
-            {healthBars.map(bar => (
-              <div key={bar.label} className='aos-health-bar'>
-                <div className='aos-health-bar-head'>
-                  <span>{bar.label}</span>
-                  <strong>{bar.valueLabel}</strong>
-                </div>
-                <div
-                  className='aos-health-track'
-                  role='progressbar'
-                  aria-valuenow={bar.pct}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-label={bar.label}
-                >
-                  <div className='aos-health-fill' data-tone={bar.tone} style={{ width: `${bar.pct}%` }} />
-                </div>
-              </div>
+      {liveRuns.length > 0 && (
+        <section className='aos-card mc-now' aria-label='Working now'>
+          <h2>Working now</h2>
+          <ul>
+            {liveRuns.map(run => (
+              <li key={run.key}>
+                <button type='button' onClick={() => jumpToMission(run.missionId)}>
+                  <Loader2 size={15} className='mc-spin' aria-hidden='true' />
+                  <span>
+                    <strong>{run.title}</strong> · {run.missionTitle} · {run.department}
+                  </span>
+                  <time title={`Started ${relativeTimeShort(run.startedAt, nowMs)}`}>
+                    {formatElapsed(run.startedAt, nowMs)}
+                  </time>
+                </button>
+              </li>
             ))}
-          </div>
-
-          <dl className='aos-inline-counters'>
-            {inlineCounters.map(item => (
-              <div key={item.label} className='aos-inline-counter' data-warn={item.warn ? 'true' : undefined}>
-                <dt>{item.label}</dt>
-                <dd>
-                  {item.label === 'Errors' ? (
-                    <button
-                      type='button'
-                      className='aos-inline-counter-btn'
-                      onClick={focusWaitingPanel}
-                      title='Jump to Waiting on you'
-                    >
-                      {item.value}
-                    </button>
-                  ) : (
-                    item.value
-                  )}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      </section>
-
-      {/* 2-Column Operational Strip: Unified Waiting on you + Live runs */}
-      <section className='aos-ops-strip' aria-label='Operational queue and live runs'>
-        <WaitingOnYouPanel
-          onOpenMission={jumpToMission}
-          onQuickApproveAction={quickApproveAction}
-          approvingActionId={approvingId}
-        />
-
-        <article className='aos-card'>
-          <header className='aos-card-head'>
-            <div>
-              <span className='aos-eyebrow'>Hermes workers</span>
-              <h2>Live runs</h2>
-            </div>
-            <div className='mc-live-filter-pills' role='group' aria-label='Filter live runs'>
-              <button type='button' aria-pressed={liveFilter === 'all'} onClick={() => setLiveFilter('all')}>
-                All {liveRuns.length + waitingItems.length}
-              </button>
-              <button type='button' aria-pressed={liveFilter === 'running'} onClick={() => setLiveFilter('running')}>
-                Running {liveRuns.length}
-              </button>
-              <button type='button' aria-pressed={liveFilter === 'needs_you'} onClick={() => setLiveFilter('needs_you')}>
-                Needs you {waitingItems.length}
-              </button>
-            </div>
-          </header>
-
-          {(() => {
-            const showRunning = liveFilter === 'all' || liveFilter === 'running'
-            const showNeedsYou = liveFilter === 'all' || liveFilter === 'needs_you'
-            const visibleRunning = showRunning ? liveRuns : []
-            const visibleNeedsYou = showNeedsYou ? waitingItems : []
-
-            if (visibleRunning.length === 0 && visibleNeedsYou.length === 0) {
-              return (
-                <div className='aos-ops-empty'>
-                  <EmptyState
-                    size='sm'
-                    variant='first-use'
-                    title={liveFilter === 'needs_you' ? 'No runs waiting on you' : 'No live worker runs'}
-                    description={
-                      liveFilter === 'needs_you'
-                        ? 'All approvals, reviews, questions and blockers are clear.'
-                        : 'Active Hermes runtime attempts will display here with a live elapsed timer.'
-                    }
-                    primaryAction={
-                      liveFilter === 'needs_you'
-                        ? undefined
-                        : { label: 'Open Tasks', onClick: () => onNavigate('tasks') }
-                    }
-                  />
-                </div>
-              )
-            }
-
-            return (
-              <div className='aos-ops-list'>
-                {visibleRunning.map(run => (
-                  <button
-                    key={run.key}
-                    type='button'
-                    className='aos-ops-item'
-                    onClick={() => jumpToMission(run.missionId, 'missions')}
-                  >
-                    <span className='aos-ops-kind' data-kind='running'>
-                      <Loader2 size={11} className='mc-spin' aria-hidden='true' />
-                      {run.purpose}
-                    </span>
-                    <div className='aos-ops-body'>
-                      <strong>{run.title}</strong>
-                      <span>
-                        {run.department} · {run.missionTitle}
-                        {run.modelServed ? ` · ${run.modelServed}` : ''}
-                      </span>
-                    </div>
-                    <div className='aos-ops-right'>
-                      <span className='aos-ops-timer' title={`Started ${relativeTimeShort(run.startedAt, nowMs)}`}>
-                        <Clock size={11} aria-hidden='true' />
-                        {formatElapsed(run.startedAt, nowMs)}
-                      </span>
-                      <ArrowRight size={14} aria-hidden='true' />
-                    </div>
-                  </button>
-                ))}
-                {visibleNeedsYou.map(item => {
-                  const kindAttr =
-                    item.kind === 'action' ? 'approval' : item.kind === 'spawn' ? 'task_agent' : item.kind
-
-                  const kindLabel =
-                    item.kind === 'blocked' && item.isReturned
-                      ? 'Returned'
-                      : item.kind === 'action'
-                        ? 'Approval'
-                        : item.kind === 'spawn'
-                          ? 'Task agent'
-                          : item.kind === 'question'
-                            ? 'Question'
-                            : item.kind === 'blocked'
-                              ? 'Blocked'
-                              : 'Review'
-
-                  return (
-                    <button
-                      key={item.key}
-                      type='button'
-                      className='aos-ops-item'
-                      onClick={() => {
-                        if (item.kind === 'question' || !item.missionId) {
-                          focusWaitingPanel()
-                        } else {
-                          jumpToMission(item.missionId, item.kind === 'action' ? 'approvals' : 'missions')
-                        }
-                      }}
-                    >
-                      <span className='aos-ops-kind' data-kind={kindAttr}>
-                        {kindLabel}
-                      </span>
-                      <div className='aos-ops-body'>
-                        <strong>{item.title || item.question || 'Needs you'}</strong>
-                        <span>
-                          {[item.missionTitle, item.assignee ? `@${item.assignee}` : null]
-                            .filter(Boolean)
-                            .join(' · ') || item.context || ''}
-                        </span>
-                      </div>
-                      <div className='aos-ops-right'>
-                        <span className='aos-ops-due'>
-                          {item.expiresAt && nowMs > 0 ? formatCountdown(item.expiresAt, nowMs) : 'Needs you'}
-                        </span>
-                        <ArrowRight size={14} aria-hidden='true' />
-                      </div>
-                    </button>
-                  )
-                })}
-              </div>
-            )
-          })()}
-        </article>
-      </section>
-
-      <section className='mc-ao-strip' aria-label='Event inbox and outbox'>
-        <InboxPanel refreshKey={alwaysOnRefreshKey} onOpenMission={missionId => jumpToMission(missionId)} />
-        <OutboxPanel refreshKey={alwaysOnRefreshKey} />
-      </section>
-
-      <MoneyStrip onNavigate={onNavigate} />
-
-      {spotlightMission && (
-        <section className='mc-overview-spotlight' aria-label='Active Mission Spotlight'>
-          <header className='aos-card-head'>
-            <div>
-              <h2>Active Mission Spotlight</h2>
-            </div>
-            <button
-              type='button'
-              className='aos-link-btn'
-              onClick={() => {
-                selectMission(spotlightMission.id)
-                onNavigate('tasks')
-                window.setTimeout(() => window.dispatchEvent(new Event('mc-open-missions-tab')), 40)
-              }}
-            >
-              Open mission <ArrowRight size={13} aria-hidden='true' />
-            </button>
-          </header>
-          <MissionGoalRunCard
-            mission={spotlightMission}
-            onSelectAssignment={() => {
-              selectMission(spotlightMission.id)
-              onNavigate('tasks')
-              window.setTimeout(() => window.dispatchEvent(new Event('mc-open-missions-tab')), 40)
-            }}
-          />
+          </ul>
         </section>
       )}
 
-      {/* UI Stacks Telemetry Grid: RingStats + CompareBars */}
-      <section className='aos-telemetry-grid' aria-label='System health and throughput telemetry'>
-        <div className='aos-telemetry-slot'>
-          <RingStats
-            title='Orchestrator Health'
-            description={`${summary.activeAgents} active · ${summary.idleAgents} idle · ${maxConcurrent} max slots`}
-            rings={rings}
-            className='aos-uistacks-card'
-          />
-        </div>
+      <Accordion
+        multiple
+        className='aos-card mc-more'
+        value={openSections}
+        onValueChange={value => changeSections(value as string[])}
+      >
+        {spotlightMission && (
+          <AccordionItem value='mission'>
+            <AccordionTrigger>
+              <span className='mc-more-title'>Current mission</span>
+              <span className='mc-more-note'>{spotlightMission.title}</span>
+              <ChevronDown size={16} aria-hidden='true' className='mc-more-chev' />
+            </AccordionTrigger>
+            <AccordionPanel>
+              <MissionGoalRunCard
+                mission={spotlightMission}
+                onSelectAssignment={() => jumpToMission(spotlightMission.id)}
+              />
+              <button type='button' className='mc-btn-ghost' onClick={() => jumpToMission(spotlightMission.id)}>
+                Open mission <ArrowRight size={14} aria-hidden='true' />
+              </button>
+            </AccordionPanel>
+          </AccordionItem>
+        )}
 
-        <div className='aos-telemetry-slot'>
-          <CompareBars
-            title='7-Day Throughput'
-            labels={summary.throughput.dayLabels}
-            periods={comparePeriods}
-            format={v => Math.round(v).toLocaleString('en-US')}
-            describe={({ count, length }) =>
-              summary.throughput.mostActiveCount > 0
-                ? `${count} of ${length} days · Peak ${summary.throughput.mostActiveDay} (${summary.throughput.mostActiveCount})`
-                : `${count} of ${length} days · No activity yet`
-            }
-            statLabels={['Biggest day', 'Daily average']}
-          />
-        </div>
-      </section>
+        <AccordionItem value='messages'>
+          <AccordionTrigger>
+            <span className='mc-more-title'>Inbox and notifications</span>
+            <span className='mc-more-note'>What came in, and what was sent to you</span>
+            <ChevronDown size={16} aria-hidden='true' className='mc-more-chev' />
+          </AccordionTrigger>
+          <AccordionPanel>
+            <div className='mc-ao-strip'>
+              <InboxPanel refreshKey={alwaysOnRefreshKey} onOpenMission={missionId => jumpToMission(missionId)} />
+              <OutboxPanel refreshKey={alwaysOnRefreshKey} />
+            </div>
+          </AccordionPanel>
+        </AccordionItem>
 
-      {/* 5 Luminous Semantic Top-Border KPI Cards */}
-      <section className='aos-kpi-grid' aria-label='System KPIs'>
-        {kpis.map(kpi => {
-          const Icon = kpi.icon
+        <AccordionItem value='money'>
+          <AccordionTrigger>
+            <span className='mc-more-title'>Spending and products</span>
+            <span className='mc-more-note'>Subscriptions and your product suite</span>
+            <ChevronDown size={16} aria-hidden='true' className='mc-more-chev' />
+          </AccordionTrigger>
+          <AccordionPanel>
+            <MoneyStrip onNavigate={onNavigate} />
+          </AccordionPanel>
+        </AccordionItem>
 
-          return (
-            <article key={kpi.id} className='aos-kpi-card' data-tone={kpi.tone}>
-              <div className='aos-kpi-head'>
-                <span>{kpi.label}</span>
-                <Icon size={15} aria-hidden='true' />
-              </div>
-              <strong className='aos-kpi-value'>{kpi.value}</strong>
-              <small className='aos-kpi-sub'>{kpi.sub}</small>
-            </article>
-          )
-        })}
-      </section>
-
-      {/* Live Activity Feed */}
-      <article className='aos-card'>
-        <header className='aos-card-head'>
-          <div>
-            <span className='aos-eyebrow'>Activity</span>
-            <h2>Live Execution Feed</h2>
-          </div>
-          <button type='button' className='aos-link-btn' onClick={() => onNavigate('tasks')}>
-            Open Board <ArrowRight size={13} aria-hidden='true' />
-          </button>
-        </header>
-
-        <div className='aos-feed-list' role='log' aria-label='Recent agent activity'>
-          {summary.recentActivity.length === 0 ? (
-            <div className='aos-empty-state'>No recent execution events recorded.</div>
-          ) : (
-            summary.recentActivity.map(item => (
-              <div key={item.id} className='aos-feed-item'>
-                <span className='aos-agent-badge'>{item.agentLabel.slice(0, 2).toUpperCase()}</span>
-                <div className='aos-feed-body'>
-                  <div className='aos-feed-top'>
-                    <strong>{item.agentLabel}</strong>
-                    <span className='aos-status-pill' data-status={item.status}>
-                      {item.status}
-                    </span>
+        <AccordionItem value='numbers'>
+          <AccordionTrigger>
+            <span className='mc-more-title'>Health and numbers</span>
+            <span className='mc-more-note'>
+              {summary.activeAgents + summary.idleAgents} of {summary.collectives.length} agents online ·{' '}
+              {openMissionsCount} open missions
+            </span>
+            <ChevronDown size={16} aria-hidden='true' className='mc-more-chev' />
+          </AccordionTrigger>
+          <AccordionPanel>
+            <div className='mc-numbers'>
+              <AgentRadar
+                collectives={summary.collectives}
+                activeCount={summary.activeAgents}
+                onlineCount={summary.activeAgents + summary.idleAgents}
+                totalCount={summary.collectives.length}
+              />
+              <dl>
+                {numbers.map(item => (
+                  <div key={item.label}>
+                    <dt>{item.label}</dt>
+                    <dd>{item.value}</dd>
                   </div>
-                  <p>{item.summary}</p>
-                </div>
-                <time className='aos-feed-time' dateTime={item.at}>
-                  {relativeTimeShort(item.at)}
-                </time>
-              </div>
-            ))
-          )}
-        </div>
-      </article>
+                ))}
+              </dl>
+            </div>
+            <div className='aos-telemetry-grid'>
+              <RingStats
+                title='Health'
+                description={`${summary.activeAgents} working · ${summary.idleAgents} idle · ${maxConcurrent} at a time`}
+                rings={rings}
+                className='aos-uistacks-card'
+              />
+              <CompareBars
+                title='Last 7 days'
+                labels={summary.throughput.dayLabels}
+                periods={comparePeriods}
+                format={v => Math.round(v).toLocaleString('en-US')}
+                describe={({ count, length }) =>
+                  summary.throughput.mostActiveCount > 0
+                    ? `${count} of ${length} days · busiest ${summary.throughput.mostActiveDay} (${summary.throughput.mostActiveCount})`
+                    : `${count} of ${length} days · no activity yet`
+                }
+                statLabels={['Busiest day', 'Daily average']}
+              />
+            </div>
+          </AccordionPanel>
+        </AccordionItem>
+
+        <AccordionItem value='activity'>
+          <AccordionTrigger>
+            <span className='mc-more-title'>Recent activity</span>
+            <span className='mc-more-note'>
+              {summary.recentActivity[0]
+                ? `${summary.recentActivity[0].agentLabel}, ${relativeTimeShort(summary.recentActivity[0].at)}`
+                : 'Nothing yet'}
+            </span>
+            <ChevronDown size={16} aria-hidden='true' className='mc-more-chev' />
+          </AccordionTrigger>
+          <AccordionPanel>
+            <ul className='mc-feed' aria-label='Recent agent activity'>
+              {summary.recentActivity.map(item => (
+                <li key={item.id}>
+                  <strong>{item.agentLabel}</strong>
+                  <span>{item.summary.replace(/^[a-z]+(?:_[a-z]+)+: /, '')}</span>
+                  <time dateTime={item.at}>{relativeTimeShort(item.at)}</time>
+                </li>
+              ))}
+            </ul>
+            <button type='button' className='mc-btn-ghost' onClick={() => onNavigate('tasks')}>
+              Open the task board <ArrowRight size={14} aria-hidden='true' />
+            </button>
+          </AccordionPanel>
+        </AccordionItem>
+      </Accordion>
     </div>
   )
 }
