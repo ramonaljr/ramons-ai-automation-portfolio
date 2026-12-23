@@ -555,16 +555,16 @@ test('concurrent dispatcher runs multiple profiles in parallel, refills slots im
 
   assert.equal(active, 2)
   assert.equal(maxObserved, 2)
-  assert.equal(waitCalls.includes(15_000), false)
+  assert.equal(waitCalls.includes(50_000), false)
 
-  // Complete nash -> qa should be leased immediately without a 15s idle sleep
+  // Complete nash -> qa should be leased immediately without a 50s idle sleep
   gates.get('nash').resolve()
 
   while (!gates.has('qa')) {
     await new Promise(r => setTimeout(r, 5))
   }
 
-  assert.equal(waitCalls.includes(15_000), false)
+  assert.equal(waitCalls.includes(50_000), false)
   assert.equal(active, 2)
 
   // Abort while miku and qa are still in-flight; runDone must wait for both to finish

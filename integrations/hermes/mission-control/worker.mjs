@@ -30,7 +30,9 @@ const retryWindow = 60_000
 // A normal run takes about 40 seconds. One still going after this long is stopped, so a second run
 // (which a free model router sends to another model) gets the rest of the window.
 const firstRunWindow = 130_000
-const idleDelayMs = 15_000
+// Each idle cycle costs about five Supabase requests, which count towards the plan's egress and log
+// quotas. Keep this under 60 seconds: Mission Control shows the worker as stale after that.
+const idleDelayMs = 50_000
 const defaultMaxConcurrent = 2
 const maxConcurrentCap = 5
 const maxResponseBytes = 256_000
