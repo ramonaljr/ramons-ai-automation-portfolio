@@ -7,6 +7,7 @@ import { ChatWidget } from '@/components/landing/chat-widget'
 import { ParticleField } from '@/components/landing/particle-field'
 import { PageScene } from '@/components/landing/page-scene'
 import { ServicesSection } from '@/components/landing/services-section'
+import { HowItWorksSection } from '@/components/landing/how-it-works-section'
 import { EngagementSection } from '@/components/landing/engagement-section'
 import { FaqSection } from '@/components/landing/faq-section'
 import { CONTAINER, DISPLAY_FONT, PAGE } from '@/components/landing/motion'
@@ -60,9 +61,9 @@ const jsonLd = graph(
 
 /**
  * Everything a buyer checks before booking a call, on one page: the offer,
- * how it is priced and run, and the questions. The homepage shows the same
- * pricing path on its dark band and four of the questions; this page keeps
- * all of them, with the FAQPage markup.
+ * how a project runs step by step, how it is priced, and the questions. The
+ * homepage shows the offer in short, the same pricing path and four of the
+ * questions; this page keeps everything, with the FAQPage markup.
  */
 const ServicesPage = () => {
   return (
@@ -95,6 +96,7 @@ const ServicesPage = () => {
 
               <nav aria-label='On this page' className='services-page-jump'>
                 <a href='#services'>What I build</a>
+                <a href='#process'>How it works</a>
                 <a href='#engagement'>Working together</a>
                 <a href='#faq'>Questions</a>
               </nav>
@@ -126,6 +128,7 @@ const ServicesPage = () => {
             </div>
           </section>
 
+          <HowItWorksSection />
           <EngagementSection />
           <FaqSection />
           <SiteFooter />

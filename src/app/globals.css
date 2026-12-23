@@ -1226,20 +1226,6 @@ body::after {
     0 0 0 84px color-mix(in oklab, var(--accent) 1.4%, transparent);
 }
 
-#articles .group {
-  border-color: color-mix(in oklab, var(--ink) 13%, transparent);
-  border-radius: 0.4rem;
-  background: color-mix(in oklab, white 32%, transparent);
-  box-shadow: none;
-  backdrop-filter: none;
-}
-
-#articles .group:hover {
-  border-color: color-mix(in oklab, var(--accent) 42%, transparent);
-  box-shadow: none;
-  transform: translateY(-2px);
-}
-
 #principles [data-active='true'] {
   border-radius: 0;
   background: color-mix(in oklab, var(--accent) 3.5%, transparent) !important;
@@ -1482,21 +1468,6 @@ body::after {
   box-shadow:
     0 1px 2px oklch(0.25 0.018 255 / 0.04),
     0 24px 54px -28px oklch(0.35 0.018 255 / 0.3);
-}
-
-#articles .group {
-  border-color: color-mix(in oklch, var(--accent) 12%, var(--rule));
-  box-shadow:
-    0 1px 2px oklch(0.25 0.018 255 / 0.035),
-    0 18px 44px -34px oklch(0.35 0.018 255 / 0.28);
-  backdrop-filter: blur(14px);
-}
-
-#articles .group:hover {
-  border-color: color-mix(in oklab, var(--accent) 34%, transparent);
-  box-shadow:
-    0 2px 4px oklch(0.25 0.018 255 / 0.04),
-    0 28px 58px -34px oklch(0.35 0.018 255 / 0.32);
 }
 
 #principles [data-active='true'] {
@@ -3642,6 +3613,14 @@ a.work-aux-link:hover {
   }
 }
 
+/* Sections have less air on phones, so a link to one put its heading under the
+   floating nav. */
+@media (max-width: 767px) {
+  .saas-section[id] {
+    scroll-margin-top: 2rem;
+  }
+}
+
 /* ── Story: problem → system → outcome ───────────────────────────────────
    A three-screen pinned scene on desktop; three stacked panels on phones and
    for reduced motion. Exactly one of the two is displayed at a time.
@@ -3657,9 +3636,9 @@ a.work-aux-link:hover {
 
 .story-track {
   position: relative;
-  /* Sole pinned narrative peak: 320vh gives 220vh of pinned travel (~73vh
-     per act) so each scene breathes before handing off. */
-  height: 320vh;
+  /* The pinned travel is what is above one screen: 120vh, 40vh an act. It
+     was 220vh until 2026-12-24, on a page that kept booking 25 screens down. */
+  height: 220vh;
 }
 
 .story-stage {
@@ -3891,6 +3870,8 @@ a.work-aux-link:hover {
   position: relative;
   z-index: 2;
   margin-top: clamp(2.5rem, 5vw, 4.5rem);
+  /* Links here stop with the heading clear of the floating nav. */
+  scroll-margin-top: 7.5rem;
 }
 
 /* It keeps the old section's `experience` id so links still land here, which
@@ -3899,6 +3880,38 @@ a.work-aux-link:hover {
    wash as the rest of About instead. `div#` outranks the old id rules. */
 div#experience.about-journey {
   background: none !important;
+}
+
+/* The roles stay folded until asked for: the card beside the portrait already
+   gives the career in one line each. Hidden as well as collapsed, so closed
+   rows are not tabbable. */
+.career-fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.7s var(--ease-entrance);
+}
+
+.about-journey[data-open] .career-fold {
+  grid-template-rows: 1fr;
+}
+
+.career-fold > div {
+  min-height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  transition: visibility 0s linear 0.7s;
+}
+
+.about-journey[data-open] .career-fold > div {
+  visibility: visible;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .career-fold,
+  .career-fold > div {
+    transition: none;
+  }
 }
 
 /* ── How it works: step explorer ────────────────────────────────────────
@@ -5177,244 +5190,6 @@ div#experience.about-journey {
   }
 }
 
-/* Work strip: every project, one scroll below the hero (work-strip.tsx).
-   Same frosted band as the proof strip beneath it, so the two read as one
-   ledge between the promise and the story. One column per project, however
-   many there are; when they do not fit, the row scrolls sideways and snaps to
-   each thumbnail. */
-.work-strip {
-  position: relative;
-  border-top: 1px solid var(--rule);
-  background: color-mix(in oklab, var(--ground) 82%, transparent);
-  backdrop-filter: blur(12px);
-}
-
-.work-strip-inner {
-  padding-block: 1.6rem 1.4rem;
-}
-
-.work-strip-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 1rem;
-}
-
-.work-strip-all {
-  color: var(--ink);
-  font-size: 0.8125rem;
-  font-weight: 500;
-  border-bottom: 1px solid var(--rule-strong);
-  transition: border-color 0.2s var(--ease-standard);
-}
-
-.work-strip-all::after {
-  content: ' →';
-  color: var(--accent);
-}
-
-.work-strip-all:hover {
-  border-color: var(--accent);
-}
-
-.work-strip-list {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(8.75rem, 1fr);
-  gap: 0.85rem;
-  margin: 0 -1.5rem;
-  padding: 0.35rem 1.5rem 0.6rem;
-  list-style: none;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x mandatory;
-  scroll-padding-inline: 1.5rem;
-  scrollbar-width: none;
-}
-
-.work-strip-list::-webkit-scrollbar {
-  display: none;
-}
-
-.work-strip-list > li {
-  scroll-snap-align: start;
-  opacity: 0;
-  transform: translateY(14px);
-  transition:
-    opacity 0.7s var(--ease-entrance) var(--strip-delay),
-    transform 0.7s var(--ease-entrance) var(--strip-delay);
-}
-
-.work-strip-list[data-visible='true'] > li {
-  opacity: 1;
-  transform: none;
-}
-
-/* Every second thumbnail sits lower, so the row reads as a staggered run of
-   work rather than a toolbar. Padding rather than a transform, because the
-   entrance above already owns each item's transform. */
-.work-strip-list > li:nth-child(even) {
-  padding-top: clamp(1rem, 2vw, 2rem);
-}
-
-/* A mouse can drag the row when it overflows (work-strip.tsx useDragScroll).
-   While it does, snapping steps aside and the thumbnails stop lifting, so the
-   row moves as one piece under the pointer. The grab cursors only show when
-   the site cursor is not running (it hides every native cursor); with it on,
-   its own pressed state covers the drag. */
-@media (hover: hover) and (pointer: fine) {
-  .work-strip-list[data-draggable='true'] {
-    cursor: grab;
-  }
-}
-
-.work-strip-list[data-dragging] {
-  cursor: grabbing;
-  scroll-snap-type: none;
-  user-select: none;
-}
-
-.work-strip-list[data-dragging] .work-strip-item {
-  cursor: grabbing;
-}
-
-.work-strip-list[data-dragging] .work-strip-thumb,
-.work-strip-list[data-dragging] .work-strip-thumb img {
-  transform: none;
-}
-
-.work-strip-item {
-  display: flex;
-  width: 100%;
-  flex-direction: column;
-  gap: 0.15rem;
-  color: inherit;
-  text-align: left;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.work-strip-thumb {
-  position: relative;
-  display: block;
-  overflow: hidden;
-  aspect-ratio: 16 / 10;
-  margin-bottom: 0.55rem;
-  border: 1px solid var(--rule);
-  border-radius: 0.85rem;
-  background: var(--surface);
-  box-shadow: 0 10px 24px -18px oklch(0.28 0.018 255 / 0.55);
-  transition:
-    border-color 0.35s var(--ease-standard),
-    box-shadow 0.35s var(--ease-standard),
-    transform 0.35s var(--ease-entrance);
-}
-
-.work-strip-thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 0 0;
-  transition: transform 0.9s var(--ease-entrance);
-}
-
-.work-strip-item:hover .work-strip-thumb,
-.work-strip-item:focus-visible .work-strip-thumb {
-  border-color: var(--work-tone);
-  box-shadow: 0 16px 30px -18px color-mix(in oklab, var(--work-tone) 70%, transparent);
-  transform: translateY(-3px);
-}
-
-/* Which platform each build runs on, read before the picture is. Seven of the
-   thumbnails are dark n8n canvases and the rest light Make and Zapier ones, so
-   the chip is near-white with a hairline: it holds on both. Unlike the marks
-   elsewhere it keeps its brand colour at rest, because here the colour is
-   the label. It stays put while the screenshot zooms on hover. */
-.work-strip-platform {
-  position: absolute;
-  top: 0.45rem;
-  left: 0.45rem;
-  z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.2rem 0.5rem 0.2rem 0.4rem;
-  border: 1px solid oklch(0.28 0.018 255 / 0.12);
-  border-radius: 999px;
-  color: var(--ink);
-  background: oklch(0.99 0.003 255 / 0.94);
-  box-shadow: 0 4px 10px -6px oklch(0.2 0.018 255 / 0.5);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  line-height: 1;
-}
-
-.work-strip-platform .tool-mark {
-  background-color: var(--tool-color);
-}
-
-.work-strip-item:hover .work-strip-thumb img {
-  transform: scale(1.06);
-}
-
-.work-strip-item:focus-visible {
-  outline: none;
-}
-
-.work-strip-item:focus-visible .work-strip-thumb {
-  outline: 2px solid var(--work-tone);
-  outline-offset: 2px;
-}
-
-.work-strip-label {
-  color: var(--ink);
-  font-size: 0.875rem;
-  font-weight: 500;
-  line-height: 1.3;
-}
-
-.work-strip-outcome {
-  color: var(--ink-2);
-  font-size: 0.75rem;
-  line-height: 1.35;
-}
-
-.work-strip-outcome strong {
-  color: var(--work-tone);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-@media (min-width: 48rem) {
-  .work-strip-list {
-    margin-inline: -3rem;
-    padding-inline: 3rem;
-    scroll-padding-inline: 3rem;
-  }
-}
-
-@media (min-width: 64rem) {
-  .work-strip-list {
-    margin-inline: -5rem;
-    padding-inline: 5rem;
-    scroll-padding-inline: 5rem;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .work-strip-list > li,
-  .work-strip-thumb,
-  .work-strip-thumb img {
-    transition: none;
-  }
-
-  .work-strip-list > li {
-    opacity: 1;
-    transform: none;
-  }
-}
-
 /* Proof strip: a quiet band between the promise and the story. */
 .proof-strip {
   position: relative;
@@ -5439,6 +5214,8 @@ div#experience.about-journey {
 .proof-strip-facts > div {
   display: flex;
   flex-direction: column-reverse;
+  /* Reversed, so this is the top: figures line up when a label wraps. */
+  justify-content: flex-end;
   gap: 0.2rem;
 }
 
@@ -5599,7 +5376,6 @@ div#experience.about-journey {
    link in (blog cards, back links, "See how it works"). The footer lists
    open up on touch so neighbouring links' areas barely meet. */
 @media (pointer: coarse) {
-  .work-strip-all,
   .about-career-link,
   .experience-thesis a,
   .work-aux-link,
@@ -5608,7 +5384,6 @@ div#experience.about-journey {
     position: relative;
   }
 
-  .work-strip-all::before,
   .about-career-link::before,
   .experience-thesis a::before,
   .work-aux-link::before,

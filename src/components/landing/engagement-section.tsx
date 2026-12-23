@@ -26,10 +26,11 @@ import { ENGAGEMENTS } from '@/lib/portfolio'
  *
  * In the drafting-sheet language of About, Services and Process (Studio
  * Okafor benchmark, 2026-11-08) but unnumbered: numbered sheets stay with
- * those three. The homepage and /services show it the same way, on the
- * light page (the homepage's dark band was dropped 2026-11-09).
+ * those. The homepage and /services show it the same way, on the
+ * light page (the homepage's dark band was dropped 2026-11-09). `home` adds
+ * the way to the six detailed steps, which /services shows just above this.
  */
-export function EngagementSection() {
+export function EngagementSection({ home = false }: { home?: boolean }) {
   const { ref, inView } = useInView<HTMLOListElement>(0.12)
   const { turn, round } = useTurns(ref, SCENES.length, inView)
   const contactHref = useContactHref()
@@ -103,6 +104,14 @@ export function EngagementSection() {
           <p>
             Every engagement starts with a free 30-minute call. What is included and the price are agreed in writing
             before any build starts.
+            {home && (
+              <>
+                {' '}
+                <a href='/services#process' className='eng-more tap-area'>
+                  See all six steps
+                </a>
+              </>
+            )}
           </p>
           <Cta href={contactHref}>Book a free call</Cta>
         </div>

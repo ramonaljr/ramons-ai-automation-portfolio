@@ -236,6 +236,18 @@
   line-height: 1.6;
 }
 
+.eng-more {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 0.25em;
+  white-space: nowrap;
+}
+
+.eng-more:hover {
+  color: var(--accent);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .eng-cols::before,
   .eng-col {

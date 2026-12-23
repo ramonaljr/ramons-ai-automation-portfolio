@@ -250,10 +250,11 @@ function usePointerFollow(on: boolean) {
  * flow and the link to the service's page. All seven services' copy stays in
  * the DOM, open or not, for search engines and screen readers.
  *
- * `sheet` adds the sheet header the homepage numbers its sections with;
- * /services shows the index without it.
+ * `home` is the homepage's version: numbered like its other sheets, with one
+ * line per platform. The tool picker and the list of apps it connects to say
+ * the same thing at length, so they are on /services only.
  */
-export function ServicesSection({ sheet = false }: { sheet?: boolean }) {
+export function ServicesSection({ home = false }: { home?: boolean }) {
   const { ref, inView } = useInView<HTMLDivElement>(0.12)
   const contactHref = useContactHref()
 
@@ -324,7 +325,7 @@ export function ServicesSection({ sheet = false }: { sheet?: boolean }) {
   return (
     <section id='services' className={SECTION}>
       <div className={CONTAINER}>
-        {sheet && <SheetHeader number={2} title='Services · What comes off the desk' />}
+        {home && <SheetHeader number={2} title='Services · What comes off the desk' />}
 
         <SectionIntro
           title={
@@ -457,9 +458,17 @@ export function ServicesSection({ sheet = false }: { sheet?: boolean }) {
           </ul>
         </div>
 
-        <ToolPicker />
-
-        <ToolStackSection embedded />
+        {home ? (
+          <a href='/services' className='sheet-link tap-area mt-8'>
+            See the tools I connect and how a project runs
+            <ArrowIcon />
+          </a>
+        ) : (
+          <>
+            <ToolPicker />
+            <ToolStackSection embedded />
+          </>
+        )}
       </div>
     </section>
   )

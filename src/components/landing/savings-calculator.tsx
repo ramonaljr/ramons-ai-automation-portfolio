@@ -8,7 +8,7 @@ import { CONTAINER, Cta, DISPLAY_FONT, SECTION_ANCHOR, useContactHref, useInView
 import { SectionIntro } from '@/components/landing/section-intro'
 
 /**
- * Savings calculator, placed just above Working together (2026-12-20).
+ * Savings calculator, placed just after the before/after (2026-12-24).
  *
  * Three sliders describe one repetitive task; the result is the time and
  * money it costs, and how much of that comes back. There is no price and no

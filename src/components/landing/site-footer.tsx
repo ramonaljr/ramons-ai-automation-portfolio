@@ -23,7 +23,7 @@ const EXPLORE: { label: string; hash?: string; href?: string }[] = [
   { label: 'Portfolio', hash: '#portfolio' },
   { label: 'About', hash: '#about' },
   { label: 'Career history', hash: '#experience' },
-  { label: 'How it works', hash: '#process' },
+  { label: 'How it works', href: '/services#process' },
   { label: 'Working together', hash: '#engagement' },
 
   // The homepage keeps four of the questions; all of them are on /services.

@@ -41,3 +41,64 @@ for (const path of ['/', '/services', '/blog']) {
     expect(await page.evaluate(() => Boolean(document.activeElement?.closest('.site-nav, .skip-link')))).toBe(false)
   })
 }
+
+test('every homepage link to a section has a section to land on', async ({ page }) => {
+  await page.goto('/')
+
+  const missing = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLAnchorElement>('a[href^="#"], a[href^="/#"]')]
+      .map(link => link.hash.slice(1))
+      .filter(id => id && !document.getElementById(id))
+  )
+
+  expect(missing).toEqual([])
+})
+
+test('an old link to the process goes to it on Services', async ({ page }) => {
+  await page.goto('/#process')
+  await page.waitForURL('**/services#process')
+  await expect(page.locator('#process h2')).toBeInViewport()
+})
+
+test('the career roles stay folded until asked for', async ({ page }) => {
+  await page.goto('/')
+
+  const toggle = page.locator('.career-toggle')
+  const role = page.locator('#career-roles .sheet-row').first()
+
+  await expect(role).toBeHidden()
+  await toggle.click()
+  await expect(role).toBeVisible()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await toggle.click()
+  await expect(role).toBeHidden()
+})
+
+for (const path of ['/#experience', '/']) {
+  test(`the career history link opens the roles from ${path}`, async ({ page }) => {
+    await page.goto(path)
+
+    if (path === '/') {
+      // Pressed in place: Playwright's own jump to the link would still be
+      // gliding when the page starts its glide to the section.
+      await expect(page.locator('.wk-pan-track')).toBeVisible()
+      await page.waitForLoadState('networkidle')
+      await page.locator('.about-career-link').evaluate((link: HTMLAnchorElement) => link.click())
+    }
+
+    await expect(page.locator('#career-roles .sheet-row').first()).toBeVisible()
+    await expect(page.locator('#experience .career-head')).toBeInViewport()
+  })
+}
+
+for (const id of ['about', 'services', 'engagement', 'faq', 'contact']) {
+  test(`opening /#${id} stops at that section`, async ({ page }) => {
+    await page.goto(`/#${id}`)
+    await expect(page.locator('.wk-pan-track')).toBeVisible()
+
+    // The start of the section, give or take the floating nav's height.
+    await expect
+      .poll(() => page.locator(`#${id}`).evaluate(el => Math.abs(Math.round(el.getBoundingClientRect().top))))
+      .toBeLessThan(110)
+  })
+}

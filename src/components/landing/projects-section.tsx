@@ -553,7 +553,10 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
       if (stage.clientWidth === 0) return
 
       const over = Math.max(0, Math.round(rail.scrollWidth - stage.clientWidth))
-      const travel = Math.round(Math.min(over * 0.92, window.innerHeight * 3.2))
+
+      // Two and a half screens carries all sixteen cards past at about 150px
+      // of scroll each. The arrows and the grid are there for a slower look.
+      const travel = Math.round(Math.min(over * 0.92, window.innerHeight * 2.5))
 
       setMeasuredKey(currentKey)
       setMetrics(prev =>
@@ -671,6 +674,28 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
       jumpPageTo(top + window.scrollY - (wantRail ? 0 : NAV_CLEARANCE))
     }
   }, [wantRail, viewMode, platform])
+
+  // A link from another page (`/#services`) is followed while the work is still
+  // the grid it first renders as. The rail is a different height, so everything
+  // below it moves and the reader was left most of a screen past the section.
+  // Once the rail has its size, land on the section again, instantly.
+  const settled = useRef(false)
+
+  useEffect(() => {
+    if (settled.current || !wantRail || measuredKey !== currentKey) return
+
+    settled.current = true
+
+    const target = document.getElementById(window.location.hash.slice(1))
+
+    // Only as the page opens: later (a window widened past 1024px, say) the
+    // reader has chosen where to be.
+    if (!target || performance.now() > 6000) return
+
+    const clearance = Number.parseFloat(getComputedStyle(target).scrollMarginTop) || 0
+
+    jumpPageTo(target.getBoundingClientRect().top + window.scrollY - clearance)
+  }, [wantRail, measuredKey, currentKey])
 
   const choosePlatform = (name: string | null) => {
     chosen.current = true
