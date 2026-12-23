@@ -54,12 +54,6 @@ test('every homepage link to a section has a section to land on', async ({ page 
   expect(missing).toEqual([])
 })
 
-test('an old link to the process goes to it on Services', async ({ page }) => {
-  await page.goto('/#process')
-  await page.waitForURL('**/services#process')
-  await expect(page.locator('#process h2')).toBeInViewport()
-})
-
 test('the career roles stay folded until asked for', async ({ page }) => {
   await page.goto('/')
 
@@ -91,7 +85,7 @@ for (const path of ['/#experience', '/']) {
   })
 }
 
-for (const id of ['about', 'services', 'engagement', 'faq', 'contact']) {
+for (const id of ['about', 'services', 'process', 'engagement', 'faq', 'contact']) {
   test(`opening /#${id} stops at that section`, async ({ page }) => {
     await page.goto(`/#${id}`)
     await expect(page.locator('.wk-pan-track')).toBeVisible()

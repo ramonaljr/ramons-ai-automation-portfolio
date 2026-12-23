@@ -1,6 +1,6 @@
 'use client'
 
-import { memo, useCallback, useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useRef, useState } from 'react'
 
 import { IntroAnimation } from '@/components/landing/intro-animation'
 import { BlossomStoryBackground } from '@/components/landing/blossom-story-background'
@@ -18,6 +18,7 @@ import { BeforeAfterSection } from '@/components/landing/before-after-section'
 import { ArticlesSection } from '@/components/landing/articles-section'
 import { FaqSection } from '@/components/landing/faq-section'
 import { StorySection } from '@/components/landing/story-section'
+import { HowItWorksSection } from '@/components/landing/how-it-works-section'
 import { ContactSection } from '@/components/landing/contact-section'
 import { TestimonialsSection } from '@/components/landing/testimonials-section'
 import { ChatWidget } from '@/components/landing/chat-widget'
@@ -66,10 +67,10 @@ const Chapters = memo(function Chapters({
       <ProjectsSection caseStudies={caseStudies} />
       <IntroSection systemCount={caseStudies.length} />
       <ServicesSection home />
+      <HowItWorksSection home />
 
-      {/* The one place the homepage explains audit, build and retainer. The
-          six steps inside them are on /services (#process), which this links to. */}
-      <EngagementSection home />
+      {/* The full pricing path, on the light page as on /services. */}
+      <EngagementSection />
 
       {/* Corroboration immediately before the offer. Clearly labelled
       layout placeholders remain until approved client words arrive. */}
@@ -92,12 +93,6 @@ export function PortfolioSections({ caseStudies, posts }: { caseStudies: CaseStu
   const footerRef = useRef<HTMLDivElement>(null)
   const [heroReady, setHeroReady] = useState(false)
   const handleIntroDone = useCallback(() => setHeroReady(true), [])
-
-  // The process moved to /services (2026-12-24). A hash never reaches the
-  // server, so links saved before then are sent on from here.
-  useEffect(() => {
-    if (window.location.hash === '#process') window.location.replace('/services#process')
-  }, [])
 
   return (
     <div id='top' className={PAGE}>

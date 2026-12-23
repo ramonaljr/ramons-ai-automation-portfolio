@@ -460,7 +460,7 @@ export function ServicesSection({ home = false }: { home?: boolean }) {
 
         {home ? (
           <a href='/services' className='sheet-link tap-area mt-8'>
-            See the tools I connect and how a project runs
+            See the tools I connect
             <ArrowIcon />
           </a>
         ) : (

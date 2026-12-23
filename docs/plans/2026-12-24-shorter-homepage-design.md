@@ -2,6 +2,9 @@
 
 Approved by Ramon on 2026-12-24: "Trim the repeats", except that Portfolio keeps showing every workflow.
 
+**Changed the same day:** Ramon asked for the full Process section back on the homepage, between Services and Working
+together. It stays on /services too. Lines below that say it moves are superseded.
+
 ## Goal
 
 Booking sat 25 screens down on desktop and 35 on phone, on a page of 28 and 40. Remove what is said twice, keep the

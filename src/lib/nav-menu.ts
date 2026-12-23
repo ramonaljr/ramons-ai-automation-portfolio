@@ -88,7 +88,7 @@ export const NAV_ENTRIES: NavEntry[] = [
       items: [
         { title: 'About me', description: 'Who you would be working with.', href: '#about', icon: 'person' },
         { title: 'Career history', description: 'Finance and accounting roles.', href: '#experience', icon: 'career' },
-        { title: 'How I work', description: 'From the first call to handover.', href: '/services#process', icon: 'steps' },
+        { title: 'How I work', description: 'From the first call to handover.', href: '#process', icon: 'steps' },
         { title: 'Common questions', description: 'Cost, timing and ownership.', href: '#faq', icon: 'question' }
       ]
     }

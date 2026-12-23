@@ -7,7 +7,7 @@ import { motion, useMotionValueEvent, useScroll, useTransform } from 'motion/rea
 import { CONTAINER, SECTION } from '@/components/landing/motion'
 import { SectionIntro } from '@/components/landing/section-intro'
 import { ProcessScene } from '@/components/landing/scenes/process-scene'
-import { pad } from '@/components/landing/sheet'
+import { pad, SheetHeader } from '@/components/landing/sheet'
 import { scrollPageTo } from '@/components/landing/smooth-scroll'
 import { ENGAGEMENTS, PROCESS } from '@/lib/portfolio'
 
@@ -31,8 +31,8 @@ import { ENGAGEMENTS, PROCESS } from '@/lib/portfolio'
  * page's right margin whose marker travels with the scroll, and a ticked
  * "02 / 06" counter under the step.
  *
- * On /services only since 2026-12-24: on the homepage it repeated Working
- * together, which covers the same audit, build and retainer.
+ * On the homepage and /services. `home` numbers it like the homepage's other
+ * sheets.
  *
  * Phones, short screens and reduced motion get the same steps as a ruled
  * list; CSS shows one or the other, never both.
@@ -82,7 +82,7 @@ function StepSpec({ step }: { step: (typeof PROCESS)[number] }) {
   )
 }
 
-export function HowItWorksSection() {
+export function HowItWorksSection({ home = false }: { home?: boolean }) {
   const trackRef = useRef<HTMLDivElement>(null)
 
   // 0 as the sheet pins, 1 as it lets go; each step holds a sixth of the run.
@@ -113,6 +113,8 @@ export function HowItWorksSection() {
   return (
     <section id='process' className={SECTION}>
       <div className={CONTAINER}>
+        {home && <SheetHeader number={3} title='Process · Audit, build, retainer' />}
+
         <SectionIntro
           title='A clear path from problem to reliable system.'
           blurb='You will always know what is happening, what comes next and what I need from you.'

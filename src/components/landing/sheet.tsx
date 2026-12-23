@@ -7,8 +7,6 @@ import { useInView } from '@/components/landing/motion'
 /**
  * The drafting-sheet language shared by About, Services and Process.
  *
- * Process moved to /services on 2026-12-24, so the homepage numbers two sheets.
- *
  * Benchmarked on Studio Okafor (2026-11-08): each of the three sections opens
  * like a sheet in a drawing set, with a hairline that draws itself across the
  * page, a sheet number and a title in mono caps. The landing page's taste rules
@@ -19,8 +17,8 @@ import { useInView } from '@/components/landing/motion'
 /** Two-digit sheet and row numbers: 01, 02 … */
 export const pad = (n: number) => String(n).padStart(2, '0')
 
-/** How many sheets the landing page numbers: About, Services. */
-export const SHEETS = 2
+/** How many sheets the landing page numbers: About, Services, Process. */
+export const SHEETS = 3
 
 /**
  * The header rule over a section. Decorative metadata: the section's own
