@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type PointerEvent } from 'react'
 
+import dynamic from 'next/dynamic'
+import { Tabs } from '@base-ui/react/tabs'
 import { ChevronLeft, ChevronRight, Columns3, LayoutGrid } from 'lucide-react'
 import {
   animate,
@@ -35,6 +37,24 @@ import { Ico, P } from '@/components/landing/work-icons'
 import { ToolMark } from '@/components/landing/tool-stack-section'
 import { toolNamed } from '@/lib/portfolio'
 import { formatRunDate, RUN_LOGS } from '@/lib/run-logs'
+import { SAMPLE_DEMOS } from '@/lib/sample-demos'
+
+const loadWebsites = () => import('@/components/landing/work-websites').then(m => m.WorkWebsites)
+
+const WorkWebsites = dynamic(loadWebsites, {
+  ssr: false,
+  loading: () => <div className='min-h-[60vh]' aria-hidden='true' />
+})
+
+type WorkTab = 'automation' | 'websites' | 'agents'
+
+const WORK_BLURBS: Record<WorkTab, string> = {
+  automation:
+    'Each one starts with what a team was doing by hand, and ends with what runs instead. Pick a project to see both.',
+  websites:
+    'Websites that turn visitors into enquiries, with a CRM behind them so every lead has a next step. Open one and click around.',
+  agents: 'Several AI agents working on one job, each with its own role, and a person approving the steps that matter.'
+}
 
 const WORK_LABELS: Record<string, string> = {
   'hr-evaluation-assistant': 'Applicant screening',
@@ -351,10 +371,48 @@ function WorkCard({ cs, index, dealt, reduced, allLabs, inRail, onOpen }: WorkCa
   )
 }
 
+/** Said plainly as planned work: nothing here is presented as built until it is. */
+function AgentsSoon() {
+  return (
+    <div className='wk-soon'>
+      <div>
+        <p className='wk-soon-tag'>Coming soon</p>
+        <h3 style={{ fontFamily: DISPLAY_FONT }}>One team of AI agents, one shared job.</h3>
+        <p>
+          I have not built this one yet. The first project will appear here once it runs from start to finish, with the
+          same test runs and details as the automation projects.
+        </p>
+        <a href='#contact' className='work-filter'>
+          Talk about an idea like this
+        </a>
+      </div>
+      <ol aria-label='How the planned system will work'>
+        <li>
+          <b>Plan</b>
+          <span>A lead agent splits the job into smaller tasks.</span>
+        </li>
+        <li>
+          <b>Work</b>
+          <span>Specialist agents each take the task they are set up for.</span>
+        </li>
+        <li>
+          <b>Check</b>
+          <span>Another agent reviews the results before they move on.</span>
+        </li>
+        <li>
+          <b>Approve</b>
+          <span>A person signs off anything that costs money or reaches a customer.</span>
+        </li>
+      </ol>
+    </div>
+  )
+}
+
 export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadata[] }) {
   const { ref, inView } = useInView<HTMLUListElement>(0.06)
   const reduced = usePrefersReducedMotion()
   const [selected, setSelected] = useState<CaseStudyMetadata | null>(null)
+  const [tab, setTab] = useState<WorkTab>('automation')
   const [viewMode, setViewMode] = useState<'rail' | 'grid'>('rail')
   const [isDesktop, setIsDesktop] = useState(false)
   const [metrics, setMetrics] = useState({ overflow: 0, trackHeight: 0 })
@@ -406,6 +464,9 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
     if (!stage || !rail) return
 
     const measure = () => {
+      // Hidden behind another tab: keep the last sizes until it is shown again.
+      if (stage.clientWidth === 0) return
+
       const over = Math.max(0, Math.round(rail.scrollWidth - stage.clientWidth))
       const travel = Math.round(Math.min(over * 0.92, window.innerHeight * 3.2))
 
@@ -454,10 +515,7 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
 
     // Written straight to the element (scripts/verify-scrollcraft.mjs reads
     // it): as state it re-rendered all the cards on every scrolled frame.
-    panStageRef.current?.setAttribute(
-      'data-sc-verify-state',
-      `x:${Math.round(Math.abs(latest))}/${metrics.overflow}`
-    )
+    panStageRef.current?.setAttribute('data-sc-verify-state', `x:${Math.round(Math.abs(latest))}/${metrics.overflow}`)
   })
 
   const stepRail = (dir: -1 | 1) => {
@@ -484,7 +542,11 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
 
     if (!card || !track || !rail || !stage || metrics.overflow <= 0) return
 
-    const desiredX = Math.min(metrics.overflow, Math.max(0, card.offsetLeft - (stage.clientWidth - card.offsetWidth) / 2))
+    const desiredX = Math.min(
+      metrics.overflow,
+      Math.max(0, card.offsetLeft - (stage.clientWidth - card.offsetWidth) / 2)
+    )
+
     const p = desiredX / metrics.overflow
     const top = track.getBoundingClientRect().top + window.scrollY
     const travel = Math.max(track.offsetHeight - window.innerHeight, 1)
@@ -571,15 +633,48 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
 
       {allLabs && (
         <p className='work-lab-note'>
-          Every system below is a demo project, designed, built and run end to end. The figures are targets, not
-          results measured with a client.
+          Every system below is a demo project, designed, built and run end to end. The figures are targets, not results
+          measured with a client.
         </p>
       )}
     </div>
   )
 
+  const tabList = (
+    <Tabs.List className='wk-tabs' aria-label='Type of project'>
+      <Tabs.Tab value='automation' className='wk-tab'>
+        AI Automation <b>{shown.length}</b>
+      </Tabs.Tab>
+      <Tabs.Tab
+        value='websites'
+        className='wk-tab'
+        onPointerEnter={() => void loadWebsites()}
+        onFocus={() => void loadWebsites()}
+      >
+        Custom Web Development + CRM <b>{SAMPLE_DEMOS.length}</b>
+      </Tabs.Tab>
+      <Tabs.Tab value='agents' className='wk-tab'>
+        Multi-AI Agentic and Workflow System <b>Soon</b>
+      </Tabs.Tab>
+    </Tabs.List>
+  )
+
+  const otherPanels = (
+    <>
+      <Tabs.Panel value='websites' className='wk-panel'>
+        <WorkWebsites />
+      </Tabs.Panel>
+      <Tabs.Panel value='agents' className='wk-panel'>
+        <AgentsSoon />
+      </Tabs.Panel>
+    </>
+  )
+
   return (
-    <section
+    <Tabs.Root
+      value={tab}
+      onValueChange={value => setTab(value as WorkTab)}
+      render={<section />}
       id='portfolio'
       className={`${wantRail ? 'work-story-section wk-pan-section' : `${SECTION_ANCHOR} work-story-section`}`}
     >
@@ -591,52 +686,56 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
               margin=''
               titleClassName='display-xl mt-2 max-w-[18ch] text-[clamp(2.25rem,4.4vw,4rem)]'
               title='Business problems, designed as systems.'
-              blurb='Each one starts with what a team was doing by hand, and ends with what runs instead. Pick a project to see both.'
+              blurb={WORK_BLURBS[tab]}
             />
+            {tabList}
           </div>
 
-          <div
-            ref={panTrackRef}
-            className='wk-pan-track'
-            style={useRail ? ({ height: `calc(100svh + ${metrics.trackHeight}px)` } as CSSProperties) : undefined}
-          >
+          <Tabs.Panel value='automation' keepMounted className='wk-panel'>
             <div
-              ref={panStageRef}
-              className={useRail ? 'wk-pan-stage' : 'wk-pan-stage wk-pan-stage--static'}
-              data-sc-verify-state='x:0/0'
+              ref={panTrackRef}
+              className='wk-pan-track'
+              style={useRail ? ({ height: `calc(100svh + ${metrics.trackHeight}px)` } as CSSProperties) : undefined}
             >
-              <div className={`${CONTAINER} w-full px-6 md:px-12 lg:px-20`}>
-                {toolbar}
-                {useRail && (
-                  <div className='wk-pan-progress' aria-hidden='true'>
-                    <motion.i style={{ scaleX: panProgress }} />
-                  </div>
-                )}
-              </div>
+              <div
+                ref={panStageRef}
+                className={useRail ? 'wk-pan-stage' : 'wk-pan-stage wk-pan-stage--static'}
+                data-sc-verify-state='x:0/0'
+              >
+                <div className={`${CONTAINER} w-full px-6 md:px-12 lg:px-20`}>
+                  {toolbar}
+                  {useRail && (
+                    <div className='wk-pan-progress' aria-hidden='true'>
+                      <motion.i style={{ scaleX: panProgress }} />
+                    </div>
+                  )}
+                </div>
 
-              <div className='wk-pan-viewport'>
-                <motion.ul
-                  ref={panRailRef}
-                  className='wk-pan-rail'
-                  style={useRail ? { x: panX } : undefined}
-                  onFocusCapture={onRailFocus}
-                >
-                  {visible.map((cs, index) => (
-                    <WorkCard
-                      key={cs.slug}
-                      cs={cs}
-                      index={index}
-                      dealt
-                      reduced={reduced}
-                      allLabs={allLabs}
-                      inRail
-                      onOpen={() => setSelected(cs)}
-                    />
-                  ))}
-                </motion.ul>
+                <div className='wk-pan-viewport'>
+                  <motion.ul
+                    ref={panRailRef}
+                    className='wk-pan-rail'
+                    style={useRail ? { x: panX } : undefined}
+                    onFocusCapture={onRailFocus}
+                  >
+                    {visible.map((cs, index) => (
+                      <WorkCard
+                        key={cs.slug}
+                        cs={cs}
+                        index={index}
+                        dealt
+                        reduced={reduced}
+                        allLabs={allLabs}
+                        inRail
+                        onOpen={() => setSelected(cs)}
+                      />
+                    ))}
+                  </motion.ul>
+                </div>
               </div>
             </div>
-          </div>
+          </Tabs.Panel>
+          <div className={`${CONTAINER} wk-panel-pad w-full px-6 md:px-12 lg:px-20`}>{otherPanels}</div>
         </>
       ) : (
         <div className={CONTAINER}>
@@ -645,35 +744,39 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
             margin=''
             titleClassName='display-xl mt-2 max-w-[15ch] text-[clamp(2.55rem,5vw,4.8rem)]'
             title='Business problems, designed as systems.'
-            blurb='Each one starts with what a team was doing by hand, and ends with what runs instead. Pick a project to see both.'
+            blurb={WORK_BLURBS[tab]}
           />
+          {tabList}
 
-          {toolbar}
+          <Tabs.Panel value='automation' keepMounted className='wk-panel'>
+            {toolbar}
 
-          <ul
-            ref={ref}
-            className='wk-gallery'
-            data-feature-2={featureAtTwo || undefined}
-            data-feature-3={featureAtThree || undefined}
-          >
-            {visible.map((cs, index) => (
-              <WorkCard
-                key={cs.slug}
-                cs={cs}
-                index={index}
-                dealt={inView}
-                reduced={reduced}
-                allLabs={allLabs}
-                onOpen={() => setSelected(cs)}
-              />
-            ))}
-          </ul>
+            <ul
+              ref={ref}
+              className='wk-gallery'
+              data-feature-2={featureAtTwo || undefined}
+              data-feature-3={featureAtThree || undefined}
+            >
+              {visible.map((cs, index) => (
+                <WorkCard
+                  key={cs.slug}
+                  cs={cs}
+                  index={index}
+                  dealt={inView}
+                  reduced={reduced}
+                  allLabs={allLabs}
+                  onOpen={() => setSelected(cs)}
+                />
+              ))}
+            </ul>
+          </Tabs.Panel>
+          {otherPanels}
         </div>
       )}
 
       {/* Keyed by project, so each open starts on its first view without
           carrying the last one's choice over. */}
       <LazyCaseStudyModal key={selected?.slug ?? 'closed'} study={selected} onClose={() => setSelected(null)} />
-    </section>
+    </Tabs.Root>
   )
 }

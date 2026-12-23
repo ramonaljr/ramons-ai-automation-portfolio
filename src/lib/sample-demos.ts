@@ -1,12 +1,12 @@
 /**
- * Standalone catalog for the seven concept websites hosted on the isolated
+ * Standalone catalog for the ten concept websites hosted on the isolated
  * `demos.ramonvallejera.com` origin. Every link points straight to that host
  * with no redirect hop through the main site.
  */
 
 export const DEMO_ORIGIN = 'https://demos.ramonvallejera.com'
 
-export type DemoCategory = 'home-local' | 'health-beauty' | 'b2b-retail'
+export type DemoCategory = 'home-local' | 'health-beauty' | 'hospitality' | 'b2b-retail'
 
 export type DemoCategoryFilter = 'all' | DemoCategory
 
@@ -59,7 +59,7 @@ export const DEMO_TIERS: DemoTier[] = [
   },
   {
     id: 'funnel',
-    label: 'Funnel + GHL CRM',
+    label: 'Funnel + CRM',
     shortLabel: 'Funnel + CRM',
     suffix: '/funnel',
     description: 'Conversion-focused landing funnel wired to lead intake, qualification, and follow-up stages.'
@@ -77,6 +77,7 @@ export const DEMO_CATEGORIES: { id: DemoCategoryFilter; label: string }[] = [
   { id: 'all', label: 'All' },
   { id: 'home-local', label: 'Home & Local' },
   { id: 'health-beauty', label: 'Health & Beauty' },
+  { id: 'hospitality', label: 'Hospitality' },
   { id: 'b2b-retail', label: 'B2B & Retail' }
 ]
 
@@ -164,7 +165,7 @@ export const SAMPLE_DEMOS: SampleDemo[] = [
     number: '07',
     slug: 'cafe-demo',
     industry: 'Café & Coworking',
-    category: 'home-local',
+    category: 'hospitality',
     brand: 'Hearth & Desk',
     summary:
       'Multi-location coffee bar and coworking space highlighting day passes, meeting rooms, amenities, and seat reservations.',
@@ -172,6 +173,47 @@ export const SAMPLE_DEMOS: SampleDemo[] = [
     preview: '/images/demos/cafe.webp',
     previewAlt:
       'Hearth & Desk café and coworking sample website showing a split editorial hero with interior photography.'
+  },
+  {
+    id: 'hotel',
+    number: '08',
+    slug: 'hotel-demo',
+    industry: 'Hotel & Resort',
+    category: 'hospitality',
+    brand: 'Saltmere',
+    summary:
+      'Island resort website where guests pick dates, see a nightly rate and browse villas, dining, spa and experiences.',
+    highlights: ['Live rate check', 'Rooms & villas', 'Dining & spa'],
+    preview: '/images/demos/hotel.webp',
+    previewAlt:
+      'Saltmere hotel and resort sample website showing a lagoon pool hero with a date and guest booking card.'
+  },
+  {
+    id: 'real-estate',
+    number: '09',
+    slug: 'real-estate-demo',
+    industry: 'Real Estate',
+    category: 'home-local',
+    brand: 'Fugari Realty',
+    summary:
+      'Estate agency website with home listings, measured floor plans, neighborhood guides and a clear way to book a viewing.',
+    highlights: ['Home listings', 'Floor plans', 'Book a viewing'],
+    preview: '/images/demos/real-estate.webp',
+    previewAlt: 'Fugari Realty sample website showing a modern hillside home at dusk and a book a viewing button.'
+  },
+  {
+    id: 'restaurant',
+    number: '10',
+    slug: 'restaurant-demo',
+    industry: 'Restaurant Group',
+    category: 'hospitality',
+    brand: 'Cendrelle',
+    summary:
+      'Candlelit restaurant website for three locations, with menus, table booking, private dining and gift cards.',
+    highlights: ['Table booking', 'Private dining', '3 locations'],
+    preview: '/images/demos/restaurant.webp',
+    previewAlt:
+      'Cendrelle restaurant sample website showing a candlelit dining room, three locations and a booking button.'
   }
 ]
 
@@ -198,14 +240,14 @@ export const PACKAGE_LAYERS: PackageLayer[] = [
   {
     number: '03',
     tag: 'Add-on',
-    title: 'Funnel & GHL CRM',
-    description: 'Pair your site with a dedicated conversion funnel and structured GoHighLevel pipeline.',
+    title: 'Funnel & CRM',
+    description: 'Pair your site with a dedicated conversion funnel and structured CRM pipeline.',
     includes: ['Offer-specific landing funnel', 'Calendar booking & qualification', 'Pipeline stages & follow-up view']
   },
   {
     number: '04',
     tag: 'Add-on',
-    title: 'Automation via GHL, n8n, Zapier, or Make',
+    title: 'Automation via n8n, Zapier, or Make',
     description: 'Connect every form, call, and booking to the tools your team already relies on behind the scenes.',
     includes: [
       'Instant lead routing & SMS/email replies',

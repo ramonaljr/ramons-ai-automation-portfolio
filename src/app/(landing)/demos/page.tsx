@@ -16,10 +16,10 @@ import { abs, SITE_URL } from '@/lib/site'
 const URL = abs('/demos')
 
 const DESCRIPTION =
-  'Seven live concept websites across solar, accounting, dental, medspa, salon, retail, and café industries—built in Basic, Premium, and Funnel + GHL CRM tiers.'
+  'Ten live concept websites, from solar and dental to hotels, restaurants and real estate, each built in Basic, Premium, and Funnel + CRM tiers.'
 
 export const metadata: Metadata = pageMetadata({
-  title: 'Sample websites across 7 industries',
+  title: 'Sample websites across 10 industries',
   description: DESCRIPTION,
   path: '/demos'
 })
@@ -28,7 +28,7 @@ const jsonLd = graph(
   {
     '@type': 'WebPage',
     '@id': `${URL}#webpage`,
-    name: 'Sample websites across 7 industries',
+    name: 'Sample websites across 10 industries',
     description: DESCRIPTION,
     url: URL,
     isPartOf: { '@id': `${SITE_URL}#website` },
@@ -61,17 +61,17 @@ const DemosPage = () => {
                 className='text-ink mt-7 max-w-[16ch] text-[clamp(2.25rem,5.5vw,4.5rem)] leading-[1.02] font-light tracking-tight'
                 style={{ fontFamily: DISPLAY_FONT }}
               >
-                Seven industries, built across three tiers.
+                Ten industries, built across three tiers.
               </h1>
 
               <p className='text-ink-3 mt-7 max-w-2xl text-[16px] leading-relaxed'>
-                Explore live concept builds across home services, healthcare, advisory, retail, and hospitality. Every
-                project ships in a Basic site, a Premium editorial build, and a Funnel + GHL CRM preview so you can
-                compare what fits before we build yours.
+                Explore live concept builds across home services, real estate, healthcare, advisory, retail, and
+                hospitality. Every project ships in a Basic site, a Premium editorial build, and a Funnel + CRM preview
+                so you can compare what fits before we build yours.
               </p>
 
               <nav aria-label='On this page' className='services-page-jump'>
-                <a href='#showcase'>Browse all 7</a>
+                <a href='#showcase'>Browse all 10</a>
                 <a href='#packages'>How it&rsquo;s packaged</a>
               </nav>
             </div>

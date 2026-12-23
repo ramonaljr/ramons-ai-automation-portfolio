@@ -30,6 +30,7 @@ const CATEGORY_COUNTS: Record<DemoCategoryFilter, number> = {
   all: SAMPLE_DEMOS.length,
   'home-local': SAMPLE_DEMOS.filter(demo => demo.category === 'home-local').length,
   'health-beauty': SAMPLE_DEMOS.filter(demo => demo.category === 'health-beauty').length,
+  hospitality: SAMPLE_DEMOS.filter(demo => demo.category === 'hospitality').length,
   'b2b-retail': SAMPLE_DEMOS.filter(demo => demo.category === 'b2b-retail').length
 }
 
@@ -59,7 +60,7 @@ export function DemosShowcase() {
       <section id='showcase' className='saas-section scroll-mt-24 px-6 pt-10 pb-20 md:px-12 md:pt-12 md:pb-24 lg:px-20'>
         <div className={CONTAINER}>
           {/* Controls bar: tier switcher + category filter */}
-          <div className='border-rule flex flex-col gap-5 border-y py-5 lg:flex-row lg:items-center lg:justify-between lg:gap-6'>
+          <div className='border-rule flex flex-col gap-5 border-y py-5 lg:flex-row lg:items-center lg:justify-between lg:gap-4'>
             <div className='flex flex-col gap-2.5'>
               <span className='text-ink-3 font-mono text-[11px] tracking-[0.2em] uppercase'>Preview tier</span>
               <div
@@ -102,7 +103,7 @@ export function DemosShowcase() {
               <div
                 role='group'
                 aria-label='Filter sample websites by industry'
-                className='flex flex-wrap items-center gap-1.5'
+                className='flex flex-wrap items-center gap-1.5 lg:justify-end'
               >
                 {DEMO_CATEGORIES.map(category => {
                   const selected = category.id === activeCategory
@@ -113,7 +114,7 @@ export function DemosShowcase() {
                       type='button'
                       aria-pressed={selected}
                       onClick={() => setActiveCategory(category.id)}
-                      className={`relative cursor-pointer rounded-full border px-3.5 py-1.5 text-[13px] whitespace-nowrap transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                      className={`relative cursor-pointer rounded-full border px-3 py-1.5 text-[13px] whitespace-nowrap transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
                         selected
                           ? 'text-ink border-transparent font-medium'
                           : 'border-rule-strong text-ink-2 hover:text-ink hover:bg-ink/3'
@@ -150,7 +151,7 @@ export function DemosShowcase() {
             </p>
           </div>
 
-          {/* 1 + 3 + 3 grid on All; uniform cards when filtered */}
+          {/* 1 + 3 + 3 + 3 grid on All; uniform cards when filtered */}
           <motion.div layout={!reduced} className='mt-9 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3 lg:gap-7'>
             <AnimatePresence mode='popLayout' initial={false}>
               {filteredDemos.map((demo, index) => {
@@ -280,7 +281,7 @@ export function DemosShowcase() {
   )
 }
 
-function DemoCard({
+export function DemoCard({
   demo,
   tier,
   isLead,

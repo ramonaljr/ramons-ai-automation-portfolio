@@ -106,10 +106,23 @@ const PIPELINE_HEADERS = [
 ]
 
 // The concept demos (Solvale Solar, Aldergate Advisory, Vela Dental, Solene Aesthetics, Marlowe Studio, Kaeva
-// Atelier, Hearth & Desk) are separate Next.js apps shown through this one. They live on their own address:
+// Atelier, Hearth & Desk, Saltmere, Fugari Realty, Cendrelle) are separate Next.js apps shown through this one.
+// A new demo needs its name here as well as in src/lib/sample-demos.ts. They live on their own address:
 // a page on ramonvallejera.com can read the sign-in the dashboards keep in the browser, a page on
 // demos.ramonvallejera.com cannot.
-const DEMOS = ['solar', 'accounting', 'dental', 'medspa', 'salon', 'retail', 'cafe'].map(name => `${name}-demo`)
+const DEMOS = [
+  'solar',
+  'accounting',
+  'dental',
+  'medspa',
+  'salon',
+  'retail',
+  'cafe',
+  'hotel',
+  'real-estate',
+  'restaurant'
+].map(name => `${name}-demo`)
+
 const DEMOS_HOST = 'demos.ramonvallejera.com'
 const SITE_HOST = 'ramonvallejera.com'
 const onHost = (host: string) => [{ type: 'host' as const, value: host.replaceAll('.', '\\.') }]

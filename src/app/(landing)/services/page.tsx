@@ -117,7 +117,7 @@ const ServicesPage = () => {
                   href='/demos'
                   className='border-rule-strong text-ink hover:bg-ink/3 inline-flex shrink-0 items-center gap-2 rounded-full border px-5 py-2.5 text-[13px] font-medium whitespace-nowrap transition-colors hover:border-[var(--accent)]'
                 >
-                  Sample websites across 7 industries
+                  Sample websites across 10 industries
                   <span aria-hidden='true' className='text-[var(--accent)]'>
                     →
                   </span>

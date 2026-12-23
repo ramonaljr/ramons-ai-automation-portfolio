@@ -310,7 +310,10 @@
   gap: 0.2rem 0.8rem;
   padding: 0.5rem 0 0.3rem;
   color: var(--ink-3);
-  font: 400 0.6875rem/1.3 var(--font-mono), ui-monospace, monospace;
+  font:
+    400 0.6875rem/1.3 var(--font-mono),
+    ui-monospace,
+    monospace;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -347,7 +350,10 @@
 
 .wk-log-t {
   color: var(--ink-3);
-  font: 400 0.75rem/1.3 var(--font-mono), ui-monospace, monospace;
+  font:
+    400 0.75rem/1.3 var(--font-mono),
+    ui-monospace,
+    monospace;
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
@@ -639,7 +645,9 @@
   background: var(--surface-raised);
   color: var(--ink-2);
   cursor: pointer;
-  transition: border-color 0.2s var(--ease-standard), color 0.2s var(--ease-standard),
+  transition:
+    border-color 0.2s var(--ease-standard),
+    color 0.2s var(--ease-standard),
     scale 0.16s var(--ease-standard);
 }
 
@@ -655,4 +663,155 @@
 .wk-rail-arrow:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* ── Project type tabs ───────────────────────────────────────────────────── */
+.wk-tabs {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  gap: 0.25rem;
+  margin-top: clamp(1.6rem, 2.6vw, 2.4rem);
+  padding: 0.3rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: 1.5rem;
+  background: color-mix(in oklab, var(--ground) 80%, transparent);
+}
+
+.wk-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 1.15rem;
+  border-radius: 1.2rem;
+  color: var(--ink-2);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 0.25s var(--ease-standard),
+    color 0.25s var(--ease-standard);
+}
+
+.wk-tab:hover {
+  color: var(--ink);
+}
+
+.wk-tab[aria-selected='true'] {
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.wk-tab b {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+
+.wk-tab:focus-visible,
+.wk-panel:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 53.99rem) {
+  .wk-tabs {
+    flex-direction: column;
+    width: 100%;
+  }
+}
+
+.wk-tab:focus-visible {
+  border-radius: 1.2rem;
+}
+
+/* The pinned rail already leaves room for the site menu, so it starts closer to the tabs. */
+.wk-panel:has(> .wk-pan-track) {
+  margin-top: -1.5rem;
+}
+
+.wk-panel[hidden] {
+  display: none;
+}
+
+.wk-panel-pad:has(> .wk-panel) {
+  padding-bottom: clamp(4rem, 7vw, 6rem);
+}
+
+.wk-tab-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2.5rem;
+  margin-top: clamp(1.6rem, 2.4vw, 2.4rem);
+}
+
+.wk-tab-head .work-lab-note {
+  max-width: 40rem;
+  margin-top: 0;
+}
+
+.wk-soon {
+  display: grid;
+  gap: 2.5rem clamp(2rem, 6vw, 6rem);
+  margin-top: clamp(1.6rem, 2.4vw, 2.4rem);
+  padding: clamp(1.5rem, 4vw, 3.5rem);
+  border: 1px solid var(--rule-strong);
+  border-radius: 0.6rem;
+  background: color-mix(in oklab, var(--ground) 95%, transparent);
+}
+
+@media (min-width: 60rem) {
+  .wk-soon {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+  }
+}
+
+.wk-soon-tag {
+  color: var(--accent);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.wk-soon h3 {
+  margin-top: 0.75rem;
+  color: var(--ink);
+  font-size: clamp(1.7rem, 3vw, 2.5rem);
+  font-weight: 300;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+}
+
+.wk-soon h3 + p {
+  max-width: 46ch;
+  margin-block: 1rem 1.75rem;
+  color: var(--ink-2);
+  line-height: 1.6;
+}
+
+.wk-soon li {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  gap: 1rem;
+  padding-block: 1rem;
+  border-top: 1px solid var(--rule);
+  color: var(--ink-2);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.wk-soon li:first-child {
+  border-top: 0;
+}
+
+.wk-soon li b {
+  color: var(--ink);
+  font-weight: 500;
 }
