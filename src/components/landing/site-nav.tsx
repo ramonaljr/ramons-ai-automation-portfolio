@@ -5,10 +5,14 @@ import { useEffect, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { motion, useMotionValueEvent, useScroll, useSpring } from 'motion/react'
 
-import { BrandMark } from '@/components/landing/brand-mark'
-import { HeroStatus, NavStatus } from '@/components/landing/hero-status'
-import { ArrowRight, CONTAINER, pillSpring, scrollSprings, usePrefersReducedMotion } from '@/components/landing/motion'
+import './site-nav.css'
 
+import { BrandMark } from '@/components/landing/brand-mark'
+import { MobileNavGroup, NavDesktop } from '@/components/landing/nav-menus'
+import { HeroStatus, NavStatus } from '@/components/landing/hero-status'
+import { ArrowRight, CONTAINER, scrollSprings, usePrefersReducedMotion } from '@/components/landing/motion'
+
+import { NAV_ENTRIES, type NavEntry } from '@/lib/nav-menu'
 import { PROFILE } from '@/lib/portfolio'
 
 /**
@@ -17,19 +21,6 @@ import { PROFILE } from '@/lib/portfolio'
  * landing page they stay bare hashes and scroll, elsewhere they are rewritten
  * to `/#section` and navigate home first.
  */
-
-// Services carries both: `href` is where the click goes (its own page) and
-// `hash` is the landing section that lights it while being read. Demos and Blog
-// have no landing section, so they only light on their own pages.
-const NAV_LINKS = [
-  { label: 'Home', hash: '#top' },
-  { label: 'Portfolio', hash: '#portfolio' },
-  { label: 'About', hash: '#about' },
-  { label: 'Services', href: '/services', hash: '#services' },
-  { label: 'Demos', href: '/demos' },
-  { label: 'Blog', href: '/blog' },
-  { label: 'Contact', hash: '#contact' }
-]
 
 /**
  * Which nav link owns which section, in DOM order.
@@ -136,6 +127,9 @@ const COMPACT_AFTER = 48
 
 export function SiteNav() {
   const [open, setOpen] = useState(false)
+
+  // The one group folded out in the phone menu.
+  const [group, setGroup] = useState<string | null>(null)
   const [compact, setCompact] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const burgerRef = useRef<HTMLButtonElement>(null)
@@ -152,16 +146,18 @@ export function SiteNav() {
   const active = useActiveHash(onLanding)
 
   // Off the landing page a hash alone points at nothing, so send the reader
-  // home first. `href` lets a link prefer a real page over a section anchor.
-  const resolve = (link: (typeof NAV_LINKS)[number]) => link.href ?? (onLanding ? link.hash : `/${link.hash}`)
+  // home first.
+  const resolveHref = (href: string) => (href.startsWith('#') && !onLanding ? `/${href}` : href)
 
-  // A page link is "here" on its own page and the pages under it (Services on
-  // /services and each /services/<slug>); on the landing page, any link with a
-  // `hash` while the section it names is the one being read.
-  const current = (link: (typeof NAV_LINKS)[number]) => {
-    if (link.href && (pathname === link.href || pathname.startsWith(`${link.href}/`))) return 'page'
+  // A page link is "here" on its own page, the pages under it and any it owns
+  // (Portfolio on the case studies and the sample websites); on the landing
+  // page, any link whose `hash` names the section being read.
+  const current = (entry: NavEntry) => {
+    const pages = [...(entry.href ? [entry.href] : []), ...(entry.owns ?? [])]
 
-    return onLanding && link.hash !== undefined && link.hash === active ? 'location' : undefined
+    if (pages.some(page => pathname === page || pathname.startsWith(`${page}/`))) return 'page' as const
+
+    return onLanding && entry.hash !== undefined && entry.hash === active ? ('location' as const) : undefined
   }
 
   const contactHref = onLanding ? '#contact' : '/#contact'
@@ -222,33 +218,7 @@ export function SiteNav() {
             <span className='nav-brand-name'>{PROFILE.name}</span>
           </a>
 
-          {/* Desktop links */}
-          <div className='hidden items-center gap-0.5 md:flex lg:gap-1'>
-            {NAV_LINKS.map(l => {
-              const here = current(l)
-
-              return (
-                <a
-                  key={l.label}
-                  href={resolve(l)}
-                  aria-current={here}
-                  className='site-nav-link text-fine text-ink-2 hover:bg-ink/5 hover:text-ink relative isolate rounded-full px-2.5 py-2 transition-colors duration-200 lg:px-3.5'
-                >
-                  {/* One shared layoutId, so the pill glides from the link
-                      that lost "here" to the one that gained it. */}
-                  {here && (
-                    <motion.span
-                      layoutId='site-nav-active'
-                      className='site-nav-pill absolute inset-0 -z-10 rounded-full'
-                      transition={reduced ? { duration: 0 } : pillSpring}
-                      aria-hidden='true'
-                    />
-                  )}
-                  {l.label}
-                </a>
-              )
-            })}
-          </div>
+          <NavDesktop entries={NAV_ENTRIES} current={current} resolveHref={resolveHref} reduced={reduced} />
 
           <div className='flex shrink-0 items-center gap-2'>
             <NavStatus />
@@ -257,7 +227,7 @@ export function SiteNav() {
               className='group bg-ink text-fine text-ground hover:bg-ink/90 relative z-10 hidden items-center gap-2 rounded-full py-2 pr-4 pl-5 whitespace-nowrap transition-[background-color,transform] duration-300 active:scale-[0.97] motion-reduce:active:scale-100 md:inline-flex'
             >
               Book a free call
-              <span className='transition-transform duration-300 ease-standard group-hover:translate-x-0.5 motion-reduce:group-hover:translate-x-0'>
+              <span className='ease-standard transition-transform duration-300 group-hover:translate-x-0.5 motion-reduce:group-hover:translate-x-0'>
                 <ArrowRight size={14} />
               </span>
             </a>
@@ -310,18 +280,34 @@ export function SiteNav() {
               cannot collapse inside a 0fr row and left an invisible 8px strip
               under the bar that swallowed taps. */}
           <div className='min-h-0 overflow-hidden'>
-            <div className='site-nav-glass border-rule mt-2 flex flex-col rounded-3xl border p-2' style={NAV_STYLE}>
-              {NAV_LINKS.map(l => (
-                <a
-                  key={l.label}
-                  href={resolve(l)}
-                  onClick={close}
-                  aria-current={current(l)}
-                  className='site-nav-link-mobile text-fine text-ink-2 hover:bg-ink/4 hover:text-ink rounded-2xl px-4 py-3 transition-colors'
-                >
-                  {l.label}
-                </a>
-              ))}
+            <div
+              data-lenis-prevent
+              className='site-nav-glass site-nav-sheet border-rule mt-2 flex flex-col rounded-3xl border p-2'
+              style={NAV_STYLE}
+            >
+              {NAV_ENTRIES.map(entry =>
+                entry.menu ? (
+                  <MobileNavGroup
+                    key={entry.label}
+                    entry={entry}
+                    here={current(entry)}
+                    open={group === entry.label}
+                    onToggle={() => setGroup(value => (value === entry.label ? null : entry.label))}
+                    onNavigate={close}
+                    resolveHref={resolveHref}
+                  />
+                ) : (
+                  <a
+                    key={entry.label}
+                    href={resolveHref(entry.href ?? entry.hash ?? '/')}
+                    onClick={close}
+                    aria-current={current(entry)}
+                    className='site-nav-link-mobile text-fine text-ink-2 hover:bg-ink/4 hover:text-ink rounded-2xl px-4 py-3 transition-colors'
+                  >
+                    {entry.label}
+                  </a>
+                )
+              )}
               <div className='mt-1 px-2 pb-1'>
                 <HeroStatus className='mb-3 px-2' />
                 <a

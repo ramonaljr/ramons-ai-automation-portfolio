@@ -48,6 +48,13 @@ const WorkWebsites = dynamic(loadWebsites, {
 
 type WorkTab = 'automation' | 'websites' | 'agents'
 
+/** Each tab's address on the page, used by the header's Portfolio menu. */
+const WORK_HASHES: Record<string, WorkTab> = {
+  '#work-automation': 'automation',
+  '#work-websites': 'websites',
+  '#work-agents': 'agents'
+}
+
 const WORK_BLURBS: Record<WorkTab, string> = {
   automation:
     'Each one starts with what a team was doing by hand, and ends with what runs instead. Pick a project to see both.',
@@ -413,6 +420,33 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
   const reduced = usePrefersReducedMotion()
   const [selected, setSelected] = useState<CaseStudyMetadata | null>(null)
   const [tab, setTab] = useState<WorkTab>('automation')
+
+  // A link to a tab opens it. Clicks are read as well as the address, because
+  // following the same link twice does not change the address.
+  useEffect(() => {
+    const show = (hash: string) => {
+      const next = WORK_HASHES[hash]
+
+      if (next) setTab(next)
+    }
+
+    const onHash = () => show(window.location.hash)
+
+    const onClick = (event: MouseEvent) => {
+      const link = event.target instanceof Element ? event.target.closest('a') : null
+
+      if (link && link.pathname === window.location.pathname) show(link.hash)
+    }
+
+    onHash()
+    window.addEventListener('hashchange', onHash)
+    document.addEventListener('click', onClick)
+
+    return () => {
+      window.removeEventListener('hashchange', onHash)
+      document.removeEventListener('click', onClick)
+    }
+  }, [])
   const [viewMode, setViewMode] = useState<'rail' | 'grid'>('rail')
   const [isDesktop, setIsDesktop] = useState(false)
   const [metrics, setMetrics] = useState({ overflow: 0, trackHeight: 0 })
@@ -642,18 +676,19 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
 
   const tabList = (
     <Tabs.List className='wk-tabs' aria-label='Type of project'>
-      <Tabs.Tab value='automation' className='wk-tab'>
+      <Tabs.Tab value='automation' id='work-automation' className='wk-tab'>
         AI Automation <b>{shown.length}</b>
       </Tabs.Tab>
       <Tabs.Tab
         value='websites'
+        id='work-websites'
         className='wk-tab'
         onPointerEnter={() => void loadWebsites()}
         onFocus={() => void loadWebsites()}
       >
         Custom Web Development + CRM <b>{SAMPLE_DEMOS.length}</b>
       </Tabs.Tab>
-      <Tabs.Tab value='agents' className='wk-tab'>
+      <Tabs.Tab value='agents' id='work-agents' className='wk-tab'>
         Multi-AI Agentic and Workflow System <b>Soon</b>
       </Tabs.Tab>
     </Tabs.List>

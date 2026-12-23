@@ -679,6 +679,8 @@
 }
 
 .wk-tab {
+  /* A link to a tab lands with the section heading still in view. */
+  scroll-margin-top: min(21rem, 42svh);
   display: inline-flex;
   align-items: center;
   justify-content: space-between;
