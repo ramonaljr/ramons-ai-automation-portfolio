@@ -966,9 +966,14 @@ function acquireLock(runsDir) {
   return () => { try { if (readFileSync(lockFile, "utf8").trim() === String(process.pid)) rmSync(lockFile, { force: true }); } catch {} };
 }
 
+// Every idle check is a billed Supabase request, so keep these slow (5 s each cost ~64k requests a
+// day). The heartbeat must fit three times into the 90 s after which the app shows "offline".
+export const IDLE_POLL_MS = 30_000;
+export const HEARTBEAT_MS = 30_000;
+
 // The worker loop. The heartbeat runs on its own timer so a long stage never looks like "offline".
 // Aborting `signal` stops the current child, re-queues the run, then returns.
-export async function runWorker({ db, deps, log = console.log, pollMs = 5000, heartbeatMs = 5000, signal, advanceFn = advance }) {
+export async function runWorker({ db, deps, log = console.log, pollMs = IDLE_POLL_MS, heartbeatMs = HEARTBEAT_MS, signal, advanceFn = advance }) {
   const releaseLock = acquireLock(deps?.runsDir || join(REPO, "runs"));
   try {
     try {

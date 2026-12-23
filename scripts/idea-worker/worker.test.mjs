@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { runWorker, tick } from "./lib.mjs";
+import { HEARTBEAT_MS, IDLE_POLL_MS, runWorker, tick } from "./lib.mjs";
 
 function fakeDb(jobs) {
   const q = [...jobs]; const s = { beats: 0, claims: [], requeued: 0 };
@@ -61,6 +61,13 @@ test("runWorker re-queues on start, heartbeats during a long job, and stops on a
   await runWorker({ db, deps: { runsDir }, log: quiet, pollMs: 10, heartbeatMs: 10, signal: ac.signal, advanceFn });
   assert.equal(db.s.requeued, 1);
   assert.ok(beatsDuringJob >= 3, `heartbeats during job: ${beatsDuringJob}`);
+});
+
+test("idle timing stays light on Supabase without the worker looking offline", () => {
+  const OFFLINE_AFTER_MS = 90_000; // src/app/api/ideas/worker/route.ts
+  assert.ok(IDLE_POLL_MS >= 30_000, `idle poll: ${IDLE_POLL_MS}`);
+  assert.ok(HEARTBEAT_MS >= 30_000, `heartbeat: ${HEARTBEAT_MS}`);
+  assert.ok(HEARTBEAT_MS * 3 <= OFFLINE_AFTER_MS, "two missed heartbeats must not read as offline");
 });
 
 test("runWorker keeps polling after a poll error", async () => {
