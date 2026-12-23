@@ -5,11 +5,11 @@ import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { ArrowUpRight } from 'lucide-react'
 
+import { DemoPreview } from '@/components/landing/demo-preview'
 import {
   ArrowIcon,
   CONTAINER,
   DISPLAY_FONT,
-  EASE_CSS,
   ICON_STROKE,
   pillSpring,
   usePrefersReducedMotion
@@ -314,18 +314,7 @@ export function DemoCard({
           isLead ? 'border-rule border-b lg:border-r lg:border-b-0' : 'border-rule border-b'
         }`}
       >
-        <div className='aspect-[16/10] w-full overflow-hidden'>
-          <img
-            src={demo.preview}
-            alt={demo.previewAlt}
-            width={1280}
-            height={800}
-            loading={isLead ? 'eager' : 'lazy'}
-            decoding='async'
-            className='h-full w-full object-cover object-top transition-transform duration-500 ease-out group-hover:scale-[1.02] motion-reduce:transform-none'
-            style={{ transitionTimingFunction: EASE_CSS.entrance }}
-          />
-        </div>
+        <DemoPreview demo={demo} isLead={isLead} reduced={reduced} />
       </a>
 
       <div className={`flex flex-1 flex-col justify-between ${isLead ? 'p-6 sm:p-8 lg:p-10' : 'p-6'}`}>
