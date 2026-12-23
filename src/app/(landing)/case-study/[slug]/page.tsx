@@ -345,7 +345,7 @@ const CaseStudyDetailsPage = async ({ params }: { params: Promise<{ slug: string
         <div className={CONTAINER}>
           <a
             href='/#portfolio'
-            className='text-ink-3 hover:text-ink inline-flex items-center gap-2 font-mono text-[11px] tracking-[0.18em] transition-colors'
+            className='tap-area text-ink-3 hover:text-ink inline-flex items-center gap-2 font-mono text-[11px] tracking-[0.18em] transition-colors'
           >
             <ArrowLeft size={13} strokeWidth={ICON_STROKE} aria-hidden='true' />
             Selected work

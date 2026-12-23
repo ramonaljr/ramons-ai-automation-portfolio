@@ -193,135 +193,144 @@ export function SiteNav() {
   // of those edges and tightens into a centred pill (`data-compact`, styled in
   // globals.css), since by then there is no hero edge left to align with.
   return (
-    <motion.div
-      layoutRoot
-      className='pointer-events-none fixed inset-x-0 top-4 z-50 flex justify-center px-4 md:px-12 lg:px-20'
-    >
-      <div ref={rootRef} className={`pointer-events-auto w-full ${CONTAINER}`}>
-        {/* Main bar */}
-        <nav
-          data-compact={compact || undefined}
-          className='site-nav site-nav-glass relative mx-auto flex items-center justify-between overflow-hidden rounded-full border'
-        >
-          <a
-            href={onLanding ? '#top' : '/'}
-            className='nav-brand text-ink inline-flex shrink-0 items-center rounded-lg text-[0.95rem] font-medium tracking-[-0.01em] transition-opacity hover:opacity-70'
-            aria-label={`${PROFILE.name}, back to top`}
+    <>
+      <a href='#page-content' className='skip-link'>
+        Skip to content
+      </a>
+
+      <motion.div
+        layoutRoot
+        className='pointer-events-none fixed inset-x-0 top-4 z-50 flex justify-center px-4 md:px-12 lg:px-20'
+      >
+        <div ref={rootRef} className={`pointer-events-auto w-full ${CONTAINER}`}>
+          {/* Main bar */}
+          <nav
+            data-compact={compact || undefined}
+            className='site-nav site-nav-glass relative mx-auto flex items-center justify-between overflow-hidden rounded-full border'
           >
-            <span
-              className='nav-brand-mark relative block shrink-0'
-              style={{ width: '2rem', height: '2rem', color: 'var(--accent)' }}
-              aria-hidden='true'
-            >
-              <BrandMark className='block h-full w-full overflow-visible' />
-            </span>
-            <span className='nav-brand-name'>{PROFILE.name}</span>
-          </a>
-
-          <NavDesktop entries={NAV_ENTRIES} current={current} resolveHref={resolveHref} reduced={reduced} />
-
-          <div className='flex shrink-0 items-center gap-2'>
-            <NavStatus />
             <a
-              href={contactHref}
-              className='group bg-ink text-fine text-ground hover:bg-ink/90 relative z-10 hidden items-center gap-2 rounded-full py-2 pr-4 pl-5 whitespace-nowrap transition-[background-color,transform] duration-300 active:scale-[0.97] motion-reduce:active:scale-100 md:inline-flex'
+              href={onLanding ? '#top' : '/'}
+              className='nav-brand tap-area text-ink inline-flex shrink-0 items-center rounded-lg text-[0.95rem] font-medium tracking-[-0.01em] transition-opacity hover:opacity-70'
+              aria-label={`${PROFILE.name}, back to top`}
             >
-              Book a free call
-              <span className='ease-standard transition-transform duration-300 group-hover:translate-x-0.5 motion-reduce:group-hover:translate-x-0'>
-                <ArrowRight size={14} />
+              <span
+                className='nav-brand-mark relative block shrink-0'
+                style={{ width: '2rem', height: '2rem', color: 'var(--accent)' }}
+                aria-hidden='true'
+              >
+                <BrandMark className='block h-full w-full overflow-visible' />
               </span>
+              <span className='nav-brand-name'>{PROFILE.name}</span>
             </a>
 
-            {/* Burger — mobile only */}
-            <button
-              ref={burgerRef}
-              onClick={() => setOpen(v => !v)}
-              className='hover:bg-ink/5 -mr-2 flex h-11 w-11 flex-col items-center justify-center gap-[5px] rounded-lg transition-colors md:hidden'
-              aria-label={open ? 'Close menu' : 'Open menu'}
-              aria-expanded={open}
-              aria-controls='site-nav-menu'
-            >
-              <span
-                className='bg-ink/60 block h-px origin-center transition-[transform,opacity] duration-300'
-                style={{ width: '18px', transform: open ? 'translateY(6px) rotate(45deg)' : 'none' }}
-              />
-              <span
-                className='bg-ink/60 block h-px transition-[transform,opacity] duration-300'
-                style={{ width: '18px', opacity: open ? 0 : 1, transform: open ? 'scaleX(0)' : 'none' }}
-              />
-              <span
-                className='bg-ink/60 block h-px origin-center transition-[transform,opacity] duration-300'
-                style={{ width: '18px', transform: open ? 'translateY(-6px) rotate(-45deg)' : 'none' }}
-              />
-            </button>
-          </div>
+            <NavDesktop entries={NAV_ENTRIES} current={current} resolveHref={resolveHref} reduced={reduced} />
 
-          {/* Inset past the pill's rounded ends, where a full-width line would
-              be clipped into two hooks by the curve. */}
-          <motion.span
-            className='bg-accent absolute inset-x-7 bottom-0 h-[2px] origin-left rounded-full'
-            style={{ scaleX: progress }}
-            aria-hidden='true'
-          />
-        </nav>
+            <div className='flex shrink-0 items-center gap-2'>
+              <NavStatus />
+              <a
+                href={contactHref}
+                className='group bg-ink text-fine text-ground hover:bg-ink/90 relative z-10 hidden items-center gap-2 rounded-full py-2 pr-4 pl-5 whitespace-nowrap transition-[background-color,transform] duration-300 active:scale-[0.97] motion-reduce:active:scale-100 md:inline-flex'
+              >
+                Book a free call
+                <span className='ease-standard transition-transform duration-300 group-hover:translate-x-0.5 motion-reduce:group-hover:translate-x-0'>
+                  <ArrowRight size={14} />
+                </span>
+              </a>
 
-        {/* Mobile dropdown.
-            The row animates 0fr → 1fr, so it opens to whatever the panel
-            measures; a fixed max-height had drifted 15px short and sliced off
-            the panel's bottom edge. `inert` takes the closed panel out of the
-            tab order: opacity alone left six invisible links focusable. */}
-        <div
-          id='site-nav-menu'
-          inert={!open}
-          className='site-nav-menu grid transition-[grid-template-rows,opacity] duration-300 ease-in-out md:hidden'
-          style={{ gridTemplateRows: open ? '1fr' : '0fr', opacity: open ? 1 : 0 }}
-        >
-          {/* The gap is the panel's margin, not this wrapper's padding: padding
-              cannot collapse inside a 0fr row and left an invisible 8px strip
-              under the bar that swallowed taps. */}
-          <div className='min-h-0 overflow-hidden'>
-            <div
-              data-lenis-prevent
-              className='site-nav-glass site-nav-sheet border-rule mt-2 flex flex-col rounded-3xl border p-2'
-              style={NAV_STYLE}
-            >
-              {NAV_ENTRIES.map(entry =>
-                entry.menu ? (
-                  <MobileNavGroup
-                    key={entry.label}
-                    entry={entry}
-                    here={current(entry)}
-                    open={group === entry.label}
-                    onToggle={() => setGroup(value => (value === entry.label ? null : entry.label))}
-                    onNavigate={close}
-                    resolveHref={resolveHref}
-                  />
-                ) : (
+              {/* Burger — mobile only */}
+              <button
+                ref={burgerRef}
+                onClick={() => setOpen(v => !v)}
+                className='hover:bg-ink/5 -mr-2 flex h-11 w-11 flex-col items-center justify-center gap-[5px] rounded-lg transition-colors md:hidden'
+                aria-label={open ? 'Close menu' : 'Open menu'}
+                aria-expanded={open}
+                aria-controls='site-nav-menu'
+              >
+                <span
+                  className='bg-ink/60 block h-px origin-center transition-[transform,opacity] duration-300'
+                  style={{ width: '18px', transform: open ? 'translateY(6px) rotate(45deg)' : 'none' }}
+                />
+                <span
+                  className='bg-ink/60 block h-px transition-[transform,opacity] duration-300'
+                  style={{ width: '18px', opacity: open ? 0 : 1, transform: open ? 'scaleX(0)' : 'none' }}
+                />
+                <span
+                  className='bg-ink/60 block h-px origin-center transition-[transform,opacity] duration-300'
+                  style={{ width: '18px', transform: open ? 'translateY(-6px) rotate(-45deg)' : 'none' }}
+                />
+              </button>
+            </div>
+
+            {/* Inset past the pill's rounded ends, where a full-width line would
+                be clipped into two hooks by the curve. */}
+            <motion.span
+              className='bg-accent absolute inset-x-7 bottom-0 h-[2px] origin-left rounded-full'
+              style={{ scaleX: progress }}
+              aria-hidden='true'
+            />
+          </nav>
+
+          {/* Mobile dropdown.
+              The row animates 0fr → 1fr, so it opens to whatever the panel
+              measures; a fixed max-height had drifted 15px short and sliced off
+              the panel's bottom edge. `inert` takes the closed panel out of the
+              tab order: opacity alone left six invisible links focusable. */}
+          <div
+            id='site-nav-menu'
+            inert={!open}
+            className='site-nav-menu grid transition-[grid-template-rows,opacity] duration-300 ease-in-out md:hidden'
+            style={{ gridTemplateRows: open ? '1fr' : '0fr', opacity: open ? 1 : 0 }}
+          >
+            {/* The gap is the panel's margin, not this wrapper's padding: padding
+                cannot collapse inside a 0fr row and left an invisible 8px strip
+                under the bar that swallowed taps. */}
+            <div className='min-h-0 overflow-hidden'>
+              <div
+                data-lenis-prevent
+                className='site-nav-glass site-nav-sheet border-rule mt-2 flex flex-col rounded-3xl border p-2'
+                style={NAV_STYLE}
+              >
+                {NAV_ENTRIES.map(entry =>
+                  entry.menu ? (
+                    <MobileNavGroup
+                      key={entry.label}
+                      entry={entry}
+                      here={current(entry)}
+                      open={group === entry.label}
+                      onToggle={() => setGroup(value => (value === entry.label ? null : entry.label))}
+                      onNavigate={close}
+                      resolveHref={resolveHref}
+                    />
+                  ) : (
+                    <a
+                      key={entry.label}
+                      href={resolveHref(entry.href ?? entry.hash ?? '/')}
+                      onClick={close}
+                      aria-current={current(entry)}
+                      className='site-nav-link-mobile text-fine text-ink-2 hover:bg-ink/4 hover:text-ink rounded-2xl px-4 py-3 transition-colors'
+                    >
+                      {entry.label}
+                    </a>
+                  )
+                )}
+                <div className='mt-1 px-2 pb-1'>
+                  <HeroStatus className='mb-3 px-2' />
                   <a
-                    key={entry.label}
-                    href={resolveHref(entry.href ?? entry.hash ?? '/')}
+                    href={contactHref}
                     onClick={close}
-                    aria-current={current(entry)}
-                    className='site-nav-link-mobile text-fine text-ink-2 hover:bg-ink/4 hover:text-ink rounded-2xl px-4 py-3 transition-colors'
+                    className='bg-ink text-fine text-ground hover:bg-ink/90 block w-full rounded-full px-4 py-3 text-center transition-colors duration-300'
                   >
-                    {entry.label}
+                    Book a free call
                   </a>
-                )
-              )}
-              <div className='mt-1 px-2 pb-1'>
-                <HeroStatus className='mb-3 px-2' />
-                <a
-                  href={contactHref}
-                  onClick={close}
-                  className='bg-ink text-fine text-ground hover:bg-ink/90 block w-full rounded-full px-4 py-3 text-center transition-colors duration-300'
-                >
-                  Book a free call
-                </a>
+                </div>
               </div>
             </div>
           </div>
         </div>
-      </div>
-    </motion.div>
+      </motion.div>
+
+      {/* Where the skip link lands: every page puts its content straight after the nav. */}
+      <span id='page-content' tabIndex={-1} className='absolute top-0 outline-none' />
+    </>
   )
 }

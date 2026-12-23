@@ -151,7 +151,7 @@ export function WorkShowcase({
     )
 
   const toggle = (on: boolean) =>
-    `inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-mono text-xs tracking-wide transition-colors ${
+    `inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-mono text-xs pointer-coarse:min-h-11 tracking-wide transition-colors ${
       on ? 'border-ink bg-ink text-ground' : 'border-rule text-ink-2 hover:border-rule-strong hover:text-ink'
     }`
 

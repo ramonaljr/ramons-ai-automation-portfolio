@@ -32,6 +32,14 @@ export function scrollPageTo(top: number) {
   else window.scrollTo({ top, behavior: 'smooth' })
 }
 
+/** The same without the glide, for when the page itself has just changed height. */
+export function jumpPageTo(top: number) {
+  if (instance) {
+    instance.resize()
+    instance.scrollTo(top, { immediate: true, force: true })
+  } else window.scrollTo({ top, behavior: 'instant' })
+}
+
 export function SmoothScroll() {
   useEffect(() => {
     // Reduced-motion readers get native scrolling, not a 1:1 Lenis.

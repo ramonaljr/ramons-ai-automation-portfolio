@@ -25,7 +25,7 @@ const NotFound = () => {
     <div className={PAGE}>
       <LazySiteNav />
 
-      <section className='px-6 pt-36 pb-32 md:px-12 lg:px-20 lg:pt-44'>
+      <main className='px-6 pt-36 pb-32 md:px-12 lg:px-20 lg:pt-44'>
         <div className={CONTAINER}>
           <span className='text-ink-3 inline-flex items-center gap-3 font-mono text-[12px] tracking-[0.25em]'>404</span>
 
@@ -77,7 +77,7 @@ const NotFound = () => {
             ))}
           </div>
         </div>
-      </section>
+      </main>
 
       <LazySiteFooter />
     </div>

@@ -78,7 +78,7 @@ export function DemosShowcase() {
                       role='tab'
                       aria-selected={selected}
                       onClick={() => setActiveTier(item.id)}
-                      className={`relative cursor-pointer rounded-xl px-3.5 py-2 text-center text-[13px] whitespace-nowrap transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] sm:rounded-full ${
+                      className={`relative cursor-pointer rounded-xl px-3.5 py-2 text-center text-[13px] whitespace-nowrap transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] sm:rounded-full pointer-coarse:min-h-11 ${
                         selected ? 'text-ground font-medium' : 'text-ink-2 hover:text-ink'
                       }`}
                     >
@@ -114,7 +114,7 @@ export function DemosShowcase() {
                       type='button'
                       aria-pressed={selected}
                       onClick={() => setActiveCategory(category.id)}
-                      className={`relative cursor-pointer rounded-full border px-3 py-1.5 text-[13px] whitespace-nowrap transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                      className={`relative cursor-pointer rounded-full border px-3 py-1.5 text-[13px] whitespace-nowrap transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] pointer-coarse:min-h-11 ${
                         selected
                           ? 'text-ink border-transparent font-medium'
                           : 'border-rule-strong text-ink-2 hover:text-ink hover:bg-ink/3'
@@ -378,7 +378,7 @@ export function DemoCard({
         </div>
 
         <div className='border-rule mt-7 border-t pt-4'>
-          <div className='flex flex-wrap items-center gap-x-4 gap-y-2'>
+          <div className='flex flex-wrap items-center gap-x-4 gap-y-2 pointer-coarse:gap-y-0'>
             {CARD_LINKS.map(link => {
               const isSelected = tier.id === link.id
 
@@ -388,7 +388,7 @@ export function DemoCard({
                   href={demoHref(demo.slug, link.suffix)}
                   target='_blank'
                   rel='noopener noreferrer'
-                  className={`inline-flex items-center gap-1 text-[13px] whitespace-nowrap transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                  className={`inline-flex items-center gap-1 text-[13px] whitespace-nowrap transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] pointer-coarse:min-h-11 ${
                     isSelected ? 'font-medium text-[var(--accent)] hover:opacity-80' : 'text-ink-2 hover:text-ink'
                   }`}
                 >

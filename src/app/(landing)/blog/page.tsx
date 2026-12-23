@@ -121,7 +121,12 @@ const BlogPage = async () => {
                     <Reveal key={post.slug} delay={(i % 3) * 90}>
                       <article className='group border-rule bg-surface hover:border-rule hover:bg-surface-raised flex h-full flex-col overflow-hidden rounded-2xl border transition-all duration-300'>
                         {post.coverImage && (
-                          <a href={`/blog/${post.slug}`} className='border-rule bg-surface-raised block border-b'>
+                          <a
+                            href={`/blog/${post.slug}`}
+                            className='border-rule bg-surface-raised block border-b'
+                            aria-hidden='true'
+                            tabIndex={-1}
+                          >
                             <Image
                               src={post.coverImage}
                               alt=''

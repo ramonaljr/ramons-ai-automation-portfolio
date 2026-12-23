@@ -31,7 +31,7 @@ import {
 } from '@/components/landing/motion'
 import { LazyCaseStudyModal, preloadCaseStudyModal } from '@/components/landing/lazy-case-study-modal'
 import { WorkCanvas } from '@/components/landing/work-canvas'
-import { scrollPageTo } from '@/components/landing/smooth-scroll'
+import { jumpPageTo, scrollPageTo } from '@/components/landing/smooth-scroll'
 import { orderWork, WORK_TONES, workViews } from '@/lib/work-views'
 import { Ico, P } from '@/components/landing/work-icons'
 import { ToolMark } from '@/components/landing/tool-stack-section'
@@ -238,6 +238,9 @@ function trackSpotlight(event: PointerEvent<HTMLElement>) {
   card.style.setProperty('--my', `${event.clientY - box.top}px`)
 }
 
+/** Room for the floating nav above a toolbar the page is brought back to. */
+const NAV_CLEARANCE = 96
+
 type WorkCardProps = {
   cs: CaseStudyMetadata
   index: number
@@ -415,8 +418,56 @@ function AgentsSoon() {
   )
 }
 
-export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadata[] }) {
+type ProjectGridProps = {
+  studies: CaseStudyMetadata[]
+  reduced: boolean
+  allLabs: boolean
+  onOpen: (cs: CaseStudyMetadata) => void
+}
+
+/**
+ * The grid layout, as its own component so its on-screen watcher lives and
+ * dies with the list. Held by the section, the watcher stayed on the first
+ * grid after the rail replaced it, and every later grid (the Grid button, or
+ * a filter with too few projects for the rail) never appeared.
+ */
+function ProjectGrid({ studies, reduced, allLabs, onOpen }: ProjectGridProps) {
   const { ref, inView } = useInView<HTMLUListElement>(0.06)
+
+  // Fetch the dialog's code as the work arrives, so the first open is instant.
+  useEffect(() => {
+    if (inView) preloadCaseStudyModal()
+  }, [inView])
+
+  // Three to a row on desktop, two below that, phones included. A count that
+  // would leave one card alone on the last row has the first card take a
+  // full row instead, so the rest fill their rows (see work-cards.css).
+  const featureAtTwo = studies.length % 2 === 1
+  const featureAtThree = studies.length % 3 === 1
+
+  return (
+    <ul
+      ref={ref}
+      className='wk-gallery'
+      data-feature-2={featureAtTwo || undefined}
+      data-feature-3={featureAtThree || undefined}
+    >
+      {studies.map((cs, index) => (
+        <WorkCard
+          key={cs.slug}
+          cs={cs}
+          index={index}
+          dealt={inView}
+          reduced={reduced}
+          allLabs={allLabs}
+          onOpen={() => onOpen(cs)}
+        />
+      ))}
+    </ul>
+  )
+}
+
+export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadata[] }) {
   const reduced = usePrefersReducedMotion()
   const [selected, setSelected] = useState<CaseStudyMetadata | null>(null)
   const [tab, setTab] = useState<WorkTab>('automation')
@@ -588,18 +639,48 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
     scrollPageTo(top + p * travel)
   }
 
-  // Three to a row on desktop, two below that, phones included. A count that
-  // would leave one card alone on the last row has the first card take a
-  // full row instead, so the rest fill their rows (see work-cards.css).
-  const featureAtTwo = visible.length % 2 === 1
-  const featureAtThree = visible.length % 3 === 1
-
   const allLabs = visible.length > 0 && visible.every(cs => cs.sample)
 
   // Fetch the dialog's code as the work arrives, so the first open is instant.
   useEffect(() => {
-    if (inView || useRail) preloadCaseStudyModal()
-  }, [inView, useRail])
+    if (useRail) preloadCaseStudyModal()
+  }, [useRail])
+
+  // The rail's scroll track is several screens tall and the grid is not, so a
+  // reader part-way along who swaps layouts would land in the middle of the
+  // other one, or past it. Bring them back to the start of the work instead.
+  const panelRef = useRef<HTMLDivElement>(null)
+  const chosen = useRef(false)
+  const lastRail = useRef(wantRail)
+
+  useEffect(() => {
+    const swapped = lastRail.current !== wantRail
+    const byReader = chosen.current
+
+    lastRail.current = wantRail
+    chosen.current = false
+
+    const panel = panelRef.current
+
+    if (!swapped || !byReader || !panel) return
+
+    const top = panel.getBoundingClientRect().top
+
+    // The rail pins its own toolbar below the nav; the grid's needs the room.
+    if (wantRail || top < NAV_CLEARANCE) {
+      jumpPageTo(top + window.scrollY - (wantRail ? 0 : NAV_CLEARANCE))
+    }
+  }, [wantRail, viewMode, platform])
+
+  const choosePlatform = (name: string | null) => {
+    chosen.current = true
+    setPlatform(name)
+  }
+
+  const chooseView = (mode: 'rail' | 'grid') => {
+    chosen.current = true
+    setViewMode(mode)
+  }
 
   const toolbar = (
     <div className='work-toolbar'>
@@ -609,7 +690,7 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
             type='button'
             className='work-filter'
             aria-pressed={platform === null}
-            onClick={() => setPlatform(null)}
+            onClick={() => choosePlatform(null)}
           >
             <LayoutGrid size={14} strokeWidth={ICON_STROKE} aria-hidden='true' />
             All <b>{shown.length}</b>
@@ -620,7 +701,7 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
               type='button'
               className='work-filter'
               aria-pressed={platform === entry.name}
-              onClick={() => setPlatform(entry.name)}
+              onClick={() => choosePlatform(entry.name)}
             >
               <ToolMark tool={toolNamed(entry.name)} size={14} />
               {entry.name} <b>{entry.count}</b>
@@ -635,7 +716,7 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
             <button
               type='button'
               aria-pressed={viewMode === 'rail'}
-              onClick={() => setViewMode('rail')}
+              onClick={() => chooseView('rail')}
               className='work-filter'
             >
               <Columns3 size={14} strokeWidth={ICON_STROKE} aria-hidden='true' />
@@ -644,7 +725,7 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
             <button
               type='button'
               aria-pressed={viewMode === 'grid'}
-              onClick={() => setViewMode('grid')}
+              onClick={() => chooseView('grid')}
               className='work-filter'
             >
               <LayoutGrid size={14} strokeWidth={ICON_STROKE} aria-hidden='true' />
@@ -726,7 +807,7 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
             {tabList}
           </div>
 
-          <Tabs.Panel value='automation' keepMounted className='wk-panel'>
+          <Tabs.Panel ref={panelRef} value='automation' keepMounted className='wk-panel'>
             <div
               ref={panTrackRef}
               className='wk-pan-track'
@@ -783,27 +864,10 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
           />
           {tabList}
 
-          <Tabs.Panel value='automation' keepMounted className='wk-panel'>
+          <Tabs.Panel ref={panelRef} value='automation' keepMounted className='wk-panel'>
             {toolbar}
 
-            <ul
-              ref={ref}
-              className='wk-gallery'
-              data-feature-2={featureAtTwo || undefined}
-              data-feature-3={featureAtThree || undefined}
-            >
-              {visible.map((cs, index) => (
-                <WorkCard
-                  key={cs.slug}
-                  cs={cs}
-                  index={index}
-                  dealt={inView}
-                  reduced={reduced}
-                  allLabs={allLabs}
-                  onOpen={() => setSelected(cs)}
-                />
-              ))}
-            </ul>
+            <ProjectGrid studies={visible} reduced={reduced} allLabs={allLabs} onOpen={setSelected} />
           </Tabs.Panel>
           {otherPanels}
         </div>

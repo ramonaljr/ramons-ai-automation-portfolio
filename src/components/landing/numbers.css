@@ -248,7 +248,7 @@
 
 @keyframes ba-dim {
   to {
-    color: var(--ink-4);
+    color: var(--ink-3);
   }
 }
 
@@ -412,7 +412,7 @@ li[data-person] .ba-check {
 
 .ba-note {
   max-width: 62ch;
-  color: var(--ink-3);
+  color: var(--ink-2);
   font-size: 0.8125rem;
   line-height: 1.55;
 }

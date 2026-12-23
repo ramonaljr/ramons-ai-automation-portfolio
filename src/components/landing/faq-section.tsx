@@ -86,7 +86,7 @@ export function FaqSection({ essentialOnly = false }: { essentialOnly?: boolean 
             </ol>
 
             {essentialOnly && (
-              <a href='/services#faq' className='faq-all'>
+              <a href='/services#faq' className='faq-all tap-area'>
                 All {FAQS.length} questions
               </a>
             )}

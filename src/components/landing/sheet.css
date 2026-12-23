@@ -311,7 +311,7 @@
 
 .sheet-spec dt {
   padding-top: 2px;
-  color: var(--ink-3);
+  color: var(--ink-2);
   font-size: 0.625rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -702,7 +702,7 @@
 }
 
 .proc-rail-label {
-  color: var(--ink-3);
+  color: var(--ink-2);
   font: 500 0.625rem/1 var(--sheet-mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -726,7 +726,7 @@
   padding: 0.2rem 0;
   border: 0;
   background: none;
-  color: var(--ink-4);
+  color: var(--ink-2);
   font: 400 0.75rem/1.2 var(--sheet-mono);
   letter-spacing: 0.02em;
   cursor: pointer;
@@ -741,10 +741,6 @@
   transition:
     background 0.4s var(--ease-standard),
     border-color 0.4s var(--ease-standard);
-}
-
-.proc-rail-step[data-state='past'] {
-  color: var(--ink-3);
 }
 
 .proc-rail-step[data-state='past']::before {

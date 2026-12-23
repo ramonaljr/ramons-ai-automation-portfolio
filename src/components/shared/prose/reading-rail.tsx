@@ -83,7 +83,7 @@ export function ReadingRail({ headings, contentId }: { headings: Heading[]; cont
               <a
                 key={h.slug}
                 href={`#${h.slug}`}
-                className={`shrink-0 rounded-full border px-4 py-2 font-mono text-[11px] tracking-wide whitespace-nowrap transition-all ${
+                className={`shrink-0 rounded-full border px-4 py-2 font-mono text-[11px] tracking-wide whitespace-nowrap transition-all pointer-coarse:min-h-11 ${
                   h.slug === activeSlug
                     ? 'border-rule-strong bg-[#111] text-white'
                     : 'border-rule text-ink-3 hover:border-rule-strong hover:text-ink'
