@@ -966,9 +966,10 @@ function acquireLock(runsDir) {
   return () => { try { if (readFileSync(lockFile, "utf8").trim() === String(process.pid)) rmSync(lockFile, { force: true }); } catch {} };
 }
 
-// Every idle check is a billed Supabase request, so keep these slow (5 s each cost ~64k requests a
-// day). The heartbeat must fit three times into the 90 s after which the app shows "offline".
-export const IDLE_POLL_MS = 30_000;
+// Supabase requests count towards the plan's quotas, so keep these slow (5 s each cost ~64k requests
+// a day). An idle poll makes three requests and a heartbeat one. The heartbeat must fit three times
+// into the 90 s after which the app shows "offline".
+export const IDLE_POLL_MS = 60_000;
 export const HEARTBEAT_MS = 30_000;
 
 // The worker loop. The heartbeat runs on its own timer so a long stage never looks like "offline".

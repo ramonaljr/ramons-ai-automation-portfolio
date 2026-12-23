@@ -65,7 +65,7 @@ test("runWorker re-queues on start, heartbeats during a long job, and stops on a
 
 test("idle timing stays light on Supabase without the worker looking offline", () => {
   const OFFLINE_AFTER_MS = 90_000; // src/app/api/ideas/worker/route.ts
-  assert.ok(IDLE_POLL_MS >= 30_000, `idle poll: ${IDLE_POLL_MS}`);
+  assert.ok(IDLE_POLL_MS >= 60_000, `idle poll: ${IDLE_POLL_MS}`);
   assert.ok(HEARTBEAT_MS >= 30_000, `heartbeat: ${HEARTBEAT_MS}`);
   assert.ok(HEARTBEAT_MS * 3 <= OFFLINE_AFTER_MS, "two missed heartbeats must not read as offline");
 });
