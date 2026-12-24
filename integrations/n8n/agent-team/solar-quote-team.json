@@ -295,7 +295,7 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const state = $('Sales Turn').first().json\nconst answer = $input.first().json.answer\n\nif (!answer) throw new Error('No answer from the sales agent')\n\nconst at = Math.round((Date.now() - state.startedAt) / 1000)\n\nreturn [{ json: { ...state, draft: answer, steps: [...state.steps, { from: 'sales', to: 'checker', status: 'done', at }] } }]"
+        "jsCode": "const state = $('Sales Turn').first().json\nconst answer = $input.first().json.answer\n\nif (!answer) throw new Error('No answer from the sales agent')\n\nconst at = Math.round((Date.now() - state.startedAt) / 1000)\n\nreturn [{ json: { ...state, draft: answer, steps: [...state.steps, { from: 'sales', to: 'price', status: 'done', at }] } }]"
       }
     },
     {
@@ -304,8 +304,8 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.4,
       "position": [
-        2240,
-        0
+        2688,
+        -160
       ],
       "parameters": {
         "source": "database",
@@ -357,16 +357,16 @@
     },
     {
       "id": "13ad28b5-9ff4-48cf-868a-8233cb2c1e26",
-      "name": "Check Prices",
+      "name": "Price Check",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2464,
+        2240,
         0
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "// The same logic as integrations/n8n/agent-team/check-draft.mjs\nconst key = text => String(text ?? '').trim().toLowerCase()\nconst cents = amount => Math.round(Number(amount) * 100)\nconst money = amount => '$' + Number(amount).toLocaleString('en-US')\n\nfunction checkDraft(draft, priceList) {\n  const listed = new Map(priceList.map(row => [key(row.item), row]))\n  const items = Array.isArray(draft?.items) ? draft.items : []\n\n  const unknown = items.filter(line => !listed.has(key(line.item)))\n  const known = items.filter(line => listed.has(key(line.item)))\n  const stopped = known.filter(line => key(listed.get(key(line.item)).available) === 'false')\n  const wrong = known.filter(line => cents(line.unitPrice) !== cents(listed.get(key(line.item)).unitPrice))\n\n  const sum = items.reduce((total, line) => total + cents(line.unitPrice) * Number(line.qty), 0)\n  const allowed = new Set([sum, ...items.flatMap(l => [cents(l.unitPrice), cents(l.unitPrice) * Number(l.qty)])])\n  const quoted = [...String(draft?.body ?? '').matchAll(/\\$\\s?([\\d,]+(?:\\.\\d{1,2})?)/g)].map(m => m[1].replace(/,/g, ''))\n  const stray = quoted.filter(amount => !allowed.has(cents(amount)))\n\n  const badQty = items.filter(line => !Number.isInteger(Number(line.qty)) || Number(line.qty) < 1)\n  const addsUp = cents(draft?.total) === sum\n\n  const names = lines => lines.map(line => line.item).join(', ')\n\n  return [\n    { label: 'Every item is on the price list', ok: items.length > 0 && !unknown.length, note: names(unknown) },\n    { label: 'Every item is still sold', ok: !stopped.length, note: names(stopped) },\n    {\n      label: 'Prices match the list',\n      ok: !wrong.length,\n      note: wrong.map(l => l.item + ': ' + money(l.unitPrice) + ', list says ' + money(listed.get(key(l.item)).unitPrice)).join('; ')\n    },\n    {\n      label: 'The total adds up',\n      ok: items.length > 0 && !badQty.length && addsUp,\n      note: [\n        ...badQty.map(l => l.item + ': quantity ' + l.qty + ' is not a whole number of 1 or more'),\n        addsUp ? '' : 'Draft says ' + money(draft?.total) + ', items add up to ' + money(sum / 100)\n      ]\n        .filter(Boolean)\n        .join('; ')\n    },\n    {\n      label: 'No other amounts in the message',\n      ok: !stray.length,\n      note: stray.map(money).join(', ')\n    }\n  ]\n}\n\nconst state = $('Log Draft').first().json\nconst review = $input.first().json.answer\n\nif (!review) throw new Error('No answer from the checking agent')\n\nconst checks = [\n  ...checkDraft(state.draft, state.priceList),\n  {\n    label: 'Nothing promised that the research does not show',\n    ok: review.ok === true && review.problems.length === 0,\n    note: review.problems.length\n      ? review.problems.map(p => '\"' + p.quote + '\": ' + p.why).join('; ')\n      : 'The checking agent rejected the draft without naming a problem'\n  }\n].map(({ label, ok, note }) => (!ok && note ? { label, ok, note } : { label, ok }))\n\nconst failed = checks.filter(check => !check.ok)\nconst sendBack = failed.length > 0 && state.returns < 2\nconst unresolved = failed.length > 0 && !sendBack\nconst at = Math.round((Date.now() - state.startedAt) / 1000)\nconst step = sendBack\n  ? { from: 'checker', to: 'sales', status: 'rejected', at, checks }\n  : { from: 'checker', to: 'owner', status: 'waiting', checks }\n\n// Slack text only, kept under 3,000 characters. The request comes last and is quoted line by line,\n// so it cannot pass for a check line and is the first thing cut.\nconst safe = text => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')\nconst cut = (text, max) => (text.length > max ? text.slice(0, max - 3) + '...' : text)\nconst oneLine = text => safe(String(text).replace(/\\s+/g, ' '))\nconst request = safe(cut(String(state.request.message), 1000))\n  .split(/\\r\\n|[\\r\\n\\u2028\\u2029]/)\n  .map(line => '> ' + line)\n  .join('\\n')\nconst slackMessage = cut([\n  unresolved ? '*Not resolved after 2 fixes*' : '*A quote is ready for your approval*',\n  'From: ' + cut(oneLine(state.request.name), 100),\n  'Subject: ' + cut(oneLine(state.draft.subject), 200),\n  'Total: ' + money(state.draft.total),\n  ...checks.map(check => (check.ok ? 'OK: ' : 'FAILED: ') + check.label + (check.note ? ' - ' + cut(oneLine(check.note), 300) : '')),\n  'Request:',\n  request\n].join('\\n'), 2999)\n\nreturn [{ json: {\n  ...state,\n  steps: [...state.steps, step],\n  returns: sendBack ? state.returns + 1 : state.returns,\n  fixes: failed,\n  sendBack,\n  unresolved,\n  slackMessage\n} }]"
+        "jsCode": "// The same logic as integrations/n8n/agent-team/check-draft.mjs\nconst key = text => String(text ?? '').trim().toLowerCase()\nconst cents = amount => Math.round(Number(amount) * 100)\nconst money = amount => '$' + Number(amount).toLocaleString('en-US')\n\nfunction checkDraft(draft, priceList) {\n  const listed = new Map(priceList.map(row => [key(row.item), row]))\n  const items = Array.isArray(draft?.items) ? draft.items : []\n\n  const unknown = items.filter(line => !listed.has(key(line.item)))\n  const known = items.filter(line => listed.has(key(line.item)))\n  const stopped = known.filter(line => key(listed.get(key(line.item)).available) === 'false')\n  const wrong = known.filter(line => cents(line.unitPrice) !== cents(listed.get(key(line.item)).unitPrice))\n\n  const sum = items.reduce((total, line) => total + cents(line.unitPrice) * Number(line.qty), 0)\n  const allowed = new Set([sum, ...items.flatMap(l => [cents(l.unitPrice), cents(l.unitPrice) * Number(l.qty)])])\n  const quoted = [...String(draft?.body ?? '').matchAll(/\\$\\s?([\\d,]+(?:\\.\\d{1,2})?)/g)].map(m => m[1].replace(/,/g, ''))\n  const stray = quoted.filter(amount => !allowed.has(cents(amount)))\n\n  const badQty = items.filter(line => !Number.isInteger(Number(line.qty)) || Number(line.qty) < 1)\n  const addsUp = cents(draft?.total) === sum\n\n  const names = lines => lines.map(line => line.item).join(', ')\n\n  return [\n    { label: 'Every item is on the price list', ok: items.length > 0 && !unknown.length, note: names(unknown) },\n    { label: 'Every item is still sold', ok: !stopped.length, note: names(stopped) },\n    {\n      label: 'Prices match the list',\n      ok: !wrong.length,\n      note: wrong.map(l => l.item + ': ' + money(l.unitPrice) + ', list says ' + money(listed.get(key(l.item)).unitPrice)).join('; ')\n    },\n    {\n      label: 'The total adds up',\n      ok: items.length > 0 && !badQty.length && addsUp,\n      note: [\n        ...badQty.map(l => l.item + ': quantity ' + l.qty + ' is not a whole number of 1 or more'),\n        addsUp ? '' : 'Draft says ' + money(draft?.total) + ', items add up to ' + money(sum / 100)\n      ]\n        .filter(Boolean)\n        .join('; ')\n    },\n    {\n      label: 'No other amounts in the message',\n      ok: !stray.length,\n      note: stray.map(money).join(', ')\n    }\n  ]\n}\n\nconst state = $('Log Draft').first().json\nconst checks = checkDraft(state.draft, state.priceList)\n  .map(({ label, ok, note }) => (!ok && note ? { label, ok, note } : { label, ok }))\n\nconst failed = checks.filter(check => !check.ok)\nconst next = !failed.length ? 'checker' : state.returns < 2 ? 'sales' : 'owner'\nconst at = Math.round((Date.now() - state.startedAt) / 1000)\nconst step = {\n  checker: { from: 'price', to: 'checker', status: 'done', at, checks },\n  sales: { from: 'price', to: 'sales', status: 'rejected', at, checks },\n  owner: { from: 'price', to: 'owner', status: 'waiting', checks }\n}[next]\n\nreturn [{ json: {\n  ...state,\n  steps: [...state.steps, step],\n  checks,\n  fixes: failed,\n  returns: next === 'sales' ? state.returns + 1 : state.returns,\n  unresolved: next === 'owner',\n  next\n} }]"
       }
     },
     {
@@ -375,8 +375,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
       "position": [
-        2688,
-        0
+        3136,
+        -160
       ],
       "parameters": {
         "conditions": {
@@ -407,7 +407,7 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.7,
       "position": [
-        2912,
+        3584,
         0
       ],
       "parameters": {
@@ -445,7 +445,7 @@
               "fieldLabel": "Message",
               "fieldName": "Message",
               "fieldType": "textarea",
-              "defaultValue": "={{ $('Check Prices').first().json.draft.body }}",
+              "defaultValue": "={{ $('Build Message').first().json.draft.body }}",
               "requiredField": true
             }
           ]
@@ -461,7 +461,7 @@
           "appendAttribution": false,
           "messageButtonLabel": "Review the reply",
           "responseFormTitle": "Approve the reply",
-          "responseFormDescription": "={{ $('Check Prices').first().json.unresolved ? 'Not resolved after 2 fixes. Read the message carefully.' : 'Read the message, edit it if needed, then choose.' }}"
+          "responseFormDescription": "={{ $('Build Message').first().json.unresolved ? 'Not resolved after 2 fixes. Read the message carefully.' : 'Read the message, edit it if needed, then choose.' }}"
         }
       }
     },
@@ -471,7 +471,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
       "position": [
-        3136,
+        3808,
         0
       ],
       "parameters": {
@@ -503,13 +503,13 @@
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.3,
       "position": [
-        3360,
+        4032,
         -160
       ],
       "parameters": {
         "resource": "draft",
         "operation": "create",
-        "subject": "={{ $('Check Prices').first().json.draft.subject }}",
+        "subject": "={{ $('Build Message').first().json.draft.subject }}",
         "emailType": "text",
         "message": "={{ $json.data.Message }}",
         "options": {
@@ -523,12 +523,12 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3584,
+        4256,
         0
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const state = $('Check Prices').first().json\nconst saved = $('Save Draft').isExecuted\nconst edited = $('Ask for Approval').first().json.data?.Message\nconst steps = saved ? [...state.steps, { from: 'owner', to: 'gmail', status: 'done' }] : state.steps\n\nreturn [{ json: {\n  request: state.request,\n  steps,\n  reply: { subject: state.draft.subject, body: saved ? edited : state.draft.body }\n} }]"
+        "jsCode": "const state = $('Build Message').first().json\nconst saved = $('Save Draft').isExecuted\nconst edited = $('Ask for Approval').first().json.data?.Message\nconst steps = saved ? [...state.steps, { from: 'owner', to: 'gmail', status: 'done' }] : state.steps\n\nreturn [{ json: {\n  request: state.request,\n  steps,\n  reply: { subject: state.draft.subject, body: saved ? edited : state.draft.body }\n} }]"
       }
     },
     {
@@ -571,8 +571,8 @@
         -400
       ],
       "parameters": {
-        "content": "## 3. Draft and check\nCode checks prices, the checker checks claims. At most 2 returns to sales.",
-        "width": 1312,
+        "content": "## 3. Draft and check\nCode checks prices first; only a passing draft reaches the checking agent. At most 2 returns to sales, counted together.",
+        "width": 1792,
         "height": 176
       }
     },
@@ -582,13 +582,127 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        2864,
+        3312,
         -400
       ],
       "parameters": {
         "content": "## 4. Approval\nSlack form, 2 days. Only Approve saves a Gmail draft. Nothing is sent.",
-        "width": 848,
+        "width": 1072,
         "height": 176
+      }
+    },
+    {
+      "id": "4bcec159-362b-43a7-96f3-058eb9ea7672",
+      "name": "Price Result",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        2464,
+        0
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "renameOutput": true,
+              "outputKey": "sales",
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.next }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "sales"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "renameOutput": true,
+              "outputKey": "checker",
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.next }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "checker"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "renameOutput": true,
+              "outputKey": "owner",
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.next }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "owner"
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "574f683b-6c4a-424b-bc82-1483a49e8c3d",
+      "name": "Claim Check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2912,
+        -160
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const state = $('Price Check').first().json\nconst review = $input.first().json.answer\n\nif (!review) throw new Error('No answer from the checking agent')\n\nconst label = 'Nothing promised that the research does not show'\nconst ok = review.ok === true && review.problems.length === 0\nconst note = review.problems.length\n  ? review.problems.map(p => '\"' + p.quote + '\": ' + p.why).join('; ')\n  : 'The checking agent rejected the draft without naming a problem'\nconst check = ok ? { label, ok } : { label, ok, note }\n\nconst sendBack = !ok && state.returns < 2\nconst at = Math.round((Date.now() - state.startedAt) / 1000)\nconst step = sendBack\n  ? { from: 'checker', to: 'sales', status: 'rejected', at, checks: [check] }\n  : { from: 'checker', to: 'owner', status: 'waiting', checks: [check] }\n\nreturn [{ json: {\n  ...state,\n  steps: [...state.steps, step],\n  checks: [...state.checks, check],\n  fixes: ok ? [] : [check],\n  returns: sendBack ? state.returns + 1 : state.returns,\n  unresolved: !ok && !sendBack,\n  sendBack\n} }]"
+      }
+    },
+    {
+      "id": "929550c0-fad1-4b69-a7ad-ae0f846295bd",
+      "name": "Build Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3360,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const state = $input.first().json\nconst money = amount => '$' + Number(amount).toLocaleString('en-US')\n\n// Slack text only, kept under 3,000 characters. The request comes last and is quoted line by line,\n// so it cannot pass for a check line and is the first thing cut.\nconst safe = text => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')\nconst cut = (text, max) => (text.length > max ? text.slice(0, max - 3) + '...' : text)\nconst oneLine = text => safe(String(text).replace(/\\s+/g, ' '))\nconst request = safe(cut(String(state.request.message), 1000))\n  .split(/\\r\\n|[\\r\\n\\u2028\\u2029]/)\n  .map(line => '> ' + line)\n  .join('\\n')\nconst slackMessage = cut([\n  state.unresolved ? '*Not resolved after 2 fixes*' : '*A quote is ready for your approval*',\n  'From: ' + cut(oneLine(state.request.name), 100),\n  'Subject: ' + cut(oneLine(state.draft.subject), 200),\n  'Total: ' + money(state.draft.total),\n  ...state.checks.map(check => (check.ok ? 'OK: ' : 'FAILED: ') + check.label + (check.note ? ' - ' + cut(oneLine(check.note), 300) : '')),\n  'Request:',\n  request\n].join('\\n'), 2999)\n\nreturn [{ json: { ...state, slackMessage } }]"
       }
     }
   ],
@@ -692,39 +806,6 @@
         ]
       ]
     },
-    "Log Draft": {
-      "main": [
-        [
-          {
-            "node": "Ask Checker",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Ask Checker": {
-      "main": [
-        [
-          {
-            "node": "Check Prices",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Check Prices": {
-      "main": [
-        [
-          {
-            "node": "Send Back?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Send Back?": {
       "main": [
         [
@@ -736,7 +817,7 @@
         ],
         [
           {
-            "node": "Ask for Approval",
+            "node": "Build Message",
             "type": "main",
             "index": 0
           }
@@ -777,6 +858,86 @@
         [
           {
             "node": "Return Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Draft": {
+      "main": [
+        [
+          {
+            "node": "Price Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Price Check": {
+      "main": [
+        [
+          {
+            "node": "Price Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Price Result": {
+      "main": [
+        [
+          {
+            "node": "Sales Turn",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ask Checker",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask Checker": {
+      "main": [
+        [
+          {
+            "node": "Claim Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim Check": {
+      "main": [
+        [
+          {
+            "node": "Send Back?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Message": {
+      "main": [
+        [
+          {
+            "node": "Ask for Approval",
             "type": "main",
             "index": 0
           }
