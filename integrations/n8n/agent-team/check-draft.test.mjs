@@ -52,6 +52,21 @@ test('a changed price fails and says both numbers', () => {
 
 test('a wrong total fails', () => assert.deepEqual(failed({ ...good, total: 17000 }), ['The total adds up']))
 
+test('a negative quantity fails and names the item', () => {
+  const items = [good.items[1], { ...good.items[0], qty: -1 }]
+  const draft = { items, total: 1900, body: 'That is $1,900 in total.' }
+
+  assert.deepEqual(failed(draft), ['The total adds up'])
+  assert.match(checkDraft(draft, prices).find(c => !c.ok).note, /6\.6 kW solar system, installed: quantity -1 /)
+})
+
+test('a fractional quantity fails and names the item', () => {
+  const draft = { items: [{ ...good.items[1], qty: 0.5 }], total: 4900, body: 'That is $4,900 in total.' }
+
+  assert.deepEqual(failed(draft), ['The total adds up'])
+  assert.match(checkDraft(draft, prices).find(c => !c.ok).note, /10 kWh battery, installed: quantity 0\.5 /)
+})
+
 test('a discount only mentioned in the message fails', () => {
   assert.deepEqual(failed({ ...good, body: `${good.body} I can take $500 off.` }), ['No other amounts in the message'])
 })

@@ -20,6 +20,9 @@ export function checkDraft(draft, priceList) {
   const quoted = [...String(draft?.body ?? '').matchAll(/\$\s?([\d,]+(?:\.\d{1,2})?)/g)].map(m => m[1].replace(/,/g, ''))
   const stray = quoted.filter(amount => !allowed.has(cents(amount)))
 
+  const badQty = items.filter(line => !Number.isInteger(Number(line.qty)) || Number(line.qty) < 1)
+  const addsUp = cents(draft?.total) === sum
+
   const names = lines => lines.map(line => line.item).join(', ')
 
   return [
@@ -32,8 +35,13 @@ export function checkDraft(draft, priceList) {
     },
     {
       label: 'The total adds up',
-      ok: items.length > 0 && cents(draft?.total) === sum,
-      note: cents(draft?.total) === sum ? '' : `Draft says ${money(draft?.total)}, items add up to ${money(sum / 100)}`
+      ok: items.length > 0 && !badQty.length && addsUp,
+      note: [
+        ...badQty.map(l => `${l.item}: quantity ${l.qty} is not a whole number of 1 or more`),
+        addsUp ? '' : `Draft says ${money(draft?.total)}, items add up to ${money(sum / 100)}`
+      ]
+        .filter(Boolean)
+        .join('; ')
     },
     {
       label: 'No other amounts in the message',
