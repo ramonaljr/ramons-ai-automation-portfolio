@@ -85,7 +85,7 @@ In phase 4 each builder touches only its own data file, workflows, sample data a
 - Sales agent, then Price check. If it fails, the draft goes straight back to the sales agent and the checking agent is not asked. That saves a free AI request.
 - If it passes, the checking agent reads the draft. If that fails, it also goes back.
 - Two returns at most, counted together. After that it goes to the owner marked "Not resolved after 2 fixes".
-- Logged steps: `sales > price` (done), then `price > sales` (rejected, with the five price checks) or `price > checker` (done, with the five checks). Then `checker > sales` (rejected) or `checker > owner` (waiting), each with the claim check.
+- Logged steps: `sales > price` (done), then `price > sales` (rejected, with the five price checks) or `price > checker` (done, with the five checks). If the third draft still fails on price, `price > owner` (waiting), and the approval message says the claims were not checked. Then `checker > sales` (rejected) or `checker > owner` (waiting), each with the claim check.
 
 ### Phase 2: one data file per department
 
