@@ -1,0 +1,379 @@
+/* The demo has its own look, like a small product on the page, so its colours stay in here. */
+.atd {
+  --atd-ink: oklch(0.23 0.005 90);
+  --atd-text: oklch(0.42 0.006 90);
+  --atd-line: oklch(0.8 0.008 90);
+  --atd-hair: oklch(0.92 0.005 90);
+  --atd-lime: oklch(0.89 0.15 121);
+  --atd-good: oklch(0.45 0.11 145);
+  --atd-good-soft: oklch(0.95 0.025 145);
+  --atd-bad: oklch(0.48 0.16 32);
+  --atd-bad-soft: oklch(0.93 0.035 38);
+  --atd-wait: oklch(0.46 0.1 70);
+  --atd-wait-soft: oklch(0.94 0.06 85);
+
+  margin-top: clamp(1.6rem, 2.4vw, 2.4rem);
+  padding: clamp(0.9rem, 2.2vw, 1.75rem);
+  border-radius: 1.75rem;
+  background: oklch(0.957 0.004 95);
+  color: var(--atd-text);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+
+.atd h3,
+.atd h4,
+.atd b {
+  color: var(--atd-ink);
+  font-weight: 500;
+}
+
+.atd h3 {
+  font-size: clamp(1.4rem, 2.4vw, 1.9rem);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.atd-card {
+  border-radius: 1.25rem;
+  background: white;
+  box-shadow: 0 1px 2px oklch(0.23 0.005 90 / 0.05);
+}
+
+.atd-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 2rem;
+  padding: 0.35rem 0.35rem 1.4rem;
+}
+
+.atd-head p {
+  margin-top: 0.35rem;
+}
+
+.atd-tag {
+  padding: 0.35rem 0.9rem;
+  border-radius: 99rem;
+  background: white;
+  color: var(--atd-ink);
+  font-size: 0.875rem;
+}
+
+/* On a phone, only the two sides of the current hand-off show. */
+.atd-map {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.atd-lines {
+  display: none;
+}
+
+.atd-place {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: 1fr auto auto;
+  align-items: start;
+  min-height: 6.75rem;
+  padding: 0.75rem 0.9rem;
+  font-size: 0.875rem;
+  line-height: 1.35;
+  transition: background-color 200ms;
+}
+
+.atd-place:not([data-now]) {
+  display: none;
+}
+
+.atd-place[data-now='to'] {
+  order: 1;
+}
+
+.atd-place > b,
+.atd-place > span:last-child {
+  grid-column: 1 / -1;
+}
+
+.atd-place > b {
+  font-size: 1rem;
+}
+
+.atd-icon {
+  display: grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 50%;
+  background: var(--atd-ink);
+  color: white;
+  transition:
+    background-color 200ms,
+    color 200ms;
+}
+
+.atd-icon svg {
+  width: 1rem;
+}
+
+.atd-place[data-state='idle'] .atd-icon {
+  background: oklch(0.94 0.004 95);
+  color: var(--atd-text);
+}
+
+.atd-place[data-state='active'] .atd-icon {
+  background: var(--atd-lime);
+  color: var(--atd-ink);
+}
+
+.atd-place[data-state='rejected'] {
+  background: var(--atd-bad-soft);
+}
+
+.atd-place[data-state='rejected'] .atd-icon {
+  background: var(--atd-bad);
+}
+
+.atd-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-self: end;
+  gap: 0.35rem;
+  padding: 0.15rem 0.6rem 0.15rem 0.4rem;
+  border-radius: 99rem;
+  background: var(--atd-good-soft);
+  color: var(--atd-good);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.atd-pill[data-state='active'] {
+  background: var(--atd-lime);
+  color: var(--atd-ink);
+}
+
+.atd-pill[data-state='rejected'] {
+  background: white;
+  color: var(--atd-bad);
+}
+
+.atd-log .atd-pill[data-state='rejected'] {
+  background: var(--atd-bad-soft);
+}
+
+.atd-pill[data-state='waiting'] {
+  background: var(--atd-wait-soft);
+  color: var(--atd-wait);
+}
+
+/* The icon takes the label's colour instead of its own. */
+.atd-pill [data-status] g {
+  color: inherit;
+}
+
+.atd-body {
+  display: grid;
+  align-items: start;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.atd-body > .atd-card {
+  padding: clamp(1.1rem, 2.2vw, 1.6rem);
+}
+
+.atd-progress {
+  height: 0.5rem;
+  margin-bottom: 1.1rem;
+  overflow: hidden;
+  border-radius: 99rem;
+  background: var(--atd-hair);
+}
+
+.atd-progress i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: oklch(0.7 0.12 121);
+  transition: width 250ms ease-out;
+}
+
+.atd-body h4 {
+  font-size: 1.125rem;
+}
+
+.atd-body h4 + p {
+  margin-top: 0.3rem;
+}
+
+.atd-count,
+.atd-time {
+  font-size: 0.875rem;
+}
+
+.atd-checks {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 0.9rem;
+}
+
+.atd-checks li {
+  display: flex;
+  gap: 0.6rem;
+  padding-inline: 0.7rem;
+  color: var(--atd-good);
+}
+
+.atd-checks li[data-ok='false'] {
+  padding-block: 0.6rem;
+  border-radius: 0.8rem;
+  background: var(--atd-bad-soft);
+  color: var(--atd-bad);
+}
+
+.atd-checks svg {
+  flex: none;
+  width: 1.1rem;
+  margin-top: 0.05rem;
+}
+
+.atd-checks small {
+  display: block;
+  color: var(--atd-ink);
+  font-size: 0.875rem;
+}
+
+.atd-reply {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 1rem;
+  padding: 0.9rem 1.1rem;
+  border-radius: 0.9rem;
+  background: oklch(0.965 0.003 95);
+  color: var(--atd-ink);
+  white-space: pre-line;
+}
+
+.atd-actions {
+  display: flex;
+  gap: 0.6rem;
+  margin-top: 1.25rem;
+}
+
+.atd-actions button {
+  min-height: 2.75rem;
+  padding-inline: 1.3rem;
+  border: 1px solid var(--atd-line);
+  border-radius: 99rem;
+  color: var(--atd-ink);
+  font-weight: 500;
+}
+
+.atd-actions .atd-next {
+  border-color: var(--atd-ink);
+  background: var(--atd-ink);
+  color: white;
+}
+
+.atd-actions button[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.atd-actions button:focus-visible {
+  outline: 2px solid var(--atd-ink);
+  outline-offset: 3px;
+}
+
+.atd-log li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 6.6rem;
+  align-items: center;
+  gap: 0.75rem;
+  padding-block: 0.6rem;
+  border-top: 1px solid var(--atd-hair);
+}
+
+.atd-log li:first-child {
+  border-top: 0;
+}
+
+.atd-log .atd-pill {
+  grid-column: 3;
+}
+
+/* Two cards side by side on a phone leave no room for the round icon next to the label. */
+@media (max-width: 30rem) {
+  .atd-place {
+    min-height: 0;
+    row-gap: 0.2rem;
+  }
+
+  .atd-place .atd-icon {
+    display: none;
+  }
+
+  .atd-place .atd-pill {
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin-left: -0.2rem;
+  }
+}
+
+@media (min-width: 48rem) {
+  .atd-body {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 60rem) {
+  .atd-map {
+    position: relative;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: repeat(3, 108px);
+    gap: 28px 5%;
+  }
+
+  .atd-lines {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    fill: none;
+    stroke: var(--atd-line);
+  }
+
+  .atd-lines path {
+    vector-effect: non-scaling-stroke;
+    stroke-width: 1.5;
+    transition: stroke 200ms;
+  }
+
+  .atd-lines path[data-state] {
+    stroke: var(--atd-ink);
+    stroke-width: 2.5;
+  }
+
+  .atd-lines path[data-state='rejected'] {
+    stroke: var(--atd-bad);
+  }
+
+  .atd-place,
+  .atd-place:not([data-now]) {
+    position: relative;
+    display: grid;
+    grid-area: var(--row) / var(--col);
+    min-height: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atd * {
+    transition: none;
+  }
+}

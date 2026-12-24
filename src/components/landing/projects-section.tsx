@@ -38,10 +38,27 @@ import { ToolMark } from '@/components/landing/tool-stack-section'
 import { toolNamed } from '@/lib/portfolio'
 import { formatRunDate, RUN_LOGS } from '@/lib/run-logs'
 import { SAMPLE_DEMOS } from '@/lib/sample-demos'
+import type { AgentRun } from '@/lib/agent-run'
 
 const loadWebsites = () => import('@/components/landing/work-websites').then(m => m.WorkWebsites)
 
 const WorkWebsites = dynamic(loadWebsites, {
+  ssr: false,
+  loading: () => <div className='min-h-[60vh]' aria-hidden='true' />
+})
+
+const loadAgents = async () => {
+  const [{ AgentTeamDemo }, { default: run }] = await Promise.all([
+    import('@/components/landing/agent-team/agent-team-demo'),
+    import('@/content/agent-runs/solar-quote-team.json')
+  ])
+
+  return function SolarQuoteTeam() {
+    return <AgentTeamDemo run={run as AgentRun} />
+  }
+}
+
+const WorkAgents = dynamic(loadAgents, {
   ssr: false,
   loading: () => <div className='min-h-[60vh]' aria-hidden='true' />
 })
@@ -378,43 +395,6 @@ function WorkCard({ cs, index, dealt, reduced, allLabs, inRail, onOpen }: WorkCa
         </div>
       </div>
     </motion.li>
-  )
-}
-
-/** Said plainly as planned work: nothing here is presented as built until it is. */
-function AgentsSoon() {
-  return (
-    <div className='wk-soon'>
-      <div>
-        <p className='wk-soon-tag'>Coming soon</p>
-        <h3 style={{ fontFamily: DISPLAY_FONT }}>One team of AI agents, one shared job.</h3>
-        <p>
-          I have not built this one yet. The first project will appear here once it runs from start to finish, with the
-          same test runs and details as the automation projects.
-        </p>
-        <a href='#contact' className='work-filter'>
-          Talk about an idea like this
-        </a>
-      </div>
-      <ol aria-label='How the planned system will work'>
-        <li>
-          <b>Plan</b>
-          <span>A lead agent splits the job into smaller tasks.</span>
-        </li>
-        <li>
-          <b>Work</b>
-          <span>Specialist agents each take the task they are set up for.</span>
-        </li>
-        <li>
-          <b>Check</b>
-          <span>Another agent reviews the results before they move on.</span>
-        </li>
-        <li>
-          <b>Approve</b>
-          <span>A person signs off anything that costs money or reaches a customer.</span>
-        </li>
-      </ol>
-    </div>
   )
 }
 
@@ -794,8 +774,14 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
       >
         Custom Web Development + CRM <b>{SAMPLE_DEMOS.length}</b>
       </Tabs.Tab>
-      <Tabs.Tab value='agents' id='work-agents' className='wk-tab'>
-        Multi-AI Agentic and Workflow System <b>Soon</b>
+      <Tabs.Tab
+        value='agents'
+        id='work-agents'
+        className='wk-tab'
+        onPointerEnter={() => void loadAgents()}
+        onFocus={() => void loadAgents()}
+      >
+        Multi-AI Agentic and Workflow System <b>1</b>
       </Tabs.Tab>
     </Tabs.List>
   )
@@ -806,7 +792,7 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
         <WorkWebsites />
       </Tabs.Panel>
       <Tabs.Panel value='agents' className='wk-panel'>
-        <AgentsSoon />
+        <WorkAgents />
       </Tabs.Panel>
     </>
   )

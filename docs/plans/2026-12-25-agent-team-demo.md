@@ -415,6 +415,7 @@ new Function('exports', 'module', outputText)(mod.exports, mod)
 const { runProblems, placeStates } = mod.exports
 const published = JSON.parse(readFileSync('src/content/agent-runs/solar-quote-team.json', 'utf8'))
 const run = { ...published, draft: undefined }
+
 const copy = change => {
   const next = structuredClone(run)
 
@@ -674,6 +675,7 @@ export function AgentTeamDemo({ run }: { run: AgentRun }) {
 
   const step = run.steps[index]
   const last = index === run.steps.length - 1
+  const noBack = index === 0 || last
   const states = placeStates(run, index)
   const action = last ? 'Play again' : step.status === 'waiting' ? 'Approve the reply' : 'Next step'
 
@@ -683,16 +685,23 @@ export function AgentTeamDemo({ run }: { run: AgentRun }) {
         <div>
           <h3>Quote request to approved reply</h3>
           <p>
-            {run.company} is a made-up solar installer. The steps are from a real run on{' '}
-            <time dateTime={run.ranOn}>
-              {new Date(`${run.ranOn}T00:00:00Z`).toLocaleDateString('en-GB', {
-                day: 'numeric',
-                month: 'long',
-                year: 'numeric',
-                timeZone: 'UTC'
-              })}
-            </time>
-            .
+            {run.company}, its customer and its prices are made up.{' '}
+            {run.draft ? (
+              'These steps are placeholders until a real run is recorded.'
+            ) : (
+              <>
+                The steps are from a real run on{' '}
+                <time dateTime={run.ranOn}>
+                  {new Date(`${run.ranOn}T00:00:00Z`).toLocaleDateString('en-GB', {
+                    day: 'numeric',
+                    month: 'long',
+                    year: 'numeric',
+                    timeZone: 'UTC'
+                  })}
+                </time>
+                .
+              </>
+            )}
           </p>
         </div>
         <span className='atd-tag'>Sample data</span>
@@ -752,23 +761,29 @@ export function AgentTeamDemo({ run }: { run: AgentRun }) {
                 ))}
               </ul>
             )}
-            {(step.status === 'waiting' || last) && (
-              <blockquote className='atd-reply'>
-                <b>{run.reply.subject}</b>
-                {run.reply.body}
-              </blockquote>
-            )}
           </div>
+          {/* Outside the live region, so a long message is not read out on every step. */}
+          {index === 0 && (
+            <blockquote className='atd-reply'>
+              <b>{run.request.name}</b>
+              {run.request.message}
+            </blockquote>
+          )}
+          {(step.status === 'waiting' || last) && (
+            <blockquote className='atd-reply'>
+              <b>{run.reply.subject}</b>
+              {run.reply.body}
+            </blockquote>
+          )}
 
           <div className='atd-actions'>
             <button type='button' className='atd-next' onClick={() => setIndex(last ? 0 : index + 1)}>
               {action}
             </button>
-            {index > 0 && !last && (
-              <button type='button' onClick={() => setIndex(index - 1)}>
-                Back
-              </button>
-            )}
+            {/* Never removed or natively disabled: either would drop keyboard focus to the page. */}
+            <button type='button' aria-disabled={noBack} onClick={() => !noBack && setIndex(index - 1)}>
+              Back
+            </button>
           </div>
         </div>
 
@@ -1081,6 +1096,11 @@ export function AgentTeamDemo({ run }: { run: AgentRun }) {
   color: white;
 }
 
+.atd-actions button[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+}
+
 .atd-actions button:focus-visible {
   outline: 2px solid var(--atd-ink);
   outline-offset: 3px;
@@ -1176,22 +1196,38 @@ export function AgentTeamDemo({ run }: { run: AgentRun }) {
 }
 ```
 
-**Step 3: Put it in the tab.** In `projects-section.tsx`, delete `AgentsSoon`, load the demo on demand like `WorkWebsites`, change the tab's `<b>Soon</b>` to `<b>1</b>`, import `type AgentRun` from `@/lib/agent-run`, and use:
+**Step 3: Put it in the tab.** In `projects-section.tsx`, delete `AgentsSoon`, load the demo on demand like `WorkWebsites`, change the tab's `<b>Soon</b>` to `<b>1</b>`, preload it on hover and focus of the tab, import `type AgentRun` from `@/lib/agent-run`, and use:
 
 ```tsx
-const WorkAgents = dynamic(
-  async () => {
-    const [{ AgentTeamDemo }, { default: run }] = await Promise.all([
-      import('@/components/landing/agent-team/agent-team-demo'),
-      import('@/content/agent-runs/solar-quote-team.json')
-    ])
+const loadAgents = async () => {
+  const [{ AgentTeamDemo }, { default: run }] = await Promise.all([
+    import('@/components/landing/agent-team/agent-team-demo'),
+    import('@/content/agent-runs/solar-quote-team.json')
+  ])
 
-    return function SolarQuoteTeam() {
-      return <AgentTeamDemo run={run as AgentRun} />
-    }
-  },
-  { ssr: false, loading: () => <div className='min-h-[60vh]' aria-hidden='true' /> }
-)
+  return function SolarQuoteTeam() {
+    return <AgentTeamDemo run={run as AgentRun} />
+  }
+}
+
+const WorkAgents = dynamic(loadAgents, {
+  ssr: false,
+  loading: () => <div className='min-h-[60vh]' aria-hidden='true' />
+})
+```
+
+and on the tab:
+
+```tsx
+      <Tabs.Tab
+        value='agents'
+        id='work-agents'
+        className='wk-tab'
+        onPointerEnter={() => void loadAgents()}
+        onFocus={() => void loadAgents()}
+      >
+        Multi-AI Agentic and Workflow System <b>1</b>
+      </Tabs.Tab>
 ```
 
 **Step 4: A page to share.** `/agent-demo` follows `src/app/(landing)/demos/page.tsx`: same nav, footer and metadata helper, a one-line heading, then the demo. Add it to the sitemap under `/demos`. Skip the 3D scene, so the demo is the first thing seen.

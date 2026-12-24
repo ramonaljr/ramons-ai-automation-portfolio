@@ -1,0 +1,99 @@
+{
+  "slug": "solar-quote-team",
+  "draft": true,
+  "company": "Brightfold Solar",
+  "ranOn": "2026-12-28",
+  "request": {
+    "name": "Dana Whitlock",
+    "message": "Can you quote solar and a battery for our house?"
+  },
+  "steps": [
+    {
+      "from": "customer",
+      "to": "lead",
+      "title": "A quote request comes in",
+      "detail": "Dana asks for solar and a battery, and mentions a cheaper price seen elsewhere.",
+      "status": "done",
+      "at": 0
+    },
+    {
+      "from": "lead",
+      "to": "research",
+      "title": "The lead agent splits the job",
+      "detail": "Find the facts first, then write.",
+      "status": "done",
+      "at": 6
+    },
+    {
+      "from": "research",
+      "to": "sales",
+      "title": "The research agent lists the facts",
+      "detail": "Two storeys, tile roof.",
+      "status": "done",
+      "at": 15
+    },
+    {
+      "from": "sales",
+      "to": "checker",
+      "title": "The sales agent drafts a quote",
+      "detail": "One 6.6 kW system and one 10 kWh battery, with a total.",
+      "status": "done",
+      "at": 27
+    },
+    {
+      "from": "checker",
+      "to": "sales",
+      "title": "The checking agent sends it back",
+      "detail": "The draft used the price Dana mentioned, not the one on the price list.",
+      "status": "rejected",
+      "at": 35,
+      "checks": [
+        {
+          "label": "Every item is on the price list",
+          "ok": true
+        },
+        {
+          "label": "Prices match the list",
+          "ok": false,
+          "note": "10 kWh battery: $9,000, list says $9,800"
+        },
+        {
+          "label": "The total adds up",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "from": "sales",
+      "to": "checker",
+      "title": "The sales agent fixes it",
+      "detail": "The price now matches.",
+      "status": "done",
+      "at": 47
+    },
+    {
+      "from": "checker",
+      "to": "owner",
+      "title": "Your turn: approve the reply",
+      "detail": "Nothing goes out until you say yes.",
+      "status": "waiting",
+      "checks": [
+        {
+          "label": "Prices match the list",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "from": "owner",
+      "to": "gmail",
+      "title": "Reply saved, ready to send",
+      "detail": "It is a draft in Gmail.",
+      "status": "done"
+    }
+  ],
+  "reply": {
+    "subject": "Your solar quote",
+    "body": "Hi Dana, thanks for getting in touch."
+  }
+}
