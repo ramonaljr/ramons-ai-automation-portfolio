@@ -12,6 +12,8 @@
 
 The words, seconds and date in the picture are placeholders until Task 5.
 
+> **Changed on 25 December 2026:** this demo is now the Sales department of [a one-person company with 20 roles](2026-12-25-one-person-company.md). That plan sets the new step order, the data format and the build order. The free AI trial (Task 4), the real run (Task 5) and publishing (Task 8) wait until all five departments are built. The code blocks in Tasks 6 and 7 are the first version.
+
 ---
 
 ## Design (agreed with Ramon, 25 December 2026)
