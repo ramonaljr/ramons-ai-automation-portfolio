@@ -95,7 +95,8 @@
           "value": {
             "agent": "lead",
             "input": "={{ JSON.stringify({ request: $json.request }) }}",
-            "sessionId": "=quote-{{ $execution.id }}-lead"
+            "sessionId": "=quote-{{ $execution.id }}-lead",
+            "expects": "={{ JSON.parse('{\"goal\":\"text\",\"findOut\":\"textList\",\"replyMustAnswer\":\"textList\"}') }}"
           },
           "matchingColumns": [],
           "schema": [
@@ -125,6 +126,15 @@
               "display": true,
               "canBeUsedToMatch": true,
               "type": "string"
+            },
+            {
+              "id": "expects",
+              "displayName": "expects",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object"
             }
           ]
         },
@@ -166,7 +176,8 @@
           "value": {
             "agent": "research",
             "input": "={{ JSON.stringify({ request: $json.request, plan: $json.plan, priceList: $json.priceList }) }}",
-            "sessionId": "=quote-{{ $execution.id }}-research"
+            "sessionId": "=quote-{{ $execution.id }}-research",
+            "expects": "={{ JSON.parse('{\"facts\":[{\"fact\":\"text\",\"source\":\"text\"}],\"unknown\":\"textList\"}') }}"
           },
           "matchingColumns": [],
           "schema": [
@@ -196,6 +207,15 @@
               "display": true,
               "canBeUsedToMatch": true,
               "type": "string"
+            },
+            {
+              "id": "expects",
+              "displayName": "expects",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object"
             }
           ]
         },
@@ -248,7 +268,8 @@
           "value": {
             "agent": "sales",
             "input": "={{ JSON.stringify({ request: $json.request, replyMustAnswer: $json.plan.replyMustAnswer, research: $json.research, priceList: $json.priceList, previousDraft: $json.draft, fixes: $json.fixes }) }}",
-            "sessionId": "=quote-{{ $execution.id }}-sales-{{ $json.returns }}"
+            "sessionId": "=quote-{{ $execution.id }}-sales-{{ $json.returns }}",
+            "expects": "={{ JSON.parse('{\"subject\":\"filledText\",\"body\":\"filledText\",\"total\":\"number\",\"items\":[{\"item\":\"text\",\"qty\":\"number\",\"unitPrice\":\"number\"}]}') }}"
           },
           "matchingColumns": [],
           "schema": [
@@ -278,6 +299,15 @@
               "display": true,
               "canBeUsedToMatch": true,
               "type": "string"
+            },
+            {
+              "id": "expects",
+              "displayName": "expects",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object"
             }
           ]
         },
@@ -319,7 +349,8 @@
           "value": {
             "agent": "checker",
             "input": "={{ JSON.stringify({ draft: $json.draft, research: $json.research }) }}",
-            "sessionId": "=quote-{{ $execution.id }}-checker-{{ $json.returns }}"
+            "sessionId": "=quote-{{ $execution.id }}-checker-{{ $json.returns }}",
+            "expects": "={{ JSON.parse('{\"ok\":\"boolean\",\"problems\":[{\"quote\":\"text\",\"why\":\"text\"}]}') }}"
           },
           "matchingColumns": [],
           "schema": [
@@ -349,6 +380,15 @@
               "display": true,
               "canBeUsedToMatch": true,
               "type": "string"
+            },
+            {
+              "id": "expects",
+              "displayName": "expects",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object"
             }
           ]
         },
@@ -702,7 +742,7 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const state = $input.first().json\nconst money = amount => '$' + Number(amount).toLocaleString('en-US')\n\n// Slack text only, kept under 3,000 characters. The request comes last and is quoted line by line,\n// so it cannot pass for a check line and is the first thing cut.\nconst safe = text => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')\nconst cut = (text, max) => (text.length > max ? text.slice(0, max - 3) + '...' : text)\nconst oneLine = text => safe(String(text).replace(/\\s+/g, ' '))\nconst request = safe(cut(String(state.request.message), 1000))\n  .split(/\\r\\n|[\\r\\n\\u2028\\u2029]/)\n  .map(line => '> ' + line)\n  .join('\\n')\nconst slackMessage = cut([\n  state.unresolved ? '*Not resolved after 2 fixes*' : '*A quote is ready for your approval*',\n  'From: ' + cut(oneLine(state.request.name), 100),\n  'Subject: ' + cut(oneLine(state.draft.subject), 200),\n  'Total: ' + money(state.draft.total),\n  ...state.checks.map(check => (check.ok ? 'OK: ' : 'FAILED: ') + check.label + (check.note ? ' - ' + cut(oneLine(check.note), 300) : '')),\n  'Request:',\n  request\n].join('\\n'), 2999)\n\nreturn [{ json: { ...state, slackMessage } }]"
+        "jsCode": "const state = $input.first().json\nconst money = amount => '$' + Number(amount).toLocaleString('en-US')\n\n// Slack text only, kept under 3,000 characters. The request comes last and is quoted line by line,\n// so it cannot pass for a check line and is the first thing cut.\nconst safe = text => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')\nconst cut = (text, max) => (text.length > max ? text.slice(0, max - 3) + '...' : text)\nconst oneLine = text => safe(String(text).replace(/\\s+/g, ' '))\nconst request = safe(cut(String(state.request.message), 1000))\n  .split(/\\r\\n|[\\r\\n\\u2028\\u2029]/)\n  .map(line => '> ' + line)\n  .join('\\n')\n// A draft that still fails the price check never reaches the checking agent: say so\nconst claim = 'Nothing promised that the research does not show'\nconst skipped = state.checks.some(check => check.label === claim) ? [] : ['NOT CHECKED: ' + claim]\nconst slackMessage = cut([\n  state.unresolved ? '*Not resolved after 2 fixes*' : '*A quote is ready for your approval*',\n  'From: ' + cut(oneLine(state.request.name), 100),\n  'Subject: ' + cut(oneLine(state.draft.subject), 200),\n  'Total: ' + money(state.draft.total),\n  ...state.checks.map(check => (check.ok ? 'OK: ' : 'FAILED: ') + check.label + (check.note ? ' - ' + cut(oneLine(check.note), 300) : '')),\n  ...skipped,\n  'Request:',\n  request\n].join('\\n'), 2999)\n\nreturn [{ json: { ...state, slackMessage } }]"
       }
     }
   ],

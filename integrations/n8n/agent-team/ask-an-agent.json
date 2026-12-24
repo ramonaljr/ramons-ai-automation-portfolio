@@ -25,6 +25,10 @@
             {
               "name": "sessionId",
               "type": "string"
+            },
+            {
+              "name": "expects",
+              "type": "object"
             }
           ]
         }
@@ -41,7 +45,7 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const call = $input.first().json\n\nif (!['lead', 'research', 'sales', 'checker'].includes(call.agent)) throw new Error('Unknown agent: ' + call.agent)\nif (!call.input || !call.sessionId) throw new Error('The ' + call.agent + ' agent was called without input or sessionId')\n\nreturn [{ json: { sessionId: call.sessionId, startedAt: Date.now() } }]"
+        "jsCode": "const call = $input.first().json\nconst kinds = ['text', 'filledText', 'number', 'boolean', 'textList']\nconst isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v)\nconst known = spec => typeof spec === 'string'\n  ? kinds.includes(spec)\n  : Array.isArray(spec)\n    ? spec.length === 1 && isObject(spec[0]) && known(spec[0])\n    : isObject(spec) && Object.keys(spec).length > 0 && Object.values(spec).every(known)\n\nif (!/^[a-z-]+$/.test(call.agent ?? '')) throw new Error('Unknown agent: ' + call.agent)\nif (!call.input || !call.sessionId) throw new Error('The ' + call.agent + ' agent was called without input or sessionId')\nif (!isObject(call.expects) || !known(call.expects)) throw new Error('The ' + call.agent + ' agent was called without a usable expects')\n\nreturn [{ json: { sessionId: call.sessionId, startedAt: Date.now() } }]"
       }
     },
     {
@@ -226,7 +230,7 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const agent = $('When Called').first().json.agent\nlet text = String($input.first().json.output ?? '').trim()\n\nif (text.startsWith('\\x60\\x60\\x60')) text = text.replace(/^\\x60{3}[a-z]*/i, '').replace(/\\x60{3}$/, '').trim()\n\nlet answer\n\ntry {\n  answer = JSON.parse(text)\n} catch {\n  throw new Error('The answer is not valid JSON')\n}\n\nconst isText = v => typeof v === 'string'\nconst isFilled = v => isText(v) && v.trim() !== ''\nconst isNumber = v => typeof v === 'number' && Number.isFinite(v)\nconst isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v)\nconst list = (v, test) => Array.isArray(v) && v.every(test)\n\nconst shapes = {\n  lead: a => isText(a.goal) && list(a.findOut, isText) && list(a.replyMustAnswer, isText),\n  research: a => list(a.facts, f => isObject(f) && isText(f.fact) && isText(f.source)) && list(a.unknown, isText),\n  sales: a => isFilled(a.subject) && isFilled(a.body) && isNumber(a.total) &&\n    list(a.items, l => isObject(l) && isText(l.item) && isNumber(l.qty) && isNumber(l.unitPrice)),\n  checker: a => typeof a.ok === 'boolean' && list(a.problems, p => isObject(p) && isText(p.quote) && isText(p.why))\n}\n\nif (!isObject(answer) || !shapes[agent](answer)) throw new Error('The answer does not have the keys and types expected')\n\nconst seconds = Math.round((Date.now() - $('First Attempt').first().json.startedAt) / 1000)\n\nreturn [{ json: { agent, answer, seconds, attempts: $('Try Again').isExecuted ? 2 : 1 } }]"
+        "jsCode": "const { agent, expects } = $('When Called').first().json\nlet text = String($input.first().json.output ?? '').trim()\n\nif (text.startsWith('\\x60\\x60\\x60')) text = text.replace(/^\\x60{3}[a-z]*/i, '').replace(/\\x60{3}$/, '').trim()\n\nlet answer\n\ntry {\n  answer = JSON.parse(text)\n} catch {\n  throw new Error('The answer is not valid JSON')\n}\n\nconst isText = v => typeof v === 'string'\nconst isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v)\nconst list = (v, test) => Array.isArray(v) && v.every(test)\nconst kinds = {\n  text: isText,\n  filledText: v => isText(v) && v.trim() !== '',\n  number: v => typeof v === 'number' && Number.isFinite(v),\n  boolean: v => typeof v === 'boolean',\n  textList: v => list(v, isText)\n}\nconst fits = (value, spec) => typeof spec === 'string'\n  ? kinds[spec](value)\n  : Array.isArray(spec)\n    ? list(value, v => fits(v, spec[0]))\n    : isObject(value) && Object.entries(spec).every(([key, inner]) => fits(value[key], inner))\n\nif (!fits(answer, expects)) throw new Error('The answer does not have the keys and types expected')\n\nconst seconds = Math.round((Date.now() - $('First Attempt').first().json.startedAt) / 1000)\n\nreturn [{ json: { agent, answer, seconds, attempts: $('Try Again').isExecuted ? 2 : 1 } }]"
       },
       "onError": "continueErrorOutput"
     },
