@@ -1,0 +1,124 @@
+{
+  "slug": "operations",
+  "department": "Operations",
+  "title": "Accepted quote to booked job",
+  "icon": "calendar",
+  "company": "Brightfold Solar",
+  "draft": true,
+  "ranOn": "2026-12-28",
+  "places": [
+    {
+      "id": "quote",
+      "name": "Accepted quote",
+      "does": "Dana said yes",
+      "kind": "source",
+      "icon": "file"
+    },
+    {
+      "id": "crew",
+      "name": "Crew notes",
+      "does": "Writes the job sheet",
+      "kind": "ai",
+      "icon": "clipboard"
+    },
+    {
+      "id": "parts",
+      "name": "Parts ordering",
+      "does": "Finds short parts",
+      "kind": "automation",
+      "icon": "package"
+    },
+    {
+      "id": "permits",
+      "name": "Permit reminders",
+      "does": "Sets the due dates",
+      "kind": "automation",
+      "icon": "bell"
+    },
+    {
+      "id": "booking",
+      "name": "Site visit booking",
+      "does": "Proposes a day",
+      "kind": "automation",
+      "icon": "calendar"
+    },
+    {
+      "id": "owner",
+      "name": "You",
+      "does": "Approve the plan",
+      "kind": "person",
+      "icon": "approve"
+    },
+    {
+      "id": "schedule",
+      "name": "Job schedule",
+      "does": "Holds the job",
+      "kind": "app",
+      "icon": "schedule"
+    }
+  ],
+  "approve": "Approve the plan",
+  "request": {
+    "name": "Dana Whitlock",
+    "message": "Placeholder: Yes, please go ahead with the quote."
+  },
+  "steps": [
+    {
+      "from": "quote",
+      "to": "crew",
+      "title": "Dana accepts the quote",
+      "detail": "Placeholder: the approved quote and Dana’s yes come in.",
+      "status": "done",
+      "at": 0
+    },
+    {
+      "from": "crew",
+      "to": "parts",
+      "title": "The crew notes agent writes a job sheet",
+      "detail": "Placeholder: what to install, what to check on site and what is still open.",
+      "status": "done",
+      "at": 8,
+      "checks": [
+        {
+          "label": "The job sheet matches the quote",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "from": "parts",
+      "to": "permits",
+      "title": "Parts are compared with the list",
+      "detail": "Placeholder: what is short, and when it arrives.",
+      "status": "done",
+      "at": 9
+    },
+    {
+      "from": "permits",
+      "to": "booking",
+      "title": "Permit tasks get due dates",
+      "detail": "Placeholder: the dates follow fixed rules.",
+      "status": "done",
+      "at": 10
+    },
+    {
+      "from": "booking",
+      "to": "owner",
+      "title": "Your turn: approve the plan",
+      "detail": "Placeholder: a visit day is proposed. Nothing is written until you say yes.",
+      "status": "waiting",
+      "at": 11
+    },
+    {
+      "from": "owner",
+      "to": "schedule",
+      "title": "The job is on the schedule",
+      "detail": "Placeholder: the job, parts and permit rows are saved to a sample sheet. The message to Dana is not sent.",
+      "status": "done"
+    }
+  ],
+  "reply": {
+    "subject": "Visit message to Dana (shown here, not sent)",
+    "body": "Placeholder: Hi Dana, we have a day in mind for your site visit."
+  }
+}

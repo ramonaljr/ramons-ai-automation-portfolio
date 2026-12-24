@@ -49,8 +49,18 @@
   padding: 0.35rem 0.35rem 1.4rem;
 }
 
+.atd-head > div {
+  flex: 1 1 16rem;
+}
+
 .atd-head p {
   margin-top: 0.35rem;
+}
+
+/* Focus moves to these when a department opens or closes. This keeps them clear of the fixed header. */
+.atd-head button,
+.atd-dep button {
+  scroll-margin-block: 7rem;
 }
 
 .atd-tag {
@@ -376,6 +386,251 @@
     display: grid;
     grid-area: var(--row) / var(--col);
     min-height: 0;
+  }
+}
+
+.atd-all {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  margin-bottom: 0.9rem;
+  padding-inline: 1rem 1.2rem;
+  border-radius: 99rem;
+  background: white;
+  color: var(--atd-ink);
+  font-weight: 500;
+}
+
+.atd-all svg {
+  width: 1rem;
+}
+
+.atd-all:focus-visible {
+  outline: 2px solid var(--atd-ink);
+  outline-offset: 3px;
+}
+
+/* The first screen: the owner, then the departments hanging from one line. */
+.atd-owner {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  width: min(100%, 25rem);
+  margin-inline: auto;
+  padding: 1rem 1.2rem;
+}
+
+.atd-owner .atd-icon,
+.atd-dep .atd-icon {
+  flex: none;
+}
+
+.atd-owner p {
+  font-size: 0.875rem;
+}
+
+.atd-owner b {
+  display: block;
+  font-size: 1rem;
+}
+
+.atd-stem {
+  width: 2px;
+  height: 0.75rem;
+  margin-inline: auto;
+  background: var(--atd-line);
+}
+
+/* A short last row stays centred, at the same card width as the rows above. */
+.atd-deps {
+  --cols: 1;
+  --gap: 0.75rem;
+
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--gap);
+  max-width: calc(var(--count) * 18rem);
+  margin-inline: auto;
+  padding-top: var(--gap);
+}
+
+/* Runs from the middle of the first column to the middle of the last. */
+.atd-deps::before {
+  position: absolute;
+  top: 0;
+  right: calc((100% - (var(--cols) - 1) * var(--gap)) / var(--cols) / 2 - 1px);
+  left: calc((100% - (var(--cols) - 1) * var(--gap)) / var(--cols) / 2 - 1px);
+  height: 2px;
+  background: var(--atd-line);
+  content: '';
+}
+
+.atd-dep {
+  position: relative;
+  display: grid;
+  flex: 0 0 calc((100% - (var(--cols) - 1) * var(--gap)) / var(--cols));
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
+  column-gap: 0.9rem;
+  padding: 1.1rem;
+}
+
+/* A drop from the line to each card in the first row. */
+.atd-dep::before {
+  position: absolute;
+  bottom: 100%;
+  left: calc(50% - 1px);
+  display: none;
+  width: 2px;
+  height: var(--gap);
+  background: var(--atd-line);
+  content: '';
+}
+
+.atd-dep:first-child::before {
+  display: block;
+}
+
+.atd-dep:hover {
+  box-shadow: 0 0 0 1px var(--atd-line);
+}
+
+.atd-dep .atd-icon {
+  grid-row: span 3;
+}
+
+.atd-dep h4 {
+  font-size: 1.125rem;
+}
+
+.atd-dep button {
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.atd-dep button::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 1.25rem;
+  content: '';
+}
+
+.atd-dep button:focus-visible {
+  outline: none;
+}
+
+.atd-dep button:focus-visible::after {
+  outline: 2px solid var(--atd-ink);
+  outline-offset: 3px;
+}
+
+.atd-dep p {
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.atd-roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.6rem;
+}
+
+.atd-roles span {
+  padding: 0.15rem 0.6rem;
+  border-radius: 99rem;
+  background: oklch(0.94 0.004 95);
+  color: var(--atd-ink);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.atd-roles [data-kind='ai'] {
+  background: var(--atd-lime);
+}
+
+.atd-open {
+  display: none;
+}
+
+@media (min-width: 48rem) {
+  .atd-deps[data-count='2'],
+  .atd-deps[data-count='4'] {
+    --cols: 2;
+  }
+
+  .atd-deps[data-count='3'],
+  .atd-deps[data-count='5'] {
+    --cols: 3;
+  }
+
+  .atd-dep:nth-child(2)::before,
+  .atd-deps[data-count='3'] .atd-dep::before,
+  .atd-deps[data-count='5'] .atd-dep:nth-child(3)::before {
+    display: block;
+  }
+
+  /* Wide enough to stack each card's content. */
+  .atd-dep {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .atd-dep .atd-icon {
+    align-self: flex-start;
+  }
+
+  .atd-dep h4 {
+    margin-top: 1.1rem;
+  }
+
+  .atd-dep p {
+    margin-top: 0.2rem;
+  }
+
+  .atd-roles {
+    margin-block: auto 1.1rem;
+    padding-top: 1rem;
+  }
+
+  .atd-open {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 0.8rem;
+    border-top: 1px solid var(--atd-hair);
+    color: var(--atd-ink);
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+
+  .atd-open svg {
+    width: 1rem;
+  }
+}
+
+@media (min-width: 60rem) {
+  .atd-deps[data-count='4'] {
+    --cols: 4;
+  }
+
+  .atd-deps[data-count='4'] .atd-dep::before {
+    display: block;
+  }
+}
+
+@media (min-width: 75rem) {
+  .atd-deps[data-count='5'] {
+    --cols: 5;
+  }
+
+  .atd-deps[data-count='5'] .atd-dep::before {
+    display: block;
   }
 }
 

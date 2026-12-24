@@ -47,13 +47,13 @@ const WorkWebsites = dynamic(loadWebsites, {
 })
 
 const loadAgents = async () => {
-  const [{ AgentTeamDemo }, { RUNS }] = await Promise.all([
-    import('@/components/landing/agent-team/agent-team-demo'),
+  const [{ CompanyDemo }, { RUNS }] = await Promise.all([
+    import('@/components/landing/agent-team/company-demo'),
     import('@/content/agent-runs')
   ])
 
-  return function SalesTeam() {
-    return <AgentTeamDemo run={RUNS[0]} />
+  return function SolarCompany() {
+    return <CompanyDemo runs={RUNS} />
   }
 }
 

@@ -4,7 +4,21 @@
  * The hand-offs, checks and seconds come from a real run of the n8n workflow.
  * The customer and the company are made up, and the page says so.
  */
-export const ICON_NAMES = ['user', 'clipboard', 'search', 'pen', 'calculator', 'shield', 'approve', 'mail'] as const
+export const ICON_NAMES = [
+  'user',
+  'clipboard',
+  'search',
+  'pen',
+  'calculator',
+  'shield',
+  'approve',
+  'mail',
+  'file',
+  'package',
+  'bell',
+  'calendar',
+  'schedule'
+] as const
 
 export type IconName = (typeof ICON_NAMES)[number]
 
@@ -37,6 +51,9 @@ export type AgentRun = {
   slug: string
   department: string
   title: string
+
+  /** For the department's card. */
+  icon: IconName
   company: string
 
   /** Set while the steps are placeholders. A draft must never be published. */
@@ -123,6 +140,23 @@ export function runProblems(run: AgentRun): string[] {
   if (emails.some(email => !email.endsWith('example.com'))) problems.push('A real email address is in the run')
 
   return problems
+}
+
+/** The roles are the boxes that do work: AI agents and automations. */
+export function countRoles(runs: AgentRun[]) {
+  const places = runs.flatMap(run => run.places)
+  const count = (kind: Place['kind']) => places.filter(place => place.kind === kind).length
+
+  return { ai: count('ai'), automation: count('automation') }
+}
+
+/** What a screen reader says for a department's card. */
+export function openLabel(run: AgentRun) {
+  const { ai, automation } = countRoles([run])
+  const many = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
+  const title = run.title.charAt(0).toLowerCase() + run.title.slice(1)
+
+  return `Open ${run.department}: ${title}, ${many(ai, 'AI agent')}, ${many(automation, 'automation')}`
 }
 
 export type PlaceState = 'idle' | 'active' | 'rejected' | 'waiting' | 'done'

@@ -5,7 +5,7 @@ import { SiteNav } from '@/components/landing/site-nav'
 import { SiteFooter } from '@/components/landing/site-footer'
 import { ChatWidget } from '@/components/landing/chat-widget'
 import { ParticleField } from '@/components/landing/particle-field'
-import { AgentTeamDemo } from '@/components/landing/agent-team/agent-team-demo'
+import { CompanyDemo } from '@/components/landing/agent-team/company-demo'
 import { CONTAINER, DISPLAY_FONT, PAGE } from '@/components/landing/motion'
 
 // Data Imports
@@ -15,10 +15,13 @@ import { abs, SITE_URL } from '@/lib/site'
 
 const URL = abs('/agent-demo')
 
-const DESCRIPTION = 'Watch a quote request move between four AI agents until a person approves the reply.'
+const TITLE = 'One-person company demo'
+
+const DESCRIPTION =
+  'A sample solar company where AI agents and automations do the work, and the owner approves anything that goes out.'
 
 export const metadata: Metadata = pageMetadata({
-  title: 'AI agent team demo',
+  title: TITLE,
   description: DESCRIPTION,
   path: '/agent-demo'
 })
@@ -27,7 +30,7 @@ const jsonLd = graph(
   {
     '@type': 'WebPage',
     '@id': `${URL}#webpage`,
-    name: 'AI agent team demo',
+    name: TITLE,
     description: DESCRIPTION,
     url: URL,
     isPartOf: { '@id': `${SITE_URL}#website` },
@@ -35,7 +38,7 @@ const jsonLd = graph(
   },
   breadcrumbLd([
     { name: 'Home', url: abs('') },
-    { name: 'AI agent team demo', url: URL }
+    { name: TITLE, url: URL }
   ])
 )
 
@@ -55,7 +58,7 @@ const AgentDemoPage = () => {
                 className='text-ink max-w-[16ch] text-[clamp(2.25rem,5.5vw,4.5rem)] leading-[1.02] font-light tracking-tight'
                 style={{ fontFamily: DISPLAY_FONT }}
               >
-                Four AI agents, one approved quote.
+                How one person can run a whole company.
               </h1>
 
               <p className='text-ink-3 mt-7 max-w-2xl text-[16px] leading-relaxed'>{DESCRIPTION}</p>
@@ -67,7 +70,7 @@ const AgentDemoPage = () => {
               <h2 id='demo-heading' className='sr-only'>
                 The demo
               </h2>
-              <AgentTeamDemo run={RUNS[0]} />
+              <CompanyDemo runs={RUNS} />
             </div>
           </section>
 

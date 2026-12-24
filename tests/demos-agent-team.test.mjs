@@ -16,7 +16,7 @@ function load(path, require) {
   return mod.exports
 }
 
-const { runProblems, placeStates, ICON_NAMES } = load('src/lib/agent-run.ts')
+const { runProblems, placeStates, countRoles, openLabel, ICON_NAMES } = load('src/lib/agent-run.ts')
 const { placeAt, mapLines, mapHeight, ROW_HEIGHT, ROW_GAP, COL_WIDTH } = load('src/lib/run-map.ts')
 
 const DIR = 'src/content/agent-runs'
@@ -224,4 +224,28 @@ test('every hand-off in every run has exactly one line', () => {
     assert.equal(new Set(drawn).size, drawn.length)
     for (const { from, to } of item.steps) assert.ok(drawn.includes([from, to].sort().join()), `${from} to ${to}`)
   }
+})
+
+test('roles are the AI and automation boxes of every department shown', () => {
+  const sales = readRun('sales.json')
+  const operations = readRun('operations.json')
+
+  assert.deepEqual(countRoles([sales]), { ai: 4, automation: 1 })
+  assert.deepEqual(countRoles([operations]), { ai: 1, automation: 3 })
+  assert.deepEqual(countRoles([sales, operations]), { ai: 5, automation: 4 })
+})
+
+test('a department card is read out as one sentence', () => {
+  assert.equal(
+    openLabel(readRun('sales.json')),
+    'Open Sales: quote request to approved reply, 4 AI agents, 1 automation'
+  )
+  assert.equal(
+    openLabel(readRun('operations.json')),
+    'Open Operations: accepted quote to booked job, 1 AI agent, 3 automations'
+  )
+})
+
+test('every department has a card icon the screen knows', () => {
+  for (const { icon, department } of published) assert.ok(ICON_NAMES.includes(icon), department)
 })

@@ -3,10 +3,16 @@
 import { useState, type CSSProperties } from 'react'
 
 import {
+  ArrowLeft,
+  Bell,
   Calculator,
+  CalendarCheck,
+  CalendarDays,
   Check,
   ClipboardList,
+  FileCheck,
   Mail,
+  Package,
   PenLine,
   Search,
   ShieldCheck,
@@ -21,7 +27,7 @@ import { placeStates, type AgentRun, type HandOff, type IconName, type Place, ty
 import { COL_GAP, mapHeight, mapLines, placeAt, ROW_GAP, ROW_HEIGHT } from '@/lib/run-map'
 import './agent-team.css'
 
-const PLACE_ICONS: Record<IconName, LucideIcon> = {
+export const PLACE_ICONS: Record<IconName, LucideIcon> = {
   user: User,
   clipboard: ClipboardList,
   search: Search,
@@ -29,7 +35,12 @@ const PLACE_ICONS: Record<IconName, LucideIcon> = {
   calculator: Calculator,
   shield: ShieldCheck,
   approve: UserCheck,
-  mail: Mail
+  mail: Mail,
+  file: FileCheck,
+  package: Package,
+  bell: Bell,
+  calendar: CalendarCheck,
+  schedule: CalendarDays
 }
 
 const KIND_LABELS: Partial<Record<Place['kind'], string>> = { ai: 'AI agent', automation: 'Automation' }
@@ -65,7 +76,8 @@ function Status({ state, label }: { state: Exclude<PlaceState, 'idle'>; label: s
   )
 }
 
-export function AgentTeamDemo({ run }: { run: AgentRun }) {
+/** `onBack` is set when the demo was opened from the company's first screen. */
+export function AgentTeamDemo({ run, onBack }: { run: AgentRun; onBack?: () => void }) {
   const [index, setIndex] = useState(0)
 
   const step = run.steps[index]
@@ -85,6 +97,13 @@ export function AgentTeamDemo({ run }: { run: AgentRun }) {
     <div className='atd'>
       <header className='atd-head'>
         <div>
+          {/* Focus moves to this button, because the card that was pressed is gone. */}
+          {onBack && (
+            <button type='button' className='atd-all' onClick={onBack} autoFocus>
+              <ArrowLeft aria-hidden='true' />
+              All departments
+            </button>
+          )}
           <h3>{run.title}</h3>
           <p>
             {run.company}, its customer and its prices are made up.{' '}

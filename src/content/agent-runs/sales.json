@@ -2,6 +2,7 @@
   "slug": "sales",
   "department": "Sales",
   "title": "Quote request to approved reply",
+  "icon": "pen",
   "company": "Brightfold Solar",
   "draft": true,
   "ranOn": "2026-12-28",
