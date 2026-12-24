@@ -1,17 +1,27 @@
 /**
- * One recorded run of an AI agent team, and what the page shows at each step.
+ * One recorded run of a department: its AI agents and automations, and what the page shows at each step.
  *
  * The hand-offs, checks and seconds come from a real run of the n8n workflow.
  * The customer and the company are made up, and the page says so.
  */
-export type AgentId = 'lead' | 'research' | 'sales' | 'checker'
-export type PlaceId = AgentId | 'customer' | 'owner' | 'gmail'
+export const ICON_NAMES = ['user', 'clipboard', 'search', 'pen', 'calculator', 'shield', 'approve', 'mail'] as const
+
+export type IconName = (typeof ICON_NAMES)[number]
+
+/** One box on the map. */
+export type Place = {
+  id: string
+  name: string
+  does: string
+  kind: 'source' | 'ai' | 'automation' | 'person' | 'app'
+  icon: IconName
+}
 
 export type HandOffCheck = { label: string; ok: boolean; note?: string }
 
 export type HandOff = {
-  from: PlaceId
-  to: PlaceId
+  from: string
+  to: string
   title: string
   detail: string
 
@@ -25,6 +35,8 @@ export type HandOff = {
 
 export type AgentRun = {
   slug: string
+  department: string
+  title: string
   company: string
 
   /** Set while the steps are placeholders. A draft must never be published. */
@@ -32,47 +44,74 @@ export type AgentRun = {
 
   /** ISO date of the recorded run. */
   ranOn: string
+
+  /** In map order. */
+  places: Place[]
+
+  /** The button text while the run waits for the person. */
+  approve: string
+
+  /** The run must show work being sent back and fixed. */
+  mustSendBack?: boolean
   request: { name: string; message: string }
   steps: HandOff[]
   reply: { subject: string; body: string }
 }
 
-const AGENTS: AgentId[] = ['lead', 'research', 'sales', 'checker']
+/** The map has two rows of four. */
+const MAX_PLACES = 8
 const EMAIL = /[\w.+-]+@([\w-]+\.)+[a-z]{2,}/gi
 
 /** Everything that would make a recorded run wrong or unsafe to publish. Empty means it is fine. */
 export function runProblems(run: AgentRun): string[] {
-  const { steps } = run
+  const { places, steps } = run
   const problems: string[] = []
+  const byId = new Map(places.map(place => [place.id, place]))
 
   if (run.draft) problems.push('This is a placeholder, not a real run')
 
-  if (steps[0]?.from !== 'customer') problems.push('The run must start with the customer')
-  if (steps.at(-1)?.to !== 'gmail') problems.push('The run must end with the saved reply')
+  if (places.length > MAX_PLACES) problems.push(`The run has more than ${MAX_PLACES} places`)
 
-  for (const agent of AGENTS) {
-    if (!steps.some(step => step.from === agent)) problems.push(`The ${agent} agent never hands anything on`)
+  for (const [i, { id }] of places.entries()) {
+    if (places.findIndex(place => place.id === id) !== i) problems.push(`Two places share the id "${id}"`)
   }
 
-  const sentBack = steps.findIndex(step => step.status === 'rejected')
+  for (const [i, step] of steps.entries()) {
+    for (const id of [step.from, step.to]) {
+      if (!byId.has(id)) problems.push(`Step ${i + 1} names an unknown place "${id}"`)
+    }
+  }
 
-  if (sentBack === -1) problems.push('No hand-off was sent back')
-  else {
-    if (!steps[sentBack].checks?.some(check => !check.ok)) problems.push('The sent-back step shows no failed check')
+  if (places[0]?.kind !== 'source') problems.push('The first place must be the source')
+  if (byId.get(steps[0]?.from)?.kind !== 'source') problems.push('The run must start at the source')
+  if (byId.get(steps.at(-1)?.to ?? '')?.kind !== 'app') problems.push('The last step must end at an app')
 
-    if (!steps.slice(sentBack + 1).some(step => step.from === 'sales' && step.to === 'checker')) {
-      problems.push('The draft was never fixed after it was sent back')
+  for (const { id, name, kind } of places) {
+    if ((kind === 'ai' || kind === 'automation') && !steps.some(step => step.from === id)) {
+      problems.push(`${name} never hands anything on`)
+    }
+  }
+
+  if (run.mustSendBack && !steps.some(step => step.status === 'rejected')) problems.push('No hand-off was sent back')
+
+  for (const [i, step] of steps.entries()) {
+    if (step.status !== 'rejected') {
+      if (step.checks?.some(check => !check.ok)) problems.push('A step with a failed check is not marked as sent back')
+
+      continue
+    }
+
+    if (!step.checks?.some(check => !check.ok)) problems.push('A step was sent back without a failed check')
+
+    if (!steps.slice(i + 1).some(later => later.from === step.to)) {
+      problems.push('Work was sent back and never handed on again')
     }
   }
 
   const waiting = steps.findIndex(step => step.status === 'waiting')
 
-  if (waiting !== steps.length - 2 || steps[waiting]?.to !== 'owner') {
-    problems.push('The person must approve right before the reply is saved')
-  }
-
-  if (steps.some(step => step.status !== 'rejected' && step.checks?.some(check => !check.ok))) {
-    problems.push('A step with a failed check is not marked as sent back')
+  if (waiting !== steps.length - 2 || byId.get(steps[waiting]?.to)?.kind !== 'person') {
+    problems.push('The person must approve right before the last step')
   }
 
   const times = steps.flatMap(step => (step.at === undefined ? [] : [step.at]))
@@ -88,9 +127,9 @@ export function runProblems(run: AgentRun): string[] {
 
 export type PlaceState = 'idle' | 'active' | 'rejected' | 'waiting' | 'done'
 
-/** How each box on the map looks once the run has reached `index`. */
-export function placeStates(run: AgentRun, index: number): Partial<Record<PlaceId, PlaceState>> {
-  const states: Partial<Record<PlaceId, PlaceState>> = {}
+/** How each box on the map looks once the run has reached `index`. A box with no entry is idle. */
+export function placeStates(run: AgentRun, index: number): Partial<Record<string, PlaceState>> {
+  const states: Partial<Record<string, PlaceState>> = {}
 
   for (const step of run.steps.slice(0, index)) {
     states[step.from] = 'done'

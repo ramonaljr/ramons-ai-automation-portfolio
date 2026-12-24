@@ -3,6 +3,7 @@
 import { useState, type CSSProperties } from 'react'
 
 import {
+  Calculator,
   Check,
   ClipboardList,
   Mail,
@@ -16,57 +17,49 @@ import {
 } from 'lucide-react'
 
 import { StatusIcon, type WorkflowStatus } from '@/components/ui/status-icon'
-import { placeStates, type AgentRun, type HandOff, type PlaceId, type PlaceState } from '@/lib/agent-run'
+import { placeStates, type AgentRun, type HandOff, type IconName, type Place, type PlaceState } from '@/lib/agent-run'
+import { COL_GAP, mapHeight, mapLines, placeAt, ROW_GAP, ROW_HEIGHT } from '@/lib/run-map'
 import './agent-team.css'
 
-type Place = { id: PlaceId; name: string; role: string; icon: LucideIcon; col: number; row: number }
+const PLACE_ICONS: Record<IconName, LucideIcon> = {
+  user: User,
+  clipboard: ClipboardList,
+  search: Search,
+  pen: PenLine,
+  calculator: Calculator,
+  shield: ShieldCheck,
+  approve: UserCheck,
+  mail: Mail
+}
 
-const PLACES: Place[] = [
-  { id: 'customer', name: 'Customer', role: 'Asks for a quote', icon: User, col: 1, row: 2 },
-  { id: 'lead', name: 'Lead agent', role: 'Plans the work', icon: ClipboardList, col: 2, row: 2 },
-  { id: 'research', name: 'Research agent', role: 'Lists the facts', icon: Search, col: 3, row: 1 },
-  { id: 'sales', name: 'Sales agent', role: 'Writes the quote', icon: PenLine, col: 3, row: 2 },
-  { id: 'checker', name: 'Checking agent', role: 'Looks for mistakes', icon: ShieldCheck, col: 3, row: 3 },
-  { id: 'owner', name: 'You', role: 'Approve the reply', icon: UserCheck, col: 4, row: 3 },
-  { id: 'gmail', name: 'Gmail', role: 'Holds the draft', icon: Mail, col: 4, row: 2 }
-]
-
-/** Across is a percentage of the map; down is pixels, and must match the row height and gap in the CSS. */
-const LINES: { ends: [PlaceId, PlaceId]; d: string }[] = [
-  { ends: ['customer', 'lead'], d: 'M21.25 190H26.25' },
-  { ends: ['lead', 'research'], d: 'M47.5 190C50.5 190 49.5 54 52.5 54' },
-  { ends: ['research', 'sales'], d: 'M63.1 108V136' },
-  { ends: ['sales', 'checker'], d: 'M63.1 244V272' },
-  { ends: ['checker', 'owner'], d: 'M73.75 326H78.75' },
-  { ends: ['owner', 'gmail'], d: 'M89.4 272V244' }
-]
-
-const NAMES = Object.fromEntries(PLACES.map(place => [place.id, place.name])) as Record<PlaceId, string>
+const KIND_LABELS: Partial<Record<Place['kind'], string>> = { ai: 'AI agent', automation: 'Automation' }
 
 const STATUS = { active: 'Working', done: 'Done', rejected: 'Sent back', waiting: 'Needs you' }
 
 /** Each state has its own shape as well as its own colour. */
-const ICONS = { active: 'in-progress', done: 'done', rejected: 'blocked', waiting: 'in-review' } satisfies Record<
-  string,
-  WorkflowStatus
->
+const STATUS_ICONS = {
+  active: 'in-progress',
+  done: 'done',
+  rejected: 'blocked',
+  waiting: 'in-review'
+} satisfies Record<string, WorkflowStatus>
 
-/** The label on a card. The customer never works on anything, so has none. */
-const labelOf = (id: PlaceId, state: Exclude<PlaceState, 'idle'>) => {
-  if (id === 'customer') return null
-  if (state === 'done' && id === 'owner') return 'Approved'
-  if (state === 'done' && id === 'gmail') return 'Saved'
+/** The label on a card. Where the work comes from never works on anything, so has none. */
+const labelOf = (kind: Place['kind'], state: Exclude<PlaceState, 'idle'>) => {
+  if (kind === 'source') return null
+  if (state === 'done' && kind === 'person') return 'Approved'
+  if (state === 'done' && kind === 'app') return 'Saved'
 
   return STATUS[state]
 }
 
-const joins = (step: HandOff, [a, b]: [PlaceId, PlaceId]) =>
+const joins = (step: HandOff, [a, b]: readonly [string, string]) =>
   (step.from === a && step.to === b) || (step.from === b && step.to === a)
 
 function Status({ state, label }: { state: Exclude<PlaceState, 'idle'>; label: string }) {
   return (
     <span className='atd-pill' data-state={state}>
-      <StatusIcon size={14} status={ICONS[state]} label={null} />
+      <StatusIcon size={14} status={STATUS_ICONS[state]} label={null} />
       {label}
     </span>
   )
@@ -79,13 +72,20 @@ export function AgentTeamDemo({ run }: { run: AgentRun }) {
   const last = index === run.steps.length - 1
   const noBack = index === 0 || last
   const states = placeStates(run, index)
-  const action = last ? 'Play again' : step.status === 'waiting' ? 'Approve the reply' : 'Next step'
+  const action = last ? 'Play again' : step.status === 'waiting' ? run.approve : 'Next step'
+  const names = Object.fromEntries(run.places.map(place => [place.id, place.name]))
+  const height = mapHeight(run.places.length)
+
+  const lines = mapLines(
+    run.places.map(place => place.id),
+    run.steps
+  )
 
   return (
     <div className='atd'>
       <header className='atd-head'>
         <div>
-          <h3>Quote request to approved reply</h3>
+          <h3>{run.title}</h3>
           <p>
             {run.company}, its customer and its prices are made up.{' '}
             {run.draft ? (
@@ -109,15 +109,23 @@ export function AgentTeamDemo({ run }: { run: AgentRun }) {
         <span className='atd-tag'>Sample data</span>
       </header>
 
-      <div className='atd-map' aria-hidden='true'>
-        <svg className='atd-lines' viewBox='0 0 100 380' preserveAspectRatio='none'>
-          {LINES.map(line => (
+      <div
+        className='atd-map'
+        aria-hidden='true'
+        style={
+          { '--row-h': `${ROW_HEIGHT}px`, '--row-gap': `${ROW_GAP}px`, '--col-gap': `${COL_GAP}%` } as CSSProperties
+        }
+      >
+        <svg className='atd-lines' viewBox={`0 0 100 ${height}`} preserveAspectRatio='none'>
+          {lines.map(line => (
             <path key={line.ends.join()} d={line.d} data-state={joins(step, line.ends) ? step.status : undefined} />
           ))}
         </svg>
-        {PLACES.map(({ id, name, role, icon: Icon, col, row }) => {
+        {run.places.map(({ id, name, does, kind, icon }, i) => {
+          const Icon = PLACE_ICONS[icon]
+          const { col, row } = placeAt(i)
           const state = states[id] ?? 'idle'
-          const label = state === 'idle' ? null : labelOf(id, state)
+          const label = state === 'idle' ? null : labelOf(kind, state)
 
           return (
             <div
@@ -132,7 +140,8 @@ export function AgentTeamDemo({ run }: { run: AgentRun }) {
               </span>
               {label && state !== 'idle' && <Status state={state} label={label} />}
               <b>{name}</b>
-              <span>{role}</span>
+              {KIND_LABELS[kind] && <small>{KIND_LABELS[kind]}</small>}
+              <span>{does}</span>
             </div>
           )
         })}
@@ -199,7 +208,7 @@ export function AgentTeamDemo({ run }: { run: AgentRun }) {
               return (
                 <li key={i}>
                   <span>
-                    {NAMES[item.from]} to {NAMES[item.to]}
+                    {names[item.from]} to {names[item.to]}
                   </span>
                   {item.at !== undefined && <span className='atd-time'>{Math.round(item.at)} s</span>}
                   <Status state={status} label={approved ? 'Approved' : STATUS[status]} />

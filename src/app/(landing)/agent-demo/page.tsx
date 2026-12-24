@@ -9,8 +9,7 @@ import { AgentTeamDemo } from '@/components/landing/agent-team/agent-team-demo'
 import { CONTAINER, DISPLAY_FONT, PAGE } from '@/components/landing/motion'
 
 // Data Imports
-import run from '@/content/agent-runs/solar-quote-team.json'
-import type { AgentRun } from '@/lib/agent-run'
+import { RUNS } from '@/content/agent-runs'
 import { breadcrumbLd, graph, pageMetadata, PERSON_ID } from '@/lib/seo'
 import { abs, SITE_URL } from '@/lib/site'
 
@@ -68,7 +67,7 @@ const AgentDemoPage = () => {
               <h2 id='demo-heading' className='sr-only'>
                 The demo
               </h2>
-              <AgentTeamDemo run={run as AgentRun} />
+              <AgentTeamDemo run={RUNS[0]} />
             </div>
           </section>
 

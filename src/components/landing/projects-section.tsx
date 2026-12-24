@@ -38,7 +38,6 @@ import { ToolMark } from '@/components/landing/tool-stack-section'
 import { toolNamed } from '@/lib/portfolio'
 import { formatRunDate, RUN_LOGS } from '@/lib/run-logs'
 import { SAMPLE_DEMOS } from '@/lib/sample-demos'
-import type { AgentRun } from '@/lib/agent-run'
 
 const loadWebsites = () => import('@/components/landing/work-websites').then(m => m.WorkWebsites)
 
@@ -48,13 +47,13 @@ const WorkWebsites = dynamic(loadWebsites, {
 })
 
 const loadAgents = async () => {
-  const [{ AgentTeamDemo }, { default: run }] = await Promise.all([
+  const [{ AgentTeamDemo }, { RUNS }] = await Promise.all([
     import('@/components/landing/agent-team/agent-team-demo'),
-    import('@/content/agent-runs/solar-quote-team.json')
+    import('@/content/agent-runs')
   ])
 
-  return function SolarQuoteTeam() {
-    return <AgentTeamDemo run={run as AgentRun} />
+  return function SalesTeam() {
+    return <AgentTeamDemo run={RUNS[0]} />
   }
 }
 
