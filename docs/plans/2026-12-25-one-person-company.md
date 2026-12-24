@@ -46,7 +46,7 @@ Checked against the case studies and the workflow list in n8n. "Reuse" means cop
 
 | Role | Start from | Fit |
 | --- | --- | --- |
-| Content writer, Post scheduler | Larkmoor content repurposing | Good: approved drafts already go to Buffer |
+| Content writer, Post scheduler | Larkmoor content repurposing | Good: writing and approval work; the Buffer step is built but was only tested with stand-in answers |
 | Review replies | Tarn & Thistle review replies | Good: already drafts, checks and asks the owner |
 | Site visit booking | Portfolio appointment booking | Good: the calendar checks can be copied |
 | Monthly summary | Wrenfield weekly report | Good: rules do the math, AI writes the words |
@@ -75,7 +75,7 @@ Everything is built and tested with pinned, made-up answers first. Free AI is us
 4. **Finance.**
 5. **Marketing.**
 6. **Customer care.**
-7. **Free AI, last:** add the key, create the six new agents, try each department, then record one real run of each.
+7. **Free AI, last:** add the key, create the six new agents, update the sales agent's role on the server so it mentions `replyMustAnswer`, try each department, then record one real run of each.
 8. **Publish**, on Ramon's yes only.
 
 Each department in 3 to 6 follows the Sales pattern: sample data, small workflows that stay switched off, tests with pinned answers, a review, then its data file. The role files for new agents are written with their department, but the agents are created on the server only in phase 7.

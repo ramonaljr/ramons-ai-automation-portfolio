@@ -1,6 +1,6 @@
 {
   "company": "Brightfold Solar",
-  "priceListSheetId": "1KKsr4UCtZ4KL4IgFP5PSIb6LO75Xxqz9aqY9i_oVcFE",
+  "priceListSheetId": "YOUR_GOOGLE_SHEET_ID",
   "priceListTab": "Price list",
   "priceList": [
     { "item": "4.4 kW solar system, installed", "unitPrice": 5900, "available": true },
