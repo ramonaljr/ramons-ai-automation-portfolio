@@ -516,7 +516,7 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
     return () => mq.removeEventListener('change', sync)
   }, [])
 
-  // Delivered work first, then sample clients, then labs (see `orderWork`).
+  // Strongest first, in the order set by `WORK_ORDER`.
   const shown = useMemo(() => orderWork(caseStudies), [caseStudies])
 
   /** `null` is "all platforms" rather than a sentinel string. */

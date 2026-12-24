@@ -90,28 +90,42 @@ export function workViews(cs: CaseStudyMetadata): WorkView[] {
 }
 
 /**
- * Delivered work leads, then complete builds for sample clients, then labs.
- * Within each group the n8n builds come first and the Zapier and Make ones
- * follow, so the newest Make scenario never jumps ahead of the core n8n work.
- *
- * `getCaseStudies` orders by `publishedAt`, which would otherwise interleave
- * them by date alone. The sort is stable, so within each group the date order
- * is preserved. Shared so the strip under the hero and Selected Work agree.
- *
- * The Zapier and Make builds run in the order they were built, oldest first.
- * Several share a date, and `getCaseStudies` reverses equal dates, so ties
- * fall back to the slug rather than to that.
+ * The order Ramon chose for the work section: strongest first. The first entry
+ * matters most, because with 16 projects its card takes the full top row.
+ */
+export const WORK_ORDER: string[] = [
+  'ai-customer-support-agent',
+  'ai-invoice-processing-approval',
+  'solar-lead-scoring-follow-up',
+  'ai-appointment-setter',
+  'ai-prospecting-apollo',
+  'ai-proposal-builder',
+  'ai-unpaid-invoice-reminders',
+  'weekly-business-report',
+  'hr-evaluation-assistant',
+  'hotel-employee-onboarding',
+  'airtable-crm-lead-engagement',
+  'ai-meeting-notes-sops',
+  'order-stock-check',
+  'gmail-attachment-filing',
+  'ai-review-replies',
+  'ai-content-repurposing'
+]
+
+/**
+ * Sorts projects by `WORK_ORDER`. A project missing from the list still shows,
+ * after the listed ones and newest first, because the sort is stable and
+ * `getCaseStudies` orders by date. Shared by the homepage work section and the
+ * "next project" links on each case study.
  */
 export function orderWork(caseStudies: CaseStudyMetadata[]) {
-  const rank = (cs: CaseStudyMetadata) => (cs.sample ? 2 : cs.sampleClient ? 1 : 0)
-  const platform = (cs: CaseStudyMetadata) => (cs.platform === 'n8n' ? 0 : 1)
+  const place = (cs: CaseStudyMetadata) => {
+    const index = WORK_ORDER.indexOf(cs.slug)
 
-  const built = (a: CaseStudyMetadata, b: CaseStudyMetadata) =>
-    (a.publishedAt ?? '').localeCompare(b.publishedAt ?? '') || a.slug.localeCompare(b.slug)
+    return index === -1 ? WORK_ORDER.length : index
+  }
 
-  return [...caseStudies].sort(
-    (a, b) => rank(a) - rank(b) || platform(a) - platform(b) || (platform(a) ? built(a, b) : 0)
-  )
+  return [...caseStudies].sort((a, b) => place(a) - place(b))
 }
 
 /**

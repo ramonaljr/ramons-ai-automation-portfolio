@@ -81,6 +81,10 @@ export const DEMO_CATEGORIES: { id: DemoCategoryFilter; label: string }[] = [
   { id: 'b2b-retail', label: 'B2B & Retail' }
 ]
 
+/**
+ * Best client industries first, as Ramon chose. The first site gets the large card on the homepage and on
+ * /demos, and `number` is printed on each card, so renumber when reordering.
+ */
 export const SAMPLE_DEMOS: SampleDemo[] = [
   {
     id: 'solar',
@@ -96,21 +100,8 @@ export const SAMPLE_DEMOS: SampleDemo[] = [
     previewAlt: 'Solvale Solar sample website showing a solar array hero with savings estimate and project CTAs.'
   },
   {
-    id: 'accounting',
-    number: '02',
-    slug: 'accounting-demo',
-    industry: 'Professional Services',
-    category: 'b2b-retail',
-    brand: 'Aldergate Advisory',
-    summary:
-      'Tax and advisory firm website with clear services and an easy way to book a first call. Also suits law firms and consultants.',
-    highlights: ['Advisory tracks', 'Tax clarity', '30-min booking'],
-    preview: '/images/demos/accounting.webp',
-    previewAlt: 'Aldergate Advisory sample website featuring financial advisors reviewing numbers on a tablet.'
-  },
-  {
     id: 'dental',
-    number: '03',
+    number: '02',
     slug: 'dental-demo',
     industry: 'Dental Practice',
     category: 'health-beauty',
@@ -122,8 +113,34 @@ export const SAMPLE_DEMOS: SampleDemo[] = [
     previewAlt: 'Vela Dental Studio sample website showing a modern clinic interior and appointment booking button.'
   },
   {
-    id: 'medspa',
+    id: 'real-estate',
+    number: '03',
+    slug: 'real-estate-demo',
+    industry: 'Real Estate',
+    category: 'home-local',
+    brand: 'Fugari Realty',
+    summary:
+      'Estate agency website with home listings, measured floor plans, neighborhood guides and a clear way to book a viewing.',
+    highlights: ['Home listings', 'Floor plans', 'Book a viewing'],
+    preview: '/images/demos/real-estate.webp',
+    previewAlt: 'Fugari Realty sample website showing a modern hillside home at dusk and a book a viewing button.'
+  },
+  {
+    id: 'accounting',
     number: '04',
+    slug: 'accounting-demo',
+    industry: 'Professional Services',
+    category: 'b2b-retail',
+    brand: 'Aldergate Advisory',
+    summary:
+      'Tax and advisory firm website with clear services and an easy way to book a first call. Also suits law firms and consultants.',
+    highlights: ['Advisory tracks', 'Tax clarity', '30-min booking'],
+    preview: '/images/demos/accounting.webp',
+    previewAlt: 'Aldergate Advisory sample website featuring financial advisors reviewing numbers on a tablet.'
+  },
+  {
+    id: 'medspa',
+    number: '05',
     slug: 'medspa-demo',
     industry: 'MedSpa & Skincare',
     category: 'health-beauty',
@@ -135,48 +152,8 @@ export const SAMPLE_DEMOS: SampleDemo[] = [
     previewAlt: 'Solene Aesthetics sample website with a soft terracotta hero, portrait, and consultation card.'
   },
   {
-    id: 'salon',
-    number: '05',
-    slug: 'salon-demo',
-    industry: 'Hair & Grooming',
-    category: 'health-beauty',
-    brand: 'Marlowe Studio',
-    summary:
-      'Refined studio site showcasing signature cuts, most-booked services, stylist profiles, and quick chair reservations.',
-    highlights: ['Top services', 'Stylist showcase', 'Chair booking'],
-    preview: '/images/demos/salon.webp',
-    previewAlt: 'Marlowe Studio hair salon sample website showing editorial photography and featured booking card.'
-  },
-  {
-    id: 'retail',
-    number: '06',
-    slug: 'retail-demo',
-    industry: 'Fashion & Retail',
-    category: 'b2b-retail',
-    brand: 'Kaeva Atelier',
-    summary:
-      'Minimalist apparel storefront built around editorial lookbooks, featured new arrivals, and a clean shopping bag flow.',
-    highlights: ['Editorial hero', 'Featured drops', 'Quick add bag'],
-    preview: '/images/demos/retail.webp',
-    previewAlt: 'Kaeva Atelier fashion retail sample website displaying a dark neutral lookbook hero and product card.'
-  },
-  {
-    id: 'cafe',
-    number: '07',
-    slug: 'cafe-demo',
-    industry: 'Café & Coworking',
-    category: 'hospitality',
-    brand: 'Hearth & Desk',
-    summary:
-      'Multi-location coffee bar and coworking space highlighting day passes, meeting rooms, amenities, and seat reservations.',
-    highlights: ['Desk passes', 'Meeting rooms', '3 locations'],
-    preview: '/images/demos/cafe.webp',
-    previewAlt:
-      'Hearth & Desk café and coworking sample website showing a split editorial hero with interior photography.'
-  },
-  {
     id: 'hotel',
-    number: '08',
+    number: '06',
     slug: 'hotel-demo',
     industry: 'Hotel & Resort',
     category: 'hospitality',
@@ -189,21 +166,8 @@ export const SAMPLE_DEMOS: SampleDemo[] = [
       'Saltmere hotel and resort sample website showing a lagoon pool hero with a date and guest booking card.'
   },
   {
-    id: 'real-estate',
-    number: '09',
-    slug: 'real-estate-demo',
-    industry: 'Real Estate',
-    category: 'home-local',
-    brand: 'Fugari Realty',
-    summary:
-      'Estate agency website with home listings, measured floor plans, neighborhood guides and a clear way to book a viewing.',
-    highlights: ['Home listings', 'Floor plans', 'Book a viewing'],
-    preview: '/images/demos/real-estate.webp',
-    previewAlt: 'Fugari Realty sample website showing a modern hillside home at dusk and a book a viewing button.'
-  },
-  {
     id: 'restaurant',
-    number: '10',
+    number: '07',
     slug: 'restaurant-demo',
     industry: 'Restaurant Group',
     category: 'hospitality',
@@ -214,6 +178,46 @@ export const SAMPLE_DEMOS: SampleDemo[] = [
     preview: '/images/demos/restaurant.webp',
     previewAlt:
       'Cendrelle restaurant sample website showing a candlelit dining room, three locations and a booking button.'
+  },
+  {
+    id: 'salon',
+    number: '08',
+    slug: 'salon-demo',
+    industry: 'Hair & Grooming',
+    category: 'health-beauty',
+    brand: 'Marlowe Studio',
+    summary:
+      'Refined studio site showcasing signature cuts, most-booked services, stylist profiles, and quick chair reservations.',
+    highlights: ['Top services', 'Stylist showcase', 'Chair booking'],
+    preview: '/images/demos/salon.webp',
+    previewAlt: 'Marlowe Studio hair salon sample website showing editorial photography and featured booking card.'
+  },
+  {
+    id: 'retail',
+    number: '09',
+    slug: 'retail-demo',
+    industry: 'Fashion & Retail',
+    category: 'b2b-retail',
+    brand: 'Kaeva Atelier',
+    summary:
+      'Minimalist apparel storefront built around editorial lookbooks, featured new arrivals, and a clean shopping bag flow.',
+    highlights: ['Editorial hero', 'Featured drops', 'Quick add bag'],
+    preview: '/images/demos/retail.webp',
+    previewAlt: 'Kaeva Atelier fashion retail sample website displaying a dark neutral lookbook hero and product card.'
+  },
+  {
+    id: 'cafe',
+    number: '10',
+    slug: 'cafe-demo',
+    industry: 'Café & Coworking',
+    category: 'hospitality',
+    brand: 'Hearth & Desk',
+    summary:
+      'Multi-location coffee bar and coworking space highlighting day passes, meeting rooms, amenities, and seat reservations.',
+    highlights: ['Desk passes', 'Meeting rooms', '3 locations'],
+    preview: '/images/demos/cafe.webp',
+    previewAlt:
+      'Hearth & Desk café and coworking sample website showing a split editorial hero with interior photography.'
   }
 ]
 
