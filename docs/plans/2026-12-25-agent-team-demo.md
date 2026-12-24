@@ -147,6 +147,14 @@ test('a discontinued item fails', () => {
   assert.deepEqual(failed(draft), ['Every item is still sold'])
 })
 
+test('a discontinued item still fails when the sheet returns FALSE as text', () => {
+  const asText = prices.map(row => ({ ...row, available: String(row.available).toUpperCase() }))
+  const draft = { items: [{ item: '5 kWh battery, installed', qty: 1, unitPrice: 5200 }], total: 5200, body: '$5,200' }
+
+  assert.equal(checkDraft(draft, asText).find(check => check.label === 'Every item is still sold').ok, false)
+  assert.ok(checkDraft(good, asText).every(check => check.ok))
+})
+
 test('a changed price fails and says both numbers', () => {
   const items = [{ item: '10 kWh battery, installed', qty: 1, unitPrice: 9000 }]
   const check = checkDraft({ items, total: 9000, body: '$9,000' }, prices).find(c => !c.ok)
@@ -183,7 +191,7 @@ export function checkDraft(draft, priceList) {
 
   const unknown = items.filter(line => !listed.has(key(line.item)))
   const known = items.filter(line => listed.has(key(line.item)))
-  const stopped = known.filter(line => listed.get(key(line.item)).available === false)
+  const stopped = known.filter(line => key(listed.get(key(line.item)).available) === 'false')
   const wrong = known.filter(line => cents(line.unitPrice) !== cents(listed.get(key(line.item)).unitPrice))
 
   const sum = items.reduce((total, line) => total + cents(line.unitPrice) * Number(line.qty), 0)
@@ -215,7 +223,7 @@ export function checkDraft(draft, priceList) {
 }
 ```
 
-**Step 4:** Run it again. Expected: 7 pass, 0 fail.
+**Step 4:** Run it again. Expected: 8 pass, 0 fail.
 
 **Step 5: Commit** both files.
 
