@@ -60,8 +60,8 @@ Mission Control stays private and separate. Its workflows are not reused.
 
 ## Limits
 
-- **Free AI:** 50 requests a day, shared with Mission Control. Asking all ten agents once takes 10. A Sales run takes 4 to 8, and more if an agent has to retry. Departments are therefore recorded on different days, in phase 7.
-- **Agents:** six new Hermes agents are needed, set up like the first four, with no tools and only the demo key. That changes the live server, so it needs Ramon's yes in phase 7.
+- **Free AI:** 50 requests a day, shared with Mission Control. Asking all ten agents once takes 10. A Sales run takes 4 to 8, and more if an agent has to retry. Departments are therefore recorded on different days, in phase 5.
+- **Agents:** six new Hermes agents are needed, set up like the first four, with no tools and only the demo key. That changes the live server, so it needs Ramon's yes in phase 5.
 - **Visitors never start an agent.** They replay a recording, so the page costs nothing to run.
 - **Outside services:** sample data goes in Google Sheets. Emails and posts stop at a draft. No real invoice, booking with a customer, or purchase is made.
 
@@ -71,14 +71,14 @@ Everything is built and tested with pinned, made-up answers first. Free AI is us
 
 1. **Finish Sales:** Price check becomes its own step and its own box, before the checking agent.
 2. **Make the screen reusable:** one data file per department.
-3. **Operations**, together with the first screen.
-4. **Finance.**
-5. **Marketing.**
-6. **Customer care.**
-7. **Free AI, last:** add the key, create the six new agents, update the sales agent's role on the server so it mentions `replyMustAnswer`, try each department, then record one real run of each.
-8. **Publish**, on Ramon's yes only.
+3. **Operations**, on its own, together with the first screen. Ramon looks at it before anything else starts.
+4. **Finance, Marketing and Customer care at the same time**, one builder each.
+5. **Free AI, last:** add the key, create the six new agents, update the sales agent's role on the server so it mentions `replyMustAnswer`, try each department, then record one real run of each.
+6. **Publish**, on Ramon's yes only.
 
-Each department in 3 to 6 follows the Sales pattern: sample data, small workflows that stay switched off, tests with pinned answers, a review, then its data file. The role files for new agents are written with their department, but the agents are created on the server only in phase 7.
+Each department in phases 3 and 4 follows the Sales pattern: sample data, small workflows that stay switched off, tests with pinned answers, a review, then its data file. The role files for new agents are written with their department, but the agents are created on the server only in phase 5.
+
+In phase 4 each builder touches only its own data file, workflows, sample data and role files. Shared files (`index.ts`, the component, the tests, this plan) are changed by the lead session, so nobody overwrites anyone else.
 
 ### Phase 1: the Sales order
 
@@ -121,10 +121,33 @@ type AgentRun = {
 - **Rules for every run:** it starts at the source and ends in an app; every AI agent and automation takes part; the person approves right before the end; a failed check appears only on a step that was sent back; times never go backwards; only example.com addresses; every step names a known box.
 - **Sales only:** `mustSendBack` asks for one draft that was sent back and then handed on again.
 
+### Phase 3: Operations
+
+**Story:** Dana accepts the quote. The crew gets a job sheet, parts and permits are lined up, and a visit is proposed. The owner approves, and the job goes on the schedule.
+
+| Order | Box | Kind | What it does |
+| --- | --- | --- | --- |
+| 1 | Accepted quote | source | The approved Sales quote and Dana's yes |
+| 2 | Crew notes | AI agent | Turns the quote and Dana's words into a job sheet: what to install, what to check on site, open questions |
+| 3 | Parts ordering | Automation | Compares the quoted items with a parts list and names what is short and when it arrives |
+| 4 | Permit reminders | Automation | Adds the permit tasks the job needs, with due dates worked out from fixed rules |
+| 5 | Site visit booking | Automation | Proposes the first free weekday slot after the parts arrive and the permits are due |
+| 6 | You | person | Approve the plan for the job |
+| 7 | Job schedule | app | Holds the booked job |
+
+- **Nothing is written before approval.** Then the job, parts and permit rows are saved in one Google Sheet of sample data.
+- **No real calendar.** Ramon's booking workflows check their Google Calendar for free time, so a made-up job there could block a real client.
+- **No email to a customer.** The run shows the visit message, but does not save or send it.
+- **The AI is checked by code.** The job sheet may only name items from the quote. If it names something else, the run stops with a clear message.
+
+**One change to Ask an Agent:** the caller says which fields the answer must have, instead of the workflow holding a list for each agent. New departments then never edit that shared workflow.
+
+**The first screen** arrives here, as in the picture, with Sales and Operations: "A one-person company with 9 roles".
+
 ## What needs Ramon
 
-1. Look at each department when it is built.
-2. In phase 7, add the `Hermes demo agents` key in n8n and say yes to the six new agents.
+1. Look at Operations before phase 4 starts, and at the other three when they are built.
+2. In phase 5, add the `Hermes demo agents` key in n8n and say yes to the six new agents.
 3. Say yes before anything goes live.
 4. Answer the approval form in each recorded run.
 5. Decide on paid AI only if the free models fail a trial.
