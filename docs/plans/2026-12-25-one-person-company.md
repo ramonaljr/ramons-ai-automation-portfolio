@@ -135,7 +135,8 @@ type AgentRun = {
 | 6 | You | person | Approve the plan for the job |
 | 7 | Job schedule | app | Holds the booked job |
 
-- **Nothing is written before approval.** Then the job, parts and permit rows are saved in one Google Sheet of sample data.
+- **Nothing is written before approval.** Then one row with the job, parts and permits is added to the job log, in one Google Sheet of sample data.
+- **No double bookings.** The visit skips days in the schedule and the job log. The log is read again after approval; if the quote or the day was taken, the run stops and writes nothing.
 - **No real calendar.** Ramon's booking workflows check their Google Calendar for free time, so a made-up job there could block a real client.
 - **No email to a customer.** The run shows the visit message, but does not save or send it.
 - **The AI is checked by code.** The job sheet may only name items from the quote. If it names something else, the run stops with a clear message.
