@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
-import { arrivalDay, checkJobSheet, findQuote, orderParts, permitTasks, visitDate, visitMessage } from './plan-job.mjs'
+import { arrivalDay, checkJobSheet, checkStillFree, findQuote, orderParts, permitTasks, visitDate, visitMessage } from './plan-job.mjs'
 
 const data = JSON.parse(readFileSync(new URL('./sample-data.json', import.meta.url), 'utf8'))
 const SOLAR = '6.6 kW solar system, installed'
@@ -119,4 +119,56 @@ test('the visit message comes from the template', () => {
   assert.match(message.body, /^Hi Dana Whitlock,/)
   assert.match(message.body, /quote BF-1042/)
   assert.match(message.body, /- 1 x 10 kWh battery, installed/)
+})
+
+const logged = (quoteNumber, visitDate) => ({ quoteNumber, name: 'x', visitDate })
+
+test('a Schedule with rows but no date column stops, and an empty one does not', () => {
+  assert.throws(() => visitDate('2026-12-25', null, [], [{ row_number: 2, Date: '2026-12-28', job: 'a' }]), /Schedule has no date column/)
+  assert.equal(visitDate('2026-12-25', null, [], [{}]), '2026-12-28')
+})
+
+test('Permit rules without item and task columns stop', () => {
+  assert.throws(() => permitTasks(dana.items, [{ Item: SOLAR, task: 'x', daysNeeded: 1 }], '2026-12-25'), /Permit rules has no row with both an item and a task/)
+  assert.throws(() => permitTasks(dana.items, [{}], '2026-12-25'), /Permit rules/)
+})
+
+test('a quote already in the job log stops with its date', () => {
+  assert.throws(() => findQuote(data.acceptedQuotes, 'bf-1042', [logged('BF-1042 ', '2027-01-13')]), /^Error: BF-1042 is already booked for 2027-01-13$/)
+  assert.equal(findQuote(data.acceptedQuotes, 'BF-1042', [{}]).name, 'Dana Whitlock')
+})
+
+test('a day in the job log counts as booked', () => {
+  assert.equal(visitDate('2026-12-25', null, [], [], [logged('BF-1', '2026-12-28')]), '2026-12-29')
+  assert.throws(() => visitDate('2026-12-25', null, [], [], [logged('BF-1', '12/28/2026')]), /job log has a date that is not YYYY-MM-DD/)
+})
+
+test('after approval, a quote or a day taken in the meantime stops the write', () => {
+  const job = { quoteNumber: 'BF-1042', date: '2027-01-13' }
+
+  assert.doesNotThrow(() => checkStillFree([{}], job))
+  assert.doesNotThrow(() => checkStillFree([logged('BF-1043', '2027-01-14')], job))
+  assert.throws(() => checkStillFree([logged('BF-1042', '2027-01-20')], job), /BF-1042 is already booked for 2027-01-20, so nothing was written/)
+  assert.throws(() => checkStillFree([logged('BF-1043', '2027-01-13')], job), /2027-01-13 was taken .* nothing was written/)
+})
+
+test('a quantity below 1 or with a fraction fails, even when the sum matches', () => {
+  const evs = [{ item: EV, qty: 1 }]
+
+  assert.match(checkJobSheet([{ item: EV, qty: 2 }, { item: EV, qty: -1 }], evs), /quantity -1 is not a whole number of 1 or more/)
+  assert.match(checkJobSheet([{ item: EV, qty: 0.5 }, { item: EV, qty: 0.5 }], evs), /quantity 0.5/)
+  assert.match(checkJobSheet([{ item: EV, qty: 1 }, { item: SOLAR, qty: 0 }], evs), /quantity 0/)
+})
+
+test('one quote number with two names stops', () => {
+  const rows = [
+    { quoteNumber: 'BF-1', name: 'A', item: EV, qty: 1 },
+    { quoteNumber: 'BF-1', name: 'B', item: SOLAR, qty: 1 }
+  ]
+
+  assert.throws(() => findQuote(rows, 'BF-1'), /BF-1 has more than one name/)
+})
+
+test('a matching part row without a part name stops', () => {
+  assert.throws(() => orderParts([{ item: EV, qty: 1 }], [part(EV, ' ', 1, 1, 5)], '2026-12-25'), /A part of EV charger, installed has no name/)
 })

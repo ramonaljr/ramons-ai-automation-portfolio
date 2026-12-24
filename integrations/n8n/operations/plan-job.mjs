@@ -43,13 +43,33 @@ export function arrivalDay(submittedAt) {
   return day
 }
 
-export function findQuote(rows, number) {
+const dated = (value, where) => {
+  if (!DATE.test(value)) throw new Error(where + ' has a date that is not YYYY-MM-DD: ' + value)
+
+  return value
+}
+
+const loggedQuote = (jobLog, quoteNumber) => jobLog.find(row => text(row.quoteNumber).toUpperCase() === quoteNumber.toUpperCase())
+
+const loggedDays = jobLog =>
+  jobLog
+    .map(row => text(row.visitDate))
+    .filter(Boolean)
+    .map(date => dated(date, 'The job log'))
+
+export function findQuote(rows, number, jobLog = []) {
   const wanted = text(number).toUpperCase()
   const found = rows.filter(row => wanted && text(row.quoteNumber).toUpperCase() === wanted)
 
   if (!found.length) throw new Error('No accepted quote has the number ' + text(number))
 
   for (const row of found) whole(row.qty, 1, 'The quantity of ' + row.item + ' in quote ' + wanted)
+
+  if (new Set(found.map(row => text(row.name))).size > 1) throw new Error('Quote ' + wanted + ' has more than one name')
+
+  const booked = loggedQuote(jobLog, wanted)
+
+  if (booked) throw new Error(wanted + ' is already booked for ' + text(booked.visitDate))
 
   return {
     quoteNumber: text(found[0].quoteNumber),
@@ -60,6 +80,11 @@ export function findQuote(rows, number) {
 
 /** Empty when the job sheet names exactly the quoted items and quantities. */
 export function checkJobSheet(install, items) {
+  // Sums alone would let +2 and -1 of one item pass
+  const bad = install.filter(line => !Number.isInteger(Number(line.qty)) || Number(line.qty) < 1)
+
+  if (bad.length) return bad.map(line => text(line.item) + ': quantity ' + line.qty + ' is not a whole number of 1 or more').join('; ')
+
   const quoted = totals(items)
   const sheet = totals(install)
 
@@ -79,6 +104,9 @@ export function orderParts(items, parts, today) {
 
     for (const row of rows) {
       const name = text(row.part)
+
+      if (!name) throw new Error('A part of ' + item + ' has no name')
+
       const line = wanted.get(name) ?? { part: name, needed: 0, inStock: whole(row.inStock, 0, 'The stock of ' + name), days: 0 }
 
       line.needed += qty * whole(row.qtyPerItem, 1, 'The quantity per item of ' + name)
@@ -98,6 +126,8 @@ export function orderParts(items, parts, today) {
 
 /** One entry per task. A task that two items ask for keeps the longer time. */
 export function permitTasks(items, rules, today) {
+  if (!rules.some(rule => text(rule.item) && text(rule.task))) throw new Error('Permit rules has no row with both an item and a task')
+
   const days = new Map()
 
   for (const rule of rules) {
@@ -114,17 +144,18 @@ export function permitTasks(items, rules, today) {
 }
 
 /** The first weekday after the parts have arrived and the permits are due that is not booked. */
-export function visitDate(today, arrivalDate, permits, schedule) {
-  const booked = new Set(
-    schedule
+export function visitDate(today, arrivalDate, permits, schedule, jobLog = []) {
+  const rows = schedule.filter(row => Object.keys(row).length)
+
+  if (rows.length && !rows.some(row => 'date' in row)) throw new Error('The Schedule has no date column')
+
+  const booked = new Set([
+    ...rows
       .map(row => text(row.date))
       .filter(Boolean)
-      .map(date => {
-        if (!DATE.test(date)) throw new Error('The schedule has a date that is not YYYY-MM-DD: ' + date)
-
-        return date
-      })
-  )
+      .map(date => dated(date, 'The schedule')),
+    ...loggedDays(jobLog)
+  ])
 
   const ready = [today, arrivalDate, ...permits.map(permit => permit.dueDate)].filter(Boolean).sort().at(-1)
   let day = addDays(ready, 1)
@@ -132,6 +163,15 @@ export function visitDate(today, arrivalDate, permits, schedule) {
   while ([0, 6].includes(utc(day).getUTCDay()) || booked.has(day)) day = addDays(day, 1)
 
   return day
+}
+
+/** Run again after approval: the job log may have changed while the plan waited. Never moves to another day. */
+export function checkStillFree(jobLog, { quoteNumber, date }) {
+  const booked = loggedQuote(jobLog, quoteNumber)
+
+  if (booked) throw new Error(quoteNumber + ' is already booked for ' + text(booked.visitDate) + ', so nothing was written')
+
+  if (loggedDays(jobLog).includes(date)) throw new Error(date + ' was taken while the plan waited for approval, so nothing was written')
 }
 
 export const longDate = date => {
