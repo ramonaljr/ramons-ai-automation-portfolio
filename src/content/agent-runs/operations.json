@@ -89,7 +89,7 @@
       "from": "parts",
       "to": "permits",
       "title": "Parts are compared with the list",
-      "detail": "Placeholder: what is short, and when it arrives.",
+      "detail": "Placeholder: lists what is short and when it arrives. Nothing is ordered.",
       "status": "done",
       "at": 9
     },
@@ -97,7 +97,7 @@
       "from": "permits",
       "to": "booking",
       "title": "Permit tasks get due dates",
-      "detail": "Placeholder: the dates follow fixed rules.",
+      "detail": "Placeholder: sets the due dates from fixed rules. Nothing is sent.",
       "status": "done",
       "at": 10
     },
@@ -113,7 +113,7 @@
       "from": "owner",
       "to": "schedule",
       "title": "The job is on the schedule",
-      "detail": "Placeholder: the job, parts and permit rows are saved to a sample sheet. The message to Dana is not sent.",
+      "detail": "Placeholder: one row is added to the job log. The message to Dana is not sent.",
       "status": "done"
     }
   ],

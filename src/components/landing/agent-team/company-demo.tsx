@@ -8,12 +8,10 @@ import { countRoles, openLabel, type AgentRun } from '@/lib/agent-run'
 import { AgentTeamDemo, PLACE_ICONS } from './agent-team-demo'
 import './agent-team.css'
 
-/** The owner and the departments. With only one department, its screen is shown directly. */
+/** The owner and the departments. */
 export function CompanyDemo({ runs }: { runs: AgentRun[] }) {
   const [open, setOpen] = useState<string | null>(null)
   const [cameFrom, setCameFrom] = useState<string | null>(null)
-
-  if (runs.length === 1) return <AgentTeamDemo run={runs[0]} />
 
   const opened = runs.find(run => run.slug === open)
 
@@ -80,7 +78,7 @@ export function CompanyDemo({ runs }: { runs: AgentRun[] }) {
                 </button>
               </h4>
               <p>{run.title}</p>
-              <span className='atd-roles'>
+              <span className='atd-roles' aria-hidden='true'>
                 <span data-kind='ai'>{roles.ai} AI</span>
                 <span>{roles.automation} Automation</span>
               </span>

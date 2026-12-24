@@ -22,12 +22,17 @@ export const ICON_NAMES = [
 
 export type IconName = (typeof ICON_NAMES)[number]
 
+const KINDS = ['source', 'ai', 'automation', 'person', 'app'] as const
+
+/** `rejected`: sent back. `waiting`: needs the person. */
+const STATUSES = ['done', 'rejected', 'waiting'] as const
+
 /** One box on the map. */
 export type Place = {
   id: string
   name: string
   does: string
-  kind: 'source' | 'ai' | 'automation' | 'person' | 'app'
+  kind: (typeof KINDS)[number]
   icon: IconName
 }
 
@@ -39,8 +44,7 @@ export type HandOff = {
   title: string
   detail: string
 
-  /** `rejected`: sent back. `waiting`: needs the person. */
-  status: 'done' | 'rejected' | 'waiting'
+  status: (typeof STATUSES)[number]
 
   /** Seconds since the request came in. Left out for the person's own step. */
   at?: number
@@ -89,19 +93,28 @@ export function runProblems(run: AgentRun): string[] {
 
   if (places.length > MAX_PLACES) problems.push(`The run has more than ${MAX_PLACES} places`)
 
-  for (const [i, { id }] of places.entries()) {
+  // The run files are type-cast, so a misspelt value gets this far.
+  for (const [i, { id, name, kind }] of places.entries()) {
     if (places.findIndex(place => place.id === id) !== i) problems.push(`Two places share the id "${id}"`)
+    if (!KINDS.includes(kind)) problems.push(`${name} has an unknown kind "${kind}"`)
   }
 
   for (const [i, step] of steps.entries()) {
     for (const id of [step.from, step.to]) {
       if (!byId.has(id)) problems.push(`Step ${i + 1} names an unknown place "${id}"`)
     }
+
+    if (step.from === step.to) problems.push(`Step ${i + 1} goes from "${step.from}" to itself`)
+    if (!STATUSES.includes(step.status)) problems.push(`Step ${i + 1} has an unknown status "${step.status}"`)
   }
 
   if (places[0]?.kind !== 'source') problems.push('The first place must be the source')
   if (byId.get(steps[0]?.from)?.kind !== 'source') problems.push('The run must start at the source')
   if (byId.get(steps.at(-1)?.to ?? '')?.kind !== 'app') problems.push('The last step must end at an app')
+
+  if (steps.slice(0, -1).some(step => byId.get(step.to)?.kind === 'app')) {
+    problems.push('Only the last step can go to an app')
+  }
 
   for (const { id, name, kind } of places) {
     if ((kind === 'ai' || kind === 'automation') && !steps.some(step => step.from === id)) {
@@ -131,13 +144,30 @@ export function runProblems(run: AgentRun): string[] {
     problems.push('The person must approve right before the last step')
   }
 
+  if (waiting !== -1 && steps.at(-1)?.from !== steps[waiting].to) {
+    problems.push('The last step must come from the person who approved')
+  }
+
   const times = steps.flatMap(step => (step.at === undefined ? [] : [step.at]))
 
   if (times.some((time, i) => i > 0 && time < times[i - 1])) problems.push('The times go backwards')
 
-  const emails = JSON.stringify(run).match(EMAIL) ?? []
+  const date = new Date(`${run.ranOn}T00:00:00Z`)
 
-  if (emails.some(email => !email.endsWith('example.com'))) problems.push('A real email address is in the run')
+  // Printing the date back catches both another layout and a day such as 30 February.
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== run.ranOn) {
+    problems.push('The run date is not a real YYYY-MM-DD date')
+  }
+
+  const text = JSON.stringify(run)
+
+  if (!run.draft && /placeholder/i.test(text)) problems.push('A run that is not a draft still says "Placeholder"')
+
+  const domains = (text.match(EMAIL) ?? []).map(email => email.split('@')[1].toLowerCase())
+
+  if (domains.some(domain => domain !== 'example.com' && !domain.endsWith('.example.com'))) {
+    problems.push('A real email address is in the run')
+  }
 
   return problems
 }

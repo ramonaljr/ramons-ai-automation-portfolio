@@ -633,9 +633,3 @@
     display: block;
   }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .atd * {
-    transition: none;
-  }
-}

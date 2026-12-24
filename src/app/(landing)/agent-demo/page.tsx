@@ -58,7 +58,7 @@ const AgentDemoPage = () => {
                 className='text-ink max-w-[16ch] text-[clamp(2.25rem,5.5vw,4.5rem)] leading-[1.02] font-light tracking-tight'
                 style={{ fontFamily: DISPLAY_FONT }}
               >
-                How one person can run a whole company.
+                How one person could run a whole company.
               </h1>
 
               <p className='text-ink-3 mt-7 max-w-2xl text-[16px] leading-relaxed'>{DESCRIPTION}</p>

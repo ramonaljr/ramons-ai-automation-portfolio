@@ -76,7 +76,7 @@ const WORK_BLURBS: Record<WorkTab, string> = {
     'Each one starts with what a team was doing by hand, and ends with what runs instead. Pick a project to see both.',
   websites:
     'Websites that turn visitors into enquiries, with a CRM behind them so every lead has a next step. Open one and click around.',
-  agents: 'Several AI agents working on one job, each with its own role, and a person approving the steps that matter.'
+  agents: 'AI agents and automations each doing one job, with a person approving what goes out.'
 }
 
 const WORK_LABELS: Record<string, string> = {

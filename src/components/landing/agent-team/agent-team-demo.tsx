@@ -76,8 +76,8 @@ function Status({ state, label }: { state: Exclude<PlaceState, 'idle'>; label: s
   )
 }
 
-/** `onBack` is set when the demo was opened from the company's first screen. */
-export function AgentTeamDemo({ run, onBack }: { run: AgentRun; onBack?: () => void }) {
+/** One department, opened from the company's first screen. */
+export function AgentTeamDemo({ run, onBack }: { run: AgentRun; onBack: () => void }) {
   const [index, setIndex] = useState(0)
 
   const step = run.steps[index]
@@ -98,12 +98,10 @@ export function AgentTeamDemo({ run, onBack }: { run: AgentRun; onBack?: () => v
       <header className='atd-head'>
         <div>
           {/* Focus moves to this button, because the card that was pressed is gone. */}
-          {onBack && (
-            <button type='button' className='atd-all' onClick={onBack} autoFocus>
-              <ArrowLeft aria-hidden='true' />
-              All departments
-            </button>
-          )}
+          <button type='button' className='atd-all' onClick={onBack} autoFocus>
+            <ArrowLeft aria-hidden='true' />
+            All departments
+          </button>
           <h3>{run.title}</h3>
           <p>
             {run.company}, its customer and its prices are made up.{' '}
@@ -127,6 +125,18 @@ export function AgentTeamDemo({ run, onBack }: { run: AgentRun; onBack?: () => v
         </div>
         <span className='atd-tag'>Sample data</span>
       </header>
+
+      {/* The map is only a picture, so the roles are also listed for screen readers. */}
+      <ul className='sr-only' aria-label='Roles'>
+        {run.places.map(
+          ({ id, name, kind }) =>
+            KIND_LABELS[kind] && (
+              <li key={id}>
+                {name}, {KIND_LABELS[kind]}
+              </li>
+            )
+        )}
+      </ul>
 
       <div
         className='atd-map'

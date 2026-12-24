@@ -24,7 +24,8 @@ const readRun = file => JSON.parse(readFileSync(`${DIR}/${file}`, 'utf8'))
 const files = readdirSync(DIR).filter(file => file.endsWith('.json'))
 const published = files.map(readRun)
 
-const run = { ...readRun('sales.json'), draft: undefined }
+// The saved Sales run without its draft mark or its placeholder wording: a run the rules accept.
+const run = JSON.parse(JSON.stringify({ ...readRun('sales.json'), draft: undefined }).replaceAll('Placeholder: ', ''))
 
 const copy = change => {
   const next = structuredClone(run)
@@ -249,3 +250,52 @@ test('a department card is read out as one sentence', () => {
 test('every department has a card icon the screen knows', () => {
   for (const { icon, department } of published) assert.ok(ICON_NAMES.includes(icon), department)
 })
+
+test('only example.com addresses are allowed', () => {
+  const problem = 'A real email address is in the run'
+
+  for (const email of ['bob@notexample.com', 'bob@example.com.au', 'bob@example.company']) {
+    refuses(problem, next => (next.reply.body += ` ${email}`))
+  }
+
+  for (const email of ['bob@example.com', 'bob@Mail.Example.com']) {
+    assert.deepEqual(
+      copy(next => (next.reply.body += ` ${email}`)),
+      [],
+      email
+    )
+  }
+})
+
+test('the last step must come from the person who approved', () => {
+  refuses('The last step must come from the person who approved', next => (next.steps.at(-1).from = 'checker'))
+})
+
+test('only the last step reaches an app', () => {
+  refuses('Only the last step can go to an app', next => (next.steps[0].to = 'gmail'))
+})
+
+test('placeholder wording is refused once a run is no longer a draft', () => {
+  const problem = 'A run that is not a draft still says "Placeholder"'
+
+  refuses(problem, next => (next.reply.body = 'Placeholder: Hi Dana.'))
+  refuses(problem, next => (next.places[0].does = 'placeholder'))
+  assert.ok(!runProblems(readRun('sales.json')).includes(problem))
+})
+
+test('an unknown kind or status is refused', () => {
+  refuses('Lead has an unknown kind "robot"', next => (place(next, 'lead').kind = 'robot'))
+  refuses('Step 1 has an unknown status "sent"', next => (next.steps[0].status = 'sent'))
+})
+
+test('a step from a box to itself is refused', () => {
+  refuses('Step 2 goes from "lead" to itself', next => (next.steps[1].to = 'lead'))
+})
+
+test('the run date must be a real date', () => {
+  for (const ranOn of ['2026-02-30', '2026-13-01', '28 December 2026', '2026-1-5', '']) {
+    refuses('The run date is not a real YYYY-MM-DD date', next => (next.ranOn = ranOn))
+  }
+})
+
+test('Sales has to show a send-back', () => assert.equal(readRun('sales.json').mustSendBack, true))
