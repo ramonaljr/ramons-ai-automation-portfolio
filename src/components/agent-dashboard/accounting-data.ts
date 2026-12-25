@@ -1878,7 +1878,7 @@ export const ACCOUNTING_DATASET: DashboardDataset = {
       requestModalDesc:
         'Add a sample Philippine accounting or BIR inquiry. It appears in Conversations, Task Board, Notifications, and Audit Logs.',
       requestNameLabel: 'Client contact name',
-      requestNamePlaceholder: 'e.g. Carlo Mendoza (Bayside Foods Inc.)',
+      requestNamePlaceholder: 'e.g. Carlo Mendoza (BGC Foods Inc.)',
       requestMessagePlaceholder: 'Ask about 2550Q VAT, 1601-EQ EWT, 1702Q, or PFRS FS close...'
     },
     agents: {

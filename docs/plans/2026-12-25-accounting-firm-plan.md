@@ -1,6 +1,6 @@
 # Accounting Firm Multi-AI Agentic Workflow Plan
 
-**Status:** Planning locked in with Ramon on 25 December 2026. Ready to start Phase 1 on approval.
+**Status:** Phases 1 to 4 built, verified, and live on `main` (`ramonvallejera.com` and `Raijuu`) with 6 crisp `1600x1000` WebP preview screenshots wired on `/#work-agents`. Phase 5 live infrastructure is provisioned and verified (`10/10` `mc-demo-acct-*` Hermes profiles HTTP 200, 5 demo Google Sheets created and seeded, Drive workpapers folder created, QBO Sandbox verified live read-only, 5 live n8n workflows imported with `active: false` and 0 `httpRequest` nodes). Live free-AI trials are deferred for later; all 5 run files keep `draft: true` until real runs are recorded.
 
 **Goal:** Build a second, completely separate public portfolio demo for a Philippine accounting firm (**Alder & Finch Accounting**) with **20 roles**: **10 AI agents** (Hermes) and **10 fixed-rule automations** (n8n), where the Managing Partner approves every client output, tax filing summary, and Financial Statements (FS) pack.
 

@@ -130,6 +130,8 @@ const ACCOUNTING_TABS: readonly ShowcaseTab[] = [
     label: 'Overview',
     shortLabel: 'Overview',
     hash: 'home',
+    image: '/images/accounting-dashboard/home.webp',
+    alt: 'Alder and Finch Accounting dashboard overview showing 20 roles across Philippine PFRS and BIR departments, weekly hand-offs, and Partner approvals',
     title: 'Partner command overview',
     caption:
       'Track all 20 sample roles (10 AI agents, 10 automations) across Philippine PFRS & BIR departments, weekly hand-offs, top-scoring checks, and pending Partner approvals.',
@@ -140,6 +142,8 @@ const ACCOUNTING_TABS: readonly ShowcaseTab[] = [
     label: 'Swarms',
     shortLabel: 'Swarms',
     hash: 'flows',
+    image: '/images/accounting-dashboard/workflows.webp',
+    alt: 'Alder and Finch Accounting Taxation and BIR department swarm diagram showing AI agents, fixed BIR rule checks, Partner approval gate, and filing pack output',
     title: 'Accounting department swarms',
     caption:
       'Switch between Client Onboarding, Bookkeeping & AP/AR, Financial Statements (FS), Taxation & BIR, and Advisory & Care to inspect fixed n8n rule gates.',
@@ -150,6 +154,8 @@ const ACCOUNTING_TABS: readonly ShowcaseTab[] = [
     label: 'n8n Canvas',
     shortLabel: 'Canvas',
     hash: 'task:tax-marco',
+    image: '/images/accounting-dashboard/canvas.webp',
+    alt: 'Alder and Finch Accounting per-task n8n workflow canvas showing the RR 10-2002 EAR cap send-back loop and disallowed input VAT check',
     title: 'RR 10-2002 EAR catch (₱69,000 disallowed)',
     caption:
       'Replay Harbourline Roasters Inc. Q3 tax review step by step. BIR tax & EAR check disallows ₱69,000 excess meals and ₱4,800 non-VAT input VAT, loops back to draft 2, and pauses at Partner.',
@@ -160,6 +166,8 @@ const ACCOUNTING_TABS: readonly ShowcaseTab[] = [
     label: 'Task Board',
     shortLabel: 'Tasks',
     hash: 'kanban',
+    image: '/images/accounting-dashboard/kanban.webp',
+    alt: 'Alder and Finch Accounting task board showing active roles and a five-column engagement and BIR filing queue ending with Partner approval',
     title: 'Engagement & filing queue',
     caption:
       'Follow every 12% VAT proposal, QBO close batch, PFRS for SMEs FS pack, BIR tax memo, and advisory reply from Queued to Managing Partner approval.',
@@ -170,6 +178,8 @@ const ACCOUNTING_TABS: readonly ShowcaseTab[] = [
     label: 'Conversations',
     shortLabel: 'Inbox',
     hash: 'chat',
+    image: '/images/accounting-dashboard/conversations.webp',
+    alt: 'Alder and Finch Accounting client conversations inbox showing Harbourline Roasters threads and draft replies in Philippine Peso',
     title: 'Client conversations',
     caption:
       'Review Harbourline Roasters Inc. threads alongside drafts grounded in Philippine Peso (₱) schedules, add a note, or take over any thread.',
@@ -180,6 +190,8 @@ const ACCOUNTING_TABS: readonly ShowcaseTab[] = [
     label: 'Analytics',
     shortLabel: 'Analytics',
     hash: 'numbers',
+    image: '/images/accounting-dashboard/analytics.webp',
+    alt: 'Alder and Finch Accounting analytics view with weekly hand-offs, average step times, department share donut chart, and compliance metrics',
     title: 'Weekly compliance metrics',
     caption:
       'Compare hand-offs against last week, check average step times, and track how many EAR, VAT, and duplicate-bill issues were caught before review.',
@@ -228,12 +240,12 @@ function DeptGlyph({ slug }: { slug: string }) {
 
 let previewImagesWarmed = false
 
-/** Warms all six Brightfold Solar preview WebPs so switching tabs never flashes blank. */
+/** Warms all preview WebPs for both Brightfold Solar and Alder & Finch Accounting so switching tabs never flashes blank. */
 export function warmDashboardPreviewImages() {
   if (previewImagesWarmed || typeof window === 'undefined') return
   previewImagesWarmed = true
 
-  for (const tab of BRIGHTFOLD_TABS) {
+  for (const tab of [...BRIGHTFOLD_TABS, ...ACCOUNTING_TABS]) {
     if (!tab.image) continue
     const img = new window.Image()
 
@@ -436,35 +448,55 @@ export function AgentDashboardTeaser({
 
   const [activeTabId, setActiveTabId] = useState<ShowcaseTabId>('overview')
   const [liveMode, setLiveMode] = useState(false)
-  const [loadedIds, setLoadedIds] = useState<Partial<Record<ShowcaseTabId, boolean>>>({})
-  const [lastLoadedId, setLastLoadedId] = useState<ShowcaseTabId | null>(null)
+
+  const [loadedIdsByCompany, setLoadedIdsByCompany] = useState<
+    Record<CompanyId, Partial<Record<ShowcaseTabId, boolean>>>
+  >({ brightfold: {}, 'alder-finch': {} })
+
+  const [lastLoadedByCompany, setLastLoadedByCompany] = useState<Record<CompanyId, ShowcaseTabId | null>>({
+    brightfold: null,
+    'alder-finch': null
+  })
+
   const [underlayId, setUnderlayId] = useState<ShowcaseTabId | null>(null)
 
-  const imgRefs = useRef<Partial<Record<ShowcaseTabId, HTMLImageElement | null>>>({})
+  const loadedIds = loadedIdsByCompany[activeCompany]
+  const lastLoadedId = lastLoadedByCompany[activeCompany]
+
+  const imgRefs = useRef<Partial<Record<string, HTMLImageElement | null>>>({})
   const activeTabIdRef = useRef<ShowcaseTabId>('overview')
+  const activeCompanyRef = useRef<CompanyId>('brightfold')
 
   useEffect(() => {
     activeTabIdRef.current = activeTabId
-  }, [activeTabId])
+    activeCompanyRef.current = activeCompany
+  }, [activeCompany, activeTabId])
 
-  const markLoaded = useCallback((id: ShowcaseTabId) => {
-    setLoadedIds(prev => (prev[id] ? prev : { ...prev, [id]: true }))
+  const markLoaded = useCallback((company: CompanyId, id: ShowcaseTabId) => {
+    setLoadedIdsByCompany(prev =>
+      prev[company][id] ? prev : { ...prev, [company]: { ...prev[company], [id]: true } }
+    )
 
-    if (id === activeTabIdRef.current) {
-      setLastLoadedId(prev => (prev === id ? prev : id))
+    if (company === activeCompanyRef.current && id === activeTabIdRef.current) {
+      setLastLoadedByCompany(prev => (prev[company] === id ? prev : { ...prev, [company]: id }))
     }
   }, [])
 
   useEffect(() => {
     warmDashboardPreviewImages()
 
-    const alreadyComplete: ShowcaseTabId[] = []
+    const alreadyComplete: { company: CompanyId; id: ShowcaseTabId }[] = []
 
-    for (const tab of BRIGHTFOLD_TABS) {
-      const el = imgRefs.current[tab.id]
+    for (const [company, list] of [
+      ['brightfold', BRIGHTFOLD_TABS],
+      ['alder-finch', ACCOUNTING_TABS]
+    ] as const) {
+      for (const tab of list) {
+        const el = imgRefs.current[`${company}-${tab.id}`]
 
-      if (el && el.complete && el.naturalWidth > 0) {
-        alreadyComplete.push(tab.id)
+        if (el && el.complete && el.naturalWidth > 0) {
+          alreadyComplete.push({ company, id: tab.id })
+        }
       }
     }
 
@@ -475,8 +507,8 @@ export function AgentDashboardTeaser({
     Promise.resolve().then(() => {
       if (cancelled) return
 
-      for (const id of alreadyComplete) {
-        markLoaded(id)
+      for (const item of alreadyComplete) {
+        markLoaded(item.company, item.id)
       }
     })
 
@@ -490,22 +522,21 @@ export function AgentDashboardTeaser({
     setActiveCompany(company)
     setActiveTabId('overview')
     activeTabIdRef.current = 'overview'
-    setLiveMode(company === 'alder-finch')
+    setLiveMode(false)
+    setUnderlayId(null)
   }
 
   const handleSelectTab = (id: ShowcaseTabId) => {
     if (id === activeTabId) return
 
-    if (!isAccounting) {
-      if (loadedIds[activeTabId]) {
-        setUnderlayId(activeTabId)
-      } else if (lastLoadedId) {
-        setUnderlayId(lastLoadedId)
-      }
+    if (loadedIds[activeTabId]) {
+      setUnderlayId(activeTabId)
+    } else if (lastLoadedId) {
+      setUnderlayId(lastLoadedId)
+    }
 
-      if (loadedIds[id]) {
-        setLastLoadedId(id)
-      }
+    if (loadedIds[id]) {
+      setLastLoadedByCompany(prev => ({ ...prev, [activeCompany]: id }))
     }
 
     activeTabIdRef.current = id
@@ -752,11 +783,7 @@ export function AgentDashboardTeaser({
 
         <span className={`hidden items-center gap-1.5 text-xs sm:inline-flex ${palette.muted}`}>
           <Bot className={`h-3.5 w-3.5 ${palette.accentIcon}`} aria-hidden="true" />
-          {isAccounting
-            ? 'Interactive sample dashboard · 14 pages'
-            : liveMode
-              ? 'Interactive mode active'
-              : '6 crisp preview views · 14 pages live'}
+          {liveMode ? 'Interactive mode active' : '6 crisp preview views · 14 pages live'}
         </span>
       </div>
 
@@ -784,36 +811,34 @@ export function AgentDashboardTeaser({
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            {!isAccounting && (
-              <div
-                role="group"
-                aria-label="Dashboard showcase mode"
-                className={`hidden items-center gap-0.5 rounded-full border p-0.5 sm:inline-flex ${palette.modeTrack}`}
+            <div
+              role="group"
+              aria-label="Dashboard showcase mode"
+              className={`hidden items-center gap-0.5 rounded-full border p-0.5 sm:inline-flex ${palette.modeTrack}`}
+            >
+              <button
+                type="button"
+                aria-pressed={!liveMode}
+                onClick={() => setLiveMode(false)}
+                className={`cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                  !liveMode
+                    ? `bg-white ${palette.ink} shadow-[0_1px_2px_rgba(37,37,35,0.1)]`
+                    : palette.muted
+                }`}
               >
-                <button
-                  type="button"
-                  aria-pressed={!liveMode}
-                  onClick={() => setLiveMode(false)}
-                  className={`cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                    !liveMode
-                      ? `bg-white ${palette.ink} shadow-[0_1px_2px_rgba(37,37,35,0.1)]`
-                      : palette.muted
-                  }`}
-                >
-                  Preview
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={liveMode}
-                  onClick={() => setLiveMode(true)}
-                  className={`cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                    liveMode ? `${palette.modeActive} shadow-[0_1px_2px_rgba(37,37,35,0.14)]` : palette.muted
-                  }`}
-                >
-                  Try live
-                </button>
-              </div>
-            )}
+                Preview
+              </button>
+              <button
+                type="button"
+                aria-pressed={liveMode}
+                onClick={() => setLiveMode(true)}
+                className={`cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                  liveMode ? `${palette.modeActive} shadow-[0_1px_2px_rgba(37,37,35,0.14)]` : palette.muted
+                }`}
+              >
+                Try live
+              </button>
+            </div>
 
             <Link
               href={activeHref}
@@ -831,79 +856,84 @@ export function AgentDashboardTeaser({
           aria-labelledby={`${tabListId}-${activeCompany}-${activeTab.id}`}
           className={`relative aspect-[16/10] w-full overflow-hidden ${isAccounting ? 'bg-[#f3f5f8]' : 'bg-[#f1f0eb]'}`}
         >
-          {isAccounting ? (
-            <>
-              <DashboardSkeletonUnderlay tone="accounting" />
-              <ScaledDashboardFrame
-                key="accounting-frame"
-                basePath="/accounting-demo"
-                hash={activeTab.hash}
-                title={`Interactive Alder & Finch Accounting Dashboard: ${activeTab.label}`}
-                tone="accounting"
+          {lastLoadedId === null && !activeLoaded && (
+            <DashboardSkeletonUnderlay tone={isAccounting ? 'accounting' : 'solar'} />
+          )}
+
+          {tabs.map(item => {
+            const isActive = item.id === activeTab.id
+
+            const isHoldover =
+              !isActive && (item.id === underlayId || (!activeLoaded && item.id === lastLoadedId))
+
+            const isVisible = isActive ? activeLoaded || lastLoadedId === null : isHoldover
+            const zClass = isActive ? 'z-10' : isHoldover ? 'z-[5]' : 'z-0 pointer-events-none'
+
+            return (
+              <img
+                key={`${activeCompany}-${item.id}`}
+                ref={el => {
+                  imgRefs.current[`${activeCompany}-${item.id}`] = el
+                }}
+                src={item.image}
+                alt={isActive ? item.alt : ''}
+                aria-hidden={!isActive || undefined}
+                width={1600}
+                height={1000}
+                loading="eager"
+                decoding="async"
+                fetchPriority={isActive ? 'high' : 'low'}
+                onLoad={() => markLoaded(activeCompany, item.id)}
+                className={`absolute inset-0 h-full w-full object-cover object-top ${
+                  isActive && !reduced ? 'transition-opacity duration-200 ease-out' : ''
+                } ${zClass} ${isVisible ? 'opacity-100' : 'opacity-0'}`}
               />
-            </>
+            )
+          })}
+
+          {liveMode ? (
+            <ScaledDashboardFrame
+              key={isAccounting ? 'accounting-frame' : 'brightfold-frame'}
+              basePath={basePath}
+              hash={activeTab.hash}
+              title={
+                isAccounting
+                  ? `Interactive Alder & Finch Accounting Dashboard: ${activeTab.label}`
+                  : `Interactive Brightfold Solar Agent Dashboard: ${activeTab.label}`
+              }
+              tone={isAccounting ? 'accounting' : 'solar'}
+            />
           ) : (
             <>
-              {lastLoadedId === null && !activeLoaded && <DashboardSkeletonUnderlay tone="solar" />}
-
-              {BRIGHTFOLD_TABS.map(item => {
-                const isActive = item.id === activeTab.id
-
-                const isHoldover =
-                  !isActive && (item.id === underlayId || (!activeLoaded && item.id === lastLoadedId))
-
-                const isVisible = isActive ? activeLoaded || lastLoadedId === null : isHoldover
-                const zClass = isActive ? 'z-10' : isHoldover ? 'z-[5]' : 'z-0 pointer-events-none'
-
-                return (
-                  <img
-                    key={item.id}
-                    ref={el => {
-                      imgRefs.current[item.id] = el
-                    }}
-                    src={item.image}
-                    alt={isActive ? item.alt : ''}
-                    aria-hidden={!isActive || undefined}
-                    width={1600}
-                    height={1000}
-                    loading="eager"
-                    decoding="async"
-                    fetchPriority={isActive ? 'high' : 'low'}
-                    onLoad={() => markLoaded(item.id)}
-                    className={`absolute inset-0 h-full w-full object-cover object-top ${
-                      isActive && !reduced ? 'transition-opacity duration-200 ease-out' : ''
-                    } ${zClass} ${isVisible ? 'opacity-100' : 'opacity-0'}`}
+              {!activeLoaded && lastLoadedId !== null && (
+                <div
+                  className={`pointer-events-none absolute top-3 right-3 z-20 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-medium text-white shadow-sm backdrop-blur-sm sm:top-4 sm:right-4 ${
+                    isAccounting ? 'bg-[#1c2430]/90' : 'bg-[#252523]/90'
+                  }`}
+                >
+                  <Loader2
+                    className={`h-3 w-3 animate-spin ${isAccounting ? 'text-[#f4cbbd]' : 'text-[#d0ee7e]'}`}
+                    aria-hidden="true"
                   />
-                )
-              })}
-
-              {liveMode ? (
-                <ScaledDashboardFrame
-                  key="brightfold-frame"
-                  basePath="/agent-demo"
-                  hash={activeTab.hash}
-                  title={`Interactive Brightfold Solar Agent Dashboard: ${activeTab.label}`}
-                  tone="solar"
-                />
-              ) : (
-                <>
-                  {!activeLoaded && lastLoadedId !== null && (
-                    <div className="pointer-events-none absolute top-3 right-3 z-20 inline-flex items-center gap-1.5 rounded-full bg-[#252523]/90 px-3 py-1.5 text-[11px] font-medium text-white shadow-sm backdrop-blur-sm sm:top-4 sm:right-4">
-                      <Loader2 className="h-3 w-3 animate-spin text-[#d0ee7e]" aria-hidden="true" />
-                      Loading {activeTab.shortLabel}...
-                    </div>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() => setLiveMode(true)}
-                    className="z-20 hidden cursor-pointer items-center gap-2 rounded-full bg-[#252523] px-4 py-2 text-xs font-medium text-white shadow-[0_14px_30px_-14px_rgba(0,0,0,0.65)] transition-transform hover:scale-[1.02] hover:bg-[#3a3936] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#252523] sm:absolute sm:right-4 sm:bottom-4 sm:inline-flex"
-                  >
-                    <Play className="h-3.5 w-3.5 text-[#d0ee7e]" aria-hidden="true" />
-                    Try live inside frame
-                  </button>
-                </>
+                  Loading {activeTab.shortLabel}...
+                </div>
               )}
+
+              <button
+                type="button"
+                onClick={() => setLiveMode(true)}
+                className={`z-20 hidden cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-xs font-medium text-white shadow-[0_14px_30px_-14px_rgba(0,0,0,0.65)] transition-transform hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-offset-2 sm:absolute sm:right-4 sm:bottom-4 sm:inline-flex ${
+                  isAccounting
+                    ? 'bg-[#1c2430] hover:bg-[#2b3648] focus-visible:outline-[#1c2430]'
+                    : 'bg-[#252523] hover:bg-[#3a3936] focus-visible:outline-[#252523]'
+                }`}
+              >
+                <Play
+                  className={`h-3.5 w-3.5 ${isAccounting ? 'text-[#f4cbbd]' : 'text-[#d0ee7e]'}`}
+                  aria-hidden="true"
+                />
+                Try live inside frame
+              </button>
             </>
           )}
         </div>
@@ -921,11 +951,11 @@ export function AgentDashboardTeaser({
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
-            {!isAccounting && liveMode && (
+            {liveMode && (
               <button
                 type="button"
                 onClick={() => setLiveMode(false)}
-                className="inline-flex min-h-[38px] cursor-pointer items-center rounded-full border border-[#d6d3cb] bg-[#f8f7f3] px-4 text-xs font-medium text-[#252523] transition-colors hover:bg-[#efeee9]"
+                className={`inline-flex min-h-[38px] cursor-pointer items-center rounded-full border px-4 text-xs font-medium transition-colors ${palette.linkBtn}`}
               >
                 Exit live view
               </button>
