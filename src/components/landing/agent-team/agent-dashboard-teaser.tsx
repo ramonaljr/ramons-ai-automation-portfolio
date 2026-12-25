@@ -14,6 +14,7 @@ import {
   CalendarCheck,
   ClipboardList,
   ExternalLink,
+  HeartPulse,
   Kanban,
   LayoutDashboard,
   Loader2,
@@ -21,10 +22,12 @@ import {
   MessageCircle,
   MessagesSquare,
   Monitor,
+  PackageCheck,
   PenLine,
   Play,
   Receipt,
   ShieldCheck,
+  Stethoscope,
   Sun,
   UserCheck,
   Workflow,
@@ -34,7 +37,8 @@ import { motion, useReducedMotion } from 'motion/react'
 
 import { countRoles, type AgentRun } from '@/lib/agent-run'
 
-type CompanyId = 'brightfold' | 'alder-finch'
+type CompanyId = 'brightfold' | 'alder-finch' | 'kalinaw-clinic'
+type DashboardTone = 'solar' | 'accounting' | 'clinic'
 type ShowcaseTabId = 'overview' | 'swarms' | 'canvas' | 'kanban' | 'conversations' | 'analytics'
 
 type ShowcaseTab = {
@@ -199,6 +203,81 @@ const ACCOUNTING_TABS: readonly ShowcaseTab[] = [
   }
 ]
 
+const CLINIC_TABS: readonly ShowcaseTab[] = [
+  {
+    id: 'overview',
+    label: 'Overview',
+    shortLabel: 'Overview',
+    hash: 'home',
+    image: '/images/clinic-dashboard/home.webp',
+    alt: 'Kalinaw Dental and Aesthetics dashboard overview showing 20 roles across 5 clinic departments, weekly hand-offs, top checks, and Dr. Bianca Santos approvals',
+    title: 'Medical Director overview',
+    caption:
+      'Track all 20 sample roles (10 AI agents, 10 automations) across 5 dental and aesthetics departments, weekly hand-offs, safety checks, and pending clinician approvals.',
+    icon: LayoutDashboard
+  },
+  {
+    id: 'swarms',
+    label: 'Swarms',
+    shortLabel: 'Swarms',
+    hash: 'flows',
+    image: '/images/clinic-dashboard/workflows.webp',
+    alt: 'Kalinaw Dental and Aesthetics Patient Intake and Triage swarm diagram showing AI agents, fixed Clinical guard rule check, Medical Director approval gate, and WhatsApp draft output',
+    title: 'Clinic department swarms',
+    caption:
+      'Switch between Patient Intake & Triage, Appointment & Recall, Billing & HMO, Post-Visit Care, and Inventory & Expiry to inspect fixed n8n clinical and pricing gates.',
+    icon: Workflow
+  },
+  {
+    id: 'canvas',
+    label: 'n8n Canvas',
+    shortLabel: 'Canvas',
+    hash: 'task:intake-camille',
+    image: '/images/clinic-dashboard/canvas.webp',
+    alt: 'Kalinaw Dental and Aesthetics per-task n8n workflow canvas showing the coral Sent back clinical guardrail loop blocking diagnosis, antibiotic dosage, guarantees, and wrong veneer fee',
+    title: 'Clinical guard blocks unsafe draft',
+    caption:
+      "Replay Camille Reyes's real intake triage run step by step. Clinical guard sends draft 1 back for diagnosis wording, 500mg amoxicillin advice, veneer guarantees, and a ₱15,000 fee mismatch before draft 2 clears with RA 10173 consent.",
+    icon: Play
+  },
+  {
+    id: 'kanban',
+    label: 'Task Board',
+    shortLabel: 'Tasks',
+    hash: 'kanban',
+    image: '/images/clinic-dashboard/kanban.webp',
+    alt: 'Kalinaw Dental and Aesthetics task board showing active clinic roles and a five-column patient workflow queue ending with Dr. Bianca Santos approval',
+    title: 'Clinic queue & approval gate',
+    caption:
+      'Follow every patient inquiry, chair booking with 15-minute sterilization buffers, HMO LOA verification, aftercare check-in, and reorder request from Queued to Needs you.',
+    icon: Kanban
+  },
+  {
+    id: 'conversations',
+    label: 'Conversations',
+    shortLabel: 'Inbox',
+    hash: 'chat',
+    image: '/images/clinic-dashboard/conversations.webp',
+    alt: 'Kalinaw Dental and Aesthetics patient conversations inbox showing Camille Reyes WhatsApp triage thread and approved draft reply',
+    title: 'Patient conversations',
+    caption:
+      'Review incoming WhatsApp patient threads beside drafts grounded in BGC rate-card pricing and RA 10173 consent notices, add an internal note, or take over any thread.',
+    icon: MessagesSquare
+  },
+  {
+    id: 'analytics',
+    label: 'Analytics',
+    shortLabel: 'Analytics',
+    hash: 'numbers',
+    image: '/images/clinic-dashboard/analytics.webp',
+    alt: 'Kalinaw Dental and Aesthetics analytics view with weekly hand-offs comparison, average step times, department share donut chart, and message channels',
+    title: 'Weekly clinic safety metrics',
+    caption:
+      'Compare weekly hand-offs against last week, inspect step times across all 5 clinic departments, and track how many clinical, fee, and HMO issues were caught before approval.',
+    icon: BarChart3
+  }
+]
+
 const BRIGHTFOLD_DEPT_STYLE: Record<string, { bg: string; color: string }> = {
   sales: { bg: '#d0ee7e', color: '#252523' },
   operations: { bg: '#252523', color: '#d0ee7e' },
@@ -215,12 +294,22 @@ const ACCOUNTING_DEPT_STYLE: Record<string, { bg: string; color: string }> = {
   advisory: { bg: '#475569', color: '#ffffff' }
 }
 
+const CLINIC_DEPT_STYLE: Record<string, { bg: string; color: string }> = {
+  intake: { bg: '#0f766e', color: '#ffffff' },
+  scheduling: { bg: '#c6ece5', color: '#13252a' },
+  'billing-hmo': { bg: '#c85a32', color: '#ffffff' },
+  'post-care': { bg: '#13252a', color: '#c6ece5' },
+  inventory: { bg: '#e2e8ec', color: '#13252a' }
+}
+
 function DeptGlyph({ slug }: { slug: string }) {
   switch (slug) {
     case 'operations':
+    case 'scheduling':
       return <CalendarCheck className="h-4 w-4" aria-hidden="true" />
     case 'finance':
     case 'bookkeeping':
+    case 'billing-hmo':
       return <Receipt className="h-4 w-4" aria-hidden="true" />
     case 'marketing':
       return <Megaphone className="h-4 w-4" aria-hidden="true" />
@@ -233,6 +322,12 @@ function DeptGlyph({ slug }: { slug: string }) {
       return <BookOpen className="h-4 w-4" aria-hidden="true" />
     case 'taxation':
       return <Calculator className="h-4 w-4" aria-hidden="true" />
+    case 'intake':
+      return <Stethoscope className="h-4 w-4" aria-hidden="true" />
+    case 'post-care':
+      return <HeartPulse className="h-4 w-4" aria-hidden="true" />
+    case 'inventory':
+      return <PackageCheck className="h-4 w-4" aria-hidden="true" />
     default:
       return <PenLine className="h-4 w-4" aria-hidden="true" />
   }
@@ -240,12 +335,12 @@ function DeptGlyph({ slug }: { slug: string }) {
 
 let previewImagesWarmed = false
 
-/** Warms all preview WebPs for both Brightfold Solar and Alder & Finch Accounting so switching tabs never flashes blank. */
+/** Warms all preview WebPs across Brightfold Solar, Alder & Finch Accounting, and Kalinaw Dental & Aesthetics so switching tabs never flashes blank. */
 export function warmDashboardPreviewImages() {
   if (previewImagesWarmed || typeof window === 'undefined') return
   previewImagesWarmed = true
 
-  for (const tab of [...BRIGHTFOLD_TABS, ...ACCOUNTING_TABS]) {
+  for (const tab of [...BRIGHTFOLD_TABS, ...ACCOUNTING_TABS, ...CLINIC_TABS]) {
     if (!tab.image) continue
     const img = new window.Image()
 
@@ -257,38 +352,58 @@ export function warmDashboardPreviewImages() {
 const LOGICAL_W = 1440
 const LOGICAL_H = 900
 
-function DashboardSkeletonUnderlay({ tone = 'solar' }: { tone?: 'solar' | 'accounting' }) {
-  const isAcct = tone === 'accounting'
+function DashboardSkeletonUnderlay({ tone = 'solar' }: { tone?: DashboardTone }) {
+  const styles =
+    tone === 'accounting'
+      ? {
+          shell: 'bg-[#f3f5f8]',
+          rail: 'bg-[#e5e9ef]',
+          strong: 'bg-[#cbd2dc]',
+          line: 'bg-[#d8dfe8]',
+          pill: 'bg-[#f4cbbd]',
+          card: 'bg-white'
+        }
+      : tone === 'clinic'
+        ? {
+            shell: 'bg-[#f3f5f8]',
+            rail: 'bg-[#e2e8ec]',
+            strong: 'bg-[#c4d0d6]',
+            line: 'bg-[#d4e0e4]',
+            pill: 'bg-[#c6ece5]',
+            card: 'bg-white'
+          }
+        : {
+            shell: 'bg-[#f1f0eb]',
+            rail: 'bg-[#e7e5de]',
+            strong: 'bg-[#d9d6ce]',
+            line: 'bg-[#dfdcd5]',
+            pill: 'bg-[#e2dfd7]',
+            card: 'bg-[#e9e7e1]'
+          }
 
   return (
     <div
       aria-hidden="true"
-      className={`absolute inset-0 z-0 grid grid-cols-[18%_1fr] gap-3 p-3 sm:gap-4 sm:p-4 ${
-        isAcct ? 'bg-[#f3f5f8]' : 'bg-[#f1f0eb]'
-      }`}
+      className={`absolute inset-0 z-0 grid grid-cols-[18%_1fr] gap-3 p-3 sm:gap-4 sm:p-4 ${styles.shell}`}
     >
-      <div
-        className={`flex flex-col gap-2 rounded-xl p-2.5 sm:p-3 ${
-          isAcct ? 'bg-[#e5e9ef]' : 'bg-[#e7e5de]'
-        }`}
-      >
-        <div className={`h-4 w-3/4 rounded ${isAcct ? 'bg-[#cbd2dc]' : 'bg-[#d9d6ce]'}`} />
-        <div className={`mt-2 h-2.5 w-full rounded ${isAcct ? 'bg-[#d8dfe8]' : 'bg-[#dfdcd5]'}`} />
-        <div className={`h-2.5 w-5/6 rounded ${isAcct ? 'bg-[#d8dfe8]' : 'bg-[#dfdcd5]'}`} />
-        <div className={`h-2.5 w-4/5 rounded ${isAcct ? 'bg-[#d8dfe8]' : 'bg-[#dfdcd5]'}`} />
-        <div className={`h-2.5 w-2/3 rounded ${isAcct ? 'bg-[#d8dfe8]' : 'bg-[#dfdcd5]'}`} />
+      <div className={`flex flex-col gap-2 rounded-xl p-2.5 sm:p-3 ${styles.rail}`}>
+        <div className={`h-4 w-3/4 rounded ${styles.strong}`} />
+        <div className={`mt-2 h-2.5 w-full rounded ${styles.line}`} />
+        <div className={`h-2.5 w-5/6 rounded ${styles.line}`} />
+        <div className={`h-2.5 w-4/5 rounded ${styles.line}`} />
+        <div className={`h-2.5 w-2/3 rounded ${styles.line}`} />
       </div>
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
-          <div className={`h-5 w-1/3 rounded ${isAcct ? 'bg-[#d8dfe8]' : 'bg-[#e2dfd7]'}`} />
-          <div className={`h-5 w-1/5 rounded-full ${isAcct ? 'bg-[#f4cbbd]' : 'bg-[#e2dfd7]'}`} />
+          <div className={`h-5 w-1/3 rounded ${styles.line}`} />
+          <div className={`h-5 w-1/5 rounded-full ${styles.pill}`} />
         </div>
         <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
-          <div className={`h-16 rounded-xl sm:h-20 ${isAcct ? 'bg-white' : 'bg-[#e9e7e1]'}`} />
-          <div className={`h-16 rounded-xl sm:h-20 ${isAcct ? 'bg-white' : 'bg-[#e9e7e1]'}`} />
-          <div className={`h-16 rounded-xl sm:h-20 ${isAcct ? 'bg-white' : 'bg-[#e9e7e1]'}`} />
+          <div className={`h-16 rounded-xl sm:h-20 ${styles.card}`} />
+          <div className={`h-16 rounded-xl sm:h-20 ${styles.card}`} />
+          <div className={`h-16 rounded-xl sm:h-20 ${styles.card}`} />
         </div>
-        <div className={`min-h-0 flex-1 rounded-xl ${isAcct ? 'bg-white' : 'bg-[#e9e7e1]'}`} />
+        <div className={`min-h-0 flex-1 rounded-xl ${styles.card}`} />
       </div>
     </div>
   )
@@ -303,7 +418,7 @@ function ScaledDashboardFrame({
   basePath: string
   hash: string
   title: string
-  tone?: 'solar' | 'accounting'
+  tone?: DashboardTone
 }) {
   const hostRef = useRef<HTMLDivElement>(null)
   const iframeRef = useRef<HTMLIFrameElement>(null)
@@ -314,7 +429,22 @@ function ScaledDashboardFrame({
   const [scale, setScale] = useState(1)
   const [measured, setMeasured] = useState(false)
   const [frameReady, setFrameReady] = useState(false)
-  const isAcct = tone === 'accounting'
+
+  const frameBg = tone === 'solar' ? 'bg-[#f1f0eb]' : 'bg-[#f3f5f8]'
+
+  const loaderBg =
+    tone === 'accounting'
+      ? 'bg-[#1c2430]/92'
+      : tone === 'clinic'
+        ? 'bg-[#13252a]/92'
+        : 'bg-[#252523]/92'
+
+  const loaderAccent =
+    tone === 'accounting'
+      ? 'text-[#f4cbbd]'
+      : tone === 'clinic'
+        ? 'text-[#c6ece5]'
+        : 'text-[#d0ee7e]'
 
   useEffect(() => {
     latestHashRef.current = hash
@@ -401,9 +531,7 @@ function ScaledDashboardFrame({
         src={iframeSrc}
         title={title}
         onLoad={handleLoad}
-        className={`border-0 transition-opacity duration-200 ${
-          isAcct ? 'bg-[#f3f5f8]' : 'bg-[#f1f0eb]'
-        } ${visible ? 'opacity-100' : 'opacity-0'}`}
+        className={`border-0 transition-opacity duration-200 ${frameBg} ${visible ? 'opacity-100' : 'opacity-0'}`}
         style={{
           width: `${LOGICAL_W}px`,
           height: `${LOGICAL_H}px`,
@@ -414,14 +542,9 @@ function ScaledDashboardFrame({
 
       {!visible && (
         <div
-          className={`pointer-events-none absolute right-3 bottom-3 inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-medium text-white shadow-[0_12px_26px_-12px_rgba(0,0,0,0.5)] backdrop-blur-sm sm:right-4 sm:bottom-4 ${
-            isAcct ? 'bg-[#1c2430]/92' : 'bg-[#252523]/92'
-          }`}
+          className={`pointer-events-none absolute right-3 bottom-3 inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-medium text-white shadow-[0_12px_26px_-12px_rgba(0,0,0,0.5)] backdrop-blur-sm sm:right-4 sm:bottom-4 ${loaderBg}`}
         >
-          <Loader2
-            className={`h-3.5 w-3.5 animate-spin ${isAcct ? 'text-[#f4cbbd]' : 'text-[#d0ee7e]'}`}
-            aria-hidden="true"
-          />
+          <Loader2 className={`h-3.5 w-3.5 animate-spin ${loaderAccent}`} aria-hidden="true" />
           Loading live dashboard...
         </div>
       )}
@@ -431,16 +554,23 @@ function ScaledDashboardFrame({
 
 export function AgentDashboardTeaser({
   runs,
-  accountingRuns = []
+  accountingRuns = [],
+  clinicRuns = []
 }: {
   runs: AgentRun[]
   accountingRuns?: AgentRun[]
+  clinicRuns?: AgentRun[]
 }) {
   const hasAccounting = accountingRuns.length > 0
+  const hasClinic = clinicRuns.length > 0
+  const showCompanySwitcher = hasAccounting || hasClinic
+  const companyCount = 1 + (hasAccounting ? 1 : 0) + (hasClinic ? 1 : 0)
   const [activeCompany, setActiveCompany] = useState<CompanyId>('brightfold')
   const isAccounting = hasAccounting && activeCompany === 'alder-finch'
+  const isClinic = hasClinic && activeCompany === 'kalinaw-clinic'
+  const activeTone: DashboardTone = isClinic ? 'clinic' : isAccounting ? 'accounting' : 'solar'
 
-  const currentRuns = isAccounting ? accountingRuns : runs
+  const currentRuns = isClinic ? clinicRuns : isAccounting ? accountingRuns : runs
   const { ai, automation } = countRoles(currentRuns)
   const totalBuilt = ai + automation
   const reduced = useReducedMotion()
@@ -451,11 +581,12 @@ export function AgentDashboardTeaser({
 
   const [loadedIdsByCompany, setLoadedIdsByCompany] = useState<
     Record<CompanyId, Partial<Record<ShowcaseTabId, boolean>>>
-  >({ brightfold: {}, 'alder-finch': {} })
+  >({ brightfold: {}, 'alder-finch': {}, 'kalinaw-clinic': {} })
 
   const [lastLoadedByCompany, setLastLoadedByCompany] = useState<Record<CompanyId, ShowcaseTabId | null>>({
     brightfold: null,
-    'alder-finch': null
+    'alder-finch': null,
+    'kalinaw-clinic': null
   })
 
   const [underlayId, setUnderlayId] = useState<ShowcaseTabId | null>(null)
@@ -489,7 +620,8 @@ export function AgentDashboardTeaser({
 
     for (const [company, list] of [
       ['brightfold', BRIGHTFOLD_TABS],
-      ['alder-finch', ACCOUNTING_TABS]
+      ['alder-finch', ACCOUNTING_TABS],
+      ['kalinaw-clinic', CLINIC_TABS]
     ] as const) {
       for (const tab of list) {
         const el = imgRefs.current[`${company}-${tab.id}`]
@@ -543,28 +675,40 @@ export function AgentDashboardTeaser({
     setActiveTabId(id)
   }
 
-  const tabs = isAccounting ? ACCOUNTING_TABS : BRIGHTFOLD_TABS
+  const tabs = isClinic ? CLINIC_TABS : isAccounting ? ACCOUNTING_TABS : BRIGHTFOLD_TABS
   const activeTab = tabs.find(item => item.id === activeTabId) ?? tabs[0]
-  const basePath = isAccounting ? '/accounting-demo' : '/agent-demo'
+  const basePath = isClinic ? '/clinic-demo' : isAccounting ? '/accounting-demo' : '/agent-demo'
   const activeHref = `${basePath}#${activeTab.hash}`
   const activeLoaded = Boolean(loadedIds[activeTab.id])
-  const deptStyles = isAccounting ? ACCOUNTING_DEPT_STYLE : BRIGHTFOLD_DEPT_STYLE
+  const deptStyles = isClinic ? CLINIC_DEPT_STYLE : isAccounting ? ACCOUNTING_DEPT_STYLE : BRIGHTFOLD_DEPT_STYLE
 
   const stats = [
     {
       value: String(totalBuilt),
       label: 'Built roles',
-      note: isAccounting ? `All ${currentRuns.length} PFRS & BIR depts` : `All ${currentRuns.length} solar departments`
+      note: isClinic
+        ? `All ${currentRuns.length} clinic departments`
+        : isAccounting
+          ? `All ${currentRuns.length} PFRS & BIR depts`
+          : `All ${currentRuns.length} solar departments`
     },
     {
       value: String(ai),
       label: 'AI agents',
-      note: isAccounting ? 'Scope, research, draft, and check' : 'Read, research, draft, and check'
+      note: isClinic
+        ? 'Triage, policy, draft, and check'
+        : isAccounting
+          ? 'Scope, research, draft, and check'
+          : 'Read, research, draft, and check'
     },
     {
       value: String(automation),
       label: 'Automations',
-      note: isAccounting ? 'VAT, EAR, TB tie-out, and dates' : 'Prices, parts, permits, and dates'
+      note: isClinic
+        ? 'Safety, slots, HMO, and expiry'
+        : isAccounting
+          ? 'VAT, EAR, TB tie-out, and dates'
+          : 'Prices, parts, permits, and dates'
     },
     {
       value: '14',
@@ -573,51 +717,74 @@ export function AgentDashboardTeaser({
     }
   ]
 
-  const palette = isAccounting
+  const palette = isClinic
     ? {
-        shell: 'border-[#d8dfe8] bg-[#f3f5f8] text-[#1c2430] shadow-[0_18px_48px_-30px_rgba(28,36,48,0.28)]',
-        ink: 'text-[#1c2430]',
-        muted: 'text-[#525d6e]',
-        brandPill: 'bg-[#1c2430] text-[#f4cbbd]',
-        samplePill: 'bg-white text-[#525d6e] shadow-[0_0_0_1px_#e5e9ef]',
-        safePill: 'bg-[#e2f5ea] text-[#166534]',
-        primaryBtn: 'bg-[#1c2430] text-white hover:bg-[#2b3648] focus-visible:outline-[#1c2430]',
-        accentBtn: 'bg-[#f4cbbd] text-[#1c2430] hover:bg-[#f0beac] focus-visible:outline-[#1c2430]',
-        statCard: 'border-[#d8dfe8] bg-white shadow-[0_1px_2px_rgba(28,36,48,0.05)]',
-        tabBar: 'border-[#d8dfe8] bg-[#e4e8ef]',
-        tabInactive: 'text-[#525d6e] hover:text-[#1c2430]',
-        accentIcon: 'text-[#b8522e]',
-        chrome: 'border-[#e5e9ef] bg-[#f8fafc]',
-        chromeBorder: 'border-[#d8dfe8]',
-        urlPill: 'border-[#e5e9ef] bg-white text-[#525d6e]',
-        modeTrack: 'border-[#d8dfe8] bg-[#eef1f5]',
-        modeActive: 'bg-[#1c2430] text-[#f4cbbd]',
-        linkBtn: 'border-[#d8dfe8] bg-white text-[#1c2430] hover:bg-[#f3f5f8]',
-        deptCard: 'border-[#e5e9ef] bg-white hover:border-[#cbd2dc] hover:shadow-[0_12px_24px_-18px_rgba(28,36,48,0.35)]',
-        noticeBox: 'border-[#e5e9ef] bg-white/85 text-[#525d6e]'
+        shell: 'border-[#d4e0e4] bg-[#f3f5f8] text-[#13252a] shadow-[0_18px_48px_-30px_rgba(19,37,42,0.28)]',
+        ink: 'text-[#13252a]',
+        muted: 'text-[#4b5d63]',
+        brandPill: 'bg-[#0f766e] text-white',
+        samplePill: 'bg-white text-[#4b5d63] shadow-[0_0_0_1px_#e2e8ec]',
+        safePill: 'bg-[#e3f5f1] text-[#0b5a54]',
+        primaryBtn: 'bg-[#13252a] text-white hover:bg-[#1d3840] focus-visible:outline-[#13252a]',
+        accentBtn: 'bg-[#c6ece5] text-[#13252a] hover:bg-[#b1e4da] focus-visible:outline-[#0f766e]',
+        statCard: 'border-[#d4e0e4] bg-white shadow-[0_1px_2px_rgba(19,37,42,0.05)]',
+        tabBar: 'border-[#d4e0e4] bg-[#e0e8ea]',
+        tabInactive: 'text-[#4b5d63] hover:text-[#13252a]',
+        accentIcon: 'text-[#c85a32]',
+        chrome: 'border-[#e2e8ec] bg-[#f8fafb]',
+        chromeBorder: 'border-[#d4e0e4]',
+        urlPill: 'border-[#e2e8ec] bg-white text-[#4b5d63]',
+        modeTrack: 'border-[#d4e0e4] bg-[#edf2f4]',
+        modeActive: 'bg-[#13252a] text-[#c6ece5]',
+        linkBtn: 'border-[#d4e0e4] bg-white text-[#13252a] hover:bg-[#f0f6f5]',
+        deptCard: 'border-[#e2e8ec] bg-white hover:border-[#c4d0d6] hover:shadow-[0_12px_24px_-18px_rgba(19,37,42,0.35)]',
+        noticeBox: 'border-[#e2e8ec] bg-white/85 text-[#4b5d63]'
       }
-    : {
-        shell: 'border-[#e5e2d9] bg-[#f1f0eb] text-[#252523] shadow-[0_18px_48px_-30px_rgba(37,37,35,0.28)]',
-        ink: 'text-[#252523]',
-        muted: 'text-[#66645e]',
-        brandPill: 'bg-[#252523] text-[#d0ee7e]',
-        samplePill: 'bg-white text-[#66645e] shadow-[0_0_0_1px_#e9e7e1]',
-        safePill: 'bg-[#e4f3e5] text-[#2c6b39]',
-        primaryBtn: 'bg-[#252523] text-white hover:bg-[#3d3c39] focus-visible:outline-[#252523]',
-        accentBtn: 'bg-[#d0ee7e] text-[#252523] hover:bg-[#c5e669] focus-visible:outline-[#252523]',
-        statCard: 'border-[#e5e2d9] bg-white shadow-[0_1px_2px_rgba(37,37,35,0.04)]',
-        tabBar: 'border-[#e2dfd7] bg-[#e7e5de]',
-        tabInactive: 'text-[#5c5a54] hover:text-[#252523]',
-        accentIcon: 'text-[#93a955]',
-        chrome: 'border-[#e5e2d9] bg-[#f8f7f3]',
-        chromeBorder: 'border-[#dcd9d0]',
-        urlPill: 'border-[#e5e2d9] bg-white text-[#5c5a54]',
-        modeTrack: 'border-[#e2dfd7] bg-[#efeee9]',
-        modeActive: 'bg-[#252523] text-[#d0ee7e]',
-        linkBtn: 'border-[#dcd9d0] bg-white text-[#252523] hover:bg-[#f1f0eb]',
-        deptCard: 'border-[#e5e2d9] bg-white hover:border-[#cfccc4] hover:shadow-[0_12px_24px_-18px_rgba(37,37,35,0.35)]',
-        noticeBox: 'border-[#e5e2d9] bg-white/80 text-[#66645e]'
-      }
+    : isAccounting
+      ? {
+          shell: 'border-[#d8dfe8] bg-[#f3f5f8] text-[#1c2430] shadow-[0_18px_48px_-30px_rgba(28,36,48,0.28)]',
+          ink: 'text-[#1c2430]',
+          muted: 'text-[#525d6e]',
+          brandPill: 'bg-[#1c2430] text-[#f4cbbd]',
+          samplePill: 'bg-white text-[#525d6e] shadow-[0_0_0_1px_#e5e9ef]',
+          safePill: 'bg-[#e2f5ea] text-[#166534]',
+          primaryBtn: 'bg-[#1c2430] text-white hover:bg-[#2b3648] focus-visible:outline-[#1c2430]',
+          accentBtn: 'bg-[#f4cbbd] text-[#1c2430] hover:bg-[#f0beac] focus-visible:outline-[#1c2430]',
+          statCard: 'border-[#d8dfe8] bg-white shadow-[0_1px_2px_rgba(28,36,48,0.05)]',
+          tabBar: 'border-[#d8dfe8] bg-[#e4e8ef]',
+          tabInactive: 'text-[#525d6e] hover:text-[#1c2430]',
+          accentIcon: 'text-[#b8522e]',
+          chrome: 'border-[#e5e9ef] bg-[#f8fafc]',
+          chromeBorder: 'border-[#d8dfe8]',
+          urlPill: 'border-[#e5e9ef] bg-white text-[#525d6e]',
+          modeTrack: 'border-[#d8dfe8] bg-[#eef1f5]',
+          modeActive: 'bg-[#1c2430] text-[#f4cbbd]',
+          linkBtn: 'border-[#d8dfe8] bg-white text-[#1c2430] hover:bg-[#f3f5f8]',
+          deptCard: 'border-[#e5e9ef] bg-white hover:border-[#cbd2dc] hover:shadow-[0_12px_24px_-18px_rgba(28,36,48,0.35)]',
+          noticeBox: 'border-[#e5e9ef] bg-white/85 text-[#525d6e]'
+        }
+      : {
+          shell: 'border-[#e5e2d9] bg-[#f1f0eb] text-[#252523] shadow-[0_18px_48px_-30px_rgba(37,37,35,0.28)]',
+          ink: 'text-[#252523]',
+          muted: 'text-[#66645e]',
+          brandPill: 'bg-[#252523] text-[#d0ee7e]',
+          samplePill: 'bg-white text-[#66645e] shadow-[0_0_0_1px_#e9e7e1]',
+          safePill: 'bg-[#e4f3e5] text-[#2c6b39]',
+          primaryBtn: 'bg-[#252523] text-white hover:bg-[#3d3c39] focus-visible:outline-[#252523]',
+          accentBtn: 'bg-[#d0ee7e] text-[#252523] hover:bg-[#c5e669] focus-visible:outline-[#252523]',
+          statCard: 'border-[#e5e2d9] bg-white shadow-[0_1px_2px_rgba(37,37,35,0.04)]',
+          tabBar: 'border-[#e2dfd7] bg-[#e7e5de]',
+          tabInactive: 'text-[#5c5a54] hover:text-[#252523]',
+          accentIcon: 'text-[#93a955]',
+          chrome: 'border-[#e5e2d9] bg-[#f8f7f3]',
+          chromeBorder: 'border-[#dcd9d0]',
+          urlPill: 'border-[#e5e2d9] bg-white text-[#5c5a54]',
+          modeTrack: 'border-[#e2dfd7] bg-[#efeee9]',
+          modeActive: 'bg-[#252523] text-[#d0ee7e]',
+          linkBtn: 'border-[#dcd9d0] bg-white text-[#252523] hover:bg-[#f1f0eb]',
+          deptCard: 'border-[#e5e2d9] bg-white hover:border-[#cfccc4] hover:shadow-[0_12px_24px_-18px_rgba(37,37,35,0.35)]',
+          noticeBox: 'border-[#e5e2d9] bg-white/80 text-[#66645e]'
+        }
 
   return (
     <motion.div
@@ -626,21 +793,21 @@ export function AgentDashboardTeaser({
       transition={{ duration: reduced ? 0 : 0.24, ease: [0.2, 0.8, 0.2, 1] }}
       className={`mx-auto w-full max-w-6xl space-y-5 rounded-[28px] border p-4 transition-colors duration-200 sm:p-7 ${palette.shell}`}
     >
-      {/* Industry switcher (Brightfold Solar vs Alder & Finch Accounting) */}
-      {hasAccounting && (
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      {/* Industry switcher */}
+      {showCompanySwitcher && (
+        <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
           <div
             role="tablist"
             aria-label="Sample company dashboards"
-            className={`inline-flex max-w-full flex-wrap items-center gap-1 rounded-full border p-1 ${palette.tabBar}`}
+            className={`grid w-full grid-cols-1 gap-1 rounded-2xl border p-1 sm:inline-flex sm:w-auto sm:max-w-full sm:flex-wrap sm:items-center sm:rounded-full ${palette.tabBar}`}
           >
             <button
               type="button"
               role="tab"
-              aria-selected={!isAccounting}
+              aria-selected={activeCompany === 'brightfold'}
               onClick={() => handleSelectCompany('brightfold')}
-              className={`inline-flex min-h-[38px] cursor-pointer items-center gap-2 rounded-full px-4 text-xs font-medium transition-colors sm:text-[0.84rem] ${
-                !isAccounting
+              className={`inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-2 rounded-xl px-3.5 text-xs font-medium whitespace-nowrap transition-colors sm:justify-start sm:rounded-full sm:px-4 sm:text-[0.83rem] ${
+                activeCompany === 'brightfold'
                   ? 'bg-[#252523] text-[#d0ee7e] shadow-[0_1px_3px_rgba(37,37,35,0.18)]'
                   : palette.tabInactive
               }`}
@@ -648,22 +815,42 @@ export function AgentDashboardTeaser({
               <Sun className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               Brightfold Solar
             </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={isAccounting}
-              onClick={() => handleSelectCompany('alder-finch')}
-              className={`inline-flex min-h-[38px] cursor-pointer items-center gap-2 rounded-full px-4 text-xs font-medium transition-colors sm:text-[0.84rem] ${
-                isAccounting
-                  ? 'bg-[#1c2430] text-[#f4cbbd] shadow-[0_1px_3px_rgba(28,36,48,0.18)]'
-                  : palette.tabInactive
-              }`}
-            >
-              <Calculator className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              Alder &amp; Finch Accounting (PH)
-            </button>
+            {hasAccounting && (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={isAccounting}
+                onClick={() => handleSelectCompany('alder-finch')}
+                className={`inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-2 rounded-xl px-3.5 text-xs font-medium whitespace-nowrap transition-colors sm:justify-start sm:rounded-full sm:px-4 sm:text-[0.83rem] ${
+                  isAccounting
+                    ? 'bg-[#1c2430] text-[#f4cbbd] shadow-[0_1px_3px_rgba(28,36,48,0.18)]'
+                    : palette.tabInactive
+                }`}
+              >
+                <Calculator className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                Alder &amp; Finch Accounting
+              </button>
+            )}
+            {hasClinic && (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={isClinic}
+                onClick={() => handleSelectCompany('kalinaw-clinic')}
+                className={`inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-2 rounded-xl px-3.5 text-xs font-medium whitespace-nowrap transition-colors sm:justify-start sm:rounded-full sm:px-4 sm:text-[0.83rem] ${
+                  isClinic
+                    ? 'bg-[#0f766e] text-white shadow-[0_1px_3px_rgba(19,37,42,0.2)]'
+                    : palette.tabInactive
+                }`}
+              >
+                <HeartPulse className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                Kalinaw Dental &amp; Aesthetics
+              </button>
+            )}
           </div>
-          <span className={`text-xs ${palette.muted}`}>2 sample industries · 20 roles each</span>
+          <span className={`text-xs whitespace-nowrap ${palette.muted}`}>
+            {companyCount} sample industries · 20 roles each
+          </span>
         </div>
       )}
 
@@ -675,7 +862,11 @@ export function AgentDashboardTeaser({
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${palette.brandPill}`}
             >
               <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
-              {isAccounting ? 'Alder & Finch Accounting' : 'Brightfold Solar'}
+              {isClinic
+                ? 'Kalinaw Dental & Aesthetics'
+                : isAccounting
+                  ? 'Alder & Finch Accounting'
+                  : 'Brightfold Solar'}
             </span>
             <span
               className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-medium ${palette.samplePill}`}
@@ -686,7 +877,11 @@ export function AgentDashboardTeaser({
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${palette.safePill}`}
             >
               <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-              {isAccounting ? 'QBO read-only · Partner gate' : 'Nothing sends without your yes'}
+              {isClinic
+                ? 'RA 10173 consent · Doctor gate'
+                : isAccounting
+                  ? 'QBO read-only · Partner gate'
+                  : 'Nothing sends without your yes'}
             </span>
           </div>
 
@@ -695,14 +890,18 @@ export function AgentDashboardTeaser({
               Multi-AI Agentic Workflow System
             </p>
             <h3 className={`text-[clamp(1.55rem,3vw,2.25rem)] leading-[1.12] font-medium tracking-[-0.03em] ${palette.ink}`}>
-              {isAccounting
-                ? `Explore the ${totalBuilt}-role Philippine accounting dashboard`
-                : `Explore the ${totalBuilt}-role company dashboard`}
+              {isClinic
+                ? `Explore the ${totalBuilt}-role clinic workflow dashboard`
+                : isAccounting
+                  ? `Explore the ${totalBuilt}-role Philippine accounting dashboard`
+                  : `Explore the ${totalBuilt}-role company dashboard`}
             </h3>
             <p className={`max-w-[64ch] text-[0.95rem] leading-relaxed ${palette.muted}`}>
-              {isAccounting
-                ? 'Sample Philippine PFRS & BIR setup for Harbourline Roasters Inc. using Peso (₱) schedules, deterministic BIR checks, and Managing Partner sign-off across all 14 views.'
-                : 'Built by an AI Automation Specialist as a sample residential solar setup. Preview six screens below or switch to live mode to click through all 14 dashboard pages right here.'}
+              {isClinic
+                ? 'Sample BGC dental and aesthetics clinic setup covering patient triage, sterilization-buffered scheduling, HMO billing, aftercare recall, and expiry-checked inventory across all 14 views.'
+                : isAccounting
+                  ? 'Sample Philippine PFRS & BIR setup for Harbourline Roasters Inc. using Peso (₱) schedules, deterministic BIR checks, and Managing Partner sign-off across all 14 views.'
+                  : 'Built by an AI Automation Specialist as a sample residential solar setup. Preview six screens below or switch to live mode to click through all 14 dashboard pages right here.'}
             </p>
           </div>
         </div>
@@ -716,11 +915,21 @@ export function AgentDashboardTeaser({
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
           <Link
-            href={isAccounting ? '/accounting-demo#task:tax-marco' : '/agent-demo#task:sales-dana'}
+            href={
+              isClinic
+                ? '/clinic-demo#task:intake-camille'
+                : isAccounting
+                  ? '/accounting-demo#task:tax-marco'
+                  : '/agent-demo#task:sales-dana'
+            }
             className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ${palette.accentBtn}`}
           >
             <Play className="h-4 w-4" aria-hidden="true" />
-            {isAccounting ? 'Watch BIR check catch ₱69,000' : "Watch Dana's quote get fixed"}
+            {isClinic
+              ? 'Watch clinical guard catch draft 1'
+              : isAccounting
+                ? 'Watch BIR check catch ₱69,000'
+                : "Watch Dana's quote get fixed"}
           </Link>
         </div>
       </div>
@@ -854,11 +1063,9 @@ export function AgentDashboardTeaser({
         <div
           role="tabpanel"
           aria-labelledby={`${tabListId}-${activeCompany}-${activeTab.id}`}
-          className={`relative aspect-[16/10] w-full overflow-hidden ${isAccounting ? 'bg-[#f3f5f8]' : 'bg-[#f1f0eb]'}`}
+          className={`relative aspect-[16/10] w-full overflow-hidden ${activeTone === 'solar' ? 'bg-[#f1f0eb]' : 'bg-[#f3f5f8]'}`}
         >
-          {lastLoadedId === null && !activeLoaded && (
-            <DashboardSkeletonUnderlay tone={isAccounting ? 'accounting' : 'solar'} />
-          )}
+          {lastLoadedId === null && !activeLoaded && <DashboardSkeletonUnderlay tone={activeTone} />}
 
           {tabs.map(item => {
             const isActive = item.id === activeTab.id
@@ -893,26 +1100,34 @@ export function AgentDashboardTeaser({
 
           {liveMode ? (
             <ScaledDashboardFrame
-              key={isAccounting ? 'accounting-frame' : 'brightfold-frame'}
+              key={`${activeCompany}-frame`}
               basePath={basePath}
               hash={activeTab.hash}
               title={
-                isAccounting
-                  ? `Interactive Alder & Finch Accounting Dashboard: ${activeTab.label}`
-                  : `Interactive Brightfold Solar Agent Dashboard: ${activeTab.label}`
+                isClinic
+                  ? `Interactive Kalinaw Dental & Aesthetics Dashboard: ${activeTab.label}`
+                  : isAccounting
+                    ? `Interactive Alder & Finch Accounting Dashboard: ${activeTab.label}`
+                    : `Interactive Brightfold Solar Agent Dashboard: ${activeTab.label}`
               }
-              tone={isAccounting ? 'accounting' : 'solar'}
+              tone={activeTone}
             />
           ) : (
             <>
               {!activeLoaded && lastLoadedId !== null && (
                 <div
                   className={`pointer-events-none absolute top-3 right-3 z-20 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-medium text-white shadow-sm backdrop-blur-sm sm:top-4 sm:right-4 ${
-                    isAccounting ? 'bg-[#1c2430]/90' : 'bg-[#252523]/90'
+                    isClinic
+                      ? 'bg-[#13252a]/90'
+                      : isAccounting
+                        ? 'bg-[#1c2430]/90'
+                        : 'bg-[#252523]/90'
                   }`}
                 >
                   <Loader2
-                    className={`h-3 w-3 animate-spin ${isAccounting ? 'text-[#f4cbbd]' : 'text-[#d0ee7e]'}`}
+                    className={`h-3 w-3 animate-spin ${
+                      isClinic ? 'text-[#c6ece5]' : isAccounting ? 'text-[#f4cbbd]' : 'text-[#d0ee7e]'
+                    }`}
                     aria-hidden="true"
                   />
                   Loading {activeTab.shortLabel}...
@@ -923,13 +1138,17 @@ export function AgentDashboardTeaser({
                 type="button"
                 onClick={() => setLiveMode(true)}
                 className={`z-20 hidden cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-xs font-medium text-white shadow-[0_14px_30px_-14px_rgba(0,0,0,0.65)] transition-transform hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-offset-2 sm:absolute sm:right-4 sm:bottom-4 sm:inline-flex ${
-                  isAccounting
-                    ? 'bg-[#1c2430] hover:bg-[#2b3648] focus-visible:outline-[#1c2430]'
-                    : 'bg-[#252523] hover:bg-[#3a3936] focus-visible:outline-[#252523]'
+                  isClinic
+                    ? 'bg-[#13252a] hover:bg-[#1d3840] focus-visible:outline-[#13252a]'
+                    : isAccounting
+                      ? 'bg-[#1c2430] hover:bg-[#2b3648] focus-visible:outline-[#1c2430]'
+                      : 'bg-[#252523] hover:bg-[#3a3936] focus-visible:outline-[#252523]'
                 }`}
               >
                 <Play
-                  className={`h-3.5 w-3.5 ${isAccounting ? 'text-[#f4cbbd]' : 'text-[#d0ee7e]'}`}
+                  className={`h-3.5 w-3.5 ${
+                    isClinic ? 'text-[#c6ece5]' : isAccounting ? 'text-[#f4cbbd]' : 'text-[#d0ee7e]'
+                  }`}
                   aria-hidden="true"
                 />
                 Try live inside frame
@@ -941,7 +1160,7 @@ export function AgentDashboardTeaser({
         {/* Caption & Action Bar */}
         <div
           className={`flex flex-col gap-3 border-t bg-white px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5 ${
-            isAccounting ? 'border-[#e5e9ef]' : 'border-[#e5e2d9]'
+            isClinic ? 'border-[#e2e8ec]' : isAccounting ? 'border-[#e5e9ef]' : 'border-[#e5e2d9]'
           }`}
         >
           <div className="min-w-0">
@@ -1006,9 +1225,11 @@ export function AgentDashboardTeaser({
 
       <p className={`rounded-xl border px-4 py-3 text-xs leading-relaxed ${palette.noticeBox}`}>
         <strong className={`font-medium ${palette.ink}`}>Sample data:</strong>{' '}
-        {isAccounting
-          ? `Alder & Finch Accounting is a fictional Makati firm with sample client Harbourline Roasters Inc. (Marco Santos). All 5 Philippine PFRS & BIR departments are modeled as sample workflows covering ${totalBuilt} roles total (${ai} AI agents and ${automation} automations). QuickBooks Online stays read-only and nothing is filed with BIR or sent.`
-          : `Brightfold Solar is a made-up residential solar company with sample customer Dana Whitlock. All 5 departments are modeled as interactive sample workflows covering ${totalBuilt} roles total (${ai} AI agents and ${automation} automations). Nothing runs against real customer data or sends without owner approval.`}
+        {isClinic
+          ? `Kalinaw Dental & Aesthetics is a fictional BGC clinic with sample patient Camille Reyes. All 5 clinical and operations departments are modeled as sample workflows covering ${totalBuilt} roles total (${ai} AI agents and ${automation} automations). No real patient records are connected, and nothing sends without doctor approval.`
+          : isAccounting
+            ? `Alder & Finch Accounting is a fictional Makati firm with sample client Harbourline Roasters Inc. (Marco Santos). All 5 Philippine PFRS & BIR departments are modeled as sample workflows covering ${totalBuilt} roles total (${ai} AI agents and ${automation} automations). QuickBooks Online stays read-only and nothing is filed with BIR or sent.`
+            : `Brightfold Solar is a made-up residential solar company with sample customer Dana Whitlock. All 5 departments are modeled as interactive sample workflows covering ${totalBuilt} roles total (${ai} AI agents and ${automation} automations). Nothing runs against real customer data or sends without owner approval.`}
       </p>
     </motion.div>
   )

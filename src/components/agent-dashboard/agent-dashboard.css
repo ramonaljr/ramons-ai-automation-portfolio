@@ -2928,3 +2928,123 @@
     background: var(--bfs-ink);
   }
 }
+
+/* Kalinaw Dental & Aesthetics theme overrides */
+.bfs-app.clinic-theme {
+  --bfs-bg: #f3f5f8;
+  --bfs-card: #ffffff;
+  --bfs-ink: #13252a;
+  --bfs-text: #4b5d63;
+  --bfs-hair: #e2e8ec;
+  --bfs-line: #c4d0d6;
+  --bfs-lime: #c6ece5;
+  --bfs-olive: #0f766e;
+  --bfs-coral: #c85a32;
+  --bfs-bad: #9f2d20;
+  --bfs-badbg: #fde2de;
+  --bfs-good: #166534;
+  --bfs-goodbg: #e2f5ea;
+  --bfs-wait: #854d0e;
+  --bfs-waitbg: #fef0cd;
+}
+
+@layer components {
+  .bfs-app.clinic-theme .bfs-aside,
+  .bfs-app.clinic-theme .bfs-card {
+    box-shadow: 0 1px 2px rgba(19, 37, 42, 0.06);
+  }
+
+  .bfs-app.clinic-theme .bfs-fold:hover,
+  .bfs-app.clinic-theme .bfs-hits button:hover,
+  .bfs-app.clinic-theme .bfs-hits button[data-active='true'],
+  .bfs-app.clinic-theme .bfs-hits button:focus-visible {
+    background: #e9f1f0;
+  }
+
+  .bfs-app.clinic-theme .bfs-nav button:hover:not([aria-current='page']) {
+    background: #f0f6f5;
+  }
+
+  .bfs-app.clinic-theme .bfs-foot {
+    color: #c7d9d8;
+  }
+
+  .bfs-app.clinic-theme .bfs-foot .bfs-bar {
+    background: #2b4449;
+  }
+
+  .bfs-app.clinic-theme .bfs-foot-reset {
+    color: #c7d9d8;
+  }
+
+  .bfs-app.clinic-theme .bfs-bell:hover {
+    background: #f4f8f7;
+  }
+
+  .bfs-app.clinic-theme .bfs-btn:hover {
+    background: #1d3840;
+  }
+
+  .bfs-app.clinic-theme .bfs-btn-ghost:hover,
+  .bfs-app.clinic-theme .bfs-sm:hover {
+    background: #edf4f3;
+  }
+
+  .bfs-app.clinic-theme .bfs-btn-lime:hover {
+    background: #b1e4da;
+  }
+
+  .bfs-app.clinic-theme .bfs-kpi em {
+    background: #e3f5f1;
+    color: #0b5a54;
+  }
+
+  .bfs-app.clinic-theme .bfs-tip small,
+  .bfs-app.clinic-theme .bfs-chart-tip small {
+    color: #c7d9d8;
+  }
+
+  .bfs-app.clinic-theme .bfs-seg {
+    background: #e0e8ea;
+  }
+
+  .bfs-app.clinic-theme .bfs-pr .bfs-ic {
+    background: #e3f5f1;
+    color: var(--bfs-ink);
+  }
+
+  .bfs-app.clinic-theme .bfs-ar .bfs-f {
+    fill: rgba(15, 118, 110, 0.2);
+  }
+
+  .bfs-app.clinic-theme .bfs-sticky-frame[data-tone='swarm'] {
+    background: rgba(198, 236, 229, 0.26);
+    border-color: rgba(15, 118, 110, 0.34);
+  }
+
+  .bfs-app.clinic-theme .bfs-sticky-frame[data-tone='checks'] {
+    background: rgba(243, 245, 248, 0.85);
+    border-color: rgba(19, 37, 42, 0.16);
+  }
+
+  .bfs-app.clinic-theme .bfs-sticky-frame[data-tone='approval'] {
+    background: rgba(254, 240, 205, 0.38);
+    border-color: rgba(181, 114, 18, 0.36);
+  }
+
+  .bfs-app.clinic-theme .bfs-node-card {
+    box-shadow: 0 0 0 1px #d4e0e4, 0 8px 20px -14px rgba(19, 37, 42, 0.32);
+  }
+
+  .bfs-app.clinic-theme .bfs-node-card[data-kind='ai'] {
+    box-shadow: 0 12px 24px -14px rgba(19, 37, 42, 0.48);
+  }
+
+  .bfs-app.clinic-theme .bfs-sw[aria-checked='true'] {
+    background: var(--bfs-olive);
+  }
+
+  .bfs-app.clinic-theme .bfs-sw[aria-checked='true'][data-locked='true'] {
+    background: var(--bfs-ink);
+  }
+}

@@ -17,6 +17,7 @@ import {
   FileCheck,
   FileSpreadsheet,
   FileText,
+  HeartPulse,
   LayoutDashboard,
   Mail,
   Megaphone,
@@ -33,6 +34,7 @@ import {
   ShieldCheck,
   SquareKanban,
   Star,
+  Stethoscope,
   Sun,
   User,
   UserCheck,
@@ -89,6 +91,7 @@ const UI_ICON_MAP: Record<string, LucideIcon> = {
   FileCheck,
   FileSpreadsheet,
   FileText,
+  HeartPulse,
   LayoutDashboard,
   Mail,
   Megaphone,
@@ -105,6 +108,7 @@ const UI_ICON_MAP: Record<string, LucideIcon> = {
   ShieldCheck,
   SquareKanban,
   Star,
+  Stethoscope,
   Sun,
   User,
   UserCheck,
@@ -213,6 +217,8 @@ export function UiIcon({ name, className }: { name: string; className?: string }
       return <FileSpreadsheet className={className} aria-hidden="true" />
     case 'FileText':
       return <FileText className={className} aria-hidden="true" />
+    case 'HeartPulse':
+      return <HeartPulse className={className} aria-hidden="true" />
     case 'LayoutDashboard':
       return <LayoutDashboard className={className} aria-hidden="true" />
     case 'Mail':
@@ -245,6 +251,8 @@ export function UiIcon({ name, className }: { name: string; className?: string }
       return <SquareKanban className={className} aria-hidden="true" />
     case 'Star':
       return <Star className={className} aria-hidden="true" />
+    case 'Stethoscope':
+      return <Stethoscope className={className} aria-hidden="true" />
     case 'Sun':
       return <Sun className={className} aria-hidden="true" />
     case 'User':

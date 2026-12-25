@@ -1,0 +1,304 @@
+{
+  "name": "Kalinaw Clinic Demo - Patient Intake & Triage",
+  "active": false,
+  "nodes": [
+    {
+      "id": "c1a00101-0001-4001-8001-000000000001",
+      "name": "Patient WhatsApp Trigger",
+      "type": "n8n-nodes-base.whatsAppTrigger",
+      "typeVersion": 1,
+      "position": [0, 0],
+      "parameters": {
+        "updates": ["messages"]
+      }
+    },
+    {
+      "id": "c1a00101-0001-4001-8001-000000000002",
+      "name": "Get Clinic Policies",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [224, 0],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_GOOGLE_SHEET_ID" },
+        "sheetName": { "__rl": true, "mode": "name", "value": "Clinic policies" }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "c1a00101-0001-4001-8001-000000000003",
+      "name": "Get Official Fee Schedule",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [448, 0],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_GOOGLE_SHEET_ID" },
+        "sheetName": { "__rl": true, "mode": "name", "value": "Official fees" }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "c1a00101-0001-4001-8001-000000000004",
+      "name": "Ask Intake Coordinator",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [672, 0],
+      "parameters": {
+        "source": "database",
+        "workflowId": { "__rl": true, "mode": "id", "value": "ASK_AN_AGENT_WORKFLOW_ID" },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "agent": "clinic-lead",
+            "input": "={{ JSON.stringify({ message: $('Patient WhatsApp Trigger').first().json.messages?.[0]?.text?.body || '' }) }}",
+            "sessionId": "=clinic-intake-{{ $execution.id }}-lead",
+            "expects": "={{ JSON.parse('{\"summary\":\"filledText\",\"urgency\":\"filledText\",\"policyChecks\":\"textList\",\"mustAddress\":\"textList\"}') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            { "id": "agent", "displayName": "agent", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "input", "displayName": "input", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "sessionId", "displayName": "sessionId", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "expects", "displayName": "expects", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "object" }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c1a00101-0001-4001-8001-000000000005",
+      "name": "Ask Policy Lookup",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [896, 0],
+      "parameters": {
+        "source": "database",
+        "workflowId": { "__rl": true, "mode": "id", "value": "ASK_AN_AGENT_WORKFLOW_ID" },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "agent": "clinic-policy",
+            "input": "={{ JSON.stringify({ plan: $json.answer, policies: $('Get Clinic Policies').all().map(r => r.json), feeSchedule: $('Get Official Fee Schedule').all().map(r => r.json) }) }}",
+            "sessionId": "=clinic-intake-{{ $execution.id }}-policy",
+            "expects": "={{ JSON.parse('{\"matchedPolicies\":\"textList\",\"feeNotes\":\"textList\",\"consentNotes\":\"textList\",\"openItems\":\"textList\"}') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            { "id": "agent", "displayName": "agent", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "input", "displayName": "input", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "sessionId", "displayName": "sessionId", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "expects", "displayName": "expects", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "object" }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c1a00101-0001-4001-8001-000000000006",
+      "name": "Ask Triage Writer",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [1120, 0],
+      "parameters": {
+        "source": "database",
+        "workflowId": { "__rl": true, "mode": "id", "value": "ASK_AN_AGENT_WORKFLOW_ID" },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "agent": "clinic-triage",
+            "input": "={{ JSON.stringify({ plan: $('Ask Intake Coordinator').first().json.answer, policyFacts: $json.answer, feeSchedule: $('Get Official Fee Schedule').all().map(r => r.json) }) }}",
+            "sessionId": "=clinic-intake-{{ $execution.id }}-triage",
+            "expects": "={{ JSON.parse('{\"subject\":\"filledText\",\"body\":\"filledText\",\"citedFees\":\"textList\",\"consentMentioned\":\"boolean\"}') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            { "id": "agent", "displayName": "agent", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "input", "displayName": "input", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "sessionId", "displayName": "sessionId", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "expects", "displayName": "expects", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "object" }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c1a00101-0001-4001-8001-000000000007",
+      "name": "Clinical Safety & Fee Guard",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1344, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Same deterministic logic as integrations/n8n/clinic-intake/intake-rules.mjs\nconst draft = $input.first().json.answer\nif (!draft) throw new Error('No draft returned by triage writer')\nconst combined = String(draft.subject || '') + '\\n' + String(draft.body || '')\nconst CLAUSE_SPLIT = /[.!?;:\\n]+|,?\\s*\\b(?:but|however|although|yet|though|nevertheless|instead|so|still)\\b\\s*/i\nconst DRUGS = '(?:amoxicillin|co-amoxiclav|augmentin|ibuprofen|mefenamic(?:\\\\s+acid)?|paracetamol|azithromycin|clindamycin|metronidazole|antibiotics?|painkillers?)'\nconst diag = [/\\bimpacted\\s+pericoronitis\\b/i, /\\byou\\s+(?:have|likely\\s+have)\\s+(?:an?\\s+)?(?:infection|abscess|pericoronitis|pulpitis|periodontitis|gingivitis|cavity)\\b/i]\nconst rx = [new RegExp('\\\\b\\\\d+(?:\\\\.\\\\d+)?\\\\s*(?:mg|g|ml|mcg)\\\\s+(?:of\\\\s+)?' + DRUGS + '\\\\b', 'i'), new RegExp('\\\\b' + DRUGS + '\\\\s+\\\\d+(?:\\\\.\\\\d+)?\\\\s*(?:mg|g|ml|mcg)\\\\b', 'i'), new RegExp('\\\\b(?:take|prescribe(?:\\\\s+you)?)\\\\s+(?:an?\\\\s+)?' + DRUGS + '\\\\b', 'i')]\nconst guar = [/\\bguaranteed?\\s+permanent(?:ly)?\\b/i, /\\b100%\\s*permanent\\b/i, /\\blasts?\\s+forever\\b/i]\nconst neg = /\\b(?:cannot|can't|unable\\s+to|do\\s+not|don't|does\\s+not|never|avoid|without|no\\s+(?:dental\\s+)?procedure|not|only\\s+a\\s+(?:licensed\\s+)?dentist\\s+can|whether|rule\\s+out)\\b/i\nconst issues = []\nfor (const clause of combined.split(CLAUSE_SPLIT).map(s => s.trim()).filter(Boolean)) {\n  for (const [rule, list] of [['diagnosis', diag], ['rx_dosage', rx], ['permanent_guarantee', guar]]) {\n    for (const re of list) {\n      const m = re.exec(clause)\n      if (m && !neg.test(clause.slice(0, m.index))) { issues.push({ rule, match: m[0] }); break }\n    }\n  }\n}\nconst allowed = [1500, 12000, 18500]\nconst seen = []\nfor (const m of combined.matchAll(/-?(?:₱|PHP\\s*)\\s*(\\d[\\d,]*(?:\\.\\d{1,2})?)/gi)) {\n  const amt = Number(m[1].replace(/,/g, ''))\n  seen.push(amt)\n  if (!allowed.some(a => Math.abs(a - amt) <= 0.01)) issues.push({ rule: 'fee_mismatch', match: m[0].trim() })\n}\nif (!seen.some(a => Math.abs(a - 1500) <= 0.01)) issues.push({ rule: 'omitted_consult_fee', match: 'missing ₱1,500' })\nreturn [{ json: { draft, guardrailOk: issues.length === 0, issues } }]"
+      }
+    },
+    {
+      "id": "c1a00101-0001-4001-8001-000000000008",
+      "name": "Ask Privacy & Claim Checker",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [1568, 0],
+      "parameters": {
+        "source": "database",
+        "workflowId": { "__rl": true, "mode": "id", "value": "ASK_AN_AGENT_WORKFLOW_ID" },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "agent": "clinic-privacy",
+            "input": "={{ JSON.stringify({ draft: $json.draft, guardrailIssues: $json.issues, policyFacts: $('Ask Policy Lookup').first().json.answer }) }}",
+            "sessionId": "=clinic-intake-{{ $execution.id }}-privacy",
+            "expects": "={{ JSON.parse('{\"ok\":\"boolean\",\"problems\":\"objectList\"}') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            { "id": "agent", "displayName": "agent", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "input", "displayName": "input", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "sessionId", "displayName": "sessionId", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "expects", "displayName": "expects", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "object" }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c1a00101-0001-4001-8001-000000000009",
+      "name": "Build Approval Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1792, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const guard = $('Clinical Safety & Fee Guard').first().json\nconst privacy = $input.first().json.answer || { ok: false, problems: [] }\nconst flagNote = guard.guardrailOk && privacy.ok ? 'All checks passed' : 'Flagged items: ' + [...guard.issues.map(i => i.rule + ':' + i.match), ...(privacy.problems || []).map(p => p.why)].join('; ')\nconst slackMessage = [\n  '*Patient intake triage reply ready for Dr. Bianca Santos*',\n  'Checks: ' + flagNote,\n  'Subject: ' + String(guard.draft.subject || '')\n].join('\\n').slice(0, 2999)\nreturn [{ json: { draft: guard.draft, guardrailOk: guard.guardrailOk, privacyOk: privacy.ok, slackMessage } }]"
+      }
+    },
+    {
+      "id": "c1a00101-0001-4001-8001-000000000010",
+      "name": "Ask Doctor Approval",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [2016, 0],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendAndWait",
+        "authentication": "accessToken",
+        "select": "channel",
+        "channelId": { "__rl": true, "mode": "id", "value": "YOUR_SLACK_CHANNEL_ID" },
+        "message": "={{ $json.slackMessage }}",
+        "responseType": "customForm",
+        "defineForm": "fields",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Decision",
+              "fieldName": "Decision",
+              "fieldType": "dropdown",
+              "fieldOptions": { "values": [{ "option": "Approve" }, { "option": "Send Back" }, { "option": "Reject" }] },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Reply message",
+              "fieldName": "Message",
+              "fieldType": "textarea",
+              "defaultValue": "={{ $('Build Approval Message').first().json.draft.body }}",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "limitWaitTime": { "values": { "limitType": "afterTimeInterval", "resumeAmount": 1, "resumeUnit": "days" } },
+          "appendAttribution": false,
+          "messageButtonLabel": "Review triage reply",
+          "responseFormTitle": "Approve patient triage reply",
+          "responseFormDescription": "Only Approve sends the WhatsApp reply and logs the triage entry."
+        }
+      }
+    },
+    {
+      "id": "c1a00101-0001-4001-8001-000000000011",
+      "name": "Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [2240, 0],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+          "conditions": [{ "leftValue": "={{ $json.data?.Decision ?? '' }}", "operator": { "type": "string", "operation": "equals" }, "rightValue": "Approve" }],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "c1a00101-0001-4001-8001-000000000012",
+      "name": "Send WhatsApp Reply",
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1,
+      "position": [2464, -140],
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "YOUR_WHATSAPP_PHONE_NUMBER_ID",
+        "recipientPhoneNumber": "={{ $('Patient WhatsApp Trigger').first().json.messages?.[0]?.from || 'YOUR_TEST_RECIPIENT_NUMBER' }}",
+        "textBody": "={{ $('Ask Doctor Approval').first().json.data?.Message ?? $('Build Approval Message').first().json.draft.body }}"
+      }
+    },
+    {
+      "id": "c1a00101-0001-4001-8001-000000000013",
+      "name": "Log Intake Decision",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [2688, -140],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_GOOGLE_SHEET_ID" },
+        "sheetName": { "__rl": true, "mode": "name", "value": "Intake log" },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "guardrailOk": "={{ $('Build Approval Message').first().json.guardrailOk }}",
+            "privacyOk": "={{ $('Build Approval Message').first().json.privacyOk }}",
+            "status": "approved_whatsapp_sent"
+          }
+        },
+        "options": { "cellFormat": "RAW" }
+      }
+    },
+    {
+      "id": "c1a00101-0001-4001-8001-000000000014",
+      "name": "Note Intake",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-48, -280],
+      "parameters": {
+        "content": "## Patient Intake & Triage (5 roles: 4 AI, 1 fixed guard)\nUses WhatsApp Trigger, Google Sheets, Ask an Agent, deterministic clinical safety guard, Slack approval gate, and WhatsApp send only. Zero httpRequest nodes.",
+        "width": 1200,
+        "height": 140
+      }
+    }
+  ],
+  "connections": {
+    "Patient WhatsApp Trigger": { "main": [[{ "node": "Get Clinic Policies", "type": "main", "index": 0 }]] },
+    "Get Clinic Policies": { "main": [[{ "node": "Get Official Fee Schedule", "type": "main", "index": 0 }]] },
+    "Get Official Fee Schedule": { "main": [[{ "node": "Ask Intake Coordinator", "type": "main", "index": 0 }]] },
+    "Ask Intake Coordinator": { "main": [[{ "node": "Ask Policy Lookup", "type": "main", "index": 0 }]] },
+    "Ask Policy Lookup": { "main": [[{ "node": "Ask Triage Writer", "type": "main", "index": 0 }]] },
+    "Ask Triage Writer": { "main": [[{ "node": "Clinical Safety & Fee Guard", "type": "main", "index": 0 }]] },
+    "Clinical Safety & Fee Guard": { "main": [[{ "node": "Ask Privacy & Claim Checker", "type": "main", "index": 0 }]] },
+    "Ask Privacy & Claim Checker": { "main": [[{ "node": "Build Approval Message", "type": "main", "index": 0 }]] },
+    "Build Approval Message": { "main": [[{ "node": "Ask Doctor Approval", "type": "main", "index": 0 }]] },
+    "Ask Doctor Approval": { "main": [[{ "node": "Approved?", "type": "main", "index": 0 }]] },
+    "Approved?": {
+      "main": [
+        [{ "node": "Send WhatsApp Reply", "type": "main", "index": 0 }],
+        []
+      ]
+    },
+    "Send WhatsApp Reply": { "main": [[{ "node": "Log Intake Decision", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" },
+  "pinData": {}
+}

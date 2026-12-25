@@ -1,0 +1,222 @@
+{
+  "name": "Kalinaw Clinic Demo - Post-Visit Care",
+  "active": false,
+  "nodes": [
+    {
+      "id": "c1a00401-0001-4001-8001-000000000001",
+      "name": "Post-Visit Check-In Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [0, 0],
+      "parameters": {
+        "formTitle": "Kalinaw Dental & Aesthetics - Post-Visit Check-In",
+        "formFields": {
+          "values": [
+            { "fieldLabel": "Patient ID", "fieldName": "patientId", "fieldType": "text", "placeholder": "KDC-2026-0418", "requiredField": true },
+            { "fieldLabel": "Visit date", "fieldName": "visitDate", "fieldType": "text", "placeholder": "2026-12-25", "requiredField": true },
+            { "fieldLabel": "How are you feeling?", "fieldName": "symptomText", "fieldType": "textarea", "requiredField": true },
+            { "fieldLabel": "CSAT rating (1-5)", "fieldName": "csatScore", "fieldType": "number", "requiredField": false }
+          ]
+        },
+        "options": {
+          "path": "kalinaw-clinic-postcare",
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "c1a00401-0001-4001-8001-000000000002",
+      "name": "Read Patient Discharge Record",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [224, 0],
+      "parameters": {
+        "operation": "search",
+        "base": { "__rl": true, "mode": "id", "value": "YOUR_AIRTABLE_BASE_ID" },
+        "table": { "__rl": true, "mode": "id", "value": "YOUR_AIRTABLE_TABLE_ID" },
+        "filterByFormula": "={{ \"{patientId}='\" + $json.patientId + \"'\" }}"
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "c1a00401-0001-4001-8001-000000000003",
+      "name": "Read Aftercare Library",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [448, 0],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_GOOGLE_SHEET_ID" },
+        "sheetName": { "__rl": true, "mode": "name", "value": "Aftercare guides" }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "c1a00401-0001-4001-8001-000000000004",
+      "name": "Scan Red Flags & Recall Date",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [672, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Mirrors integrations/n8n/clinic-postcare/postcare-rules.mjs\nconst NEG = /\\b(?:no|not|without|denies|denied|absent|zero|free of|none of)\\s+(?:any\\s+|signs?\\s+of\\s+)?$/i\nconst hasPos = (s, rx) => {\n  const g = new RegExp(rx.source, rx.flags.includes('g') ? rx.flags : rx.flags + 'g')\n  for (const m of s.matchAll(g)) {\n    const before = s.slice(Math.max(0, (m.index ?? 0) - 32), m.index ?? 0)\n    if (!NEG.test(before)) return true\n  }\n  return false\n}\nconst form = $('Post-Visit Check-In Form').first().json\nconst symptomText = String(form.symptomText ?? '').trim()\nconst redFlags = []\nfor (const m of symptomText.matchAll(/(\\d{2,3}(?:\\.\\d{1,2})?)\\s*°?\\s*([cf])\\b/gi)) {\n  const before = symptomText.slice(Math.max(0, (m.index ?? 0) - 32), m.index ?? 0)\n  if (NEG.test(before)) continue\n  const c = m[2].toUpperCase() === 'F' ? (Number(m[1]) - 32) * 5 / 9 : Number(m[1])\n  if (c >= 38.0 && c <= 43) redFlags.push('FEVER_HIGH')\n}\nif (hasPos(symptomText, /\\b(?:uncontrolled bleeding|heavy bleeding|won't stop bleeding|continuous bleeding)\\b/i)) redFlags.push('UNCONTROLLED_BLEEDING')\nif (hasPos(symptomText, /\\b(?:facial swelling|face swelling|swollen face|jaw swelling|swelling spreading)\\b/i)) redFlags.push('FACIAL_SWELLING')\nif (hasPos(symptomText, /\\b(?:difficulty breathing|trouble breathing|difficulty swallowing|trouble swallowing)\\b/i)) redFlags.push('AIRWAY_SWALLOWING')\n\nconst [y, mo, d] = String(form.visitDate).split('-').map(Number)\nconst idx = mo - 1 + 6\nconst ry = y + Math.floor(idx / 12)\nconst rm = (idx % 12) + 1\nconst rd = Math.min(d, new Date(Date.UTC(ry, rm, 0)).getUTCDate())\nconst recallDate = `${ry}-${String(rm).padStart(2, '0')}-${String(rd).padStart(2, '0')}`\nconst urgent_escalation = redFlags.length > 0\nreturn [{ json: { form, urgent_escalation, severity: urgent_escalation ? 'urgent' : 'routine', redFlags, recallDate, csatScore: Number(form.csatScore || 5) } }]"
+      }
+    },
+    {
+      "id": "c1a00401-0001-4001-8001-000000000005",
+      "name": "Ask Aftercare Writer",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [896, 0],
+      "parameters": {
+        "source": "database",
+        "workflowId": { "__rl": true, "mode": "id", "value": "ASK_AN_AGENT_WORKFLOW_ID" },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "agent": "demo-clinic-aftercare",
+            "input": "={{ JSON.stringify($json) }}",
+            "sessionId": "=clinic-care-{{ $execution.id }}",
+            "expects": "={{ JSON.parse('{\"message\":\"filledText\",\"recallNote\":\"filledText\"}') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            { "id": "agent", "displayName": "agent", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "input", "displayName": "input", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "sessionId", "displayName": "sessionId", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "expects", "displayName": "expects", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "object" }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c1a00401-0001-4001-8001-000000000006",
+      "name": "Ask Feedback Analyst",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [1120, 0],
+      "parameters": {
+        "source": "database",
+        "workflowId": { "__rl": true, "mode": "id", "value": "ASK_AN_AGENT_WORKFLOW_ID" },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "agent": "demo-clinic-feedback",
+            "input": "={{ JSON.stringify($('Scan Red Flags & Recall Date').first().json) }}",
+            "sessionId": "=clinic-csat-{{ $execution.id }}",
+            "expects": "={{ JSON.parse('{\"summary\":\"filledText\",\"sentiment\":\"filledText\"}') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            { "id": "agent", "displayName": "agent", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "input", "displayName": "input", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "sessionId", "displayName": "sessionId", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "expects", "displayName": "expects", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "object" }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c1a00401-0001-4001-8001-000000000007",
+      "name": "Ask Doctor Approval",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [1344, 0],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendAndWait",
+        "authentication": "accessToken",
+        "select": "channel",
+        "channelId": { "__rl": true, "mode": "id", "value": "YOUR_SLACK_CHANNEL_ID" },
+        "message": "={{ ($('Scan Red Flags & Recall Date').first().json.urgent_escalation ? '*URGENT red-flag alert for Dr. Bianca Santos*\\n' : '*Post-visit aftercare ready for review*\\n') + 'Patient: ' + $('Scan Red Flags & Recall Date').first().json.form.patientId + ' | Recall: ' + $('Scan Red Flags & Recall Date').first().json.recallDate }}",
+        "responseType": "customForm",
+        "defineForm": "fields",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Decision",
+              "fieldName": "Decision",
+              "fieldType": "dropdown",
+              "fieldOptions": { "values": [{ "option": "Approve" }, { "option": "Escalate" }] },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "WhatsApp aftercare message",
+              "fieldName": "Message",
+              "fieldType": "textarea",
+              "defaultValue": "={{ $('Ask Aftercare Writer').first().json.answer?.message ?? '' }}",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "appendAttribution": false,
+          "messageButtonLabel": "Review aftercare",
+          "responseFormTitle": "Approve post-visit message",
+          "responseFormDescription": "Routine messages require doctor approval. Urgent red flags escalate directly to Dr. Bianca Santos."
+        }
+      }
+    },
+    {
+      "id": "c1a00401-0001-4001-8001-000000000008",
+      "name": "Send WhatsApp Aftercare",
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1,
+      "position": [1568, 0],
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "YOUR_WHATSAPP_PHONE_NUMBER_ID",
+        "recipientPhoneNumber": "YOUR_PATIENT_WHATSAPP_PLACEHOLDER",
+        "textBody": "={{ $json.data?.Decision === 'Approve' ? $json.data.Message : 'Our dental team is reviewing your check-in urgently and will call you shortly.' }}"
+      }
+    },
+    {
+      "id": "c1a00401-0001-4001-8001-000000000009",
+      "name": "Log Recall & CSAT",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [1792, 0],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_GOOGLE_SHEET_ID" },
+        "sheetName": { "__rl": true, "mode": "name", "value": "Post-care log" },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "patientId": "={{ $('Scan Red Flags & Recall Date').first().json.form.patientId }}",
+            "severity": "={{ $('Scan Red Flags & Recall Date').first().json.severity }}",
+            "urgentEscalation": "={{ $('Scan Red Flags & Recall Date').first().json.urgent_escalation }}",
+            "recallDate": "={{ $('Scan Red Flags & Recall Date').first().json.recallDate }}",
+            "csatScore": "={{ $('Scan Red Flags & Recall Date').first().json.csatScore }}"
+          },
+          "schema": [
+            { "id": "patientId", "displayName": "patientId", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "severity", "displayName": "severity", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "urgentEscalation", "displayName": "urgentEscalation", "required": false, "defaultMatch": false, "display": true, "type": "boolean", "canBeUsedToMatch": true },
+            { "id": "recallDate", "displayName": "recallDate", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "csatScore", "displayName": "csatScore", "required": false, "defaultMatch": false, "display": true, "type": "number", "canBeUsedToMatch": true }
+          ]
+        },
+        "options": { "cellFormat": "RAW" }
+      }
+    }
+  ],
+  "connections": {
+    "Post-Visit Check-In Form": { "main": [[{ "node": "Read Patient Discharge Record", "type": "main", "index": 0 }]] },
+    "Read Patient Discharge Record": { "main": [[{ "node": "Read Aftercare Library", "type": "main", "index": 0 }]] },
+    "Read Aftercare Library": { "main": [[{ "node": "Scan Red Flags & Recall Date", "type": "main", "index": 0 }]] },
+    "Scan Red Flags & Recall Date": { "main": [[{ "node": "Ask Aftercare Writer", "type": "main", "index": 0 }]] },
+    "Ask Aftercare Writer": { "main": [[{ "node": "Ask Feedback Analyst", "type": "main", "index": 0 }]] },
+    "Ask Feedback Analyst": { "main": [[{ "node": "Ask Doctor Approval", "type": "main", "index": 0 }]] },
+    "Ask Doctor Approval": { "main": [[{ "node": "Send WhatsApp Aftercare", "type": "main", "index": 0 }]] },
+    "Send WhatsApp Aftercare": { "main": [[{ "node": "Log Recall & CSAT", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" },
+  "pinData": {}
+}

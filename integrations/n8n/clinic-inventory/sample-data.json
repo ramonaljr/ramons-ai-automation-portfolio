@@ -1,0 +1,53 @@
+{
+  "clinic": "Kalinaw Dental & Aesthetics",
+  "medicalDirector": "Dr. Bianca Santos",
+  "location": "BGC, Taguig, Metro Manila",
+  "referenceDate": "2026-12-25",
+  "pricingBasis": "VAT-inclusive supplier pricing",
+  "items": [
+    {
+      "sku": "KDC-LID-001",
+      "name": "Lidocaine 2% Dental Cartridges (Box of 50)",
+      "supplier": "Manila Dental Supply Co.",
+      "supplierEmail": "orders@example.com",
+      "onHand": 4,
+      "parLevel": 10,
+      "unitCost": 1450,
+      "lotNumber": "LID-2025-11",
+      "expiryDate": "2027-01-18"
+    },
+    {
+      "sku": "KDC-WHT-002",
+      "name": "Whitening Hydrogen Peroxide Gel Kits (35%)",
+      "supplier": "BrightSmile Aesthetics PH",
+      "supplierEmail": "supply@example.com",
+      "onHand": 3,
+      "parLevel": 8,
+      "unitCost": 2800,
+      "lotNumber": "WHT-2026-02",
+      "expiryDate": "2027-02-10"
+    },
+    {
+      "sku": "KDC-CMP-003",
+      "name": "Nano-Hybrid Composite Syringes (A2)",
+      "supplier": "Manila Dental Supply Co.",
+      "supplierEmail": "orders@example.com",
+      "onHand": 14,
+      "parLevel": 10,
+      "unitCost": 1850,
+      "lotNumber": "CMP-2026-08",
+      "expiryDate": "2028-04-30"
+    },
+    {
+      "sku": "KDC-SUT-004",
+      "name": "Sterile Surgical Suture Packs (3-0 Silk)",
+      "supplier": "Archipelago Med Supply",
+      "supplierEmail": "orders-med@example.com",
+      "onHand": 5,
+      "parLevel": 12,
+      "unitCost": 950,
+      "lotNumber": "SUT-2026-04",
+      "expiryDate": "2027-09-15"
+    }
+  ]
+}

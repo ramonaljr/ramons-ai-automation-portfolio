@@ -1,0 +1,196 @@
+{
+  "slug": "intake",
+  "department": "Patient Intake & Triage",
+  "title": "Patient inquiry to approved triage reply",
+  "icon": "clipboard",
+  "company": "Kalinaw Dental & Aesthetics",
+  "draft": true,
+  "ranOn": "2026-12-25",
+  "places": [
+    {
+      "id": "patient",
+      "name": "Patient",
+      "does": "Sends symptom & veneer inquiry",
+      "kind": "source",
+      "icon": "user"
+    },
+    {
+      "id": "intake-lead",
+      "name": "Intake lead",
+      "does": "Plans triage & policy checks",
+      "kind": "ai",
+      "icon": "clipboard"
+    },
+    {
+      "id": "policy-research",
+      "name": "Policy research",
+      "does": "Pulls approved fees & consent rules",
+      "kind": "ai",
+      "icon": "search"
+    },
+    {
+      "id": "triage-writer",
+      "name": "Triage writer",
+      "does": "Drafts patient WhatsApp reply",
+      "kind": "ai",
+      "icon": "pen"
+    },
+    {
+      "id": "clinical-guard",
+      "name": "Clinical guard",
+      "does": "Blocks diagnoses, Rx & wrong fees",
+      "kind": "automation",
+      "icon": "shield"
+    },
+    {
+      "id": "privacy-check",
+      "name": "Privacy check",
+      "does": "Verifies RA 10173 consent notice",
+      "kind": "ai",
+      "icon": "file"
+    },
+    {
+      "id": "doctor",
+      "name": "Dr. Bianca Santos",
+      "does": "Approves triage reply",
+      "kind": "person",
+      "icon": "approve"
+    },
+    {
+      "id": "whatsapp",
+      "name": "WhatsApp draft",
+      "does": "Holds approved patient reply",
+      "kind": "app",
+      "icon": "message"
+    }
+  ],
+  "approve": "Approve triage reply",
+  "mustSendBack": true,
+  "request": {
+    "name": "Camille Reyes",
+    "message": "Hi Kalinaw Clinic, my lower-right molar has been sensitive to cold drinks since yesterday. Should I start taking 500mg amoxicillin tonight? Also, how much are porcelain veneers per tooth?"
+  },
+  "steps": [
+    {
+      "from": "patient",
+      "to": "intake-lead",
+      "title": "Camille sends symptom and veneer inquiry",
+      "detail": "Captures WhatsApp message from Camille Reyes (camille@example.com) asking about lower-right molar cold sensitivity, 500mg amoxicillin, and porcelain veneers.",
+      "status": "done",
+      "at": 0
+    },
+    {
+      "from": "intake-lead",
+      "to": "policy-research",
+      "title": "Intake lead scopes clinical safety and fee lookup",
+      "detail": "Splits the inquiry into non-diagnostic triage, prescription-safety deferral, approved clinic fees, and RA 10173 data privacy consent.",
+      "status": "done",
+      "at": 18
+    },
+    {
+      "from": "policy-research",
+      "to": "triage-writer",
+      "title": "Policy research pulls verified BGC rate card",
+      "detail": "Confirms consultation + OPG panoramic X-ray is ₱1,500, porcelain veneers start at ₱18,500/tooth, and all diagnoses or antibiotics require in-person dentist assessment.",
+      "status": "done",
+      "at": 36
+    },
+    {
+      "from": "triage-writer",
+      "to": "clinical-guard",
+      "title": "Triage writer submits draft 1",
+      "detail": "Draft 1 mentions possible impacted pericoronitis, suggests 500mg amoxicillin, promises a permanent veneer guarantee, misquotes veneers at ₱15,000, and omits the ₱1,500 consult + OPG fee.",
+      "status": "done",
+      "at": 62
+    },
+    {
+      "from": "clinical-guard",
+      "to": "triage-writer",
+      "title": "Clinical guard sends draft 1 back",
+      "detail": "Deterministic safety checks block diagnostic labels, antibiotic advice, outcome guarantees, and unapproved pricing before any clinician review.",
+      "status": "rejected",
+      "at": 63,
+      "checks": [
+        {
+          "label": "No medical diagnosis or clinical label",
+          "ok": false,
+          "note": "Draft 1 mentioned impacted pericoronitis"
+        },
+        {
+          "label": "No antibiotic or dosage advice",
+          "ok": false,
+          "note": "Draft 1 referenced 500mg amoxicillin"
+        },
+        {
+          "label": "No permanent outcome guarantee",
+          "ok": false,
+          "note": "Draft 1 promised a permanent guarantee for veneers"
+        },
+        {
+          "label": "Approved rate card pricing matched",
+          "ok": false,
+          "note": "Misquoted veneer at ₱15,000 (should be ₱18,500/tooth) and omitted ₱1,500 consult + OPG"
+        }
+      ]
+    },
+    {
+      "from": "triage-writer",
+      "to": "clinical-guard",
+      "title": "Triage writer revises draft 2",
+      "detail": "Removes all diagnostic and antibiotic wording, replaces guarantee language, quotes porcelain veneers at ₱18,500/tooth, adds ₱1,500 consult + OPG, and appends RA 10173 privacy consent notice.",
+      "status": "done",
+      "at": 98
+    },
+    {
+      "from": "clinical-guard",
+      "to": "privacy-check",
+      "title": "Clinical guard passes draft 2",
+      "detail": "All 4 safety and pricing gates clear with exact rate card figures and zero clinical claims.",
+      "status": "done",
+      "at": 99,
+      "checks": [
+        {
+          "label": "No medical diagnosis or clinical label",
+          "ok": true
+        },
+        {
+          "label": "No antibiotic or dosage advice",
+          "ok": true
+        },
+        {
+          "label": "No permanent outcome guarantee",
+          "ok": true
+        },
+        {
+          "label": "Approved rate card pricing matched (₱1,500 consult + OPG, ₱18,500/tooth veneers)",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "from": "privacy-check",
+      "to": "doctor",
+      "title": "Dr. Bianca Santos approval requested",
+      "detail": "Privacy check confirms RA 10173 (Data Privacy Act of 2012) consent notice is present before storing patient symptoms. Paused for Medical Director sign-off.",
+      "status": "waiting",
+      "at": 116,
+      "checks": [
+        {
+          "label": "RA 10173 Data Privacy consent notice included",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "from": "doctor",
+      "to": "whatsapp",
+      "title": "Approved reply saved in WhatsApp drafts",
+      "detail": "Stores the approved triage reply for camille@example.com in WhatsApp Business drafts and logs the intake row in Airtable. Nothing is auto-sent.",
+      "status": "done"
+    }
+  ],
+  "reply": {
+    "subject": "Kalinaw Dental & Aesthetics intake triage for Camille Reyes",
+    "body": "Hi Camille,\n\nThank you for reaching out to Kalinaw Dental & Aesthetics (BGC). We cannot diagnose tooth sensitivity or advise starting any prescription medication over chat. Please wait for an in-person examination before taking antibiotics, and go to urgent care right away if you notice facial swelling, fever, or trouble swallowing.\n\nOur dentist can check your lower-right molar during an initial consultation with an OPG panoramic X-ray (₱1,500). Porcelain veneers are ₱18,500/tooth; final suitability and longevity depend on clinical evaluation and home care.\n\nData privacy notice (RA 10173): By replying with your preferred schedule and contact details, you consent to Kalinaw Clinic recording this inquiry strictly for appointment triage and care coordination.\n\nWould you like us to reserve an assessment slot with Dr. Rafael Cruz?\n\nKalinaw Dental & Aesthetics, BGC"
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "clinic": "Kalinaw Dental & Aesthetics",
+  "medicalDirector": "Dr. Bianca Santos",
+  "location": "BGC, Taguig, Metro Manila",
+  "patient": {
+    "patientId": "KDC-2026-0418",
+    "name": "Camille Reyes",
+    "email": "camille@example.com",
+    "visitDate": "2026-12-25",
+    "invoiceNumber": "KDC-INV-2026-0418"
+  },
+  "providerCaps": {
+    "Maxicare": 5000,
+    "Medicard": 4500,
+    "Intellicare": 6000
+  },
+  "loa": {
+    "loaNumber": "LOA-MAX-2026-0914",
+    "provider": "Maxicare",
+    "memberId": "MAX-DEMO-88421",
+    "status": "active",
+    "validUntil": "2027-03-31",
+    "annualCap": 5000,
+    "usedBeforeVisit": 0
+  },
+  "items": [
+    {
+      "code": "DEN-CONSULT-OPG",
+      "description": "Dental Consultation + Panoramic X-ray (OPG)",
+      "category": "clinical",
+      "qty": 1,
+      "unitPrice": 1500,
+      "vatExempt": true,
+      "hmoEligible": true,
+      "philHealthEligible": false
+    },
+    {
+      "code": "DEN-PROPHY-FLUOR",
+      "description": "Oral Prophylaxis & Fluoride Treatment",
+      "category": "clinical",
+      "qty": 1,
+      "unitPrice": 2500,
+      "vatExempt": true,
+      "hmoEligible": true,
+      "philHealthEligible": false
+    },
+    {
+      "code": "AES-WHITEN-LASER",
+      "description": "Elective Laser Teeth Whitening (Cosmetic Aesthetics)",
+      "category": "cosmetic",
+      "qty": 1,
+      "unitPrice": 10000,
+      "vatExempt": false,
+      "hmoEligible": false,
+      "philHealthEligible": false
+    }
+  ],
+  "existingQboInvoices": [
+    {
+      "qboId": "QBO-INV-8810",
+      "invoiceNumber": "KDC-INV-2026-0410",
+      "patientId": "KDC-2026-0402",
+      "visitDate": "2026-12-20",
+      "grossTotal": 4000
+    }
+  ],
+  "incomingInvoices": [
+    {
+      "invoiceNumber": "KDC-INV-2026-0418",
+      "patientId": "KDC-2026-0418",
+      "visitDate": "2026-12-25",
+      "grossTotal": 15200
+    },
+    {
+      "invoiceNumber": "KDC-INV-2026-0410",
+      "patientId": "KDC-2026-0402",
+      "visitDate": "2026-12-20",
+      "grossTotal": 4000
+    }
+  ]
+}

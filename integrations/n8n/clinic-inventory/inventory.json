@@ -1,0 +1,205 @@
+{
+  "name": "Kalinaw Clinic Demo - Inventory & Expiry",
+  "active": false,
+  "nodes": [
+    {
+      "id": "c1a00501-0001-4001-8001-000000000001",
+      "name": "Stock Audit Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [0, 0],
+      "parameters": {
+        "formTitle": "Kalinaw Dental & Aesthetics - Stock & Expiry Audit",
+        "formFields": {
+          "values": [
+            { "fieldLabel": "Reference date (YYYY-MM-DD)", "fieldName": "referenceDate", "fieldType": "text", "placeholder": "2026-12-25", "requiredField": true }
+          ]
+        },
+        "options": {
+          "path": "kalinaw-clinic-inventory",
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "c1a00501-0001-4001-8001-000000000002",
+      "name": "Read Inventory Ledger",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [224, 0],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_GOOGLE_SHEET_ID" },
+        "sheetName": { "__rl": true, "mode": "name", "value": "Clinic inventory" }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "c1a00501-0001-4001-8001-000000000003",
+      "name": "Check Par Levels & Lot Expiry",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [448, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Mirrors integrations/n8n/clinic-inventory/inventory-rules.mjs\nconst roundMoney = v => Math.round((Number(v) + Number.EPSILON) * 100) / 100\nconst refDate = String($('Stock Audit Form').first().json.referenceDate || '2026-12-25').trim()\nconst refMs = Date.parse(refDate + 'T00:00:00Z')\nconst rows = $('Read Inventory Ledger').all().map(i => i.json).filter(r => String(r.name ?? '').trim())\nlet totalReorderPo = 0, quarantineLots = 0, useFirstLots = 0\nconst items = rows.map(row => {\n  const onHand = Number(row.onHand ?? 0)\n  const parLevel = Number(row.parLevel ?? 0)\n  const unitCost = roundMoney(Number(row.unitCost ?? 0))\n  const reorderQty = onHand < parLevel ? Math.ceil(parLevel - onHand) : 0\n  const linePoTotal = roundMoney(reorderQty * unitCost)\n  const expMs = Date.parse(String(row.expiryDate).trim() + 'T00:00:00Z')\n  const days = Math.round((expMs - refMs) / 86400000)\n  const expiryStatus = days <= 30 ? 'QUARANTINE' : days <= 60 ? 'USE_FIRST' : 'OK'\n  if (expiryStatus === 'QUARANTINE') quarantineLots += 1\n  if (expiryStatus === 'USE_FIRST') useFirstLots += 1\n  totalReorderPo = roundMoney(totalReorderPo + linePoTotal)\n  return { ...row, onHand, parLevel, unitCost, reorderQty, linePoTotal, daysUntilExpiry: days, expiryStatus }\n})\nconst allowedPesos = [...new Set([...items.flatMap(i => [i.unitCost, i.linePoTotal]), totalReorderPo, 0])]\nreturn [{ json: { referenceDate: refDate, items, summary: { skuCount: items.length, quarantineLots, useFirstLots, totalReorderPo }, allowedPesos } }]"
+      }
+    },
+    {
+      "id": "c1a00501-0001-4001-8001-000000000004",
+      "name": "Ask Reorder PO Writer",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [672, 0],
+      "parameters": {
+        "source": "database",
+        "workflowId": { "__rl": true, "mode": "id", "value": "ASK_AN_AGENT_WORKFLOW_ID" },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "agent": "demo-clinic-reorder",
+            "input": "={{ JSON.stringify($json) }}",
+            "sessionId": "=clinic-inv-{{ $execution.id }}",
+            "expects": "={{ JSON.parse('{\"headline\":\"filledText\",\"summary\":\"filledText\",\"poLines\":\"textList\",\"expiryAlerts\":\"textList\"}') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            { "id": "agent", "displayName": "agent", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "input", "displayName": "input", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "sessionId", "displayName": "sessionId", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "expects", "displayName": "expects", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "object" }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c1a00501-0001-4001-8001-000000000005",
+      "name": "Ask Inventory Cross-Checker",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [896, 0],
+      "parameters": {
+        "source": "database",
+        "workflowId": { "__rl": true, "mode": "id", "value": "ASK_AN_AGENT_WORKFLOW_ID" },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "agent": "demo-clinic-inv-check",
+            "input": "={{ JSON.stringify({ facts: $('Check Par Levels & Lot Expiry').first().json, draft: $json.answer }) }}",
+            "sessionId": "=clinic-inv-chk-{{ $execution.id }}",
+            "expects": "={{ JSON.parse('{\"verdict\":\"filledText\",\"issues\":\"textList\"}') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            { "id": "agent", "displayName": "agent", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "input", "displayName": "input", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "sessionId", "displayName": "sessionId", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "expects", "displayName": "expects", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "object" }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c1a00501-0001-4001-8001-000000000006",
+      "name": "Ask Doctor Approval",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [1120, 0],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendAndWait",
+        "authentication": "accessToken",
+        "select": "channel",
+        "channelId": { "__rl": true, "mode": "id", "value": "YOUR_SLACK_CHANNEL_ID" },
+        "message": "={{ '*Supplier PO & expiry alert ready for Dr. Bianca Santos*\\nTotal PO: PHP ' + $('Check Par Levels & Lot Expiry').first().json.summary.totalReorderPo + ' | Quarantine lots: ' + $('Check Par Levels & Lot Expiry').first().json.summary.quarantineLots + ' | Use-first lots: ' + $('Check Par Levels & Lot Expiry').first().json.summary.useFirstLots }}",
+        "responseType": "customForm",
+        "defineForm": "fields",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Decision",
+              "fieldName": "Decision",
+              "fieldType": "dropdown",
+              "fieldOptions": { "values": [{ "option": "Approve" }, { "option": "Hold" }] },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "PO draft body",
+              "fieldName": "Message",
+              "fieldType": "textarea",
+              "defaultValue": "={{ $('Ask Reorder PO Writer').first().json.answer?.summary ?? '' }}",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "appendAttribution": false,
+          "messageButtonLabel": "Review PO",
+          "responseFormTitle": "Approve reorder PO draft",
+          "responseFormDescription": "Only Approve saves the supplier PO draft in Gmail."
+        }
+      }
+    },
+    {
+      "id": "c1a00501-0001-4001-8001-000000000007",
+      "name": "Save Supplier PO Draft",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.3,
+      "position": [1344, 0],
+      "parameters": {
+        "resource": "draft",
+        "operation": "create",
+        "subject": "={{ 'Kalinaw Dental & Aesthetics - Supplier PO ' + $('Check Par Levels & Lot Expiry').first().json.referenceDate }}",
+        "emailType": "text",
+        "message": "={{ $json.data?.Decision === 'Approve' ? $json.data.Message : 'Held pending doctor review' }}",
+        "options": { "sendTo": "YOUR_SUPPLIER_EMAIL_PLACEHOLDER" }
+      }
+    },
+    {
+      "id": "c1a00501-0001-4001-8001-000000000008",
+      "name": "Log Inventory Audit",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [1568, 0],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_GOOGLE_SHEET_ID" },
+        "sheetName": { "__rl": true, "mode": "name", "value": "Reorder log" },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "referenceDate": "={{ $('Check Par Levels & Lot Expiry').first().json.referenceDate }}",
+            "totalReorderPo": "={{ $('Check Par Levels & Lot Expiry').first().json.summary.totalReorderPo }}",
+            "quarantineLots": "={{ $('Check Par Levels & Lot Expiry').first().json.summary.quarantineLots }}",
+            "useFirstLots": "={{ $('Check Par Levels & Lot Expiry').first().json.summary.useFirstLots }}",
+            "decision": "={{ $('Ask Doctor Approval').first().json.data?.Decision ?? 'Pending' }}"
+          },
+          "schema": [
+            { "id": "referenceDate", "displayName": "referenceDate", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "totalReorderPo", "displayName": "totalReorderPo", "required": false, "defaultMatch": false, "display": true, "type": "number", "canBeUsedToMatch": true },
+            { "id": "quarantineLots", "displayName": "quarantineLots", "required": false, "defaultMatch": false, "display": true, "type": "number", "canBeUsedToMatch": true },
+            { "id": "useFirstLots", "displayName": "useFirstLots", "required": false, "defaultMatch": false, "display": true, "type": "number", "canBeUsedToMatch": true },
+            { "id": "decision", "displayName": "decision", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true }
+          ]
+        },
+        "options": { "cellFormat": "RAW" }
+      }
+    }
+  ],
+  "connections": {
+    "Stock Audit Form": { "main": [[{ "node": "Read Inventory Ledger", "type": "main", "index": 0 }]] },
+    "Read Inventory Ledger": { "main": [[{ "node": "Check Par Levels & Lot Expiry", "type": "main", "index": 0 }]] },
+    "Check Par Levels & Lot Expiry": { "main": [[{ "node": "Ask Reorder PO Writer", "type": "main", "index": 0 }]] },
+    "Ask Reorder PO Writer": { "main": [[{ "node": "Ask Inventory Cross-Checker", "type": "main", "index": 0 }]] },
+    "Ask Inventory Cross-Checker": { "main": [[{ "node": "Ask Doctor Approval", "type": "main", "index": 0 }]] },
+    "Ask Doctor Approval": { "main": [[{ "node": "Save Supplier PO Draft", "type": "main", "index": 0 }]] },
+    "Save Supplier PO Draft": { "main": [[{ "node": "Log Inventory Audit", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" },
+  "pinData": {}
+}

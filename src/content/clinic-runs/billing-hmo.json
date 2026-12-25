@@ -1,0 +1,140 @@
+{
+  "slug": "billing-hmo",
+  "department": "Billing & HMO",
+  "title": "Completed visit to HMO & balance statement",
+  "icon": "receipt",
+  "company": "Kalinaw Dental & Aesthetics",
+  "draft": true,
+  "ranOn": "2026-12-25",
+  "places": [
+    {
+      "id": "visit",
+      "name": "Visit charges",
+      "does": "Completed chairside line items",
+      "kind": "source",
+      "icon": "receipt"
+    },
+    {
+      "id": "fee-check",
+      "name": "Fee & VAT check",
+      "does": "Splits VAT-exempt vs 12% VAT",
+      "kind": "automation",
+      "icon": "calculator"
+    },
+    {
+      "id": "hmo-check",
+      "name": "HMO LOA check",
+      "does": "Checks Maxicare cap & balance",
+      "kind": "automation",
+      "icon": "shield"
+    },
+    {
+      "id": "qbo-sync",
+      "name": "QBO preview sync",
+      "does": "Builds read-only invoice preview",
+      "kind": "automation",
+      "icon": "wallet"
+    },
+    {
+      "id": "billing-writer",
+      "name": "Billing writer",
+      "does": "Drafts itemized patient statement",
+      "kind": "ai",
+      "icon": "pen"
+    },
+    {
+      "id": "doctor",
+      "name": "Dr. Bianca Santos",
+      "does": "Approves billing statement",
+      "kind": "person",
+      "icon": "approve"
+    },
+    {
+      "id": "gmail-qbo",
+      "name": "Gmail & QBO draft",
+      "does": "Saves statement & ledger note",
+      "kind": "app",
+      "icon": "mail"
+    }
+  ],
+  "approve": "Approve billing statement",
+  "request": {
+    "name": "Tricia Lim",
+    "message": "Completed visit: Consultation + OPG X-ray, oral prophylaxis, and in-office whitening. Apply Maxicare LOA-MAX-2026-0914 and prepare the itemized patient balance."
+  },
+  "steps": [
+    {
+      "from": "visit",
+      "to": "fee-check",
+      "title": "Chairside services captured",
+      "detail": "Reads completed procedures for Tricia Lim (tricia@example.com): consult + OPG, oral prophylaxis, and in-office cosmetic whitening.",
+      "status": "done",
+      "at": 0
+    },
+    {
+      "from": "fee-check",
+      "to": "hmo-check",
+      "title": "Medical VAT-exempt and 12% VAT split verified",
+      "detail": "₱1,500 consult + OPG (VAT-exempt) + ₱2,500 prophylaxis (VAT-exempt) + ₱10,000 whitening + ₱1,200 12% VAT = ₱15,200 gross total.",
+      "status": "done",
+      "at": 2,
+      "checks": [
+        {
+          "label": "Consult + OPG (₱1,500) and prophylaxis (₱2,500) marked VAT-exempt",
+          "ok": true
+        },
+        {
+          "label": "Whitening (₱10,000) taxed at 12% VAT (₱1,200)",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "from": "hmo-check",
+      "to": "qbo-sync",
+      "title": "Maxicare LOA cap applied",
+      "detail": "LOA-MAX-2026-0914 covers ₱4,000 (₱5,000 annual cap, ₱1,000 remaining). Patient net balance is ₱11,200 (₱15,200 less ₱4,000).",
+      "status": "done",
+      "at": 4,
+      "checks": [
+        {
+          "label": "LOA-MAX-2026-0914 active and within ₱5,000 annual cap",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "from": "qbo-sync",
+      "to": "billing-writer",
+      "title": "Read-only QuickBooks Online preview balanced",
+      "detail": "Matches ₱15,200 gross charge against ₱4,000 HMO receivable and ₱11,200 patient balance. QuickBooks Online remains read-only.",
+      "status": "done",
+      "at": 5
+    },
+    {
+      "from": "billing-writer",
+      "to": "doctor",
+      "title": "Dr. Bianca Santos approval requested",
+      "detail": "Statement draft lists every line item, VAT treatment, Maxicare LOA reference, and remaining annual benefit.",
+      "status": "waiting",
+      "at": 31,
+      "checks": [
+        {
+          "label": "Every Peso line item ties to ₱15,200 gross and ₱11,200 balance",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "from": "doctor",
+      "to": "gmail-qbo",
+      "title": "Statement saved in Gmail drafts",
+      "detail": "Saves the approved billing breakdown for tricia@example.com in Gmail drafts and logs the HMO claim row in Google Sheets.",
+      "status": "done"
+    }
+  ],
+  "reply": {
+    "subject": "Itemized statement & Maxicare LOA summary for Tricia Lim",
+    "body": "Hi Tricia,\n\nThank you for visiting Kalinaw Dental & Aesthetics today. Here is your itemized statement:\n- Consultation + OPG X-ray (VAT-exempt): ₱1,500\n- Oral prophylaxis (VAT-exempt): ₱2,500\n- In-office whitening (aesthetic): ₱10,000\n- 12% VAT on aesthetic whitening: ₱1,200\nGross total: ₱15,200\n\nHMO coverage:\n- Maxicare LOA-MAX-2026-0914 applied: -₱4,000\n- Annual cap: ₱5,000 (₱1,000 remaining)\n\nPatient balance due: ₱11,200\n\nThis is a sample draft saved for clinic sign-off prior to sending.\n\nKalinaw Dental & Aesthetics, BGC"
+  }
+}

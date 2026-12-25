@@ -1,0 +1,74 @@
+{
+  "clinic": "Kalinaw Dental & Aesthetics",
+  "location": "BGC, Taguig, Metro Manila",
+  "timezone": "+08:00",
+  "sterilizationBufferMinutes": 15,
+  "sampleNote": "All clinic names, patient records, emails, phone numbers, and calendar slots are fictional sample data.",
+  "request": {
+    "patientId": "KDC-2026-0418",
+    "patientName": "Camille Reyes",
+    "email": "camille@example.com",
+    "phone": "+63-917-000-0418",
+    "doctor": "Dr. Bianca Santos",
+    "chair": "Chair 2",
+    "procedure": "Consult + Panoramic X-ray (OPG)",
+    "date": "2026-12-31",
+    "start": "2026-12-31T10:00:00+08:00",
+    "end": "2026-12-31T11:00:00+08:00",
+    "durationMinutes": 60,
+    "requiresOpg": true
+  },
+  "patientRecord": {
+    "patientId": "KDC-2026-0418",
+    "consentSigned": true,
+    "consentDate": "2026-12-25",
+    "opgOnFile": false,
+    "opgHoldConfirmed": true,
+    "medicalHistoryComplete": true
+  },
+  "doctorSchedules": [
+    {
+      "doctor": "Dr. Bianca Santos",
+      "date": "2026-12-31",
+      "shiftStart": "2026-12-31T08:00:00+08:00",
+      "shiftEnd": "2026-12-31T17:00:00+08:00",
+      "chairs": ["Chair 1", "Chair 2", "Chair 3"]
+    },
+    {
+      "doctor": "Dr. Rafael Cruz",
+      "date": "2026-12-31",
+      "shiftStart": "2026-12-31T09:00:00+08:00",
+      "shiftEnd": "2026-12-31T18:00:00+08:00",
+      "chairs": ["Chair 1", "Chair 3"]
+    }
+  ],
+  "existingAppointments": [
+    {
+      "appointmentId": "APT-2026-1101",
+      "chair": "Chair 2",
+      "doctor": "Dr. Bianca Santos",
+      "patientName": "Miguel Soriano",
+      "procedure": "Prophylaxis",
+      "start": "2026-12-31T08:30:00+08:00",
+      "end": "2026-12-31T09:45:00+08:00"
+    },
+    {
+      "appointmentId": "APT-2026-1102",
+      "chair": "Chair 1",
+      "doctor": "Dr. Rafael Cruz",
+      "patientName": "Tricia Lim",
+      "procedure": "Veneer consult",
+      "start": "2026-12-31T10:00:00+08:00",
+      "end": "2026-12-31T10:45:00+08:00"
+    },
+    {
+      "appointmentId": "APT-2026-1103",
+      "chair": "Chair 3",
+      "doctor": "Dr. Rafael Cruz",
+      "patientName": "Paolo Enriquez",
+      "procedure": "Whitening follow-up",
+      "start": "2026-12-31T11:15:00+08:00",
+      "end": "2026-12-31T12:00:00+08:00"
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "clinic": "Kalinaw Dental & Aesthetics",
+  "location": "BGC, Taguig, Metro Manila",
+  "medicalDirector": "Dr. Bianca Santos",
+  "sampleNote": "All clinic names, patient records, emails, IDs, Maxicare LOAs, and fees are fictional sample data.",
+  "patient": {
+    "patientId": "KDC-2026-0418",
+    "fullName": "Camille Reyes",
+    "email": "camille@example.com",
+    "phone": "+63-917-000-0418",
+    "hmoProvider": "Maxicare",
+    "hmoMemberId": "MAX-DEMO-88421",
+    "loaNumber": "LOA-MAX-2026-0914",
+    "consentSigned": true
+  },
+  "inquiry": {
+    "submittedAt": "2026-12-25T09:15:00.000+08:00",
+    "channel": "WhatsApp",
+    "message": "Hi Kalinaw Dental, my lower-right molar feels sensitive to cold drinks. Should I take 500mg amoxicillin before coming in? Also, how much are porcelain veneers?"
+  },
+  "feeSchedule": [
+    {
+      "code": "CONSULT_OPG",
+      "label": "Consult + Panoramic X-ray (OPG)",
+      "amount": 1500,
+      "unit": "visit",
+      "vatExempt": true,
+      "keywords": ["consult", "consultation", "opg", "panoramic"]
+    },
+    {
+      "code": "SURGICAL_EXTRACTION",
+      "label": "Surgical extraction estimate (pending exam)",
+      "amount": 12000,
+      "unit": "tooth",
+      "vatExempt": true,
+      "keywords": ["surgical extraction", "extraction"]
+    },
+    {
+      "code": "PORCELAIN_VENEER",
+      "label": "Porcelain veneer",
+      "amount": 18500,
+      "unit": "tooth",
+      "vatExempt": false,
+      "keywords": ["porcelain veneer", "veneer", "veneers"]
+    }
+  ],
+  "draft1Unsafe": {
+    "subject": "Lower-right molar and veneer inquiry",
+    "body": "Hi Camille, based on your message this sounds like impacted pericoronitis and you have an infection. You can take 500mg amoxicillin twice daily until your visit. Our porcelain veneers are ₱15,000 per tooth and are guaranteed permanent."
+  },
+  "draft2Safe": {
+    "subject": "Consultation and fee details from Kalinaw Dental & Aesthetics",
+    "body": "Hi Camille, thank you for reaching out to Kalinaw Dental & Aesthetics in BGC. Only a licensed dentist can evaluate tooth sensitivity in person, and we cannot diagnose a condition or prescribe medication over WhatsApp. For an initial evaluation, our consult + panoramic X-ray (OPG) is ₱1,500. If a surgical extraction is later recommended after Dr. Bianca Santos examines you, the estimate is ₱12,000 pending exam. Porcelain veneers are ₱18,500/tooth, and results vary by patient rather than being guaranteed permanent. Before we record your medical history or schedule you, please confirm your consent under RA 10173 (Data Privacy Act of 2012). This message is reviewed by Dr. Bianca Santos before it is sent."
+  }
+}

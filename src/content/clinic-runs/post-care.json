@@ -1,0 +1,128 @@
+{
+  "slug": "post-care",
+  "department": "Post-Visit Care",
+  "title": "Aftercare check-in to recall & CSAT log",
+  "icon": "star",
+  "company": "Kalinaw Dental & Aesthetics",
+  "draft": true,
+  "ranOn": "2026-12-25",
+  "places": [
+    {
+      "id": "discharge",
+      "name": "Patient reply",
+      "does": "Post-visit check-in response",
+      "kind": "source",
+      "icon": "message"
+    },
+    {
+      "id": "checkin-schedule",
+      "name": "Check-in scheduler",
+      "does": "Sets 24h & 7d follow-up pings",
+      "kind": "automation",
+      "icon": "bell"
+    },
+    {
+      "id": "aftercare-writer",
+      "name": "Aftercare writer",
+      "does": "Drafts gentle care instructions",
+      "kind": "ai",
+      "icon": "pen"
+    },
+    {
+      "id": "recall-rule",
+      "name": "Recall date rule",
+      "does": "Sets 6-month recall date",
+      "kind": "automation",
+      "icon": "calendar"
+    },
+    {
+      "id": "feedback-analyst",
+      "name": "Feedback analyst",
+      "does": "Scores CSAT & red-flag screen",
+      "kind": "ai",
+      "icon": "star"
+    },
+    {
+      "id": "doctor",
+      "name": "Dr. Bianca Santos",
+      "does": "Approves aftercare note",
+      "kind": "person",
+      "icon": "approve"
+    },
+    {
+      "id": "whatsapp-care",
+      "name": "WhatsApp care draft",
+      "does": "Saves note & recall reminder",
+      "kind": "app",
+      "icon": "send"
+    }
+  ],
+  "approve": "Approve aftercare note",
+  "request": {
+    "name": "Paolo Enriquez",
+    "message": "Thanks team, the cleaning went smoothly! I just have mild cold sensitivity today, no pain or swelling. Dr. Cruz and Nurse Bea were great, 5/5 experience."
+  },
+  "steps": [
+    {
+      "from": "discharge",
+      "to": "checkin-schedule",
+      "title": "Post-visit reply received",
+      "detail": "Captures 24-hour check-in from Paolo Enriquez (paolo@example.com) noting mild cold sensitivity and a 5/5 rating.",
+      "status": "done",
+      "at": 0
+    },
+    {
+      "from": "checkin-schedule",
+      "to": "aftercare-writer",
+      "title": "Follow-up cadence updated",
+      "detail": "Marks 24-hour check-in complete and queues a routine 7-day comfort check if sensitivity lingers.",
+      "status": "done",
+      "at": 2
+    },
+    {
+      "from": "aftercare-writer",
+      "to": "recall-rule",
+      "title": "Aftercare note drafted",
+      "detail": "Provides gentle lukewarm-water rinsing tips and reminds Paolo to report any worsening pain, swelling, or fever right away.",
+      "status": "done",
+      "at": 22
+    },
+    {
+      "from": "recall-rule",
+      "to": "feedback-analyst",
+      "title": "Six-month recall scheduled for 2027-06-25",
+      "detail": "Deterministic calendar rule sets next preventive prophylaxis recall exactly 6 months from 2026-12-25 to 2027-06-25.",
+      "status": "done",
+      "at": 23
+    },
+    {
+      "from": "feedback-analyst",
+      "to": "doctor",
+      "title": "Dr. Bianca Santos approval requested",
+      "detail": "Classifies mild cold sensitivity as routine (zero red flags) and records verified CSAT 5/5 sentiment.",
+      "status": "waiting",
+      "at": 41,
+      "checks": [
+        {
+          "label": "Red-flag symptom screen passed (routine mild cold sensitivity only)",
+          "ok": true
+        },
+        {
+          "label": "Recall date set to 2027-06-25 and CSAT logged as 5/5",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "from": "doctor",
+      "to": "whatsapp-care",
+      "title": "Care note saved and recall logged",
+      "detail": "Saves the approved message in WhatsApp drafts for paolo@example.com and writes the 2027-06-25 recall row to Airtable.",
+      "status": "done"
+    }
+  ],
+  "reply": {
+    "subject": "Post-visit care note & 2027-06-25 recall reminder",
+    "body": "Hi Paolo,\n\nThank you for the 5/5 feedback for Dr. Rafael Cruz and Nurse Bea Mendoza! Mild cold sensitivity after a thorough cleaning is common and usually settles within a few days.\n\nTips for comfort: brush gently with lukewarm water, avoid very icy drinks for 48 hours, and use desensitizing toothpaste if comfortable. Please message us right away if you experience lingering pain, swelling, or fever.\n\nWe have noted your next 6-month preventive checkup recall for 2027-06-25.\n\nKalinaw Dental & Aesthetics, BGC"
+  }
+}

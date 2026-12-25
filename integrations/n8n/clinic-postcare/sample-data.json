@@ -1,0 +1,39 @@
+{
+  "clinic": "Kalinaw Dental & Aesthetics",
+  "medicalDirector": "Dr. Bianca Santos",
+  "location": "BGC, Taguig, Metro Manila",
+  "referenceDate": "2026-12-25",
+  "patientCheckIn": {
+    "patientId": "KDC-2026-0418",
+    "name": "Camille Reyes",
+    "visitDate": "2026-12-25",
+    "procedure": "Oral Prophylaxis, Fluoride & Laser Teeth Whitening",
+    "symptomText": "Mild temporary cold sensitivity after whitening. No fever, no bleeding, no facial swelling, and no difficulty swallowing.",
+    "temperatureC": 36.7,
+    "csatScore": 5,
+    "feedbackComment": "Calm clinic team, clear aftercare steps, and smooth check-in."
+  },
+  "aftercareDraft": "Use lukewarm water and a soft-bristle brush with desensitizing toothpaste for the next 48 hours. Avoid very cold or acidic drinks and staining beverages such as coffee or red wine. Only a dentist can evaluate persistent pain, and this team cannot prescribe medication by chat. Contact Kalinaw Dental & Aesthetics immediately if symptoms worsen.",
+  "redFlagSamples": [
+    {
+      "label": "High fever",
+      "symptomText": "Feeling hot since last night with a temperature of 38.6C.",
+      "temperatureC": 38.6
+    },
+    {
+      "label": "Uncontrolled bleeding",
+      "symptomText": "Uncontrolled bleeding near the extraction socket for over an hour.",
+      "temperatureC": null
+    },
+    {
+      "label": "Facial swelling",
+      "symptomText": "Rapid facial swelling on my right cheek and jaw.",
+      "temperatureC": null
+    },
+    {
+      "label": "Swallowing difficulty",
+      "symptomText": "Having difficulty swallowing and mild trouble breathing.",
+      "temperatureC": null
+    }
+  ]
+}

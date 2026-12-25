@@ -1,0 +1,119 @@
+{
+  "slug": "scheduling",
+  "department": "Appointment & Recall",
+  "title": "Slot check to confirmed chair booking",
+  "icon": "calendar",
+  "company": "Kalinaw Dental & Aesthetics",
+  "draft": true,
+  "ranOn": "2026-12-25",
+  "places": [
+    {
+      "id": "request",
+      "name": "Booking request",
+      "does": "Preferred day & procedure",
+      "kind": "source",
+      "icon": "calendar"
+    },
+    {
+      "id": "slot-check",
+      "name": "Slot & turnover check",
+      "does": "Checks Chair 2 & 15 min buffer",
+      "kind": "automation",
+      "icon": "schedule"
+    },
+    {
+      "id": "prep-check",
+      "name": "Prep & safety check",
+      "does": "Confirms sterilize & consent items",
+      "kind": "automation",
+      "icon": "shield"
+    },
+    {
+      "id": "booking-writer",
+      "name": "Booking writer",
+      "does": "Drafts confirmation & reminders",
+      "kind": "ai",
+      "icon": "pen"
+    },
+    {
+      "id": "doctor",
+      "name": "Dr. Bianca Santos",
+      "does": "Approves booking hold",
+      "kind": "person",
+      "icon": "approve"
+    },
+    {
+      "id": "calendar-wa",
+      "name": "Calendar & WhatsApp",
+      "does": "Stages Chair 2 hold & reminder",
+      "kind": "app",
+      "icon": "send"
+    }
+  ],
+  "approve": "Approve Chair 2 booking",
+  "request": {
+    "name": "Miguel Soriano",
+    "message": "Hi Kalinaw Clinic, can I book a comprehensive consult with OPG X-ray and oral prophylaxis on Thursday morning around 10:00 AM?"
+  },
+  "steps": [
+    {
+      "from": "request",
+      "to": "slot-check",
+      "title": "Thursday booking request received",
+      "detail": "Logs Miguel Soriano (miguel@example.com) requesting consultation + OPG and prophylaxis near 10:00 AM.",
+      "status": "done",
+      "at": 0
+    },
+    {
+      "from": "slot-check",
+      "to": "prep-check",
+      "title": "Chair 2 and 15 min sterilization turnover cleared",
+      "detail": "Previous Chair 2 case ends at 09:45 AM (08:30-09:45 AM block). Adding the mandatory 15 min sterilization turnover clears Thu 10:00-11:00 AM with Dr. Rafael Cruz.",
+      "status": "done",
+      "at": 3,
+      "checks": [
+        {
+          "label": "Chair 2 open Thu 10:00-11:00 AM",
+          "ok": true
+        },
+        {
+          "label": "15 min sterilization turnover after 08:30-09:45 AM",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "from": "prep-check",
+      "to": "booking-writer",
+      "title": "Sterilization and intake checklist ready",
+      "detail": "Assigns Nurse Bea Mendoza for room turnover, flags OPG lead apron prep, and confirms digital RA 10173 intake card is queued.",
+      "status": "done",
+      "at": 4
+    },
+    {
+      "from": "booking-writer",
+      "to": "doctor",
+      "title": "Dr. Bianca Santos approval requested",
+      "detail": "Booking writer drafts the WhatsApp confirmation with exact time (Thu 10:00-11:00 AM, Chair 2) and arrival reminder.",
+      "status": "waiting",
+      "at": 24,
+      "checks": [
+        {
+          "label": "Confirmation matches Chair 2 Thu 10:00-11:00 AM",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "from": "doctor",
+      "to": "calendar-wa",
+      "title": "Calendar hold and WhatsApp reminder staged",
+      "detail": "Creates the Chair 2 event in Google Calendar and saves the WhatsApp confirmation draft for miguel@example.com.",
+      "status": "done"
+    }
+  ],
+  "reply": {
+    "subject": "Appointment confirmation: Thu 10:00-11:00 AM (Chair 2)",
+    "body": "Hi Miguel,\n\nWe have held Chair 2 on Thursday from 10:00-11:00 AM with Dr. Rafael Cruz for your consultation with OPG X-ray and oral prophylaxis.\n\nOur team schedules a 15 min sterilization turnover after the 08:30-09:45 AM session so your room is fully prepared on arrival. Please arrive 10 minutes early to confirm your health history and RA 10173 privacy consent.\n\nReply if you need to adjust your time.\n\nKalinaw Dental & Aesthetics, BGC"
+  }
+}

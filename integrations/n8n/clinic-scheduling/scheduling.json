@@ -1,0 +1,251 @@
+{
+  "name": "Kalinaw Clinic Demo - Appointment & Recall",
+  "active": false,
+  "nodes": [
+    {
+      "id": "c2a00101-0001-4001-8001-000000000001",
+      "name": "Booking Request Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [0, 0],
+      "parameters": {
+        "formTitle": "Kalinaw Dental & Aesthetics - Appointment Request",
+        "formFields": {
+          "values": [
+            { "fieldLabel": "Patient ID", "fieldName": "patientId", "fieldType": "text", "placeholder": "KDC-2026-0418", "requiredField": true },
+            { "fieldLabel": "Patient name", "fieldName": "patientName", "fieldType": "text", "placeholder": "Camille Reyes", "requiredField": true },
+            { "fieldLabel": "Doctor", "fieldName": "doctor", "fieldType": "text", "placeholder": "Dr. Bianca Santos", "requiredField": true },
+            { "fieldLabel": "Chair", "fieldName": "chair", "fieldType": "dropdown", "fieldOptions": { "values": [{ "option": "Chair 1" }, { "option": "Chair 2" }, { "option": "Chair 3" }] }, "requiredField": true },
+            { "fieldLabel": "Procedure", "fieldName": "procedure", "fieldType": "text", "placeholder": "Consult + Panoramic X-ray (OPG)", "requiredField": true },
+            { "fieldLabel": "Start (ISO +08:00)", "fieldName": "start", "fieldType": "text", "placeholder": "2026-12-31T10:00:00+08:00", "requiredField": true },
+            { "fieldLabel": "End (ISO +08:00)", "fieldName": "end", "fieldType": "text", "placeholder": "2026-12-31T11:00:00+08:00", "requiredField": true }
+          ]
+        },
+        "options": {
+          "path": "kalinaw-clinic-booking",
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "c2a00101-0001-4001-8001-000000000002",
+      "name": "Get Existing Appointments",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [224, 0],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_GOOGLE_SHEET_ID" },
+        "sheetName": { "__rl": true, "mode": "name", "value": "Appointments" }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "c2a00101-0001-4001-8001-000000000003",
+      "name": "Get Patient Prep Record",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [448, 0],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_GOOGLE_SHEET_ID" },
+        "sheetName": { "__rl": true, "mode": "name", "value": "Patients" }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "c2a00101-0001-4001-8001-000000000004",
+      "name": "Slot & 15-Min Turnover Check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [672, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Same deterministic logic as integrations/n8n/clinic-scheduling/scheduling-rules.mjs\nconst BUFFER_MS = 15 * 60 * 1000\nconst CHAIRS = ['Chair 1', 'Chair 2', 'Chair 3']\nconst form = $('Booking Request Form').first().json\nif (!CHAIRS.includes(form.chair)) throw new Error('Invalid chair: ' + form.chair)\nconst reqStart = Date.parse(form.start)\nconst reqEnd = Date.parse(form.end)\nif (Number.isNaN(reqStart) || Number.isNaN(reqEnd) || reqEnd <= reqStart) throw new Error('Invalid requested slot timestamps')\nconst existing = $('Get Existing Appointments').all().map(r => r.json).filter(r => r.start && r.end)\nconst conflicts = []\nfor (const a of existing) {\n  const s = Date.parse(a.start)\n  const e = Date.parse(a.end)\n  if (a.chair === form.chair) {\n    if (reqStart < e && reqEnd > s) conflicts.push('Chair overlap with ' + (a.appointmentId || 'existing'))\n    else if (e <= reqStart && reqStart - e < BUFFER_MS) conflicts.push('Less than 15 min sterilization buffer after ' + (a.appointmentId || 'existing'))\n    else if (s >= reqEnd && s - reqEnd < BUFFER_MS) conflicts.push('Less than 15 min sterilization buffer before ' + (a.appointmentId || 'existing'))\n  }\n  if (String(a.doctor || '').toLowerCase() === String(form.doctor || '').toLowerCase() && a.chair !== form.chair && reqStart < e && reqEnd > s) {\n    conflicts.push('Doctor double-booked on ' + a.chair)\n  }\n}\nreturn [{ json: { form, slotOk: conflicts.length === 0, conflicts } }]"
+      }
+    },
+    {
+      "id": "c2a00101-0001-4001-8001-000000000005",
+      "name": "Prep & Reminder Queue",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [896, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Same deterministic logic as integrations/n8n/clinic-scheduling/scheduling-rules.mjs\nconst state = $input.first().json\nconst patients = $('Get Patient Prep Record').all().map(r => r.json)\nconst patient = patients.find(p => String(p.patientId || '').trim() === String(state.form.patientId || '').trim()) || {}\nconst consentSigned = String(patient.consentSigned).toLowerCase() === 'true' || patient.consentSigned === true\nconst opgReady = String(patient.opgOnFile).toLowerCase() === 'true' || String(patient.opgHoldConfirmed).toLowerCase() === 'true'\nconst startMs = Date.parse(state.form.start)\nconst toPht = ms => {\n  const d = new Date(ms + 8 * 60 * 60 * 1000)\n  return d.toISOString().slice(0, 19) + '+08:00'\n}\nconst reminders = state.slotOk ? [\n  { offsetHours: 24, sendAt: toPht(startMs - 24 * 60 * 60 * 1000) },\n  { offsetHours: 2, sendAt: toPht(startMs - 2 * 60 * 60 * 1000) }\n] : []\nreturn [{ json: { ...state, patient, consentSigned, opgReady, prepOk: consentSigned && opgReady, reminders } }]"
+      }
+    },
+    {
+      "id": "c2a00101-0001-4001-8001-000000000006",
+      "name": "Ask Booking Writer",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [1120, 0],
+      "parameters": {
+        "source": "database",
+        "workflowId": { "__rl": true, "mode": "id", "value": "ASK_AN_AGENT_WORKFLOW_ID" },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "agent": "clinic-booking",
+            "input": "={{ JSON.stringify({ request: $json.form, slotOk: $json.slotOk, conflicts: $json.conflicts, consentSigned: $json.consentSigned, opgReady: $json.opgReady, reminders: $json.reminders }) }}",
+            "sessionId": "=clinic-sched-{{ $execution.id }}-booking",
+            "expects": "={{ JSON.parse('{\"subject\":\"filledText\",\"body\":\"filledText\",\"reminder24h\":\"filledText\",\"reminder2h\":\"filledText\",\"prepChecklist\":\"textList\"}') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            { "id": "agent", "displayName": "agent", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "input", "displayName": "input", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "sessionId", "displayName": "sessionId", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "expects", "displayName": "expects", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "object" }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c2a00101-0001-4001-8001-000000000007",
+      "name": "Ask Doctor Approval",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [1344, 0],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendAndWait",
+        "authentication": "accessToken",
+        "select": "channel",
+        "channelId": { "__rl": true, "mode": "id", "value": "YOUR_SLACK_CHANNEL_ID" },
+        "message": "={{ '*Booking confirmation ready for Dr. Bianca Santos*\\nPatient: ' + $('Prep & Reminder Queue').first().json.form.patientName + ' (' + $('Prep & Reminder Queue').first().json.form.chair + ')\\nSlot OK: ' + $('Prep & Reminder Queue').first().json.slotOk + ' | Prep OK: ' + $('Prep & Reminder Queue').first().json.prepOk }}",
+        "responseType": "customForm",
+        "defineForm": "fields",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Decision",
+              "fieldName": "Decision",
+              "fieldType": "dropdown",
+              "fieldOptions": { "values": [{ "option": "Approve" }, { "option": "Reject" }] },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Confirmation message",
+              "fieldName": "Message",
+              "fieldType": "textarea",
+              "defaultValue": "={{ $json.answer?.body || '' }}",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "limitWaitTime": { "values": { "limitType": "afterTimeInterval", "resumeAmount": 1, "resumeUnit": "days" } },
+          "appendAttribution": false,
+          "messageButtonLabel": "Review booking",
+          "responseFormTitle": "Approve appointment booking",
+          "responseFormDescription": "Approve to create the Google Calendar hold and send the WhatsApp confirmation."
+        }
+      }
+    },
+    {
+      "id": "c2a00101-0001-4001-8001-000000000008",
+      "name": "Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [1568, 0],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+          "conditions": [{ "leftValue": "={{ $json.data?.Decision ?? '' }}", "operator": { "type": "string", "operation": "equals" }, "rightValue": "Approve" }],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "c2a00101-0001-4001-8001-000000000009",
+      "name": "Create Calendar Hold",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [1792, -140],
+      "parameters": {
+        "calendar": { "__rl": true, "mode": "id", "value": "YOUR_GOOGLE_CALENDAR_ID" },
+        "start": "={{ $('Prep & Reminder Queue').first().json.form.start }}",
+        "end": "={{ $('Prep & Reminder Queue').first().json.form.end }}",
+        "additionalFields": {
+          "summary": "={{ $('Prep & Reminder Queue').first().json.form.chair + ' - ' + $('Prep & Reminder Queue').first().json.form.patientName + ' (' + $('Prep & Reminder Queue').first().json.form.procedure + ')' }}",
+          "description": "Approved by Dr. Bianca Santos. 15 min sterilization turnover buffer verified."
+        }
+      }
+    },
+    {
+      "id": "c2a00101-0001-4001-8001-000000000010",
+      "name": "Send WhatsApp Confirmation",
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1,
+      "position": [2016, -140],
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "YOUR_WHATSAPP_PHONE_NUMBER_ID",
+        "recipientPhoneNumber": "={{ $('Prep & Reminder Queue').first().json.patient.phone || 'YOUR_TEST_RECIPIENT_NUMBER' }}",
+        "textBody": "={{ $('Ask Doctor Approval').first().json.data?.Message || '' }}"
+      }
+    },
+    {
+      "id": "c2a00101-0001-4001-8001-000000000011",
+      "name": "Log Booking Decision",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [2240, -140],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_GOOGLE_SHEET_ID" },
+        "sheetName": { "__rl": true, "mode": "name", "value": "Reminder queue" },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "patientId": "={{ $('Prep & Reminder Queue').first().json.form.patientId }}",
+            "chair": "={{ $('Prep & Reminder Queue').first().json.form.chair }}",
+            "reminder24h": "={{ $('Prep & Reminder Queue').first().json.reminders?.[0]?.sendAt || '' }}",
+            "reminder2h": "={{ $('Prep & Reminder Queue').first().json.reminders?.[1]?.sendAt || '' }}",
+            "status": "confirmed"
+          }
+        },
+        "options": { "cellFormat": "RAW" }
+      }
+    },
+    {
+      "id": "c2a00101-0001-4001-8001-000000000012",
+      "name": "Note Scheduling",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-48, -280],
+      "parameters": {
+        "content": "## Appointment & Recall (3 roles: 1 AI, 2 fixed checks)\nUses Form Trigger, Google Sheets, Ask an Agent, Slack approval gate, Google Calendar, and WhatsApp only. Zero httpRequest nodes.",
+        "width": 1200,
+        "height": 140
+      }
+    }
+  ],
+  "connections": {
+    "Booking Request Form": { "main": [[{ "node": "Get Existing Appointments", "type": "main", "index": 0 }]] },
+    "Get Existing Appointments": { "main": [[{ "node": "Get Patient Prep Record", "type": "main", "index": 0 }]] },
+    "Get Patient Prep Record": { "main": [[{ "node": "Slot & 15-Min Turnover Check", "type": "main", "index": 0 }]] },
+    "Slot & 15-Min Turnover Check": { "main": [[{ "node": "Prep & Reminder Queue", "type": "main", "index": 0 }]] },
+    "Prep & Reminder Queue": { "main": [[{ "node": "Ask Booking Writer", "type": "main", "index": 0 }]] },
+    "Ask Booking Writer": { "main": [[{ "node": "Ask Doctor Approval", "type": "main", "index": 0 }]] },
+    "Ask Doctor Approval": { "main": [[{ "node": "Approved?", "type": "main", "index": 0 }]] },
+    "Approved?": {
+      "main": [
+        [{ "node": "Create Calendar Hold", "type": "main", "index": 0 }],
+        []
+      ]
+    },
+    "Create Calendar Hold": { "main": [[{ "node": "Send WhatsApp Confirmation", "type": "main", "index": 0 }]] },
+    "Send WhatsApp Confirmation": { "main": [[{ "node": "Log Booking Decision", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" },
+  "pinData": {}
+}
