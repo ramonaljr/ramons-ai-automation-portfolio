@@ -91,7 +91,7 @@
         "workflowInputs": {
           "mappingMode": "defineBelow",
           "value": {
-            "agent": "demo-clinic-billing",
+            "agent": "clinic-billing",
             "input": "={{ JSON.stringify($json) }}",
             "sessionId": "=clinic-bill-{{ $execution.id }}",
             "expects": "={{ JSON.parse('{\"headline\":\"filledText\",\"summary\":\"filledText\",\"lineNotes\":\"textList\",\"disclosures\":\"textList\"}') }}"

@@ -77,7 +77,7 @@
         "workflowInputs": {
           "mappingMode": "defineBelow",
           "value": {
-            "agent": "demo-clinic-aftercare",
+            "agent": "clinic-aftercare",
             "input": "={{ JSON.stringify($json) }}",
             "sessionId": "=clinic-care-{{ $execution.id }}",
             "expects": "={{ JSON.parse('{\"message\":\"filledText\",\"recallNote\":\"filledText\"}') }}"
@@ -105,7 +105,7 @@
         "workflowInputs": {
           "mappingMode": "defineBelow",
           "value": {
-            "agent": "demo-clinic-feedback",
+            "agent": "clinic-feedback",
             "input": "={{ JSON.stringify($('Scan Red Flags & Recall Date').first().json) }}",
             "sessionId": "=clinic-csat-{{ $execution.id }}",
             "expects": "={{ JSON.parse('{\"summary\":\"filledText\",\"sentiment\":\"filledText\"}') }}"

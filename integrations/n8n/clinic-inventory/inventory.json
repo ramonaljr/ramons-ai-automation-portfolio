@@ -59,7 +59,7 @@
         "workflowInputs": {
           "mappingMode": "defineBelow",
           "value": {
-            "agent": "demo-clinic-reorder",
+            "agent": "clinic-reorder",
             "input": "={{ JSON.stringify($json) }}",
             "sessionId": "=clinic-inv-{{ $execution.id }}",
             "expects": "={{ JSON.parse('{\"headline\":\"filledText\",\"summary\":\"filledText\",\"poLines\":\"textList\",\"expiryAlerts\":\"textList\"}') }}"
@@ -87,7 +87,7 @@
         "workflowInputs": {
           "mappingMode": "defineBelow",
           "value": {
-            "agent": "demo-clinic-inv-check",
+            "agent": "clinic-inv-check",
             "input": "={{ JSON.stringify({ facts: $('Check Par Levels & Lot Expiry').first().json, draft: $json.answer }) }}",
             "sessionId": "=clinic-inv-chk-{{ $execution.id }}",
             "expects": "={{ JSON.parse('{\"verdict\":\"filledText\",\"issues\":\"textList\"}') }}"

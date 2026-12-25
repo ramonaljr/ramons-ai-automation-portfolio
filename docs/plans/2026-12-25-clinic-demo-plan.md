@@ -106,3 +106,15 @@ Every role file grants zero write tools or external access, treats incoming mess
 - Keep every department workflow inactive (`active: false`) with zero `httpRequest` nodes.
 - Never plant mistakes in AI prompts to force send-backs.
 - Keep clinical disclaimers explicit: only a licensed dentist can examine, diagnose, or prescribe.
+
+---
+
+## Phase 5 Infrastructure Provisioning (Completed, Live AI Trials Deferred)
+
+Provisioned on `2026-12-25` with zero gateway restarts and zero real IDs committed to git:
+
+- **10 tool-free Hermes profiles:** `mc-demo-clinic-{lead,policy,triage,privacy,booking,billing,aftercare,feedback,reorder,inv-check}` configured with `openrouter/free`, empty `api_server` toolset, empty enabled plugins, mode `600`, owner `10000:10000`, SHA-256 verified against `integrations/hermes/clinic/roles/`, and confirmed **10/10 HTTP 200** from inside n8n.
+- **Google Drive & 5 seeded Google Spreadsheets (13 tabs):** Created folder `Kalinaw Clinic - Sample Records` and moved all 5 seeded sample workbooks into it (`Intake & Fee Schedule`, `Appointment & Chair Roster`, `Billing & HMO LOA Log`, `Post-Visit Care & Feedback`, `Inventory & Lot Ledger`).
+- **5 inactive n8n workflows imported:** `kdcDemoInt000001`, `kdcDemoSch000001`, `kdcDemoBil000001`, `kdcDemoCar000001`, and `kdcDemoInv000001` (`active: false`, zero `httpRequest` nodes, dedicated App Nodes only, wired to the shared `Ask an Agent` workflow and live credentials). Temporary setup and seed workflows were permanently deleted.
+- **Agent prefix regression guard:** Updated `clinic-{billing,postcare,inventory}` workflow JSONs from `demo-clinic-*` to `clinic-*` to match the shared `Ask an Agent` (`mc-demo-{{ agent }}`) contract, and added a matching check in `tests/demos-clinic.test.mjs`.
+- **Live AI trials:** Deferred until requested so free daily trial quota is preserved; all 5 `src/content/clinic-runs/*.json` files remain honestly marked `draft: true`.

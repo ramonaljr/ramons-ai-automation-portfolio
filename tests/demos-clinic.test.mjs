@@ -119,6 +119,15 @@ test('zero httpRequest nodes and active: false across all 5 clinic n8n workflows
       const httpNodes = wf.nodes.filter(node => /httpRequest/i.test(node.type ?? ''))
 
       assert.equal(httpNodes.length, 0, `${dir}/${file} has forbidden httpRequest node(s)`)
+
+      const agentNodes = wf.nodes.filter(node => node.type === 'n8n-nodes-base.executeWorkflow')
+
+      for (const node of agentNodes) {
+        const agent = node.parameters?.workflowInputs?.value?.agent
+
+        assert.match(agent ?? '', /^clinic-[a-z-]+$/, `${dir}/${file} node "${node.name}" agent must start with clinic-`)
+      }
+
       workflowCount += 1
     }
   }
