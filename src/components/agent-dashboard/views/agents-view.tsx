@@ -5,17 +5,7 @@ import { useMemo, useState } from 'react'
 import { CircleCheck, Layers, Plus } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 
-import {
-  AI_AGENTS,
-  BUILT_ROLES_COUNT,
-  PER_DAY,
-  PLANNED_TOTAL_ROLES,
-  ROLE_COUNTS,
-  ROLES,
-  STAGE1_RUNS,
-  WEEK_TOTAL,
-  sum
-} from '../data'
+import { gradeForDatasetScore, sumValues, useDataset } from '../dataset-context'
 import { useDashboard } from '../store'
 import {
   BadgePill,
@@ -26,12 +16,12 @@ import {
   PillTabs,
   Ring,
   SearchField,
-  Sparkline,
-  gradeForScore
+  Sparkline
 } from '../ui'
 
 export function AgentsView() {
   const reducedMotion = Boolean(useReducedMotion())
+  const dataset = useDataset()
   const { openSwarm } = useDashboard()
   const [deptFilter, setDeptFilter] = useState<string>('all')
   const [query, setQuery] = useState<string>('')
@@ -39,26 +29,26 @@ export function AgentsView() {
 
   const tabs = useMemo(() => {
     return [
-      { id: 'all', label: `All ${AI_AGENTS.length}` },
-      ...STAGE1_RUNS.map(run => ({
+      { id: 'all', label: `All ${dataset.aiAgents.length}` },
+      ...dataset.runs.map(run => ({
         id: run.slug,
-        label: `${run.department} ${AI_AGENTS.filter(agent => agent.deptSlug === run.slug).length}`
+        label: `${run.department} ${dataset.aiAgents.filter(agent => agent.deptSlug === run.slug).length}`
       }))
     ]
-  }, [])
+  }, [dataset.aiAgents, dataset.runs])
 
   const filteredAgents = useMemo(() => {
     const q = query.trim().toLowerCase()
 
-    return AI_AGENTS.filter(agent => {
+    return dataset.aiAgents.filter(agent => {
       if (deptFilter !== 'all' && agent.deptSlug !== deptFilter) return false
       if (!q) return true
 
       return `${agent.name} ${agent.does} ${agent.deptName}`.toLowerCase().includes(q)
     })
-  }, [deptFilter, query])
+  }, [dataset.aiAgents, deptFilter, query])
 
-  const aiWeeklyTotal = useMemo(() => sum(AI_AGENTS.map(agent => agent.weeklyWork)), [])
+  const aiWeeklyTotal = useMemo(() => sumValues(dataset.aiAgents.map(agent => agent.weeklyWork)), [dataset.aiAgents])
 
   const enterProps = reducedMotion
     ? {}
@@ -72,7 +62,7 @@ export function AgentsView() {
     <motion.div className="bfs-view" {...enterProps}>
       <PageHeader
         title="AI Agents"
-        description={`${AI_AGENTS.length} sample agents that read, write, and check across all ${STAGE1_RUNS.length} Brightfold Solar departments (plus ${ROLE_COUNTS.automation} automations for ${BUILT_ROLES_COUNT} total roles).`}
+        description={dataset.copy.agents.description}
         actions={
           <div className="bfs-hd">
             <span className="bfs-tag">Sample data</span>
@@ -93,7 +83,7 @@ export function AgentsView() {
           options={tabs}
           value={deptFilter}
           onChange={setDeptFilter}
-          layoutId="agents-filter-pill"
+          layoutId={`agents-filter-pill-${dataset.id}`}
           ariaLabel="Filter agents by department"
         />
         <SearchField
@@ -109,16 +99,16 @@ export function AgentsView() {
           title="AI agents"
           value={
             <>
-              {AI_AGENTS.length}
-              <small>/{BUILT_ROLES_COUNT} roles</small>
+              {dataset.aiAgents.length}
+              <small>/{dataset.builtRolesCount} roles</small>
             </>
           }
-          detail={`${ROLE_COUNTS.automation} automations run fixed rules`}
+          detail={`${dataset.roleCounts.automation} automations run fixed rules`}
           visual={
             <Ring
-              value={Math.round((AI_AGENTS.length / Math.max(BUILT_ROLES_COUNT, 1)) * 100)}
+              value={Math.round((dataset.aiAgents.length / Math.max(dataset.builtRolesCount, 1)) * 100)}
               label="of roles are AI agents"
-              color="#93a955"
+              color={dataset.canvasTheme.olive}
               size={58}
               showPercent
             />
@@ -128,25 +118,25 @@ export function AgentsView() {
           title="Roles across departments"
           value={
             <>
-              {BUILT_ROLES_COUNT}
-              <small>/{PLANNED_TOTAL_ROLES}</small>
+              {dataset.builtRolesCount}
+              <small>/{dataset.plannedTotalRoles}</small>
             </>
           }
-          detail={`All ${STAGE1_RUNS.length} solar departments covered`}
-          visual={<Sparkline values={[4, 9, 13, 16, 18, 20, 20]} />}
+          detail={dataset.copy.agents.builtKpiDetail}
+          visual={<Sparkline values={dataset.copy.agents.builtSparkline} />}
         />
         <KpiCard
           title="Hand-offs this week"
           value={aiWeeklyTotal}
-          detail={`${WEEK_TOTAL} total with automations`}
-          visual={<Sparkline values={PER_DAY} />}
+          detail={`${dataset.weekTotal} total with automations`}
+          visual={<Sparkline values={dataset.perDay} />}
         />
       </div>
 
       <div className="bfs-cards bfs-two2">
         {filteredAgents.length > 0 ? (
           filteredAgents.map(agent => {
-            const grade = gradeForScore(agent.score)
+            const grade = gradeForDatasetScore(dataset, agent.score)
 
             return (
               <motion.button
@@ -186,8 +176,8 @@ export function AgentsView() {
       <Modal
         open={overviewOpen}
         onClose={() => setOverviewOpen(false)}
-        title="How Brightfold Solar adds an agent"
-        description={`All ${BUILT_ROLES_COUNT} sample roles (${ROLE_COUNTS.ai} AI agents and ${ROLE_COUNTS.automation} automations) across the ${STAGE1_RUNS.length} solar departments are shown here.`}
+        title={dataset.copy.agents.modalTitle}
+        description={dataset.copy.agents.modalDesc}
         footer={
           <button type="button" className="bfs-btn" onClick={() => setOverviewOpen(false)}>
             Got it
@@ -195,8 +185,8 @@ export function AgentsView() {
         }
       >
         <div className="grid gap-2.5">
-          {STAGE1_RUNS.map(run => {
-            const deptRoles = ROLES.filter(role => role.deptSlug === run.slug)
+          {dataset.runs.map(run => {
+            const deptRoles = dataset.roles.filter(role => role.deptSlug === run.slug)
             const aiCount = deptRoles.filter(role => role.kind === 'ai').length
             const autoCount = deptRoles.filter(role => role.kind === 'automation').length
 
@@ -217,7 +207,7 @@ export function AgentsView() {
           })}
         </div>
         <p className="mt-3 text-xs text-[var(--bfs-text)]">
-          Sample overview only. Additional specialist solar agents are defined and tested in Hermes with strict tool-free guardrails before joining a workflow.
+          {dataset.copy.agents.modalFooterNote}
         </p>
       </Modal>
     </motion.div>

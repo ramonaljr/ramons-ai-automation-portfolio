@@ -1,0 +1,316 @@
+{
+  "name": "Accounting Firm Demo - Financial Statements (FS)",
+  "active": false,
+  "nodes": [
+    {
+      "id": "a1c00301-0001-4001-8001-000000000001",
+      "name": "FS Close Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [0, 0],
+      "parameters": {
+        "formTitle": "Alder & Finch Accounting - Quarterly Financial Statements pack",
+        "formFields": {
+          "values": [
+            { "fieldLabel": "Client entity", "fieldName": "entity", "fieldType": "text", "placeholder": "Harbourline Roasters Inc.", "requiredField": true },
+            { "fieldLabel": "Contact email", "fieldName": "contactEmail", "fieldType": "email", "placeholder": "marco@example.com", "requiredField": true },
+            { "fieldLabel": "Period label", "fieldName": "period", "fieldType": "text", "placeholder": "Q3 2026", "requiredField": true },
+            { "fieldLabel": "Period end date (YYYY-MM-DD)", "fieldName": "periodEnd", "fieldType": "text", "placeholder": "2026-09-30", "requiredField": true }
+          ]
+        },
+        "options": {
+          "path": "alder-finch-financial-statements",
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "a1c00301-0001-4001-8001-000000000002",
+      "name": "Get QBO Trial Balance Report",
+      "type": "n8n-nodes-base.quickbooks",
+      "typeVersion": 1,
+      "position": [224, 0],
+      "parameters": {
+        "resource": "transaction",
+        "operation": "getReport",
+        "report": "TrialBalance",
+        "options": {
+          "start_date": "2026-07-01",
+          "end_date": "={{ $json.periodEnd }}"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "a1c00301-0001-4001-8001-000000000003",
+      "name": "Get Prior Period Balances",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [448, 0],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_GOOGLE_SHEET_ID" },
+        "sheetName": { "__rl": true, "mode": "name", "value": "Prior period balances" }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "a1c00301-0001-4001-8001-000000000004",
+      "name": "Search FS Workpapers Folder",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [672, 0],
+      "parameters": {
+        "resource": "fileFolder",
+        "operation": "search",
+        "searchMethod": "name",
+        "queryString": "Harbourline Q3 FS",
+        "filter": {
+          "folderId": { "__rl": true, "mode": "id", "value": "YOUR_GOOGLE_DRIVE_FOLDER_ID" }
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "a1c00301-0001-4001-8001-000000000005",
+      "name": "Trial Balance Tie-Out",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [896, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Same deterministic logic as integrations/n8n/accounting-fs/fs-rules.mjs\nconst roundMoney = v => Math.round((Number(v) + Number.EPSILON) * 100) / 100\nconst text = v => String(v ?? '').trim()\nconst form = $('FS Close Form').first().json\nconst startedAt = Date.parse(form.submittedAt) || Date.now()\nconst rows = $('Get QBO Trial Balance Report').all().map(item => item.json).filter(r => text(r.code))\nif (!rows.length) throw new Error('The trial balance contains no accounts')\n\nlet totalDebits = 0, totalCredits = 0\nconst byType = { asset: 0, liability: 0, equity: 0, revenue: 0, cost_of_sales: 0, expense: 0 }\nfor (const row of rows) {\n  const type = text(row.type).toLowerCase()\n  const debit = roundMoney(Number(row.debit ?? 0))\n  const credit = roundMoney(Number(row.credit ?? 0))\n  totalDebits = roundMoney(totalDebits + debit)\n  totalCredits = roundMoney(totalCredits + credit)\n  const nat = (type === 'asset' || type === 'cost_of_sales' || type === 'expense') ? roundMoney(debit - credit) : roundMoney(credit - debit)\n  if (type in byType) byType[type] = roundMoney(byType[type] + nat)\n}\nconst difference = roundMoney(totalDebits - totalCredits)\nconst tieOut = { accountCount: rows.length, totalDebits, totalCredits, difference, balanced: Math.abs(difference) <= 0.01, byType }\nconst at = Math.round((Date.now() - startedAt) / 1000)\nreturn [{ json: { form, startedAt, rows, tieOut, steps: [{ from: 'trial_balance', to: 'tb_tieout', status: 'done', at }] } }]"
+      }
+    },
+    {
+      "id": "a1c00301-0001-4001-8001-000000000006",
+      "name": "BS Equation & Variance Check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1120, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Same deterministic logic as integrations/n8n/accounting-fs/fs-rules.mjs\nconst THRESHOLD = 15\nconst roundMoney = v => Math.round((Number(v) + Number.EPSILON) * 100) / 100\nconst roundPercent = v => Math.round((Number(v) + Number.EPSILON) * 10) / 10\nconst text = v => String(v ?? '').trim()\nconst state = $input.first().json\nconst { byType } = state.tieOut\nconst totalAssets = byType.asset\nconst totalLiabilities = byType.liability\nconst beginningEquity = byType.equity\nconst revenue = byType.revenue\nconst costOfSales = byType.cost_of_sales\nconst operatingExpenses = byType.expense\nconst grossProfit = roundMoney(revenue - costOfSales)\nconst netIncome = roundMoney(grossProfit - operatingExpenses)\nconst endingEquity = roundMoney(beginningEquity + netIncome)\nconst liabilitiesAndEquity = roundMoney(totalLiabilities + endingEquity)\nconst equationDifference = roundMoney(totalAssets - liabilitiesAndEquity)\n\nconst priors = new Map()\nfor (const p of $('Get Prior Period Balances').all().map(i => i.json)) {\n  const code = text(p.code)\n  if (code) priors.set(code, roundMoney(Number(p.balance ?? 0)))\n}\nconst variances = []\nconst flaggedVariances = []\nfor (const row of state.rows) {\n  const code = text(row.code)\n  if (!priors.has(code)) continue\n  const type = text(row.type).toLowerCase()\n  const cur = (type === 'asset' || type === 'cost_of_sales' || type === 'expense') ? roundMoney(Number(row.debit ?? 0) - Number(row.credit ?? 0)) : roundMoney(Number(row.credit ?? 0) - Number(row.debit ?? 0))\n  const prior = priors.get(code)\n  const changeAmount = roundMoney(cur - prior)\n  const changePercent = prior === 0 ? (cur === 0 ? 0 : null) : roundPercent((changeAmount / prior) * 100)\n  const flagged = changePercent === null ? cur !== 0 : Math.abs(changePercent) > THRESHOLD\n  const entry = { code, account: text(row.account), type, priorBalance: prior, currentBalance: cur, changeAmount, changePercent, flagged }\n  variances.push(entry)\n  if (flagged) flaggedVariances.push(entry)\n}\nconst bsCheck = { totalAssets, totalLiabilities, beginningEquity, revenue, costOfSales, grossProfit, operatingExpenses, netIncome, endingEquity, liabilitiesAndEquity, equationDifference, equationBalanced: Math.abs(equationDifference) <= 0.01, thresholdPercent: THRESHOLD, variances, flaggedVariances }\nconst at = Math.round((Date.now() - state.startedAt) / 1000)\nreturn [{ json: { ...state, bsCheck, steps: [...state.steps, { from: 'tb_tieout', to: 'bs_variance', status: 'done', at }] } }]"
+      }
+    },
+    {
+      "id": "a1c00301-0001-4001-8001-000000000007",
+      "name": "Build PFRS FS Pack",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1344, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const state = $input.first().json\nif (!state.tieOut.balanced) throw new Error('Trial balance is out of balance')\nif (!state.bsCheck.equationBalanced) throw new Error('Balance sheet equation is out of balance')\nconst roundPercent = v => Math.round((Number(v) + Number.EPSILON) * 10) / 10\nconst peso = v => '₱' + Number(v).toLocaleString('en-US')\nconst bs = state.bsCheck\nconst grossMarginPercent = bs.revenue > 0 ? roundPercent((bs.grossProfit / bs.revenue) * 100) : 0\nconst netMarginPercent = bs.revenue > 0 ? roundPercent((bs.netIncome / bs.revenue) * 100) : 0\nconst draftEmail = {\n  subject: state.form.entity + ' ' + state.form.period + ' PFRS for SMEs Financial Statements Pack',\n  body: [\n    'Hi Marco,',\n    '',\n    'Draft ' + state.form.period + ' Financial Statements pack for ' + state.form.entity + ' (PFRS for SMEs, as of ' + state.form.periodEnd + ').',\n    'Trial balance: ' + peso(state.tieOut.totalDebits) + ' DR = ' + peso(state.tieOut.totalCredits) + ' CR (Balanced)',\n    'Assets ' + peso(bs.totalAssets) + ' = Liabilities ' + peso(bs.totalLiabilities) + ' + Equity ' + peso(bs.endingEquity),\n    'Revenue: ' + peso(bs.revenue) + ' | Gross profit: ' + peso(bs.grossProfit) + ' (' + grossMarginPercent + '%) | Net income: ' + peso(bs.netIncome) + ' (' + netMarginPercent + '%)',\n    '',\n    'Prepared by Alder & Finch Accounting for Managing Partner review. Not yet filed with BIR or SEC.'\n  ].join('\\n')\n}\nconst facts = {\n  firm: 'Alder & Finch Accounting',\n  entity: state.form.entity,\n  period: state.form.period,\n  periodEnd: state.form.periodEnd,\n  framework: 'PFRS for SMEs',\n  trialBalanceDebits: state.tieOut.totalDebits,\n  trialBalanceCredits: state.tieOut.totalCredits,\n  totalAssets: bs.totalAssets,\n  totalLiabilities: bs.totalLiabilities,\n  endingEquity: bs.endingEquity,\n  revenue: bs.revenue,\n  costOfSales: bs.costOfSales,\n  grossProfit: bs.grossProfit,\n  grossMarginPercent,\n  operatingExpenses: bs.operatingExpenses,\n  netIncome: bs.netIncome,\n  netMarginPercent,\n  varianceThresholdPercent: bs.thresholdPercent,\n  flaggedVariances: bs.flaggedVariances\n}\nconst allowedPesos = [...new Set([\n  state.tieOut.totalDebits, state.tieOut.totalCredits, bs.totalAssets, bs.totalLiabilities, bs.beginningEquity, bs.endingEquity,\n  bs.revenue, bs.costOfSales, bs.grossProfit, bs.operatingExpenses, bs.netIncome,\n  ...bs.variances.flatMap(v => [v.currentBalance, v.priorBalance, v.changeAmount]), 0\n])]\nconst allowedPercents = [...new Set([grossMarginPercent, netMarginPercent, bs.thresholdPercent, ...bs.variances.flatMap(v => v.changePercent === null ? [] : [v.changePercent])])]\nconst at = Math.round((Date.now() - state.startedAt) / 1000)\nreturn [{ json: { ...state, fsPack: { grossMarginPercent, netMarginPercent, draftEmail }, facts, allowedPesos, allowedPercents, steps: [...state.steps, { from: 'bs_variance', to: 'fs_pack', status: 'done', at }, { from: 'fs_pack', to: 'commentary', status: 'done', at }] } }]"
+      }
+    },
+    {
+      "id": "a1c00301-0001-4001-8001-000000000008",
+      "name": "Ask FS Executive Commentary",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [1568, 0],
+      "parameters": {
+        "source": "database",
+        "workflowId": { "__rl": true, "mode": "id", "value": "ASK_AN_AGENT_WORKFLOW_ID" },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "agent": "acct-fs-writer",
+            "input": "={{ JSON.stringify({ facts: $json.facts }) }}",
+            "sessionId": "=acct-fs-{{ $execution.id }}-commentary",
+            "expects": "={{ JSON.parse('{\"headline\":\"filledText\",\"summary\":\"filledText\",\"highlights\":\"textList\",\"watchItems\":\"textList\"}') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            { "id": "agent", "displayName": "agent", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "input", "displayName": "input", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "sessionId", "displayName": "sessionId", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "expects", "displayName": "expects", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "object" }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a1c00301-0001-4001-8001-000000000009",
+      "name": "Verify Commentary Numbers",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1792, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const state = $('Build PFRS FS Pack').first().json\nconst answer = $input.first().json.answer\nif (!answer) throw new Error('No answer from the FS executive commentary agent')\n\nconst PESO = /-?(?:₱|PHP\\s*)\\s*(\\d[\\d,]*(?:\\.\\d{1,2})?)/gi\nconst PERCENT = /-?(\\d+(?:\\.\\d+)?)\\s*%/g\nconst combined = [answer.headline ?? '', answer.summary ?? '', ...(answer.highlights || []), ...(answer.watchItems || [])].join('\\n')\nconst problems = []\nfor (const m of combined.matchAll(PESO)) {\n  const amount = Number(m[1].replace(/,/g, ''))\n  if (!state.allowedPesos.some(a => Math.abs(Math.abs(a) - amount) <= 0.01)) problems.push('Unverified Peso amount ' + m[0].trim())\n}\nfor (const m of combined.matchAll(PERCENT)) {\n  const pct = Number(m[1])\n  if (!state.allowedPercents.some(a => Math.abs(Math.abs(a) - pct) <= 0.1)) problems.push('Unverified percentage ' + m[0].trim())\n}\nif (problems.length) throw new Error('FS commentary failed peso-for-peso check: ' + problems.join('; '))\n\nconst at = Math.round((Date.now() - state.startedAt) / 1000)\nconst checks = [{ label: 'Every Peso figure matches the PFRS FS pack', ok: true }]\nreturn [{ json: { ...state, commentary: answer, steps: [...state.steps, { from: 'commentary', to: 'partner', status: 'waiting', at, checks }] } }]"
+      }
+    },
+    {
+      "id": "a1c00301-0001-4001-8001-000000000010",
+      "name": "Build Approval Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2016, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const state = $input.first().json\nconst peso = v => '₱' + Number(v).toLocaleString('en-US')\nconst bs = state.bsCheck\nconst slackMessage = [\n  '*PFRS for SMEs Financial Statements pack ready for Partner approval*',\n  'Entity: ' + state.form.entity + ' (' + state.form.period + ')',\n  'TB Tie-Out: ' + peso(state.tieOut.totalDebits) + ' DR = ' + peso(state.tieOut.totalCredits) + ' CR',\n  'Assets: ' + peso(bs.totalAssets) + ' = L ' + peso(bs.totalLiabilities) + ' + E ' + peso(bs.endingEquity),\n  'Revenue: ' + peso(bs.revenue) + ' | Net income: ' + peso(bs.netIncome) + ' (' + state.fsPack.netMarginPercent + '%)',\n  'Variances > 15%: ' + bs.flaggedVariances.map(v => v.code).join(', '),\n  'Headline: ' + state.commentary.headline\n].join('\\n').slice(0, 2999)\nreturn [{ json: { ...state, slackMessage } }]"
+      }
+    },
+    {
+      "id": "a1c00301-0001-4001-8001-000000000011",
+      "name": "Ask Partner Approval",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [2240, 0],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendAndWait",
+        "authentication": "accessToken",
+        "select": "channel",
+        "channelId": { "__rl": true, "mode": "id", "value": "YOUR_SLACK_CHANNEL_ID" },
+        "message": "={{ $json.slackMessage }}",
+        "responseType": "customForm",
+        "defineForm": "fields",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Decision",
+              "fieldName": "Decision",
+              "fieldType": "dropdown",
+              "fieldOptions": { "values": [{ "option": "Approve" }, { "option": "Reject" }] },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "FS transmittal draft",
+              "fieldName": "Message",
+              "fieldType": "textarea",
+              "defaultValue": "={{ $('Build Approval Message').first().json.fsPack.draftEmail.body }}",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "limitWaitTime": { "values": { "limitType": "afterTimeInterval", "resumeAmount": 2, "resumeUnit": "days" } },
+          "appendAttribution": false,
+          "messageButtonLabel": "Review FS pack",
+          "responseFormTitle": "Approve FS pack",
+          "responseFormDescription": "Only Approve creates the Gmail draft and logs the pack status. No email is sent or filed with BIR/SEC."
+        }
+      }
+    },
+    {
+      "id": "a1c00301-0001-4001-8001-000000000012",
+      "name": "Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [2464, 0],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+          "conditions": [{ "leftValue": "={{ $json.data?.Decision ?? '' }}", "operator": { "type": "string", "operation": "equals" }, "rightValue": "Approve" }],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "a1c00301-0001-4001-8001-000000000013",
+      "name": "Create FS Pack Draft",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.3,
+      "position": [2688, -160],
+      "parameters": {
+        "resource": "draft",
+        "operation": "create",
+        "subject": "={{ $('Build Approval Message').first().json.fsPack.draftEmail.subject }}",
+        "emailType": "text",
+        "message": "={{ $('Ask Partner Approval').first().json.data?.Message ?? $('Build Approval Message').first().json.fsPack.draftEmail.body }}",
+        "options": {
+          "sendTo": "={{ $('Build Approval Message').first().json.form.contactEmail }}"
+        }
+      }
+    },
+    {
+      "id": "a1c00301-0001-4001-8001-000000000014",
+      "name": "Log FS Pack Status",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [2912, -160],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_GOOGLE_SHEET_ID" },
+        "sheetName": { "__rl": true, "mode": "name", "value": "FS pack log" },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "entity": "={{ $('Build Approval Message').first().json.form.entity }}",
+            "period": "={{ $('Build Approval Message').first().json.form.period }}",
+            "totalDebits": "={{ $('Build Approval Message').first().json.tieOut.totalDebits }}",
+            "totalAssets": "={{ $('Build Approval Message').first().json.bsCheck.totalAssets }}",
+            "netIncome": "={{ $('Build Approval Message').first().json.bsCheck.netIncome }}",
+            "flaggedCount": "={{ $('Build Approval Message').first().json.bsCheck.flaggedVariances.length }}",
+            "status": "approved_draft_created"
+          },
+          "schema": [
+            { "id": "entity", "displayName": "entity", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "period", "displayName": "period", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "totalDebits", "displayName": "totalDebits", "required": false, "defaultMatch": false, "display": true, "type": "number", "canBeUsedToMatch": true },
+            { "id": "totalAssets", "displayName": "totalAssets", "required": false, "defaultMatch": false, "display": true, "type": "number", "canBeUsedToMatch": true },
+            { "id": "netIncome", "displayName": "netIncome", "required": false, "defaultMatch": false, "display": true, "type": "number", "canBeUsedToMatch": true },
+            { "id": "flaggedCount", "displayName": "flaggedCount", "required": false, "defaultMatch": false, "display": true, "type": "number", "canBeUsedToMatch": true },
+            { "id": "status", "displayName": "status", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true }
+          ]
+        },
+        "options": { "cellFormat": "RAW" }
+      }
+    },
+    {
+      "id": "a1c00301-0001-4001-8001-000000000015",
+      "name": "Return Run",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [3136, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const state = $('Build Approval Message').first().json\nconst saved = $('Create FS Pack Draft').isExecuted\nconst edited = $('Ask Partner Approval').first().json.data?.Message\nconst steps = saved ? [...state.steps, { from: 'partner', to: 'gmail', status: 'done' }] : state.steps\nreturn [{ json: { steps, tieOut: state.tieOut, bsCheck: state.bsCheck, commentary: state.commentary, reply: { subject: state.fsPack.draftEmail.subject, body: saved ? edited : state.fsPack.draftEmail.body } } }]"
+      }
+    },
+    {
+      "id": "a1c00301-0001-4001-8001-000000000016",
+      "name": "Note Financial Statements",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-48, -320],
+      "parameters": {
+        "content": "## Financial Statements (FS) (4 roles: 1 AI, 3 fixed checks)\nUses QBO transaction Get Report (read-only), Google Sheets, Google Drive, Ask an Agent, Slack approval gate, and Gmail draft only. Zero httpRequest nodes.",
+        "width": 1200,
+        "height": 140
+      }
+    }
+  ],
+  "connections": {
+    "FS Close Form": { "main": [[{ "node": "Get QBO Trial Balance Report", "type": "main", "index": 0 }]] },
+    "Get QBO Trial Balance Report": { "main": [[{ "node": "Get Prior Period Balances", "type": "main", "index": 0 }]] },
+    "Get Prior Period Balances": { "main": [[{ "node": "Search FS Workpapers Folder", "type": "main", "index": 0 }]] },
+    "Search FS Workpapers Folder": { "main": [[{ "node": "Trial Balance Tie-Out", "type": "main", "index": 0 }]] },
+    "Trial Balance Tie-Out": { "main": [[{ "node": "BS Equation & Variance Check", "type": "main", "index": 0 }]] },
+    "BS Equation & Variance Check": { "main": [[{ "node": "Build PFRS FS Pack", "type": "main", "index": 0 }]] },
+    "Build PFRS FS Pack": { "main": [[{ "node": "Ask FS Executive Commentary", "type": "main", "index": 0 }]] },
+    "Ask FS Executive Commentary": { "main": [[{ "node": "Verify Commentary Numbers", "type": "main", "index": 0 }]] },
+    "Verify Commentary Numbers": { "main": [[{ "node": "Build Approval Message", "type": "main", "index": 0 }]] },
+    "Build Approval Message": { "main": [[{ "node": "Ask Partner Approval", "type": "main", "index": 0 }]] },
+    "Ask Partner Approval": { "main": [[{ "node": "Approved?", "type": "main", "index": 0 }]] },
+    "Approved?": {
+      "main": [
+        [{ "node": "Create FS Pack Draft", "type": "main", "index": 0 }],
+        [{ "node": "Return Run", "type": "main", "index": 0 }]
+      ]
+    },
+    "Create FS Pack Draft": { "main": [[{ "node": "Log FS Pack Status", "type": "main", "index": 0 }]] },
+    "Log FS Pack Status": { "main": [[{ "node": "Return Run", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" },
+  "pinData": {}
+}

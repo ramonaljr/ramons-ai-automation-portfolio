@@ -29,9 +29,10 @@ import { motion, useReducedMotion } from 'motion/react'
 
 import { placeStates, type HandOff, type Place, type PlaceState } from '@/lib/agent-run'
 
-import { STAGE1_RUNS, TASK_RUNS, getTaskById, getTasksByDept, stripPlaceholder } from '../data'
+import { stripPlaceholder } from '../data'
+import { getDatasetTaskById, getDatasetTasksByDept, useDataset } from '../dataset-context'
 import { useDashboard } from '../store'
-import type { TaskRun, TaskStartMode } from '../types'
+import type { DashboardCanvasTheme, TaskRun, TaskStartMode } from '../types'
 import { BadgePill, RunIcon, SubNodeIcon } from '../ui'
 
 const NODE_W = 184
@@ -176,45 +177,49 @@ function subNodeWirePath(parentCx: number, parentBottomY: number, chipCx: number
   return `M ${parentCx} ${parentBottomY} C ${parentCx} ${midY} ${chipCx} ${midY} ${chipCx} ${chipTopY}`
 }
 
-function frameColors(tone: 'swarm' | 'checks' | 'approval') {
+function frameColors(tone: 'swarm' | 'checks' | 'approval', theme: DashboardCanvasTheme) {
   if (tone === 'swarm') {
     return {
-      bg: 'rgba(243, 248, 228, 0.72)',
-      border: '#c7db94',
-      title: '#364715',
-      sub: '#5b6640'
+      bg: theme.accentFrameBg,
+      border: theme.accentBorder,
+      title: theme.accentInk,
+      sub: theme.accentChipInk
     }
   }
 
   if (tone === 'approval') {
     return {
-      bg: 'rgba(255, 247, 228, 0.78)',
-      border: '#ebd296',
-      title: '#6a4405',
-      sub: '#806839'
+      bg: theme.approvalFrameBg,
+      border: theme.approvalFrameBorder,
+      title: theme.approvalFrameTitle,
+      sub: theme.approvalFrameSub
     }
   }
 
   return {
-    bg: 'rgba(247, 245, 240, 0.85)',
-    border: '#d4d0c5',
-    title: '#252523',
-    sub: '#66645e'
+    bg: theme.checksFrameBg,
+    border: theme.checksFrameBorder,
+    title: theme.ink,
+    sub: theme.text
   }
 }
 
 export function N8nTaskCanvas() {
+  const dataset = useDataset()
   const { activeTaskId, taskStartMode } = useDashboard()
 
   const task = useMemo(
-    () => getTaskById(activeTaskId ?? TASK_RUNS[0].id) ?? TASK_RUNS[0],
-    [activeTaskId]
+    () => getDatasetTaskById(dataset, activeTaskId ?? dataset.taskRuns[0].id) ?? dataset.taskRuns[0],
+    [activeTaskId, dataset]
   )
 
   return <N8nTaskCanvasInner key={`${task.id}-${taskStartMode}`} task={task} taskStartMode={taskStartMode} />
 }
 
 function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartMode: TaskStartMode }) {
+  const dataset = useDataset()
+  const theme = dataset.canvasTheme
+
   const {
     openSwarm,
     openTaskCanvas,
@@ -258,7 +263,6 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
   const wrapperRef = useRef<HTMLDivElement | null>(null)
   const dragRef = useRef<{ pointerId: number; startX: number; startY: number; originX: number; originY: number } | null>(null)
 
-  // Track canvas viewport dimensions for auto-centering, Fit zoom, and minimap
   useEffect(() => {
     const el = viewportRef.current
 
@@ -286,7 +290,6 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
   const isAtFinal = stepIndex === lastIndex
   const isAutoAdvancing = playing && !isAtFinal && !isAtWaiting && Boolean(currentStep)
 
-  // Autoplay progression (stops at waiting step unless approved, stops at end)
   useEffect(() => {
     if (!isAutoAdvancing || !currentStep) return
 
@@ -341,7 +344,6 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
     return placeStates(run, stepIndex)
   }, [run, stepIndex])
 
-  // Unique forward edges & rejected feedback edges derived from steps
   const forwardEdges = useMemo(() => {
     const seen = new Set<string>()
     const edges: { key: string; from: string; to: string; firstStep: number }[] = []
@@ -378,7 +380,7 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
       }
 
       const failed = step.checks?.find(check => !check.ok)
-      const pricePair = failed?.note?.match(/(\$[\d,]+).*?(\$[\d,]+)/)
+      const pricePair = failed?.note?.match(/([$₱][\d,]+).*?([$₱][\d,]+)/)
       const rawNote = pricePair ? `${pricePair[1]} vs ${pricePair[2]}` : (failed?.note ?? 'fix requested')
 
       byPair.set(pairKey, {
@@ -406,7 +408,6 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
     })
   }, [run.steps])
 
-  // Clamp pan cleanly so the canvas stays easy to find
   const clampPan = useCallback(
     (nextX: number, nextY: number, scale: number): Point => {
       const scaledW = worldW * scale
@@ -494,11 +495,11 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
     setSelectedSubNodeId(null)
     setFollowActive(true)
 
-    const appName = run.places[run.places.length - 1]?.name ?? 'app'
+    const appName = run.places[run.places.length - 1]?.name ?? dataset.copy.workflows.defaultAppLabel
 
     showToast(
       appName === 'Gmail'
-        ? 'Approved in this sample. Reply saved as a draft in Gmail.'
+        ? dataset.copy.workflows.approvalToastEmail
         : `Approved in this sample. Added to ${appName.toLowerCase()}.`
     )
   }
@@ -572,7 +573,6 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
     setManualPan(clampPan(targetPanX, effectivePan.y, zoom))
   }
 
-  // Mouse-wheel zoom (with Ctrl/Meta) and smooth wheel pan on the canvas viewport
   useEffect(() => {
     const el = viewportRef.current
 
@@ -663,29 +663,31 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
       aria-label="Workflow task canvas"
       tabIndex={0}
       onKeyDown={handleCanvasKeyDown}
-      className="flex min-w-0 flex-col gap-4 rounded-[24px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#252523]/40 focus-visible:ring-offset-2"
+      className="flex min-w-0 flex-col gap-4 rounded-[24px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
     >
       {/* Header + Breadcrumb + Quick Switcher + Replay Toolbar */}
       <section className="bfs-card min-w-0 p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <nav aria-label="Workflow breadcrumb" className="flex min-w-0 flex-wrap items-center gap-1.5 text-[0.84rem] text-[#66645e]">
+          <nav aria-label="Workflow breadcrumb" className="flex min-w-0 flex-wrap items-center gap-1.5 text-[0.84rem]" style={{ color: theme.text }}>
             <button
               type="button"
               onClick={() => openSwarm(task.deptSlug)}
-              className="rounded-full px-2 py-0.5 font-medium text-[#252523] hover:bg-[#f1f0eb]"
+              className="rounded-full px-2 py-0.5 font-medium transition-colors"
+              style={{ color: theme.ink }}
             >
               Workflows
             </button>
-            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#9e9b93]" aria-hidden="true" />
+            <ChevronRight className="h-3.5 w-3.5 shrink-0" style={{ color: theme.textMuted }} aria-hidden="true" />
             <button
               type="button"
               onClick={() => openSwarm(task.deptSlug)}
-              className="rounded-full px-2 py-0.5 font-medium text-[#252523] hover:bg-[#f1f0eb]"
+              className="rounded-full px-2 py-0.5 font-medium transition-colors"
+              style={{ color: theme.ink }}
             >
               {run.department} Swarm
             </button>
-            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#9e9b93]" aria-hidden="true" />
-            <span className="truncate font-medium text-[#252523]">{task.title}</span>
+            <ChevronRight className="h-3.5 w-3.5 shrink-0" style={{ color: theme.textMuted }} aria-hidden="true" />
+            <span className="truncate font-medium" style={{ color: theme.ink }}>{task.title}</span>
           </nav>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -701,10 +703,10 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
           </div>
         </div>
 
-        <div className="mt-3 flex flex-wrap items-end justify-between gap-3 border-t border-[#e9e7e1] pt-3">
+        <div className="mt-3 flex flex-wrap items-end justify-between gap-3 border-t pt-3" style={{ borderColor: theme.hair }}>
           <div className="min-w-0">
             <h1 className="text-[clamp(1.35rem,2.4vw,1.75rem)] leading-tight tracking-[-0.025em]">{task.title}</h1>
-            <p className="mt-0.5 text-[0.88rem] text-[#66645e]">
+            <p className="mt-0.5 text-[0.88rem]" style={{ color: theme.text }}>
               {task.customer} ({run.title.toLowerCase()})
             </p>
           </div>
@@ -714,16 +716,17 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
             <button
               type="button"
               onClick={handleTogglePlay}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[#252523] px-4 text-[0.86rem] font-medium text-white transition-colors hover:bg-[#3d3c39]"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-4 text-[0.86rem] font-medium text-white transition-opacity hover:opacity-90"
+              style={{ backgroundColor: theme.ink }}
             >
               {playing ? (
                 <>
-                  <Pause className="h-3.5 w-3.5 text-[#d0ee7e]" aria-hidden="true" />
+                  <Pause className="h-3.5 w-3.5" style={{ color: theme.accent }} aria-hidden="true" />
                   Pause
                 </>
               ) : (
                 <>
-                  <Play className="h-3.5 w-3.5 text-[#d0ee7e]" aria-hidden="true" />
+                  <Play className="h-3.5 w-3.5" style={{ color: theme.accent }} aria-hidden="true" />
                   {isAtFinal ? 'Replay' : 'Play'}
                 </>
               )}
@@ -764,7 +767,8 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
               History
             </button>
             <div
-              className="inline-flex items-center rounded-full border border-[#dcd9cf] bg-[#faf9f6] p-0.5"
+              className="inline-flex items-center rounded-full border p-0.5"
+              style={{ borderColor: theme.borderCard, backgroundColor: theme.surfaceAlt }}
               role="group"
               aria-label="Playback speed"
             >
@@ -774,11 +778,12 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
                   type="button"
                   onClick={() => setSpeed(mult)}
                   aria-pressed={speed === mult}
-                  className={`min-h-[30px] rounded-full px-2.5 text-[0.76rem] font-medium tabular-nums transition-colors ${
+                  className="min-h-[30px] rounded-full px-2.5 text-[0.76rem] font-medium tabular-nums transition-colors"
+                  style={
                     speed === mult
-                      ? 'bg-[#d0ee7e] text-[#252523]'
-                      : 'text-[#66645e] hover:text-[#252523]'
-                  }`}
+                      ? { backgroundColor: theme.accent, color: theme.ink }
+                      : { color: theme.text }
+                  }
                 >
                   {mult}x
                 </button>
@@ -787,11 +792,11 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
           </div>
         </div>
 
-        {/* Quick Task Switcher Pills (Current department + jump across all 5 departments) */}
+        {/* Quick Task Switcher Pills */}
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2" aria-label="Switch task workflow">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-0.5 text-[0.76rem] font-medium text-[#66645e]">{run.department}:</span>
-            {getTasksByDept(task.deptSlug).map(item => {
+            <span className="mr-0.5 text-[0.76rem] font-medium" style={{ color: theme.text }}>{run.department}:</span>
+            {getDatasetTasksByDept(dataset, task.deptSlug).map(item => {
               const active = item.id === task.id
               const itemApproved = isApproved(item.id)
               const needsYou = !itemApproved && item.status === 'waiting'
@@ -801,16 +806,16 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
                   key={item.id}
                   type="button"
                   onClick={() => openTaskCanvas(item.id, 'play')}
-                  className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-full border px-3 text-[0.78rem] font-medium transition-colors ${
+                  className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border px-3 text-[0.78rem] font-medium transition-colors"
+                  style={
                     active
-                      ? 'border-[#252523] bg-[#d0ee7e] text-[#252523]'
-                      : 'border-[#e2dfd7] bg-[#faf9f6] text-[#4c4a44] hover:bg-[#f1f0eb]'
-                  }`}
+                      ? { borderColor: theme.ink, backgroundColor: theme.accent, color: theme.ink }
+                      : { borderColor: theme.hair, backgroundColor: theme.surfaceAlt, color: theme.text }
+                  }
                 >
                   <span
-                    className={`h-2 w-2 rounded-full ${
-                      needsYou ? 'bg-[#e0a63a]' : 'bg-[#2c6b39]'
-                    }`}
+                    className="h-2 w-2 rounded-full"
+                    style={{ backgroundColor: needsYou ? theme.waitStrong : theme.good }}
                     aria-hidden="true"
                   />
                   <span>{item.customer}</span>
@@ -820,9 +825,10 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
           </div>
 
           <div className="flex flex-wrap items-center gap-1">
-            <span className="mr-0.5 text-[0.74rem] text-[#66645e]">Departments:</span>
-            {STAGE1_RUNS.map(deptRun => {
-              const deptPrimary = getTasksByDept(deptRun.slug).find(item => item.isPrimary) ?? getTasksByDept(deptRun.slug)[0]
+            <span className="mr-0.5 text-[0.74rem]" style={{ color: theme.text }}>Departments:</span>
+            {dataset.runs.map(deptRun => {
+              const deptTasks = getDatasetTasksByDept(dataset, deptRun.slug)
+              const deptPrimary = deptTasks.find(item => item.isPrimary) ?? deptTasks[0]
               const isCurrentDept = deptRun.slug === task.deptSlug
 
               if (!deptPrimary) return null
@@ -832,11 +838,12 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
                   key={deptRun.slug}
                   type="button"
                   onClick={() => openTaskCanvas(deptPrimary.id, 'play')}
-                  className={`min-h-[28px] rounded-full border px-2.5 text-[0.74rem] font-medium transition-colors ${
+                  className="min-h-[28px] rounded-full border px-2.5 text-[0.74rem] font-medium transition-colors"
+                  style={
                     isCurrentDept
-                      ? 'border-[#252523] bg-[#252523] text-white'
-                      : 'border-[#e2dfd7] bg-white text-[#66645e] hover:bg-[#f1f0eb] hover:text-[#252523]'
-                  }`}
+                      ? { borderColor: theme.ink, backgroundColor: theme.ink, color: '#ffffff' }
+                      : { borderColor: theme.hair, backgroundColor: '#ffffff', color: theme.text }
+                  }
                 >
                   {deptRun.department}
                 </button>
@@ -851,11 +858,15 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
         {/* DESKTOP & TABLET (> 800px): Horizontal Left-to-Right n8n Canvas */}
         <section
           aria-label="Horizontal n8n workflow canvas"
-          className="hidden min-w-0 flex-col overflow-hidden rounded-[24px] border border-[#e3e0d8] bg-[#f1f0eb] shadow-[0_1px_2px_rgba(37,37,35,0.04)] min-[801px]:flex"
+          className="hidden min-w-0 flex-col overflow-hidden rounded-[24px] border shadow-[0_1px_2px_rgba(28,36,48,0.04)] min-[801px]:flex"
+          style={{ borderColor: theme.hair, backgroundColor: theme.bg }}
         >
-          <div className="flex items-center justify-between gap-2 border-b border-[#e5e2da] bg-white/85 px-4 py-2.5 text-[0.8rem] text-[#66645e]">
+          <div
+            className="flex items-center justify-between gap-2 border-b bg-white/85 px-4 py-2.5 text-[0.8rem]"
+            style={{ borderColor: theme.hair, color: theme.text }}
+          >
             <span>Drag to pan, Ctrl+scroll to zoom, Space play/pause, Arrow keys step.</span>
-            <span className="font-medium text-[#252523]">
+            <span className="font-medium" style={{ color: theme.ink }}>
               Step {stepIndex + 1} of {run.steps.length}
             </span>
           </div>
@@ -870,8 +881,8 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
               isDragging ? 'cursor-grabbing' : 'cursor-grab'
             }`}
             style={{
-              backgroundColor: '#f1f0eb',
-              backgroundImage: 'radial-gradient(#c9c6bc 1.15px, transparent 1.35px)',
+              backgroundColor: theme.bg,
+              backgroundImage: `radial-gradient(${theme.dot} 1.15px, transparent 1.35px)`,
               backgroundSize: '20px 20px',
               touchAction: 'none'
             }}
@@ -889,7 +900,7 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
                 transition: isDragging || reduceMotion ? 'none' : 'transform 380ms cubic-bezier(0.2, 0.8, 0.2, 1)'
               }}
             >
-              {/* Soft Tokari Sticky-Note Group Frames */}
+              {/* Group Frames */}
               {task.groupFrames.map(frame => {
                 const framePositions = frame.placeIds
                   .map(id => posById.get(id))
@@ -898,7 +909,7 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
                 if (framePositions.length === 0) return null
                 const minX = Math.min(...framePositions.map(pos => pos.x)) - 22
                 const maxX = Math.max(...framePositions.map(pos => pos.x + NODE_W)) + 22
-                const colors = frameColors(frame.tone)
+                const colors = frameColors(frame.tone, theme)
 
                 return (
                   <div
@@ -925,14 +936,13 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
                 )
               })}
 
-              {/* SVG Wires Layer: main cubic beziers, dashed sub-node curves, coral feedback loop */}
+              {/* SVG Wires Layer */}
               <svg
                 width={worldW}
                 height={WORLD_H}
                 className="pointer-events-none absolute inset-0 overflow-visible"
                 aria-hidden="true"
               >
-                {/* Main horizontal bezier wires */}
                 {forwardEdges.map(edge => {
                   const fromPos = posById.get(edge.from)
                   const toPos = posById.get(edge.to)
@@ -950,12 +960,12 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
                       <path
                         d={d}
                         fill="none"
-                        stroke={isActiveWire ? '#252523' : isPassed ? '#252523' : '#cfccc4'}
+                        stroke={isActiveWire ? theme.ink : isPassed ? theme.ink : theme.line}
                         strokeWidth={isActiveWire ? 3 : isPassed ? 2.4 : 2}
                         strokeLinecap="round"
                       />
                       {isActiveWire && !reduceMotion && (
-                        <circle r="6" fill="#d0ee7e" stroke="#252523" strokeWidth="2.5">
+                        <circle r="6" fill={theme.accent} stroke={theme.ink} strokeWidth="2.5">
                           <animateMotion dur="1.1s" repeatCount="indefinite" path={d} />
                         </circle>
                       )}
@@ -964,8 +974,8 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
                           cx={(fromPos.x + NODE_W + toPos.x) / 2}
                           cy={fromPos.cy}
                           r="6"
-                          fill="#d0ee7e"
-                          stroke="#252523"
+                          fill={theme.accent}
+                          stroke={theme.ink}
                           strokeWidth="2.5"
                         />
                       )}
@@ -973,7 +983,6 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
                   )
                 })}
 
-                {/* Dashed sub-node connectors hanging underneath AI Agent nodes */}
                 {positions.map(pos => {
                   const subs = task.subNodes[pos.place.id] ?? []
 
@@ -992,7 +1001,7 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
                         key={sub.id}
                         d={d}
                         fill="none"
-                        stroke={lit ? '#7d9242' : '#c6c3ba'}
+                        stroke={lit ? theme.accentDashWire : theme.line}
                         strokeWidth={lit ? 1.8 : 1.5}
                         strokeDasharray="4 4"
                       />
@@ -1000,7 +1009,6 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
                   })
                 })}
 
-                {/* Coral feedback curve looping cleanly underneath */}
                 {rejectedEdges.map(edge => {
                   const fromPos = posById.get(edge.from)
                   const toPos = posById.get(edge.to)
@@ -1015,13 +1023,13 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
                       <path
                         d={d}
                         fill="none"
-                        stroke={isActiveBack ? '#a3341c' : hasOccurred ? '#e07a56' : '#e7bba9'}
+                        stroke={isActiveBack ? theme.bad : hasOccurred ? theme.badWire : theme.badWireSoft}
                         strokeWidth={isActiveBack ? 3 : 2.2}
                         strokeDasharray={hasOccurred ? undefined : '5 5'}
                         strokeLinecap="round"
                       />
                       {isActiveBack && !reduceMotion && (
-                        <circle r="6" fill="#fde2d8" stroke="#a3341c" strokeWidth="2.5">
+                        <circle r="6" fill={theme.badBg} stroke={theme.bad} strokeWidth="2.5">
                           <animateMotion dur="1.3s" repeatCount="indefinite" path={d} />
                         </circle>
                       )}
@@ -1032,14 +1040,14 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
                           width={Math.max(192, Math.round(edge.note.length * 7) + 32)}
                           height="26"
                           rx="13"
-                          fill={isActiveBack ? '#a3341c' : '#fde2d8'}
-                          stroke={isActiveBack ? '#a3341c' : '#f59a73'}
+                          fill={isActiveBack ? theme.bad : theme.badBg}
+                          stroke={isActiveBack ? theme.bad : theme.badBorder}
                           strokeWidth="1.2"
                         />
                         <text
                           textAnchor="middle"
                           dominantBaseline="central"
-                          fill={isActiveBack ? '#ffffff' : '#a3341c'}
+                          fill={isActiveBack ? '#ffffff' : theme.bad}
                           fontSize="11"
                           fontWeight="600"
                         >
@@ -1074,6 +1082,55 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
                           ? 'Sent back'
                           : null
 
+                const cardStyle =
+                  nodeState === 'rejected'
+                    ? {
+                        borderColor: theme.bad,
+                        backgroundColor: theme.badBg,
+                        boxShadow: isSelected
+                          ? `0 0 0 2px ${theme.bg}, 0 0 0 4px ${theme.ink}`
+                          : '0 12px 24px -16px rgba(159,45,32,0.45)'
+                      }
+                    : nodeState === 'waiting'
+                      ? {
+                          borderColor: theme.waitStrong,
+                          backgroundColor: theme.waitSurface,
+                          boxShadow: isSelected
+                            ? `0 0 0 2px ${theme.bg}, 0 0 0 4px ${theme.ink}`
+                            : '0 0 0 4px rgba(243,207,109,0.42)'
+                        }
+                      : nodeState === 'active'
+                        ? {
+                            borderColor: theme.ink,
+                            backgroundColor: theme.accentBg,
+                            boxShadow: isSelected
+                              ? `0 0 0 2px ${theme.bg}, 0 0 0 4px ${theme.ink}`
+                              : '0 14px 26px -18px rgba(28,36,48,0.55)'
+                          }
+                        : isAi
+                          ? {
+                              borderColor: theme.accentBorder,
+                              backgroundColor: theme.accentBg,
+                              boxShadow: isSelected
+                                ? `0 0 0 2px ${theme.bg}, 0 0 0 4px ${theme.ink}`
+                                : '0 6px 14px -12px rgba(28,36,48,0.28)'
+                            }
+                          : isYou
+                            ? {
+                                borderColor: theme.waitBorder,
+                                backgroundColor: theme.waitSurface,
+                                boxShadow: isSelected
+                                  ? `0 0 0 2px ${theme.bg}, 0 0 0 4px ${theme.ink}`
+                                  : '0 6px 14px -12px rgba(28,36,48,0.28)'
+                              }
+                            : {
+                                borderColor: theme.borderCard,
+                                backgroundColor: '#ffffff',
+                                boxShadow: isSelected
+                                  ? `0 0 0 2px ${theme.bg}, 0 0 0 4px ${theme.ink}`
+                                  : '0 6px 14px -12px rgba(28,36,48,0.28)'
+                              }
+
                 return (
                   <div key={place.id}>
                     <motion.button
@@ -1095,76 +1152,69 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
                         left: pos.x,
                         top: pos.y,
                         width: NODE_W,
-                        height: NODE_H
+                        height: NODE_H,
+                        ...cardStyle
                       }}
-                      className={`group flex cursor-pointer flex-col justify-between rounded-[18px] border p-3 text-left transition-shadow ${
-                        nodeState === 'rejected'
-                          ? 'border-[#a3341c] bg-[#fde2d8] shadow-[0_12px_24px_-16px_rgba(163,52,28,0.55)]'
-                          : nodeState === 'waiting'
-                            ? 'border-[#e0a63a] bg-[#fff8e6] shadow-[0_0_0_4px_rgba(243,207,109,0.42)]'
-                            : nodeState === 'active'
-                              ? 'border-[#252523] bg-[#f7fce8] shadow-[0_14px_26px_-18px_rgba(37,37,35,0.65)]'
-                              : isAi
-                                ? 'border-[#cfe49a] bg-[#f7fce8] shadow-[0_6px_14px_-12px_rgba(37,37,35,0.3)]'
-                                : isYou
-                                  ? 'border-[#efd08a] bg-[#fff8e6] shadow-[0_6px_14px_-12px_rgba(37,37,35,0.3)]'
-                                  : 'border-[#dedbd3] bg-white shadow-[0_6px_14px_-12px_rgba(37,37,35,0.3)]'
-                      } ${isSelected ? 'ring-2 ring-[#252523] ring-offset-2 ring-offset-[#f1f0eb]' : ''}`}
+                      className="group flex cursor-pointer flex-col justify-between rounded-[18px] border p-3 text-left transition-shadow"
                     >
-                      {/* Pulsing amber halo on waiting You node */}
                       {nodeState === 'waiting' && !reduceMotion && (
                         <motion.span
-                          className="pointer-events-none absolute -inset-1 rounded-[22px] border-2 border-[#e0a63a]"
+                          className="pointer-events-none absolute -inset-1 rounded-[22px] border-2"
+                          style={{ borderColor: theme.waitStrong }}
                           animate={{ opacity: [0.8, 0.15, 0.8], scale: [1, 1.03, 1] }}
                           transition={{ duration: 1.8, repeat: Number.POSITIVE_INFINITY, ease: 'easeInOut' }}
                           aria-hidden="true"
                         />
                       )}
 
-                      {/* Left circular input port */}
                       {!isSource && (
                         <span
-                          className={`pointer-events-none absolute -left-[7px] top-1/2 h-3.5 w-3.5 -translate-y-1/2 rounded-full border-2 ${
-                            nodeState ? 'border-[#252523] bg-[#d0ee7e]' : 'border-[#9e9b93] bg-white'
-                          }`}
+                          className="pointer-events-none absolute -left-[7px] top-1/2 h-3.5 w-3.5 -translate-y-1/2 rounded-full border-2"
+                          style={
+                            nodeState
+                              ? { borderColor: theme.ink, backgroundColor: theme.accent }
+                              : { borderColor: theme.textMuted, backgroundColor: '#ffffff' }
+                          }
                           aria-hidden="true"
                         />
                       )}
 
-                      {/* Right circular output port */}
                       {!isApp && (
                         <span
-                          className={`pointer-events-none absolute -right-[7px] top-1/2 h-3.5 w-3.5 -translate-y-1/2 rounded-full border-2 ${
-                            nodeState === 'done' ? 'border-[#252523] bg-[#252523]' : 'border-[#9e9b93] bg-white'
-                          }`}
+                          className="pointer-events-none absolute -right-[7px] top-1/2 h-3.5 w-3.5 -translate-y-1/2 rounded-full border-2"
+                          style={
+                            nodeState === 'done'
+                              ? { borderColor: theme.ink, backgroundColor: theme.ink }
+                              : { borderColor: theme.textMuted, backgroundColor: '#ffffff' }
+                          }
                           aria-hidden="true"
                         />
                       )}
 
-                      {/* Bottom diamond port for sub-node connectors */}
                       {subs.length > 0 && (
                         <span
-                          className={`pointer-events-none absolute -bottom-[6px] left-1/2 h-3 w-3 -translate-x-1/2 rotate-45 border-[1.5px] ${
+                          className="pointer-events-none absolute -bottom-[6px] left-1/2 h-3 w-3 -translate-x-1/2 rotate-45 border-[1.5px]"
+                          style={
                             nodeState === 'active' || nodeState === 'done'
-                              ? 'border-[#5e7328] bg-[#d0ee7e]'
-                              : 'border-[#9e9b93] bg-white'
-                          }`}
+                              ? { borderColor: theme.accentInkMuted, backgroundColor: theme.accent }
+                              : { borderColor: theme.textMuted, backgroundColor: '#ffffff' }
+                          }
                           aria-hidden="true"
                         />
                       )}
 
-                      {/* Top status badge */}
                       {stateBadge && (
                         <span
-                          className={`absolute -top-3 right-2.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.68rem] font-semibold shadow-sm ${
+                          className="absolute -top-3 right-2.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.68rem] font-semibold shadow-sm"
+                          style={
                             nodeState === 'done'
-                              ? 'bg-[#e4f3e5] text-[#2c6b39]'
+                              ? { backgroundColor: theme.goodBg, color: theme.good }
                               : nodeState === 'active'
-                                ? 'bg-[#252523] text-[#d0ee7e]'
+                                ? { backgroundColor: theme.ink, color: theme.accent }
                                 : nodeState === 'waiting'
-                                  ? 'bg-[#f3cf6d] text-[#252523]'
-                                  : 'bg-[#a3341c] text-white'
-                          }`}
+                                  ? { backgroundColor: theme.waitPill, color: theme.ink }
+                                  : { backgroundColor: theme.bad, color: '#ffffff' }
+                          }
                         >
                           {nodeState === 'done' && <Check className="h-3 w-3" aria-hidden="true" />}
                           {stateBadge}
@@ -1173,45 +1223,48 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
 
                       <div className="flex items-center gap-2.5">
                         <span
-                          className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${
+                          className="grid h-9 w-9 shrink-0 place-items-center rounded-full"
+                          style={
                             nodeState === 'rejected'
-                              ? 'bg-[#a3341c] text-white'
+                              ? { backgroundColor: theme.bad, color: '#ffffff' }
                               : nodeState === 'waiting'
-                                ? 'bg-[#f3cf6d] text-[#252523]'
+                                ? { backgroundColor: theme.waitPill, color: theme.ink }
                                 : nodeState === 'active'
-                                  ? 'bg-[#252523] text-[#d0ee7e]'
+                                  ? { backgroundColor: theme.ink, color: theme.accent }
                                   : nodeState === 'done'
-                                    ? 'bg-[#252523] text-white'
+                                    ? { backgroundColor: theme.ink, color: '#ffffff' }
                                     : isAi
-                                      ? 'bg-[#d0ee7e] text-[#252523]'
-                                      : 'bg-[#efeee9] text-[#252523]'
-                          }`}
+                                      ? { backgroundColor: theme.accent, color: theme.ink }
+                                      : { backgroundColor: theme.surfaceSoft, color: theme.ink }
+                          }
                         >
                           <RunIcon name={place.icon} className="h-4 w-4" />
                         </span>
                         <div className="min-w-0">
-                          <b className="block truncate text-[0.9rem] leading-tight text-[#252523]">
+                          <b className="block truncate text-[0.9rem] leading-tight" style={{ color: theme.ink }}>
                             {place.name}
                           </b>
-                          <span className="block truncate text-[0.75rem] leading-snug text-[#66645e]">
+                          <span className="block truncate text-[0.75rem] leading-snug" style={{ color: theme.text }}>
                             {place.does}
                           </span>
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between gap-1 text-[0.68rem] text-[#66645e]">
+                      <div className="flex items-center justify-between gap-1 text-[0.68rem]" style={{ color: theme.text }}>
                         <span className="font-medium">
                           {isAi ? 'AI Agent' : isYou ? 'Approval' : place.kind === 'automation' ? 'n8n Rule' : place.kind === 'app' ? 'App' : 'Source'}
                         </span>
                         {(isActiveTarget || nodeState === 'done') && (
-                          <span className="rounded-full bg-[#252523]/[0.06] px-1.5 py-0.5 font-medium text-[#252523]">
+                          <span
+                            className="rounded-full px-1.5 py-0.5 font-medium"
+                            style={{ backgroundColor: 'rgba(28, 36, 48, 0.06)', color: theme.ink }}
+                          >
                             {isActiveTarget ? activeTimingText : '1 item'}
                           </span>
                         )}
                       </div>
                     </motion.button>
 
-                    {/* Live Approve action directly under the waiting You node */}
                     {isYou && nodeState === 'waiting' && !approved && (
                       <button
                         type="button"
@@ -1221,16 +1274,16 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
                           position: 'absolute',
                           left: pos.x,
                           top: pos.y + NODE_H + 14,
-                          width: NODE_W
+                          width: NODE_W,
+                          backgroundColor: theme.ink
                         }}
-                        className="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#252523] px-3 text-[0.8rem] font-medium text-white shadow-[0_12px_22px_-12px_rgba(37,37,35,0.65)] transition-colors hover:bg-[#3d3c39]"
+                        className="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 text-[0.8rem] font-medium text-white shadow-[0_12px_22px_-12px_rgba(28,36,48,0.55)] transition-opacity hover:opacity-90"
                       >
-                        <Check className="h-3.5 w-3.5 text-[#d0ee7e]" aria-hidden="true" />
+                        <Check className="h-3.5 w-3.5" style={{ color: theme.accent }} aria-hidden="true" />
                         <span className="truncate">{run.approve}</span>
                       </button>
                     )}
 
-                    {/* Compact Bottom Sub-Node Chips */}
                     {subs.length > 0 && (() => {
                       const totalW = subs.length * SUB_CHIP_W + (subs.length - 1) * SUB_CHIP_GAP
                       const startX = pos.cx - totalW / 2
@@ -1251,18 +1304,20 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
                               position: 'absolute',
                               left: startX + subIdx * (SUB_CHIP_W + SUB_CHIP_GAP),
                               top: SUB_TOP,
-                              width: SUB_CHIP_W
+                              width: SUB_CHIP_W,
+                              borderColor: subSelected ? theme.ink : theme.borderCard,
+                              backgroundColor: subSelected ? theme.accent : '#ffffff',
+                              color: theme.ink
                             }}
-                            className={`flex cursor-pointer flex-col items-center gap-1 rounded-[14px] border px-1.5 py-2 text-center shadow-[0_4px_10px_-8px_rgba(37,37,35,0.3)] transition-colors ${
-                              subSelected
-                                ? 'border-[#252523] bg-[#d0ee7e] text-[#252523]'
-                                : 'border-[#dcd9cf] bg-white text-[#252523] hover:border-[#93a955]'
-                            }`}
+                            className="flex cursor-pointer flex-col items-center gap-1 rounded-[14px] border px-1.5 py-2 text-center shadow-[0_4px_10px_-8px_rgba(28,36,48,0.28)] transition-colors"
                           >
                             <span
-                              className={`grid h-6 w-6 place-items-center rounded-full ${
-                                subSelected ? 'bg-[#252523] text-[#d0ee7e]' : 'bg-[#f1f0eb] text-[#4c4a44]'
-                              }`}
+                              className="grid h-6 w-6 place-items-center rounded-full"
+                              style={
+                                subSelected
+                                  ? { backgroundColor: theme.ink, color: theme.accent }
+                                  : { backgroundColor: theme.bg, color: theme.text }
+                              }
                             >
                               <SubNodeIcon name={sub.icon} className="h-3.5 w-3.5" />
                             </span>
@@ -1278,21 +1333,23 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
               })}
             </div>
 
-            {/* Bottom-Left Zoom Controls (70% to 130% + Fit) */}
+            {/* Bottom-Left Zoom Controls */}
             <div
               data-no-pan="true"
-              className="absolute bottom-3.5 left-3.5 z-10 inline-flex items-center gap-1 rounded-full border border-[#e3e0d8] bg-white/95 p-1 shadow-[0_8px_20px_-14px_rgba(37,37,35,0.45)] backdrop-blur"
+              className="absolute bottom-3.5 left-3.5 z-10 inline-flex items-center gap-1 rounded-full border bg-white/95 p-1 shadow-[0_8px_20px_-14px_rgba(28,36,48,0.4)] backdrop-blur"
+              style={{ borderColor: theme.hair }}
             >
               <button
                 type="button"
                 onClick={() => handleZoomChange(zoom - ZOOM_STEP)}
                 disabled={!isFitMode && zoom <= MIN_MANUAL_ZOOM}
                 aria-label="Zoom out"
-                className="grid h-8 w-8 place-items-center rounded-full text-[#252523] hover:bg-[#f1f0eb] disabled:opacity-35"
+                className="grid h-8 w-8 place-items-center rounded-full disabled:opacity-35"
+                style={{ color: theme.ink }}
               >
                 <Minus className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
-              <span className="min-w-[44px] text-center text-[0.76rem] font-medium tabular-nums text-[#252523]">
+              <span className="min-w-[44px] text-center text-[0.76rem] font-medium tabular-nums" style={{ color: theme.ink }}>
                 {isFitMode ? 'Fit' : `${Math.round(zoom * 100)}%`}
               </span>
               <button
@@ -1300,15 +1357,17 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
                 onClick={() => handleZoomChange(zoom + ZOOM_STEP)}
                 disabled={!isFitMode && zoom >= MAX_MANUAL_ZOOM}
                 aria-label="Zoom in"
-                className="grid h-8 w-8 place-items-center rounded-full text-[#252523] hover:bg-[#f1f0eb] disabled:opacity-35"
+                className="grid h-8 w-8 place-items-center rounded-full disabled:opacity-35"
+                style={{ color: theme.ink }}
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
-              <span className="h-4 w-[1px] bg-[#e3e0d8]" aria-hidden="true" />
+              <span className="h-4 w-[1px]" style={{ backgroundColor: theme.hair }} aria-hidden="true" />
               <button
                 type="button"
                 onClick={handleFitView}
-                className="inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[0.76rem] font-medium text-[#252523] hover:bg-[#f1f0eb]"
+                className="inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[0.76rem] font-medium"
+                style={{ color: theme.ink }}
               >
                 <Maximize2 className="h-3 w-3" aria-hidden="true" />
                 Fit
@@ -1318,7 +1377,8 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
             {/* Bottom-Right Live Synced Minimap */}
             <div
               data-no-pan="true"
-              className="absolute bottom-3.5 right-3.5 z-10 rounded-[14px] border border-[#e3e0d8] bg-white/95 p-1.5 shadow-[0_8px_20px_-14px_rgba(37,37,35,0.45)] backdrop-blur"
+              className="absolute bottom-3.5 right-3.5 z-10 rounded-[14px] border bg-white/95 p-1.5 shadow-[0_8px_20px_-14px_rgba(28,36,48,0.4)] backdrop-blur"
+              style={{ borderColor: theme.hair }}
               aria-label="Workflow minimap"
             >
               <svg
@@ -1328,7 +1388,6 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
                 onPointerDown={handleMinimapClick}
                 className="block cursor-pointer"
               >
-                {/* Minimap background frames */}
                 {task.groupFrames.map(frame => {
                   const fPos = frame.placeIds
                     .map(id => posById.get(id))
@@ -1346,25 +1405,30 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
                       width={(maxX - minX) * miniScaleX}
                       height={FRAME_H * miniScaleY}
                       rx={3}
-                      fill={frame.tone === 'swarm' ? '#eef5dc' : frame.tone === 'approval' ? '#fdf3da' : '#f0eee8'}
+                      fill={
+                        frame.tone === 'swarm'
+                          ? theme.minimapSwarmBg
+                          : frame.tone === 'approval'
+                            ? theme.minimapApprovalBg
+                            : theme.minimapChecksBg
+                      }
                     />
                   )
                 })}
 
-                {/* Minimap nodes colored by live state */}
                 {positions.map(pos => {
                   const st = states[pos.place.id]
 
                   const fill =
                     st === 'done'
-                      ? '#252523'
+                      ? theme.ink
                       : st === 'active'
-                        ? '#93a955'
+                        ? theme.olive
                         : st === 'waiting'
-                          ? '#e0a63a'
+                          ? theme.waitStrong
                           : st === 'rejected'
-                            ? '#a3341c'
-                            : '#d4d1c8'
+                            ? theme.bad
+                            : theme.minimapIdleFill
 
                   return (
                     <rect
@@ -1393,15 +1457,14 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
                   )
                 })}
 
-                {/* Live viewport window indicator */}
                 <rect
                   x={viewBoxLeft * miniScaleX}
                   y={2}
                   width={Math.max(18, Math.min(miniW - 4, viewBoxWidth * miniScaleX))}
                   height={miniH - 4}
                   rx={4}
-                  fill="rgba(208, 238, 126, 0.16)"
-                  stroke="#252523"
+                  fill={theme.minimapViewportFill}
+                  stroke={theme.ink}
                   strokeWidth="1.2"
                 />
               </svg>
@@ -1409,14 +1472,15 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
           </div>
         </section>
 
-        {/* MOBILE (<= 800px): Clean Vertical Step Flow (Zero horizontal overflow) */}
+        {/* MOBILE (<= 800px): Clean Vertical Step Flow */}
         <section
           aria-label="Vertical workflow steps"
-          className="flex min-w-0 flex-col gap-2 rounded-[24px] border border-[#e3e0d8] bg-[#f7f6f1] p-3.5 min-[801px]:hidden"
+          className="flex min-w-0 flex-col gap-2 rounded-[24px] border p-3.5 min-[801px]:hidden"
+          style={{ borderColor: theme.hair, backgroundColor: theme.surface }}
         >
           <div className="mb-1 flex items-center justify-between gap-2 px-1">
             <b className="text-[0.9rem]">Workflow steps</b>
-            <span className="text-[0.78rem] text-[#66645e]">
+            <span className="text-[0.78rem]" style={{ color: theme.text }}>
               Step {stepIndex + 1} of {run.steps.length}
             </span>
           </div>
@@ -1429,6 +1493,17 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
             const isActiveTarget = currentStep?.to === place.id
             const rejectedHere = rejectedEdges.find(edge => edge.from === place.id)
 
+            const mobileCardStyle =
+              nodeState === 'rejected'
+                ? { borderColor: theme.bad, backgroundColor: theme.badBg }
+                : nodeState === 'waiting'
+                  ? { borderColor: theme.waitStrong, backgroundColor: theme.waitSurface }
+                  : nodeState === 'active'
+                    ? { borderColor: theme.ink, backgroundColor: theme.accentBg }
+                    : place.kind === 'ai'
+                      ? { borderColor: theme.accentBorder, backgroundColor: theme.accentBg }
+                      : { borderColor: theme.borderCard, backgroundColor: '#ffffff' }
+
             return (
               <div key={place.id} className="min-w-0">
                 <button
@@ -1437,39 +1512,34 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
                     setSelectedPlaceId(place.id)
                     setSelectedSubNodeId(null)
                   }}
-                  className={`flex w-full min-w-0 flex-col gap-2 rounded-[18px] border p-3 text-left ${
-                    nodeState === 'rejected'
-                      ? 'border-[#a3341c] bg-[#fde2d8]'
-                      : nodeState === 'waiting'
-                        ? 'border-[#e0a63a] bg-[#fff8e6]'
-                        : nodeState === 'active'
-                          ? 'border-[#252523] bg-[#f7fce8]'
-                          : place.kind === 'ai'
-                            ? 'border-[#cfe49a] bg-[#f7fce8]'
-                            : 'border-[#dedbd3] bg-white'
-                  } ${isSelected ? 'ring-2 ring-[#252523]' : ''}`}
+                  className="flex w-full min-w-0 flex-col gap-2 rounded-[18px] border p-3 text-left"
+                  style={{
+                    ...mobileCardStyle,
+                    ...(isSelected ? { boxShadow: `0 0 0 2px ${theme.ink}` } : {})
+                  }}
                 >
                   <div className="flex items-center gap-2.5">
                     <span
-                      className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${
+                      className="grid h-9 w-9 shrink-0 place-items-center rounded-full"
+                      style={
                         nodeState === 'rejected'
-                          ? 'bg-[#a3341c] text-white'
+                          ? { backgroundColor: theme.bad, color: '#ffffff' }
                           : nodeState === 'waiting'
-                            ? 'bg-[#f3cf6d] text-[#252523]'
+                            ? { backgroundColor: theme.waitPill, color: theme.ink }
                             : nodeState === 'active'
-                              ? 'bg-[#252523] text-[#d0ee7e]'
+                              ? { backgroundColor: theme.ink, color: theme.accent }
                               : nodeState === 'done'
-                                ? 'bg-[#252523] text-white'
+                                ? { backgroundColor: theme.ink, color: '#ffffff' }
                                 : place.kind === 'ai'
-                                  ? 'bg-[#d0ee7e] text-[#252523]'
-                                  : 'bg-[#efeee9] text-[#252523]'
-                      }`}
+                                  ? { backgroundColor: theme.accent, color: theme.ink }
+                                  : { backgroundColor: theme.surfaceSoft, color: theme.ink }
+                      }
                     >
                       <RunIcon name={place.icon} className="h-4 w-4" />
                     </span>
                     <div className="min-w-0 flex-1">
                       <b className="block truncate text-[0.92rem]">{place.name}</b>
-                      <span className="block text-[0.78rem] text-[#66645e]">{place.does}</span>
+                      <span className="block text-[0.78rem]" style={{ color: theme.text }}>{place.does}</span>
                     </div>
                     {nodeState && (
                       <BadgePill
@@ -1478,9 +1548,7 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
                             ? 'w'
                             : nodeState === 'waiting'
                               ? 'k'
-                              : nodeState === 'active'
-                                ? 'g'
-                                : 'g'
+                              : 'g'
                         }
                       >
                         {nodeState === 'done'
@@ -1495,18 +1563,25 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
                   </div>
 
                   {isActiveTarget && (
-                    <span className="inline-flex w-fit items-center gap-1 rounded-full bg-[#252523]/[0.06] px-2 py-0.5 text-[0.72rem] font-medium text-[#252523]">
+                    <span
+                      className="inline-flex w-fit items-center gap-1 rounded-full px-2 py-0.5 text-[0.72rem] font-medium"
+                      style={{ backgroundColor: 'rgba(28, 36, 48, 0.06)', color: theme.ink }}
+                    >
                       <Clock className="h-3 w-3" aria-hidden="true" />
                       {activeTimingText}
                     </span>
                   )}
 
                   {subs.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 border-t border-dashed border-[#d9e2c1] pt-2">
+                    <div
+                      className="flex flex-wrap gap-1.5 border-t border-dashed pt-2"
+                      style={{ borderColor: theme.accentDash }}
+                    >
                       {subs.map(sub => (
                         <span
                           key={sub.id}
-                          className="inline-flex items-center gap-1 rounded-full border border-[#dcd9cf] bg-white px-2.5 py-0.5 text-[0.72rem] font-medium text-[#252523]"
+                          className="inline-flex items-center gap-1 rounded-full border bg-white px-2.5 py-0.5 text-[0.72rem] font-medium"
+                          style={{ borderColor: theme.borderCard, color: theme.ink }}
                         >
                           <SubNodeIcon name={sub.icon} className="h-3 w-3 shrink-0" />
                           {sub.label}
@@ -1516,7 +1591,10 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
                   )}
 
                   {rejectedHere && (
-                    <p className="rounded-[12px] bg-[#fde2d8] px-2.5 py-1.5 text-[0.78rem] font-medium text-[#a3341c]">
+                    <p
+                      className="rounded-[12px] px-2.5 py-1.5 text-[0.78rem] font-medium"
+                      style={{ backgroundColor: theme.badBg, color: theme.bad }}
+                    >
                       Loop back to {posById.get(rejectedHere.to)?.place.name ?? 'previous step'}: {rejectedHere.note}
                     </p>
                   )}
@@ -1526,33 +1604,33 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
                   <button
                     type="button"
                     onClick={handleApprove}
-                    className="bfs-btn mt-2 w-full bg-[#252523] text-white hover:bg-[#3d3c39]"
+                    className="bfs-btn mt-2 w-full text-white"
+                    style={{ backgroundColor: theme.ink }}
                   >
-                    <Check className="h-4 w-4 text-[#d0ee7e]" aria-hidden="true" />
+                    <Check className="h-4 w-4" style={{ color: theme.accent }} aria-hidden="true" />
                     {run.approve}
                   </button>
                 )}
 
                 {idx < positions.length - 1 && (
-                  <div className="mx-auto my-1 h-4 w-[2px] rounded-full bg-[#cfccc4]" aria-hidden="true" />
+                  <div className="mx-auto my-1 h-4 w-[2px] rounded-full" style={{ backgroundColor: theme.line }} aria-hidden="true" />
                 )}
               </div>
             )
           })}
         </section>
 
-        {/* Right-Hand Node Inspector (Input / Checks / Output / Approve) */}
+        {/* Right-Hand Node Inspector */}
         <aside
           aria-label="Step and node inspector"
           className="bfs-card flex min-w-0 flex-col gap-3.5"
         >
-          {/* Progress header */}
           <div>
             <div className="mb-1.5 flex items-center justify-between gap-2 text-[0.8rem]">
-              <span className="font-medium text-[#252523]">
+              <span className="font-medium" style={{ color: theme.ink }}>
                 Step {stepIndex + 1} of {run.steps.length}
               </span>
-              <span className="text-[#66645e]">
+              <span style={{ color: theme.text }}>
                 {currentStep?.at !== undefined ? `+${currentStep.at} s` : 'Final step'}
               </span>
             </div>
@@ -1560,14 +1638,13 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
               <motion.i
                 animate={{ width: `${progressPct}%` }}
                 transition={reduceMotion ? { duration: 0 } : { duration: 0.35 }}
-                style={{ background: '#93a955' }}
+                style={{ background: theme.olive }}
               />
             </div>
           </div>
 
-          {/* Current step story */}
           {currentStep && (
-            <div className="border-b border-[#e9e7e1] pb-3.5">
+            <div className="border-b pb-3.5" style={{ borderColor: theme.hair }}>
               <BadgePill
                 tone={
                   currentStep.status === 'rejected'
@@ -1586,24 +1663,27 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
                       : 'Passed'}
               </BadgePill>
               <h2 className="mt-2 text-[1.08rem] leading-snug">{stripPlaceholder(currentStep.title)}</h2>
-              <p className="mt-1 text-[0.88rem] leading-relaxed text-[#66645e]">
+              <p className="mt-1 text-[0.88rem] leading-relaxed" style={{ color: theme.text }}>
                 {stripPlaceholder(currentStep.detail)}
               </p>
 
-              {/* Approve CTA when paused at You */}
               {isAtWaiting && (
                 <button
                   type="button"
                   onClick={handleApprove}
-                  className="bfs-btn mt-3 w-full bg-[#252523] text-white hover:bg-[#3d3c39]"
+                  className="bfs-btn mt-3 w-full text-white"
+                  style={{ backgroundColor: theme.ink }}
                 >
-                  <Check className="h-4 w-4 text-[#d0ee7e]" aria-hidden="true" />
+                  <Check className="h-4 w-4" style={{ color: theme.accent }} aria-hidden="true" />
                   {run.approve}
                 </button>
               )}
 
               {approved && (isAtFinal || currentStep.status === 'waiting') && (
-                <div className="mt-3 flex items-center gap-2 rounded-[14px] bg-[#e4f3e5] px-3 py-2 text-[0.84rem] font-medium text-[#2c6b39]">
+                <div
+                  className="mt-3 flex items-center gap-2 rounded-[14px] px-3 py-2 text-[0.84rem] font-medium"
+                  style={{ backgroundColor: theme.goodBg, color: theme.good }}
+                >
                   <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                   Approved in this sample run
                 </div>
@@ -1611,30 +1691,31 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
             </div>
           )}
 
-          {/* Input block */}
-          <div className="rounded-[16px] bg-[#f7f6f1] p-3">
-            <span className="text-[0.72rem] font-semibold uppercase tracking-[0.04em] text-[#66645e]">
+          <div className="rounded-[16px] p-3" style={{ backgroundColor: theme.surface }}>
+            <span className="text-[0.72rem] font-semibold uppercase tracking-[0.04em]" style={{ color: theme.text }}>
               Input (sample request)
             </span>
-            <p className="mt-1 text-[0.86rem] font-medium text-[#252523]">{run.request.name}</p>
-            <p className="mt-0.5 text-[0.84rem] leading-snug text-[#66645e]">
+            <p className="mt-1 text-[0.86rem] font-medium" style={{ color: theme.ink }}>{run.request.name}</p>
+            <p className="mt-0.5 text-[0.84rem] leading-snug" style={{ color: theme.text }}>
               {stripPlaceholder(run.request.message)}
             </p>
           </div>
 
-          {/* Checks block */}
           {currentStep?.checks && currentStep.checks.length > 0 && (
             <div>
-              <span className="mb-1.5 block text-[0.72rem] font-semibold uppercase tracking-[0.04em] text-[#66645e]">
+              <span className="mb-1.5 block text-[0.72rem] font-semibold uppercase tracking-[0.04em]" style={{ color: theme.text }}>
                 Checks
               </span>
               <ul className="grid gap-1.5">
                 {currentStep.checks.map((check, idx) => (
                   <li
                     key={`${check.label}-${idx}`}
-                    className={`flex items-start gap-2 rounded-[12px] px-2.5 py-2 text-[0.82rem] leading-snug ${
-                      check.ok ? 'bg-[#e4f3e5]/70 text-[#2c6b39]' : 'bg-[#fde2d8] text-[#a3341c]'
-                    }`}
+                    className="flex items-start gap-2 rounded-[12px] px-2.5 py-2 text-[0.82rem] leading-snug"
+                    style={
+                      check.ok
+                        ? { backgroundColor: theme.goodBg, color: theme.good }
+                        : { backgroundColor: theme.badBg, color: theme.bad }
+                    }
                   >
                     {check.ok ? (
                       <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -1651,50 +1732,54 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
             </div>
           )}
 
-          {/* Output block when waiting or done */}
           {(currentStep?.status === 'waiting' || isAtFinal || approved) && (
-            <div className="rounded-[16px] border border-[#e3e0d8] bg-[#faf9f6] p-3">
-              <span className="text-[0.72rem] font-semibold uppercase tracking-[0.04em] text-[#66645e]">
+            <div
+              className="rounded-[16px] border p-3"
+              style={{ borderColor: theme.hair, backgroundColor: theme.surfaceAlt }}
+            >
+              <span className="text-[0.72rem] font-semibold uppercase tracking-[0.04em]" style={{ color: theme.text }}>
                 Output (sample draft)
               </span>
-              <p className="mt-1 text-[0.86rem] font-medium text-[#252523]">
+              <p className="mt-1 text-[0.86rem] font-medium" style={{ color: theme.ink }}>
                 {stripPlaceholder(run.reply.subject)}
               </p>
-              <p className="mt-0.5 text-[0.82rem] leading-snug text-[#66645e]">
+              <p className="mt-0.5 text-[0.82rem] leading-snug" style={{ color: theme.text }}>
                 {stripPlaceholder(run.reply.body)}
               </p>
             </div>
           )}
 
-          {/* Selected Node Details */}
-          <div className="border-t border-[#e9e7e1] pt-3">
+          <div className="border-t pt-3" style={{ borderColor: theme.hair }}>
             <div className="mb-2 flex items-center gap-2">
-              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#f1f0eb] text-[#252523]">
+              <span
+                className="grid h-7 w-7 shrink-0 place-items-center rounded-full"
+                style={{ backgroundColor: theme.bg, color: theme.ink }}
+              >
                 <RunIcon name={selectedPlace.icon} className="h-3.5 w-3.5" />
               </span>
               <b className="text-[0.92rem]">{selectedPlace.name}</b>
             </div>
 
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-[0.82rem]">
-              <dt className="border-t border-[#e9e7e1] py-1.5 text-[#66645e]">Kind</dt>
-              <dd className="border-t border-[#e9e7e1] py-1.5 text-right font-medium text-[#252523]">
+              <dt className="border-t py-1.5" style={{ borderColor: theme.hair, color: theme.text }}>Kind</dt>
+              <dd className="border-t py-1.5 text-right font-medium" style={{ borderColor: theme.hair, color: theme.ink }}>
                 {kindLabel(selectedPlace.kind)}
               </dd>
 
-              <dt className="border-t border-[#e9e7e1] py-1.5 text-[#66645e]">Job</dt>
-              <dd className="border-t border-[#e9e7e1] py-1.5 text-right font-medium text-[#252523]">
+              <dt className="border-t py-1.5" style={{ borderColor: theme.hair, color: theme.text }}>Job</dt>
+              <dd className="border-t py-1.5 text-right font-medium" style={{ borderColor: theme.hair, color: theme.ink }}>
                 {selectedPlace.does}
               </dd>
 
-              <dt className="border-t border-[#e9e7e1] py-1.5 text-[#66645e]">Hands on to</dt>
-              <dd className="border-t border-[#e9e7e1] py-1.5 text-right font-medium text-[#252523]">
+              <dt className="border-t py-1.5" style={{ borderColor: theme.hair, color: theme.text }}>Hands on to</dt>
+              <dd className="border-t py-1.5 text-right font-medium" style={{ borderColor: theme.hair, color: theme.ink }}>
                 {selectedNextPlace ? selectedNextPlace.name : 'End of flow'}
               </dd>
             </dl>
 
             {selectedPlaceSubNodes.length > 0 && (
               <div className="mt-2.5">
-                <span className="mb-1.5 block text-[0.72rem] font-semibold uppercase tracking-[0.04em] text-[#66645e]">
+                <span className="mb-1.5 block text-[0.72rem] font-semibold uppercase tracking-[0.04em]" style={{ color: theme.text }}>
                   Connected sub-nodes
                 </span>
                 <div className="flex flex-col gap-1.5">
@@ -1704,16 +1789,17 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
                     return (
                       <div
                         key={sub.id}
-                        className={`flex items-center gap-2 rounded-[12px] border px-2.5 py-1.5 text-[0.78rem] ${
+                        className="flex items-center gap-2 rounded-[12px] border px-2.5 py-1.5 text-[0.78rem]"
+                        style={
                           active
-                            ? 'border-[#252523] bg-[#eef7d6] text-[#252523]'
-                            : 'border-[#e9e7e1] bg-[#faf9f6] text-[#252523]'
-                        }`}
+                            ? { borderColor: theme.ink, backgroundColor: theme.accentSoft, color: theme.ink }
+                            : { borderColor: theme.hair, backgroundColor: theme.surfaceAlt, color: theme.ink }
+                        }
                       >
-                        <SubNodeIcon name={sub.icon} className="h-3.5 w-3.5 shrink-0 text-[#5e7328]" />
+                        <SubNodeIcon name={sub.icon} className="h-3.5 w-3.5 shrink-0" />
                         <span className="min-w-0 flex-1">
                           <b className="block truncate leading-tight">{sub.label}</b>
-                          <span className="block truncate text-[0.72rem] text-[#66645e]">{sub.detail}</span>
+                          <span className="block truncate text-[0.72rem]" style={{ color: theme.text }}>{sub.detail}</span>
                         </span>
                       </div>
                     )

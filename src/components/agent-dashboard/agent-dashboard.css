@@ -132,7 +132,7 @@
     display: flex;
     gap: 0.7rem;
     align-items: center;
-    padding: 4px 6px 12px;
+    padding: 4px 34px 12px 6px;
     color: var(--bfs-ink);
     font-weight: 500;
     font-size: 1.05rem;
@@ -157,6 +157,12 @@
 
   .bfs-nl {
     white-space: nowrap;
+  }
+
+  .bfs-brand .bfs-nl {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .bfs-fold {
@@ -2800,5 +2806,125 @@
     animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* Alder & Finch Accounting theme overrides (matches Ramon portfolio branding) */
+.bfs-app.afa-theme {
+  --bfs-bg: #f3f5f8;
+  --bfs-card: #ffffff;
+  --bfs-ink: #1c2430;
+  --bfs-text: #525d6e;
+  --bfs-hair: #e5e9ef;
+  --bfs-line: #cbd2dc;
+  --bfs-lime: #f4cbbd;
+  --bfs-olive: #b8522e;
+  --bfs-coral: #d97736;
+  --bfs-bad: #9f2d20;
+  --bfs-badbg: #fde2de;
+  --bfs-good: #166534;
+  --bfs-goodbg: #e2f5ea;
+  --bfs-wait: #854d0e;
+  --bfs-waitbg: #fef0cd;
+}
+
+@layer components {
+  .bfs-app.afa-theme .bfs-aside,
+  .bfs-app.afa-theme .bfs-card {
+    box-shadow: 0 1px 2px rgba(28, 36, 48, 0.05);
+  }
+
+  .bfs-app.afa-theme .bfs-fold:hover,
+  .bfs-app.afa-theme .bfs-hits button:hover,
+  .bfs-app.afa-theme .bfs-hits button[data-active='true'],
+  .bfs-app.afa-theme .bfs-hits button:focus-visible {
+    background: #eef1f5;
+  }
+
+  .bfs-app.afa-theme .bfs-nav button:hover:not([aria-current='page']) {
+    background: #f4f6f9;
+  }
+
+  .bfs-app.afa-theme .bfs-foot {
+    color: #c5cedb;
+  }
+
+  .bfs-app.afa-theme .bfs-foot .bfs-bar {
+    background: #364152;
+  }
+
+  .bfs-app.afa-theme .bfs-foot-reset {
+    color: #c5cedb;
+  }
+
+  .bfs-app.afa-theme .bfs-bell:hover {
+    background: #f8fafc;
+  }
+
+  .bfs-app.afa-theme .bfs-btn:hover {
+    background: #2b3648;
+  }
+
+  .bfs-app.afa-theme .bfs-btn-ghost:hover,
+  .bfs-app.afa-theme .bfs-sm:hover {
+    background: #f2f4f7;
+  }
+
+  .bfs-app.afa-theme .bfs-btn-lime:hover {
+    background: #f0beac;
+  }
+
+  .bfs-app.afa-theme .bfs-kpi em {
+    background: #fceee8;
+    color: #7f351c;
+  }
+
+  .bfs-app.afa-theme .bfs-tip small,
+  .bfs-app.afa-theme .bfs-chart-tip small {
+    color: #c5cedb;
+  }
+
+  .bfs-app.afa-theme .bfs-seg {
+    background: #e4e8ef;
+  }
+
+  .bfs-app.afa-theme .bfs-pr .bfs-ic {
+    background: #fceee8;
+    color: var(--bfs-ink);
+  }
+
+  .bfs-app.afa-theme .bfs-ar .bfs-f {
+    fill: rgba(184, 82, 46, 0.2);
+  }
+
+  .bfs-app.afa-theme .bfs-sticky-frame[data-tone='swarm'] {
+    background: rgba(244, 203, 189, 0.2);
+    border-color: rgba(184, 82, 46, 0.35);
+  }
+
+  .bfs-app.afa-theme .bfs-sticky-frame[data-tone='checks'] {
+    background: rgba(243, 245, 248, 0.8);
+    border-color: rgba(28, 36, 48, 0.16);
+  }
+
+  .bfs-app.afa-theme .bfs-sticky-frame[data-tone='approval'] {
+    background: rgba(254, 240, 205, 0.35);
+    border-color: rgba(181, 114, 18, 0.35);
+  }
+
+  .bfs-app.afa-theme .bfs-node-card {
+    box-shadow: 0 0 0 1px #d8dfe8, 0 8px 20px -14px rgba(28, 36, 48, 0.3);
+  }
+
+  .bfs-app.afa-theme .bfs-node-card[data-kind='ai'] {
+    box-shadow: 0 12px 24px -14px rgba(28, 36, 48, 0.48);
+  }
+
+  .bfs-app.afa-theme .bfs-sw[aria-checked='true'] {
+    background: var(--bfs-olive);
+  }
+
+  .bfs-app.afa-theme .bfs-sw[aria-checked='true'][data-locked='true'] {
+    background: var(--bfs-ink);
   }
 }

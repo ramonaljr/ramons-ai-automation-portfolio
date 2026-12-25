@@ -5,30 +5,34 @@ import { useMemo, useState } from 'react'
 import { Plug, Plus } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 
-import { INTEGRATIONS } from '../data'
+import { useDataset } from '../dataset-context'
 import { useDashboard } from '../store'
 import { BadgePill, EmptyNotice, Modal, PageHeader, PillTabs, SearchField, UiIcon } from '../ui'
 
 type LinkFilter = 'all' | 'on' | 'msg' | 'data' | 'run'
 
-const OPTIONAL_CONNECTORS = INTEGRATIONS.filter(item => !item.defaultConnected)
-
 export function IntegrationsView() {
+  const dataset = useDataset()
   const { connectedIntegrations, connectIntegration, showToast } = useDashboard()
   const [filter, setFilter] = useState<LinkFilter>('all')
   const [query, setQuery] = useState('')
   const [addOpen, setAddOpen] = useState(false)
   const reduced = useReducedMotion()
 
+  const optionalConnectors = useMemo(
+    () => dataset.integrations.filter(item => !item.defaultConnected),
+    [dataset.integrations]
+  )
+
   const connectedCount = useMemo(
-    () => INTEGRATIONS.filter(item => connectedIntegrations.has(item.id)).length,
-    [connectedIntegrations]
+    () => dataset.integrations.filter(item => connectedIntegrations.has(item.id)).length,
+    [connectedIntegrations, dataset.integrations]
   )
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
 
-    return INTEGRATIONS.filter(item => {
+    return dataset.integrations.filter(item => {
       const isConnected = connectedIntegrations.has(item.id)
 
       const matchesFilter =
@@ -39,10 +43,10 @@ export function IntegrationsView() {
 
       return `${item.name} ${item.summary} ${item.group}`.toLowerCase().includes(q)
     })
-  }, [connectedIntegrations, filter, query])
+  }, [connectedIntegrations, dataset.integrations, filter, query])
 
   const options = [
-    { id: 'all' as const, label: `All ${INTEGRATIONS.length}` },
+    { id: 'all' as const, label: `All ${dataset.integrations.length}` },
     { id: 'on' as const, label: `Connected ${connectedCount}` },
     { id: 'msg' as const, label: 'Messages' },
     { id: 'data' as const, label: 'Records' },
@@ -53,7 +57,7 @@ export function IntegrationsView() {
     <div className="bfs-view">
       <PageHeader
         title="Integrations"
-        description="The tools Brightfold Solar uses across Sales, Operations, Finance, Marketing, and Customer care."
+        description={dataset.copy.links.description}
         actions={
           <div className="bfs-hd">
             <span className="bfs-tag">Sample data</span>
@@ -70,7 +74,7 @@ export function IntegrationsView() {
           options={options}
           value={filter}
           onChange={setFilter}
-          layoutId="bfs-links-filter"
+          layoutId={`bfs-links-filter-${dataset.id}`}
           ariaLabel="Filter integrations"
         />
         <SearchField value={query} onChange={setQuery} placeholder="Search integrations" />
@@ -95,7 +99,7 @@ export function IntegrationsView() {
                 className="bfs-card bfs-app-card flex h-full flex-col gap-1.5"
               >
                 <header className="mb-3 flex items-center justify-between gap-2">
-                  <span className="bfs-ic" style={{ background: item.tint, color: '#252523' }}>
+                  <span className="bfs-ic" style={{ background: item.tint, color: dataset.canvasTheme.ink }}>
                     <UiIcon name={item.icon} />
                   </span>
                   {connected ? (
@@ -122,7 +126,7 @@ export function IntegrationsView() {
         open={addOpen}
         onClose={() => setAddOpen(false)}
         title="Add a connector"
-        description="These tools are connected in Ramon's n8n stack and available for live client builds. In this sample solar company, external writes stay safely on Google Sheets and Gmail drafts until you connect a client workspace."
+        description={dataset.copy.links.addModalDesc}
         footer={
           <button
             type="button"
@@ -137,7 +141,7 @@ export function IntegrationsView() {
         }
       >
         <div className="max-h-[52vh] space-y-2.5 overflow-y-auto pr-1">
-          {OPTIONAL_CONNECTORS.map(connector => {
+          {optionalConnectors.map(connector => {
             const alreadyConnected = connectedIntegrations.has(connector.id)
 
             return (
@@ -169,7 +173,7 @@ export function IntegrationsView() {
             )
           })}
           <p className="text-xs text-[var(--bfs-text)]">
-            Every connection uses least-privilege access: Gmail can only create drafts, and no connector can send messages or change prices without approval.
+            {dataset.copy.links.addModalFooter}
           </p>
         </div>
       </Modal>

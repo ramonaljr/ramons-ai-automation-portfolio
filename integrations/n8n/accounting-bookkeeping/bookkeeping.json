@@ -1,0 +1,345 @@
+{
+  "name": "Accounting Firm Demo - Bookkeeping & AP/AR",
+  "active": false,
+  "nodes": [
+    {
+      "id": "a1c00201-0001-4001-8001-000000000001",
+      "name": "Close Period Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [0, 0],
+      "parameters": {
+        "formTitle": "Alder & Finch Accounting - Monthly bookkeeping close",
+        "formFields": {
+          "values": [
+            { "fieldLabel": "Client name", "fieldName": "companyName", "fieldType": "text", "placeholder": "Harbourline Roasters Inc.", "requiredField": true },
+            { "fieldLabel": "Close period", "fieldName": "period", "fieldType": "text", "placeholder": "2026-Q3 (September close)", "requiredField": true }
+          ]
+        },
+        "options": {
+          "path": "alder-finch-bookkeeping",
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "a1c00201-0001-4001-8001-000000000002",
+      "name": "Get QBO Bills",
+      "type": "n8n-nodes-base.quickbooks",
+      "typeVersion": 1,
+      "position": [224, 0],
+      "parameters": {
+        "resource": "bill",
+        "operation": "getAll",
+        "returnAll": false,
+        "limit": 50
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "a1c00201-0001-4001-8001-000000000003",
+      "name": "Get QBO Vendors",
+      "type": "n8n-nodes-base.quickbooks",
+      "typeVersion": 1,
+      "position": [448, 0],
+      "parameters": {
+        "resource": "vendor",
+        "operation": "getAll",
+        "returnAll": false,
+        "limit": 50
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "a1c00201-0001-4001-8001-000000000004",
+      "name": "Get QBO Purchases",
+      "type": "n8n-nodes-base.quickbooks",
+      "typeVersion": 1,
+      "position": [672, 0],
+      "parameters": {
+        "resource": "purchase",
+        "operation": "getAll",
+        "returnAll": false,
+        "limit": 50
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "a1c00201-0001-4001-8001-000000000005",
+      "name": "List Client Receipts",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [896, 0],
+      "parameters": {
+        "resource": "fileFolder",
+        "operation": "search",
+        "searchMethod": "name",
+        "queryString": "Harbourline",
+        "filter": {
+          "folderId": { "__rl": true, "mode": "id", "value": "YOUR_GOOGLE_DRIVE_FOLDER_ID" }
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "a1c00201-0001-4001-8001-000000000006",
+      "name": "Get Posted Bills Log",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [1120, 0],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_GOOGLE_SHEET_ID" },
+        "sheetName": { "__rl": true, "mode": "name", "value": "Posted bills" }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "a1c00201-0001-4001-8001-000000000007",
+      "name": "Get ATC Rate Table",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [1344, 0],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_GOOGLE_SHEET_ID" },
+        "sheetName": { "__rl": true, "mode": "name", "value": "ATC rates" }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "a1c00201-0001-4001-8001-000000000008",
+      "name": "Duplicate Bill Check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1568, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Same deterministic logic as integrations/n8n/accounting-bookkeeping/bookkeeping-rules.mjs\nconst text = v => String(v ?? '').trim()\nconst norm = v => text(v).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()\nconst roundMoney = v => Math.round((Number(v) + Number.EPSILON) * 100) / 100\n\nconst form = $('Close Period Form').first().json\nconst startedAt = Date.parse(form.submittedAt) || Date.now()\nconst incomingBills = $('Get QBO Bills').all().map(item => item.json).filter(row => text(row.invoiceNumber || row.DocNumber))\nconst existingBills = $('Get Posted Bills Log').all().map(item => item.json).filter(row => text(row.invoiceNumber))\n\nconst seenInv = new Map()\nconst seenAmt = new Map()\nfor (const row of existingBills) {\n  const vk = norm(row.vendor)\n  const ik = norm(row.invoiceNumber)\n  const dt = text(row.billDate)\n  const gr = roundMoney(Number(row.grossAmount ?? 0))\n  const label = text(row.billId) || text(row.invoiceNumber)\n  if (vk && ik) seenInv.set(vk + '|' + ik, label)\n  if (vk && dt && gr > 0) seenAmt.set(vk + '|' + dt + '|' + gr.toFixed(2), label)\n}\n\nconst uniqueBills = []\nconst duplicates = []\nfor (const raw of incomingBills) {\n  const vendor = text(raw.vendor || raw.VendorRef?.name)\n  const invoiceNumber = text(raw.invoiceNumber || raw.DocNumber)\n  const billDate = text(raw.billDate || raw.TxnDate)\n  const grossAmount = roundMoney(Number(raw.grossAmount ?? raw.TotalAmt ?? 0))\n  const ik = norm(vendor) + '|' + norm(invoiceNumber)\n  const ak = norm(vendor) + '|' + billDate + '|' + grossAmount.toFixed(2)\n  if (seenInv.has(ik)) { duplicates.push({ ...raw, vendor, invoiceNumber, billDate, grossAmount, duplicateOf: seenInv.get(ik), reason: 'Exact vendor and invoice number match' }); continue }\n  if (seenAmt.has(ak)) { duplicates.push({ ...raw, vendor, invoiceNumber, billDate, grossAmount, duplicateOf: seenAmt.get(ak), reason: 'Same vendor, bill date, and gross amount' }); continue }\n  seenInv.set(ik, invoiceNumber)\n  seenAmt.set(ak, invoiceNumber)\n  uniqueBills.push({ ...raw, vendor, invoiceNumber, billDate, grossAmount })\n}\nconst at = Math.round((Date.now() - startedAt) / 1000)\nreturn [{ json: { form, startedAt, uniqueBills, duplicates, steps: [{ from: 'bills', to: 'dup_check', status: 'done', at }] } }]"
+      }
+    },
+    {
+      "id": "a1c00201-0001-4001-8001-000000000009",
+      "name": "EOPT VAT & ATC Check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1792, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Same deterministic logic as integrations/n8n/accounting-bookkeeping/bookkeeping-rules.mjs\nconst VAT_RATE = 0.12\nconst text = v => String(v ?? '').trim()\nconst roundMoney = v => Math.round((Number(v) + Number.EPSILON) * 100) / 100\nconst roundPercent = v => Math.round((Number(v) + Number.EPSILON) * 10) / 10\n\nconst state = $input.first().json\nconst atcRows = $('Get ATC Rate Table').all().map(item => item.json)\nconst atcMap = new Map()\nfor (const row of atcRows) {\n  const code = text(row.code).toUpperCase()\n  if (code) atcMap.set(code, Number(row.rate))\n}\nif (!atcMap.size) atcMap.set('NONE', 0)\n\nconst checkedBills = []\nlet totalGross = 0, totalNetExVat = 0, totalValidInputVat = 0, totalDisallowedInputVat = 0, totalEwt = 0, totalNetPayable = 0\nfor (const bill of state.uniqueBills) {\n  const atcCode = text(bill.atcCode || 'NONE').toUpperCase()\n  if (!atcMap.has(atcCode)) throw new Error('Unknown BIR ATC code ' + atcCode)\n  const rate = atcMap.get(atcCode)\n  const vatInvoice = Boolean(bill.vatInvoice)\n  const claimedInputVat = roundMoney(Number(bill.claimedInputVat ?? 0))\n  const netExVat = vatInvoice ? roundMoney(bill.grossAmount / (1 + VAT_RATE)) : bill.grossAmount\n  const validInputVat = vatInvoice ? roundMoney(bill.grossAmount - netExVat) : 0\n  const disallowedInputVat = vatInvoice ? (claimedInputVat > validInputVat ? roundMoney(claimedInputVat - validInputVat) : 0) : claimedInputVat\n  const ewtAmount = roundMoney(netExVat * rate)\n  const netPayable = roundMoney(bill.grossAmount - ewtAmount)\n  checkedBills.push({ ...bill, netExVat, validInputVat, disallowedInputVat, atcCode, atcRatePercent: roundPercent(rate * 100), ewtAmount, netPayable })\n  totalGross = roundMoney(totalGross + bill.grossAmount)\n  totalNetExVat = roundMoney(totalNetExVat + netExVat)\n  totalValidInputVat = roundMoney(totalValidInputVat + validInputVat)\n  totalDisallowedInputVat = roundMoney(totalDisallowedInputVat + disallowedInputVat)\n  totalEwt = roundMoney(totalEwt + ewtAmount)\n  totalNetPayable = roundMoney(totalNetPayable + netPayable)\n}\nconst totals = { billCount: checkedBills.length, totalGross, totalNetExVat, totalValidInputVat, totalDisallowedInputVat, totalEwt, totalNetPayable, vatRatePercent: 12 }\nconst at = Math.round((Date.now() - state.startedAt) / 1000)\nreturn [{ json: { ...state, eoptResult: { checkedBills, totals }, steps: [...state.steps, { from: 'dup_check', to: 'eopt_check', status: 'done', at }] } }]"
+      }
+    },
+    {
+      "id": "a1c00201-0001-4001-8001-000000000010",
+      "name": "Build QBO Sync Batch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2016, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const state = $input.first().json\nconst { checkedBills, totals } = state.eoptResult\nconst roundMoney = v => Math.round((Number(v) + Number.EPSILON) * 100) / 100\nconst totalDebits = roundMoney(totals.totalNetExVat + totals.totalValidInputVat)\nconst totalCredits = roundMoney(totals.totalEwt + totals.totalNetPayable)\nif (Math.abs(totalDebits - totalCredits) > 0.01) throw new Error('Ledger preview is out of balance')\n\nconst facts = {\n  firm: 'Alder & Finch Accounting',\n  companyName: state.form.companyName,\n  period: state.form.period,\n  uniqueBillCount: state.uniqueBills.length,\n  duplicateCount: state.duplicates.length,\n  duplicates: state.duplicates.map(d => ({ vendor: d.vendor, invoiceNumber: d.invoiceNumber, grossAmount: d.grossAmount, duplicateOf: d.duplicateOf })),\n  bills: checkedBills,\n  totals,\n  journalBalanced: true,\n  totalDebits,\n  totalCredits\n}\nconst allowedPesos = [...new Set([\n  ...state.duplicates.map(d => roundMoney(d.grossAmount)),\n  ...checkedBills.flatMap(b => [b.grossAmount, b.netExVat, b.validInputVat, b.disallowedInputVat, b.ewtAmount, b.netPayable]),\n  totals.totalGross, totals.totalNetExVat, totals.totalValidInputVat, totals.totalDisallowedInputVat, totals.totalEwt, totals.totalNetPayable, totalDebits, totalCredits, 0\n])]\nconst allowedPercents = [...new Set([12, ...checkedBills.map(b => b.atcRatePercent)])]\nconst at = Math.round((Date.now() - state.startedAt) / 1000)\nreturn [{ json: { ...state, syncBatch: { balanced: true, totalDebits, totalCredits }, facts, allowedPesos, allowedPercents, steps: [...state.steps, { from: 'eopt_check', to: 'qbo_sync', status: 'done', at }, { from: 'qbo_sync', to: 'coding_notes', status: 'done', at }] } }]"
+      }
+    },
+    {
+      "id": "a1c00201-0001-4001-8001-000000000011",
+      "name": "Ask Coding & Receipt Notes",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [2240, 0],
+      "parameters": {
+        "source": "database",
+        "workflowId": { "__rl": true, "mode": "id", "value": "ASK_AN_AGENT_WORKFLOW_ID" },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "agent": "acct-bookkeeper",
+            "input": "={{ JSON.stringify({ facts: $json.facts }) }}",
+            "sessionId": "=acct-bk-{{ $execution.id }}-notes",
+            "expects": "={{ JSON.parse('{\"headline\":\"filledText\",\"summary\":\"filledText\",\"codingNotes\":\"textList\",\"watchItems\":\"textList\"}') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            { "id": "agent", "displayName": "agent", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "input", "displayName": "input", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "sessionId", "displayName": "sessionId", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "expects", "displayName": "expects", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "object" }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a1c00201-0001-4001-8001-000000000012",
+      "name": "Verify Coding Notes Numbers",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2464, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const state = $('Build QBO Sync Batch').first().json\nconst answer = $input.first().json.answer\nif (!answer) throw new Error('No answer from the bookkeeper agent')\n\nconst PESO = /-?(?:₱|PHP\\s*)\\s*(\\d[\\d,]*(?:\\.\\d{1,2})?)/gi\nconst PERCENT = /-?(\\d+(?:\\.\\d+)?)\\s*%/g\nconst combined = [answer.headline ?? '', answer.summary ?? '', ...(answer.codingNotes || []), ...(answer.watchItems || [])].join('\\n')\nconst problems = []\nfor (const m of combined.matchAll(PESO)) {\n  const amount = Number(m[1].replace(/,/g, ''))\n  if (!state.allowedPesos.some(a => Math.abs(Math.abs(a) - amount) <= 0.01)) problems.push('Unverified Peso amount ' + m[0].trim())\n}\nfor (const m of combined.matchAll(PERCENT)) {\n  const pct = Number(m[1])\n  if (!state.allowedPercents.some(a => Math.abs(Math.abs(a) - pct) <= 0.1)) problems.push('Unverified percentage ' + m[0].trim())\n}\nif (problems.length) throw new Error('Coding notes failed number check: ' + problems.join('; '))\n\nconst at = Math.round((Date.now() - state.startedAt) / 1000)\nconst checks = [{ label: 'Every Peso amount matches the bookkeeping close checks', ok: true }]\nreturn [{ json: { ...state, notes: answer, steps: [...state.steps, { from: 'coding_notes', to: 'partner', status: 'waiting', at, checks }] } }]"
+      }
+    },
+    {
+      "id": "a1c00201-0001-4001-8001-000000000013",
+      "name": "Build Approval Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2688, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const state = $input.first().json\nconst peso = v => '₱' + Number(v).toLocaleString('en-US')\nconst t = state.eoptResult.totals\nconst slackMessage = [\n  '*Monthly bookkeeping close pack ready for approval*',\n  'Client: ' + state.form.companyName + ' (' + state.form.period + ')',\n  'Unique bills: ' + t.billCount + ' | Duplicates held back: ' + state.duplicates.length,\n  'Gross: ' + peso(t.totalGross) + ' | Valid Input VAT: ' + peso(t.totalValidInputVat) + ' | Disallowed Input VAT: ' + peso(t.totalDisallowedInputVat),\n  'EWT payable: ' + peso(t.totalEwt) + ' | Net payable: ' + peso(t.totalNetPayable),\n  'Summary: ' + state.notes.headline\n].join('\\n').slice(0, 2999)\nreturn [{ json: { ...state, slackMessage } }]"
+      }
+    },
+    {
+      "id": "a1c00201-0001-4001-8001-000000000014",
+      "name": "Ask Partner Approval",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [2912, 0],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendAndWait",
+        "authentication": "accessToken",
+        "select": "channel",
+        "channelId": { "__rl": true, "mode": "id", "value": "YOUR_SLACK_CHANNEL_ID" },
+        "message": "={{ $json.slackMessage }}",
+        "responseType": "customForm",
+        "defineForm": "fields",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Decision",
+              "fieldName": "Decision",
+              "fieldType": "dropdown",
+              "fieldOptions": { "values": [{ "option": "Approve" }, { "option": "Reject" }] },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Close log notes",
+              "fieldName": "Message",
+              "fieldType": "textarea",
+              "defaultValue": "={{ $('Build Approval Message').first().json.notes.summary }}",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "limitWaitTime": { "values": { "limitType": "afterTimeInterval", "resumeAmount": 2, "resumeUnit": "days" } },
+          "appendAttribution": false,
+          "messageButtonLabel": "Review close log",
+          "responseFormTitle": "Approve close log",
+          "responseFormDescription": "QBO stays read-only. Only Approve appends the period summary to the Google Sheets close log."
+        }
+      }
+    },
+    {
+      "id": "a1c00201-0001-4001-8001-000000000015",
+      "name": "Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [3136, 0],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+          "conditions": [{ "leftValue": "={{ $json.data?.Decision ?? '' }}", "operator": { "type": "string", "operation": "equals" }, "rightValue": "Approve" }],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "a1c00201-0001-4001-8001-000000000016",
+      "name": "Append Close Log",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [3360, -160],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_GOOGLE_SHEET_ID" },
+        "sheetName": { "__rl": true, "mode": "name", "value": "Close log" },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "companyName": "={{ $('Build Approval Message').first().json.form.companyName }}",
+            "period": "={{ $('Build Approval Message').first().json.form.period }}",
+            "billCount": "={{ $('Build Approval Message').first().json.eoptResult.totals.billCount }}",
+            "duplicatesHeld": "={{ $('Build Approval Message').first().json.duplicates.length }}",
+            "totalGross": "={{ $('Build Approval Message').first().json.eoptResult.totals.totalGross }}",
+            "validInputVat": "={{ $('Build Approval Message').first().json.eoptResult.totals.totalValidInputVat }}",
+            "disallowedInputVat": "={{ $('Build Approval Message').first().json.eoptResult.totals.totalDisallowedInputVat }}",
+            "totalEwt": "={{ $('Build Approval Message').first().json.eoptResult.totals.totalEwt }}",
+            "status": "approved"
+          },
+          "schema": [
+            { "id": "companyName", "displayName": "companyName", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "period", "displayName": "period", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "billCount", "displayName": "billCount", "required": false, "defaultMatch": false, "display": true, "type": "number", "canBeUsedToMatch": true },
+            { "id": "duplicatesHeld", "displayName": "duplicatesHeld", "required": false, "defaultMatch": false, "display": true, "type": "number", "canBeUsedToMatch": true },
+            { "id": "totalGross", "displayName": "totalGross", "required": false, "defaultMatch": false, "display": true, "type": "number", "canBeUsedToMatch": true },
+            { "id": "validInputVat", "displayName": "validInputVat", "required": false, "defaultMatch": false, "display": true, "type": "number", "canBeUsedToMatch": true },
+            { "id": "disallowedInputVat", "displayName": "disallowedInputVat", "required": false, "defaultMatch": false, "display": true, "type": "number", "canBeUsedToMatch": true },
+            { "id": "totalEwt", "displayName": "totalEwt", "required": false, "defaultMatch": false, "display": true, "type": "number", "canBeUsedToMatch": true },
+            { "id": "status", "displayName": "status", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true }
+          ]
+        },
+        "options": { "cellFormat": "RAW" }
+      }
+    },
+    {
+      "id": "a1c00201-0001-4001-8001-000000000017",
+      "name": "Return Run",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [3584, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const state = $('Build Approval Message').first().json\nconst saved = $('Append Close Log').isExecuted\nconst steps = saved ? [...state.steps, { from: 'partner', to: 'sheets', status: 'done' }] : state.steps\nreturn [{ json: { steps, duplicates: state.duplicates, eoptResult: state.eoptResult, syncBatch: state.syncBatch, notes: state.notes } }]"
+      }
+    },
+    {
+      "id": "a1c00201-0001-4001-8001-000000000018",
+      "name": "Note Bookkeeping",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-48, -320],
+      "parameters": {
+        "content": "## Bookkeeping & AP/AR (4 roles: 1 AI, 3 fixed checks)\nAll QuickBooks Online nodes are typeVersion 1 and strictly read-only (bill/vendor/purchase getAll). Zero httpRequest nodes.",
+        "width": 1200,
+        "height": 140
+      }
+    }
+  ],
+  "connections": {
+    "Close Period Form": { "main": [[{ "node": "Get QBO Bills", "type": "main", "index": 0 }]] },
+    "Get QBO Bills": { "main": [[{ "node": "Get QBO Vendors", "type": "main", "index": 0 }]] },
+    "Get QBO Vendors": { "main": [[{ "node": "Get QBO Purchases", "type": "main", "index": 0 }]] },
+    "Get QBO Purchases": { "main": [[{ "node": "List Client Receipts", "type": "main", "index": 0 }]] },
+    "List Client Receipts": { "main": [[{ "node": "Get Posted Bills Log", "type": "main", "index": 0 }]] },
+    "Get Posted Bills Log": { "main": [[{ "node": "Get ATC Rate Table", "type": "main", "index": 0 }]] },
+    "Get ATC Rate Table": { "main": [[{ "node": "Duplicate Bill Check", "type": "main", "index": 0 }]] },
+    "Duplicate Bill Check": { "main": [[{ "node": "EOPT VAT & ATC Check", "type": "main", "index": 0 }]] },
+    "EOPT VAT & ATC Check": { "main": [[{ "node": "Build QBO Sync Batch", "type": "main", "index": 0 }]] },
+    "Build QBO Sync Batch": { "main": [[{ "node": "Ask Coding & Receipt Notes", "type": "main", "index": 0 }]] },
+    "Ask Coding & Receipt Notes": { "main": [[{ "node": "Verify Coding Notes Numbers", "type": "main", "index": 0 }]] },
+    "Verify Coding Notes Numbers": { "main": [[{ "node": "Build Approval Message", "type": "main", "index": 0 }]] },
+    "Build Approval Message": { "main": [[{ "node": "Ask Partner Approval", "type": "main", "index": 0 }]] },
+    "Ask Partner Approval": { "main": [[{ "node": "Approved?", "type": "main", "index": 0 }]] },
+    "Approved?": {
+      "main": [
+        [{ "node": "Append Close Log", "type": "main", "index": 0 }],
+        [{ "node": "Return Run", "type": "main", "index": 0 }]
+      ]
+    },
+    "Append Close Log": { "main": [[{ "node": "Return Run", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" },
+  "pinData": {}
+}

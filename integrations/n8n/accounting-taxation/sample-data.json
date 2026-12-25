@@ -1,0 +1,139 @@
+{
+  "firm": "Alder & Finch Accounting",
+  "workpaperSheetId": "YOUR_GOOGLE_SHEET_ID",
+  "slackChannelId": "YOUR_SLACK_CHANNEL_ID",
+  "clickUpListId": "YOUR_CLICKUP_LIST_ID",
+  "tabs": {
+    "taxRules": "BIR tax rules",
+    "atcRates": "ATC rates",
+    "earExpenses": "EAR & VAT receipts",
+    "ewtLines": "EWT lines",
+    "taxLog": "Tax filing log"
+  },
+  "client": {
+    "company": "Harbourline Roasters Inc.",
+    "tin": "009-482-115-000",
+    "contactName": "Marco Santos",
+    "email": "marco@example.com",
+    "businessType": "goods",
+    "vatRegistered": true,
+    "period": "2026-Q3",
+    "periodEnd": "2026-09-30",
+    "mcitApplicable": true,
+    "totalAssetsExclLand": 12500000,
+    "creditableWithholding2307": 18000
+  },
+  "taxRules": {
+    "vatRate": 0.12,
+    "earCapGoodsRate": 0.005,
+    "earCapServicesRate": 0.01,
+    "rcitMsmeRate": 0.2,
+    "rcitStandardRate": 0.25,
+    "mcitRate": 0.02,
+    "msmeMaxTaxableIncome": 5000000,
+    "msmeMaxAssetsExclLand": 100000000
+  },
+  "atcRates": [
+    {
+      "atc": "WI010",
+      "description": "Professional and management fees (individual payee)",
+      "rate": 0.05
+    },
+    {
+      "atc": "WC158",
+      "description": "Rental of real property (corporate payee)",
+      "rate": 0.05
+    },
+    {
+      "atc": "WC160",
+      "description": "Payments to regular suppliers of goods (top withholding agent)",
+      "rate": 0.01
+    },
+    {
+      "atc": "WC157",
+      "description": "Payments to regular suppliers of services (top withholding agent)",
+      "rate": 0.02
+    }
+  ],
+  "q3Figures": {
+    "netSalesOfGoods": 3200000,
+    "costOfSales": 1800000,
+    "otherAllowableOpex": 715000,
+    "claimedEarExpense": 85000,
+    "vatablePurchases": [
+      {
+        "reference": "SI-2026-0411",
+        "vendor": "Cordillera Green Beans Corp.",
+        "netAmount": 1200000,
+        "claimedInputVat": 144000,
+        "documentType": "VAT Sales Invoice",
+        "hasTinAndVat": true
+      },
+      {
+        "reference": "SI-2026-0428",
+        "vendor": "Metro Packaging & Kraft Inc.",
+        "netAmount": 520000,
+        "claimedInputVat": 62400,
+        "documentType": "VAT Sales Invoice",
+        "hasTinAndVat": true
+      },
+      {
+        "reference": "SI-2026-0445",
+        "vendor": "Makati Roastery Space Holdings",
+        "netAmount": 180000,
+        "claimedInputVat": 21600,
+        "documentType": "VAT Sales Invoice",
+        "hasTinAndVat": true
+      },
+      {
+        "reference": "OR-NV-0089",
+        "vendor": "BGC Bistro & Catering (Non-VAT)",
+        "netAmount": 25000,
+        "claimedInputVat": 3000,
+        "documentType": "Non-VAT Official Receipt",
+        "hasTinAndVat": false
+      },
+      {
+        "reference": "AR-NV-0114",
+        "vendor": "Harbor Club Lounge (Non-VAT)",
+        "netAmount": 15000,
+        "claimedInputVat": 1800,
+        "documentType": "Acknowledgement Receipt",
+        "hasTinAndVat": false
+      }
+    ],
+    "ewtLines": [
+      {
+        "month": "2026-07",
+        "payee": "L. Reyes Advisory (Individual)",
+        "atc": "WI010",
+        "incomePayment": 80000,
+        "withheldAmount": 4000,
+        "hasForm2307": true
+      },
+      {
+        "month": "2026-08",
+        "payee": "Makati Roastery Space Holdings",
+        "atc": "WC158",
+        "incomePayment": 180000,
+        "withheldAmount": 9000,
+        "hasForm2307": true
+      },
+      {
+        "month": "2026-09",
+        "payee": "Cordillera Green Beans Corp.",
+        "atc": "WC160",
+        "incomePayment": 600000,
+        "withheldAmount": 6000,
+        "hasForm2307": true
+      }
+    ]
+  },
+  "request": {
+    "name": "Marco Santos",
+    "company": "Harbourline Roasters Inc.",
+    "email": "marco@example.com",
+    "period": "2026-Q3",
+    "message": "Hi Alder & Finch team, please prepare our 2026-Q3 BIR tax pack (2550Q, 1601-EQ, and 1702Q) based on our P3,200,000 net sales of goods. We spent P85,000 on client meals and entertainment this quarter and want to deduct 100% of it, plus claim 12% input VAT on P40,000 of non-VAT receipts so we lower our VAT payable. Can you confirm how much we actually owe?"
+  }
+}

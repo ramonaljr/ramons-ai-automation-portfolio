@@ -5,15 +5,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { LoaderCircle, Play, Plus } from 'lucide-react'
 import { useReducedMotion } from 'motion/react'
 
-import {
-  AUTOMATIONS,
-  AUTOMATION_META,
-  PER_DAY,
-  PLANNED_AUTOMATIONS,
-  SAMPLE_NOTICE,
-  WEEK_TOTAL,
-  sum
-} from '../data'
+import { sumValues, useDataset } from '../dataset-context'
 import { useDashboard } from '../store'
 import {
   BadgePill,
@@ -28,6 +20,8 @@ import {
 } from '../ui'
 
 export function AutosView() {
+  const dataset = useDataset()
+
   const { pausedAutos, automationLastRun, toggleAutomation, recordAutomationRun, showToast } =
     useDashboard()
 
@@ -45,41 +39,48 @@ export function AutosView() {
   }, [])
 
   const activeCount = useMemo(
-    () => AUTOMATIONS.filter(auto => !pausedAutos.has(auto.name)).length,
-    [pausedAutos]
+    () => dataset.automations.filter(auto => !pausedAutos.has(auto.name)).length,
+    [dataset.automations, pausedAutos]
   )
 
-  const weeklyAutoTotal = useMemo(() => sum(AUTOMATIONS.map(auto => auto.weeklyWork)), [])
+  const weeklyAutoTotal = useMemo(
+    () => sumValues(dataset.automations.map(auto => auto.weeklyWork)),
+    [dataset.automations]
+  )
 
   const averageScore = useMemo(
-    () => Math.round(sum(AUTOMATIONS.map(auto => auto.score)) / Math.max(AUTOMATIONS.length, 1)),
-    []
+    () => Math.round(sumValues(dataset.automations.map(auto => auto.score)) / Math.max(dataset.automations.length, 1)),
+    [dataset.automations]
   )
 
   const latestRun = useMemo(() => {
-    const justNow = AUTOMATIONS.find(auto => automationLastRun[auto.name] === 'Just now')
+    const justNow = dataset.automations.find(auto => automationLastRun[auto.name] === 'Just now')
 
     if (justNow) return { label: justNow.name, time: 'Just now' }
 
+    const defaultName = dataset.copy.autos.defaultLatestName
+
     return {
-      label: 'Price check',
-      time: automationLastRun['Price check']?.replace(' ago', '') ?? '2 min'
+      label: defaultName,
+      time:
+        automationLastRun[defaultName]?.replace(' ago', '') ??
+        dataset.copy.autos.defaultLatestFallbackTime
     }
-  }, [automationLastRun])
+  }, [automationLastRun, dataset.automations, dataset.copy.autos.defaultLatestFallbackTime, dataset.copy.autos.defaultLatestName])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
 
-    if (!q) return AUTOMATIONS
+    if (!q) return dataset.automations
 
-    return AUTOMATIONS.filter(auto => {
-      const meta = AUTOMATION_META[auto.name]
+    return dataset.automations.filter(auto => {
+      const meta = dataset.automationMeta[auto.name]
 
       return `${auto.name} ${auto.deptName} ${meta?.trigger ?? ''} ${meta?.does ?? ''}`
         .toLowerCase()
         .includes(q)
     })
-  }, [query])
+  }, [dataset.automationMeta, dataset.automations, query])
 
   const handleSampleRun = (name: string) => {
     if (runningNames.has(name)) return
@@ -112,11 +113,11 @@ export function AutosView() {
     <div className="bfs-view">
       <PageHeader
         title="Automations"
-        description={`${AUTOMATIONS.length} plain rules across all 5 departments (dates, stock, permits, invoices, schedules, and price sums). No AI inside these steps, so the same input gives the same answer.`}
+        description={dataset.copy.autos.description}
         actions={
           <div className="bfs-hd">
             <span className="bfs-tag">Sample data</span>
-            <button type="button" className="bfs-btn" onClick={() => showToast(SAMPLE_NOTICE)}>
+            <button type="button" className="bfs-btn" onClick={() => showToast(dataset.sampleNotice)}>
               <Plus aria-hidden="true" />
               New automation
             </button>
@@ -130,22 +131,30 @@ export function AutosView() {
           value={
             <>
               {activeCount}
-              <small>/{AUTOMATIONS.length}</small>
+              <small>/{dataset.automations.length}</small>
             </>
           }
-          detail={`${PLANNED_AUTOMATIONS} total across 5 departments`}
+          detail={dataset.copy.autos.totalDetail}
         />
         <KpiCard
           title="Hand-offs this week"
           value={weeklyAutoTotal}
-          detail={`${WEEK_TOTAL} with AI agents`}
-          visual={<Sparkline values={PER_DAY} bars />}
+          detail={`${dataset.weekTotal} with AI agents`}
+          visual={<Sparkline values={dataset.perDay} bars />}
         />
         <KpiCard
           title="Right first time"
           value={`${averageScore}%`}
-          detail={`Average of all ${AUTOMATIONS.length} built`}
-          visual={<Ring value={averageScore} label="right first time" color="#93a955" size={56} showPercent />}
+          detail={`Average of all ${dataset.automations.length} built`}
+          visual={
+            <Ring
+              value={averageScore}
+              label="right first time"
+              color={dataset.canvasTheme.olive}
+              size={56}
+              showPercent
+            />
+          }
         />
         <KpiCard title="Last run" value={latestRun.time} detail={latestRun.label} />
       </div>
@@ -167,7 +176,7 @@ export function AutosView() {
               <span>On or off</span>
             </div>
             {filtered.map(auto => {
-              const meta = AUTOMATION_META[auto.name]
+              const meta = dataset.automationMeta[auto.name]
               const paused = pausedAutos.has(auto.name)
               const running = runningNames.has(auto.name)
               const lastRunText = automationLastRun[auto.name] ?? meta?.lastRun ?? 'Today'

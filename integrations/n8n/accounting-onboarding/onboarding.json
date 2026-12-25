@@ -1,0 +1,349 @@
+{
+  "name": "Accounting Firm Demo - Client Onboarding",
+  "active": false,
+  "nodes": [
+    {
+      "id": "a1c00101-0001-4001-8001-000000000001",
+      "name": "Onboarding Request Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [0, 0],
+      "parameters": {
+        "formTitle": "Alder & Finch Accounting - Client onboarding request",
+        "formFields": {
+          "values": [
+            { "fieldLabel": "Company name", "fieldName": "companyName", "fieldType": "text", "placeholder": "Harbourline Roasters Inc.", "requiredField": true },
+            { "fieldLabel": "TIN (XXX-XXX-XXX-000)", "fieldName": "tin", "fieldType": "text", "placeholder": "009-482-115-000", "requiredField": true },
+            { "fieldLabel": "SEC number", "fieldName": "secNumber", "fieldType": "text", "placeholder": "CS2021-048215", "requiredField": true },
+            { "fieldLabel": "Contact name", "fieldName": "contactName", "fieldType": "text", "placeholder": "Marco Santos", "requiredField": true },
+            { "fieldLabel": "Contact email", "fieldName": "contactEmail", "fieldType": "email", "placeholder": "marco@example.com", "requiredField": true },
+            { "fieldLabel": "Directors (comma-separated)", "fieldName": "directors", "fieldType": "text", "placeholder": "Marco Santos, Sofia Navarro", "requiredField": true },
+            { "fieldLabel": "KYC documents submitted (comma-separated)", "fieldName": "kycDocuments", "fieldType": "textarea", "requiredField": true },
+            { "fieldLabel": "Requested services (JSON list)", "fieldName": "requestedServices", "fieldType": "textarea", "requiredField": true },
+            { "fieldLabel": "Message", "fieldName": "message", "fieldType": "textarea", "requiredField": true }
+          ]
+        },
+        "options": {
+          "path": "alder-finch-onboarding",
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "a1c00101-0001-4001-8001-000000000002",
+      "name": "Get Existing Clients",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [224, 0],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_GOOGLE_SHEET_ID" },
+        "sheetName": { "__rl": true, "mode": "name", "value": "Existing clients" }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "a1c00101-0001-4001-8001-000000000003",
+      "name": "Get Rate Card",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [448, 0],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_GOOGLE_SHEET_ID" },
+        "sheetName": { "__rl": true, "mode": "name", "value": "Fee rate card" }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "a1c00101-0001-4001-8001-000000000004",
+      "name": "Get HubSpot Contacts",
+      "type": "n8n-nodes-base.hubspot",
+      "typeVersion": 2.1,
+      "position": [672, 0],
+      "parameters": {
+        "resource": "contact",
+        "operation": "getAll",
+        "returnAll": false,
+        "limit": 50
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "a1c00101-0001-4001-8001-000000000005",
+      "name": "Ask Engagement Planner",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [896, 0],
+      "parameters": {
+        "source": "database",
+        "workflowId": { "__rl": true, "mode": "id", "value": "ASK_AN_AGENT_WORKFLOW_ID" },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "agent": "acct-lead",
+            "input": "={{ JSON.stringify({ companyName: $('Onboarding Request Form').first().json.companyName, entityType: 'Domestic MSME Corporation', message: $('Onboarding Request Form').first().json.message, requestedServices: $('Onboarding Request Form').first().json.requestedServices }) }}",
+            "sessionId": "=acct-onb-{{ $execution.id }}-lead",
+            "expects": "={{ JSON.parse('{\"scopeSummary\":\"filledText\",\"checkItems\":\"textList\",\"proposalMustCover\":\"textList\"}') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            { "id": "agent", "displayName": "agent", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "input", "displayName": "input", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "sessionId", "displayName": "sessionId", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "expects", "displayName": "expects", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "object" }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a1c00101-0001-4001-8001-000000000006",
+      "name": "Fee & VAT Check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1120, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Same deterministic logic as integrations/n8n/accounting-onboarding/onboarding-rules.mjs\nconst VAT_RATE = 0.12\nconst RETAINER_RATE = 0.5\nconst text = v => String(v ?? '').trim()\nconst roundMoney = v => Math.round((Number(v) + Number.EPSILON) * 100) / 100\nconst roundPercent = v => Math.round((Number(v) + Number.EPSILON) * 10) / 10\n\nconst form = $('Onboarding Request Form').first().json\nconst plan = $input.first().json.answer\nconst rateCard = $('Get Rate Card').all().map(item => item.json)\nconst requestedServices = typeof form.requestedServices === 'string' ? JSON.parse(form.requestedServices) : form.requestedServices\nif (!Array.isArray(requestedServices) || !requestedServices.length) throw new Error('At least one accounting service must be requested')\n\nconst rates = new Map()\nfor (const row of rateCard) {\n  const service = text(row.service)\n  if (!service) continue\n  const unitPrice = Number(row.unitPrice)\n  if (!Number.isFinite(unitPrice) || unitPrice < 0) throw new Error('The rate for ' + service + ' is not a valid non-negative amount')\n  rates.set(service, { unitPrice: roundMoney(unitPrice), billingCycle: text(row.billingCycle) || 'custom' })\n}\n\nconst lines = []\nlet subtotalExVat = 0\nfor (const row of requestedServices) {\n  const service = text(row.service)\n  if (!rates.has(service)) throw new Error('No fee rate is listed for ' + service)\n  const qty = Number(row.qty)\n  if (!Number.isInteger(qty) || qty < 1) throw new Error('The quantity for ' + service + ' is not a whole number of 1 or more')\n  const { unitPrice, billingCycle } = rates.get(service)\n  const lineTotalExVat = roundMoney(qty * unitPrice)\n  lines.push({ service, qty, billingCycle, unitPrice, lineTotalExVat })\n  subtotalExVat = roundMoney(subtotalExVat + lineTotalExVat)\n}\n\nconst vatAmount = roundMoney(subtotalExVat * VAT_RATE)\nconst grossTotal = roundMoney(subtotalExVat + vatAmount)\nconst retainerAmount = roundMoney(grossTotal * RETAINER_RATE)\nconst balanceAfterRetainer = roundMoney(grossTotal - retainerAmount)\nconst feeSummary = {\n  lines,\n  subtotalExVat,\n  vatRatePercent: roundPercent(VAT_RATE * 100),\n  vatAmount,\n  grossTotal,\n  retainerRatePercent: roundPercent(RETAINER_RATE * 100),\n  retainerAmount,\n  balanceAfterRetainer\n}\nconst startedAt = Date.parse(form.submittedAt) || Date.now()\nreturn [{ json: {\n  form,\n  plan,\n  feeSummary,\n  startedAt,\n  steps: [\n    { from: 'intake', to: 'planner', status: 'done', at: 0 },\n    { from: 'planner', to: 'fee_vat', status: 'done', at: Math.round((Date.now() - startedAt) / 1000) }\n  ]\n} }]"
+      }
+    },
+    {
+      "id": "a1c00101-0001-4001-8001-000000000007",
+      "name": "Conflict & KYC Check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1344, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Same deterministic logic as integrations/n8n/accounting-onboarding/onboarding-rules.mjs\nconst TIN = /^\\d{3}-\\d{3}-\\d{3}-\\d{3}$/\nconst REQUIRED_KYC = ['SEC Certificate of Registration', 'BIR Form 2303', 'Latest General Information Sheet (GIS)', 'Authorized Signatory Valid ID']\nconst text = v => String(v ?? '').trim()\nconst normalizeTin = v => text(v).replace(/\\s+/g, '')\nconst normalizeName = v => text(v).toLowerCase().replace(/\\b(inc|incorporated|corp|corporation|co|company|ltd|limited|llc|opc)\\b\\.?/g, '').replace(/[^a-z0-9]+/g, ' ').trim()\n\nconst state = $input.first().json\nconst form = state.form\nconst existingClients = $('Get Existing Clients').all().map(item => item.json).filter(row => text(row.companyName))\nconst tin = normalizeTin(form.tin)\nconst tinFormatOk = TIN.test(tin)\nconst directors = (typeof form.directors === 'string' ? form.directors.split(',') : (form.directors || [])).map(d => text(d).toLowerCase()).filter(Boolean)\nconst directorSet = new Set(directors)\nconst conflicts = []\n\nfor (const client of existingClients) {\n  const existingTin = normalizeTin(client.tin)\n  const existingName = text(client.companyName)\n  if (tin && existingTin && tin === existingTin) conflicts.push({ type: 'tin_match', existingClient: existingName })\n  else if (normalizeName(existingName) === normalizeName(form.companyName)) conflicts.push({ type: 'name_match', existingClient: existingName })\n  else {\n    const cDirs = (typeof client.directors === 'string' ? client.directors.split(',') : (client.directors || [])).map(d => text(d).toLowerCase())\n    const hit = cDirs.find(d => directorSet.has(d))\n    if (hit) conflicts.push({ type: 'shared_director', existingClient: existingName, director: hit })\n  }\n}\n\nconst docs = (typeof form.kycDocuments === 'string' ? form.kycDocuments.split(',') : (form.kycDocuments || [])).map(d => text(d).toLowerCase()).filter(Boolean)\nconst docSet = new Set(docs)\nconst missingDocs = REQUIRED_KYC.filter(doc => !docSet.has(doc.toLowerCase()))\nconst kycComplete = missingDocs.length === 0\nconst conflictResult = {\n  status: tinFormatOk && !conflicts.length && kycComplete ? 'clear' : 'flagged',\n  tinFormatOk,\n  conflicts,\n  missingDocs,\n  kycComplete\n}\n\nconst facts = {\n  firm: 'Alder & Finch Accounting',\n  location: 'Makati, Metro Manila',\n  companyName: text(form.companyName),\n  tin,\n  secNumber: text(form.secNumber),\n  contactName: text(form.contactName),\n  services: state.feeSummary.lines,\n  subtotalExVat: state.feeSummary.subtotalExVat,\n  vatRatePercent: state.feeSummary.vatRatePercent,\n  vatAmount: state.feeSummary.vatAmount,\n  grossTotal: state.feeSummary.grossTotal,\n  retainerRatePercent: state.feeSummary.retainerRatePercent,\n  retainerAmount: state.feeSummary.retainerAmount,\n  balanceAfterRetainer: state.feeSummary.balanceAfterRetainer,\n  conflictStatus: conflictResult.status,\n  kycComplete,\n  missingDocs,\n  proposalMustCover: state.plan.proposalMustCover\n}\nconst allowedPesos = [...new Set([\n  ...state.feeSummary.lines.flatMap(l => [l.unitPrice, l.lineTotalExVat]),\n  facts.subtotalExVat, facts.vatAmount, facts.grossTotal, facts.retainerAmount, facts.balanceAfterRetainer\n])]\nconst allowedPercents = [...new Set([facts.vatRatePercent, facts.retainerRatePercent])]\nconst at = Math.round((Date.now() - state.startedAt) / 1000)\n\nreturn [{ json: { ...state, conflictResult, facts, allowedPesos, allowedPercents, steps: [...state.steps, { from: 'fee_vat', to: 'conflict_kyc', status: 'done', at }, { from: 'conflict_kyc', to: 'proposal', status: 'done', at }] } }]"
+      }
+    },
+    {
+      "id": "a1c00101-0001-4001-8001-000000000008",
+      "name": "Ask Proposal Writer",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [1568, 0],
+      "parameters": {
+        "source": "database",
+        "workflowId": { "__rl": true, "mode": "id", "value": "ASK_AN_AGENT_WORKFLOW_ID" },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "agent": "acct-proposal",
+            "input": "={{ JSON.stringify({ facts: $json.facts }) }}",
+            "sessionId": "=acct-onb-{{ $execution.id }}-proposal",
+            "expects": "={{ JSON.parse('{\"subject\":\"filledText\",\"body\":\"filledText\",\"highlights\":\"textList\"}') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            { "id": "agent", "displayName": "agent", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "input", "displayName": "input", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "sessionId", "displayName": "sessionId", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "expects", "displayName": "expects", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "object" }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a1c00101-0001-4001-8001-000000000009",
+      "name": "Verify Proposal Numbers",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1792, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const state = $('Conflict & KYC Check').first().json\nconst answer = $input.first().json.answer\nif (!answer) throw new Error('No answer from the proposal writer agent')\n\nconst PESO = /-?(?:₱|PHP\\s*)\\s*(\\d[\\d,]*(?:\\.\\d{1,2})?)/gi\nconst PERCENT = /-?(\\d+(?:\\.\\d+)?)\\s*%/g\nconst combined = [answer.subject ?? '', answer.body ?? '', ...(Array.isArray(answer.highlights) ? answer.highlights : [])].join('\\n')\nconst problems = []\n\nfor (const m of combined.matchAll(PESO)) {\n  const amount = Number(m[1].replace(/,/g, ''))\n  if (!state.allowedPesos.some(a => Math.abs(Math.abs(a) - amount) <= 0.01)) problems.push('Unverified Peso amount ' + m[0].trim())\n}\nfor (const m of combined.matchAll(PERCENT)) {\n  const pct = Number(m[1])\n  if (!state.allowedPercents.some(a => Math.abs(Math.abs(a) - pct) <= 0.1)) problems.push('Unverified percentage ' + m[0].trim())\n}\nif (problems.length) throw new Error('Proposal failed number verification: ' + problems.join('; '))\n\nconst at = Math.round((Date.now() - state.startedAt) / 1000)\nconst checks = [\n  { label: 'Every Peso figure matches the 12% VAT fee schedule', ok: true },\n  { label: 'Conflict and KYC status: ' + state.conflictResult.status, ok: state.conflictResult.status === 'clear' }\n]\nreturn [{ json: { ...state, proposal: answer, steps: [...state.steps, { from: 'proposal', to: 'partner', status: 'waiting', at, checks }] } }]"
+      }
+    },
+    {
+      "id": "a1c00101-0001-4001-8001-000000000010",
+      "name": "Build Approval Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2016, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const state = $input.first().json\nconst safe = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')\nconst peso = v => '₱' + Number(v).toLocaleString('en-US')\nconst slackMessage = [\n  '*Client onboarding proposal ready for Partner approval*',\n  'Client: ' + safe(state.form.companyName) + ' (TIN ' + safe(state.form.tin) + ')',\n  'Fee (VAT-ex): ' + peso(state.feeSummary.subtotalExVat) + ' | 12% VAT: ' + peso(state.feeSummary.vatAmount) + ' | Gross: ' + peso(state.feeSummary.grossTotal),\n  '50% Onboarding retainer: ' + peso(state.feeSummary.retainerAmount),\n  'Conflict & KYC check: ' + state.conflictResult.status,\n  'Subject: ' + safe(state.proposal.subject)\n].join('\\n').slice(0, 2999)\nreturn [{ json: { ...state, slackMessage } }]"
+      }
+    },
+    {
+      "id": "a1c00101-0001-4001-8001-000000000011",
+      "name": "Ask Partner Approval",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [2240, 0],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendAndWait",
+        "authentication": "accessToken",
+        "select": "channel",
+        "channelId": { "__rl": true, "mode": "id", "value": "YOUR_SLACK_CHANNEL_ID" },
+        "message": "={{ $json.slackMessage }}",
+        "responseType": "customForm",
+        "defineForm": "fields",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Decision",
+              "fieldName": "Decision",
+              "fieldType": "dropdown",
+              "fieldOptions": { "values": [{ "option": "Approve" }, { "option": "Reject" }] },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Proposal email draft",
+              "fieldName": "Message",
+              "fieldType": "textarea",
+              "defaultValue": "={{ $('Build Approval Message').first().json.proposal.body }}",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "limitWaitTime": { "values": { "limitType": "afterTimeInterval", "resumeAmount": 2, "resumeUnit": "days" } },
+          "appendAttribution": false,
+          "messageButtonLabel": "Review proposal",
+          "responseFormTitle": "Approve onboarding proposal",
+          "responseFormDescription": "Only Approve creates a Gmail draft, logs the onboarding row, and opens the HubSpot deal. No email is sent."
+        }
+      }
+    },
+    {
+      "id": "a1c00101-0001-4001-8001-000000000012",
+      "name": "Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [2464, 0],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+          "conditions": [{ "leftValue": "={{ $json.data?.Decision ?? '' }}", "operator": { "type": "string", "operation": "equals" }, "rightValue": "Approve" }],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "a1c00101-0001-4001-8001-000000000013",
+      "name": "Create Proposal Draft",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.3,
+      "position": [2688, -160],
+      "parameters": {
+        "resource": "draft",
+        "operation": "create",
+        "subject": "={{ $('Build Approval Message').first().json.proposal.subject }}",
+        "emailType": "text",
+        "message": "={{ $('Ask Partner Approval').first().json.data?.Message ?? $('Build Approval Message').first().json.proposal.body }}",
+        "options": {
+          "sendTo": "={{ $('Build Approval Message').first().json.form.contactEmail }}"
+        }
+      }
+    },
+    {
+      "id": "a1c00101-0001-4001-8001-000000000014",
+      "name": "Create HubSpot Deal",
+      "type": "n8n-nodes-base.hubspot",
+      "typeVersion": 2.1,
+      "position": [2912, -160],
+      "parameters": {
+        "resource": "deal",
+        "operation": "create",
+        "stage": "appointmentscheduled",
+        "additionalFields": {
+          "amount": "={{ $('Build Approval Message').first().json.feeSummary.grossTotal }}",
+          "dealName": "={{ $('Build Approval Message').first().json.form.companyName + ' - Accounting Engagement' }}"
+        }
+      }
+    },
+    {
+      "id": "a1c00101-0001-4001-8001-000000000015",
+      "name": "Log Onboarding Decision",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [3136, -160],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_GOOGLE_SHEET_ID" },
+        "sheetName": { "__rl": true, "mode": "name", "value": "Onboarding log" },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "companyName": "={{ $('Build Approval Message').first().json.form.companyName }}",
+            "tin": "={{ $('Build Approval Message').first().json.form.tin }}",
+            "subtotalExVat": "={{ $('Build Approval Message').first().json.feeSummary.subtotalExVat }}",
+            "vatAmount": "={{ $('Build Approval Message').first().json.feeSummary.vatAmount }}",
+            "grossTotal": "={{ $('Build Approval Message').first().json.feeSummary.grossTotal }}",
+            "conflictStatus": "={{ $('Build Approval Message').first().json.conflictResult.status }}",
+            "status": "approved_draft_created"
+          },
+          "schema": [
+            { "id": "companyName", "displayName": "companyName", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "tin", "displayName": "tin", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "subtotalExVat", "displayName": "subtotalExVat", "required": false, "defaultMatch": false, "display": true, "type": "number", "canBeUsedToMatch": true },
+            { "id": "vatAmount", "displayName": "vatAmount", "required": false, "defaultMatch": false, "display": true, "type": "number", "canBeUsedToMatch": true },
+            { "id": "grossTotal", "displayName": "grossTotal", "required": false, "defaultMatch": false, "display": true, "type": "number", "canBeUsedToMatch": true },
+            { "id": "conflictStatus", "displayName": "conflictStatus", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "status", "displayName": "status", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true }
+          ]
+        },
+        "options": { "cellFormat": "RAW" }
+      }
+    },
+    {
+      "id": "a1c00101-0001-4001-8001-000000000016",
+      "name": "Return Run",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [3360, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const state = $('Build Approval Message').first().json\nconst saved = $('Create Proposal Draft').isExecuted\nconst edited = $('Ask Partner Approval').first().json.data?.Message\nconst steps = saved ? [...state.steps, { from: 'partner', to: 'gmail', status: 'done' }] : state.steps\nreturn [{ json: { steps, feeSummary: state.feeSummary, conflictResult: state.conflictResult, reply: { subject: state.proposal.subject, body: saved ? edited : state.proposal.body } } }]"
+      }
+    },
+    {
+      "id": "a1c00101-0001-4001-8001-000000000017",
+      "name": "Note Onboarding",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-48, -320],
+      "parameters": {
+        "content": "## Client Onboarding (4 roles: 2 AI, 2 fixed checks)\nUses Form Trigger, Google Sheets, HubSpot, Ask an Agent, Slack approval gate, and Gmail draft only. Zero httpRequest nodes.",
+        "width": 1200,
+        "height": 140
+      }
+    }
+  ],
+  "connections": {
+    "Onboarding Request Form": { "main": [[{ "node": "Get Existing Clients", "type": "main", "index": 0 }]] },
+    "Get Existing Clients": { "main": [[{ "node": "Get Rate Card", "type": "main", "index": 0 }]] },
+    "Get Rate Card": { "main": [[{ "node": "Get HubSpot Contacts", "type": "main", "index": 0 }]] },
+    "Get HubSpot Contacts": { "main": [[{ "node": "Ask Engagement Planner", "type": "main", "index": 0 }]] },
+    "Ask Engagement Planner": { "main": [[{ "node": "Fee & VAT Check", "type": "main", "index": 0 }]] },
+    "Fee & VAT Check": { "main": [[{ "node": "Conflict & KYC Check", "type": "main", "index": 0 }]] },
+    "Conflict & KYC Check": { "main": [[{ "node": "Ask Proposal Writer", "type": "main", "index": 0 }]] },
+    "Ask Proposal Writer": { "main": [[{ "node": "Verify Proposal Numbers", "type": "main", "index": 0 }]] },
+    "Verify Proposal Numbers": { "main": [[{ "node": "Build Approval Message", "type": "main", "index": 0 }]] },
+    "Build Approval Message": { "main": [[{ "node": "Ask Partner Approval", "type": "main", "index": 0 }]] },
+    "Ask Partner Approval": { "main": [[{ "node": "Approved?", "type": "main", "index": 0 }]] },
+    "Approved?": {
+      "main": [
+        [{ "node": "Create Proposal Draft", "type": "main", "index": 0 }],
+        [{ "node": "Return Run", "type": "main", "index": 0 }]
+      ]
+    },
+    "Create Proposal Draft": { "main": [[{ "node": "Create HubSpot Deal", "type": "main", "index": 0 }]] },
+    "Create HubSpot Deal": { "main": [[{ "node": "Log Onboarding Decision", "type": "main", "index": 0 }]] },
+    "Log Onboarding Decision": { "main": [[{ "node": "Return Run", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" },
+  "pinData": {}
+}

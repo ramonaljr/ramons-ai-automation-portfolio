@@ -1,0 +1,85 @@
+{
+  "firm": "Alder & Finch Accounting",
+  "advisorySheetId": "YOUR_GOOGLE_SHEET_ID",
+  "slackChannelId": "YOUR_SLACK_CHANNEL_ID",
+  "calendarId": "YOUR_GOOGLE_CALENDAR_ID",
+  "tabs": {
+    "referenceGuide": "BIR & PFRS guide",
+    "clients": "Clients",
+    "queryLog": "Client query log",
+    "advisoryLog": "Advisory log"
+  },
+  "allowedRatesPercent": [0.5, 1, 2, 5, 10, 12, 20, 25],
+  "referenceGuide": [
+    {
+      "topic": "BIR Form 2550Q (VAT)",
+      "summary": "Quarterly 12% VAT return due 25 days after quarter close. Under EOPT Act (RA 11976), only valid VAT Sales Invoices support input VAT credit."
+    },
+    {
+      "topic": "BIR Form 0619-E & 1601-EQ (EWT)",
+      "summary": "Monthly 0619-E remittance due on the 10th of the following month (first two months of quarter). Quarterly 1601-EQ plus QAP due at month-end after quarter close."
+    },
+    {
+      "topic": "BIR Form 1702Q (CREATE Act RCIT / MCIT)",
+      "summary": "Quarterly corporate income tax due 60 days after quarter close. MSME corporations pay 20% RCIT (25% standard) compared against 2% MCIT from the 4th taxable year onward."
+    },
+    {
+      "topic": "RR 10-2002 EAR Cap",
+      "summary": "Entertainment, amusement, and recreation expenses are capped at 0.50% of net sales for goods and 1.00% of net revenue for services."
+    }
+  ],
+  "clients": [
+    {
+      "clientCode": "AF-2026-001",
+      "company": "Harbourline Roasters Inc.",
+      "tin": "009-482-115-000",
+      "contactName": "Marco Santos",
+      "email": "marco@example.com",
+      "businessType": "goods"
+    }
+  ],
+  "queryLog": [
+    {
+      "date": "2026-09-18",
+      "clientCode": "AF-2026-001",
+      "topic": "EOPT VAT Sales Invoice rules",
+      "question": "Do non-VAT official receipts qualify for 12% input VAT?"
+    },
+    {
+      "date": "2026-09-22",
+      "clientCode": "AF-2026-004",
+      "topic": "EAR meal cap (RR 10-2002)",
+      "question": "Why can we not deduct 100% of client dinner receipts?"
+    },
+    {
+      "date": "2026-09-25",
+      "clientCode": "AF-2026-002",
+      "topic": "EOPT VAT Sales Invoice rules",
+      "question": "When must suppliers switch from official receipts to VAT Sales Invoices?"
+    },
+    {
+      "date": "2026-09-29",
+      "clientCode": "AF-2026-003",
+      "topic": "1702Q MSME RCIT vs MCIT",
+      "question": "How do we check if we qualify for the 20% CREATE Act rate?"
+    },
+    {
+      "date": "2026-10-02",
+      "clientCode": "AF-2026-005",
+      "topic": "EOPT VAT Sales Invoice rules",
+      "question": "Does a service provider acknowledgement receipt support input VAT?"
+    },
+    {
+      "date": "2026-10-06",
+      "clientCode": "AF-2026-001",
+      "topic": "EAR meal cap (RR 10-2002)",
+      "question": "What is the exact Q3 filing deadline and review call slot for our EAR adjustment?"
+    }
+  ],
+  "request": {
+    "clientCode": "AF-2026-001",
+    "submittedAt": "2026-10-06T09:30:00+08:00",
+    "periodEnd": "2026-09-30",
+    "question": "Hi Alder & Finch, thanks for the Q3 tax reconciliation. Can you remind us why the EAR cap applies, confirm our upcoming BIR filing deadlines for 2550Q, 1601-EQ, and 1702Q, and book a quick review call before filing?"
+  }
+}

@@ -4,7 +4,7 @@ import { useMemo, useState, type CSSProperties, type FormEvent } from 'react'
 
 import { Plus } from 'lucide-react'
 
-import { BUILT_ROLES_COUNT, HELPER_ACCESS_OPTIONS, ROLE_COUNTS } from '../data'
+import { useDataset } from '../dataset-context'
 import { useDashboard } from '../store'
 import type { TeamMember } from '../types'
 import {
@@ -21,17 +21,19 @@ import {
 type TeamFilter = 'all' | 'owner' | 'guest'
 
 export function TeamView() {
+  const dataset = useDataset()
   const { teamMembers, inviteTeamMember, updateTeamAccess } = useDashboard()
   const [filter, setFilter] = useState<TeamFilter>('all')
   const [query, setQuery] = useState('')
 
+  const defaultAccess = dataset.helperAccessOptions[0] ?? dataset.copy.team.defaultHelperAccessFallback
   const [inviteOpen, setInviteOpen] = useState(false)
   const [inviteName, setInviteName] = useState('')
-  const [inviteRole, setInviteRole] = useState('Outside help')
-  const [inviteAccess, setInviteAccess] = useState<string>(HELPER_ACCESS_OPTIONS[0])
+  const [inviteRole, setInviteRole] = useState(dataset.copy.team.defaultHelperRole)
+  const [inviteAccess, setInviteAccess] = useState<string>(defaultAccess)
 
   const [editingMember, setEditingMember] = useState<TeamMember | null>(null)
-  const [nextAccess, setNextAccess] = useState<string>(HELPER_ACCESS_OPTIONS[0])
+  const [nextAccess, setNextAccess] = useState<string>(defaultAccess)
 
   const activePeople = useMemo(() => teamMembers.filter(member => member.active).length, [teamMembers])
   const pendingInvites = useMemo(() => teamMembers.filter(member => !member.active).length, [teamMembers])
@@ -63,10 +65,10 @@ export function TeamView() {
 
     if (!trimmed) return
 
-    inviteTeamMember(trimmed, inviteRole.trim() || 'Outside help', inviteAccess)
+    inviteTeamMember(trimmed, inviteRole.trim() || dataset.copy.team.defaultHelperRole, inviteAccess)
     setInviteName('')
-    setInviteRole('Outside help')
-    setInviteAccess(HELPER_ACCESS_OPTIONS[0])
+    setInviteRole(dataset.copy.team.defaultHelperRole)
+    setInviteAccess(defaultAccess)
     setInviteOpen(false)
   }
 
@@ -87,7 +89,7 @@ export function TeamView() {
     <div className="bfs-view">
       <PageHeader
         title="Team Members"
-        description="One owner runs Brightfold Solar. Outside helpers can view their area, and only you can approve what goes out."
+        description={dataset.copy.team.description}
         actions={
           <div className="bfs-hd">
             <span className="bfs-tag">Sample data</span>
@@ -107,8 +109,8 @@ export function TeamView() {
         />
         <KpiCard
           title="Built roles"
-          value={BUILT_ROLES_COUNT}
-          detail={`${ROLE_COUNTS.ai} AI agents, ${ROLE_COUNTS.automation} automations`}
+          value={dataset.builtRolesCount}
+          detail={`${dataset.roleCounts.ai} AI agents, ${dataset.roleCounts.automation} automations`}
         />
         <KpiCard title="Invites" value={pendingInvites} detail="Waiting for an answer" />
         <KpiCard title="Can approve" value="1" detail="Only you" />
@@ -119,7 +121,7 @@ export function TeamView() {
           options={options}
           value={filter}
           onChange={setFilter}
-          layoutId="bfs-team-filter"
+          layoutId={`bfs-team-filter-${dataset.id}`}
           ariaLabel="Filter team members"
         />
         <SearchField value={query} onChange={setQuery} placeholder="Search people" />
@@ -172,7 +174,7 @@ export function TeamView() {
         open={inviteOpen}
         onClose={() => setInviteOpen(false)}
         title="Invite a helper"
-        description="Helpers receive view-only access in this sample company. Approvals stay locked to the owner."
+        description={dataset.copy.team.inviteModalDesc}
         footer={
           <>
             <button type="button" className="bfs-sm" onClick={() => setInviteOpen(false)}>
@@ -195,7 +197,7 @@ export function TeamView() {
             <input
               value={inviteName}
               onChange={event => setInviteName(event.target.value)}
-              placeholder="Example: Permit coordinator"
+              placeholder={dataset.copy.team.invitePlaceholder}
               required
             />
           </label>
@@ -204,13 +206,13 @@ export function TeamView() {
             <input
               value={inviteRole}
               onChange={event => setInviteRole(event.target.value)}
-              placeholder="Outside help"
+              placeholder={dataset.copy.team.defaultHelperRole}
             />
           </label>
           <label className="bfs-fld">
             <span>View-only access scope</span>
             <select value={inviteAccess} onChange={event => setInviteAccess(event.target.value)}>
-              {HELPER_ACCESS_OPTIONS.map(scope => (
+              {dataset.helperAccessOptions.map(scope => (
                 <option key={scope} value={scope}>
                   {scope}
                 </option>
@@ -224,7 +226,7 @@ export function TeamView() {
         open={Boolean(editingMember)}
         onClose={() => setEditingMember(null)}
         title={editingMember ? `Change access for ${editingMember.name}` : 'Change access'}
-        description="Choose a view-only scope. Only the owner can approve outgoing quotes or site visit plans."
+        description={dataset.copy.team.changeModalDesc}
         footer={
           <>
             <button type="button" className="bfs-sm" onClick={() => setEditingMember(null)}>
@@ -240,7 +242,7 @@ export function TeamView() {
           <label className="bfs-fld">
             <span>View-only scope</span>
             <select value={nextAccess} onChange={event => setNextAccess(event.target.value)}>
-              {HELPER_ACCESS_OPTIONS.map(scope => (
+              {dataset.helperAccessOptions.map(scope => (
                 <option key={scope} value={scope}>
                   {scope}
                 </option>

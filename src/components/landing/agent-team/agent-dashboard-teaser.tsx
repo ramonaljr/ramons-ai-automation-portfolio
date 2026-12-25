@@ -8,8 +8,11 @@ import {
   ArrowRight,
   ArrowUpRight,
   BarChart3,
+  BookOpen,
   Bot,
+  Calculator,
   CalendarCheck,
+  ClipboardList,
   ExternalLink,
   Kanban,
   LayoutDashboard,
@@ -22,6 +25,7 @@ import {
   Play,
   Receipt,
   ShieldCheck,
+  Sun,
   UserCheck,
   Workflow,
   type LucideIcon
@@ -30,6 +34,7 @@ import { motion, useReducedMotion } from 'motion/react'
 
 import { countRoles, type AgentRun } from '@/lib/agent-run'
 
+type CompanyId = 'brightfold' | 'alder-finch'
 type ShowcaseTabId = 'overview' | 'swarms' | 'canvas' | 'kanban' | 'conversations' | 'analytics'
 
 type ShowcaseTab = {
@@ -37,14 +42,14 @@ type ShowcaseTab = {
   label: string
   shortLabel: string
   hash: string
-  image: string
-  alt: string
+  image?: string
+  alt?: string
   title: string
   caption: string
   icon: LucideIcon
 }
 
-const SHOWCASE_TABS: readonly ShowcaseTab[] = [
+const BRIGHTFOLD_TABS: readonly ShowcaseTab[] = [
   {
     id: 'overview',
     label: 'Overview',
@@ -78,7 +83,7 @@ const SHOWCASE_TABS: readonly ShowcaseTab[] = [
     alt: 'Brightfold Solar per-task n8n workflow canvas paused at Step 5 where Price check catches the $8,200 vs $9,800 battery price mismatch',
     title: 'Real send-backs & $8,200 catch',
     caption:
-      'Replay Dana Whitlock’s real Sales quote run step by step. Checking sends back unsupported claims twice, and Price check flags the stray $8,200 figure at the 2-fix limit before you review the draft.',
+      "Replay Dana Whitlock's real Sales quote run step by step. Checking sends back unsupported claims twice, and Price check flags the stray $8,200 figure at the 2-fix limit before you review the draft.",
     icon: Play
   },
   {
@@ -119,7 +124,70 @@ const SHOWCASE_TABS: readonly ShowcaseTab[] = [
   }
 ]
 
-const DEPT_STYLE: Record<string, { bg: string; color: string }> = {
+const ACCOUNTING_TABS: readonly ShowcaseTab[] = [
+  {
+    id: 'overview',
+    label: 'Overview',
+    shortLabel: 'Overview',
+    hash: 'home',
+    title: 'Partner command overview',
+    caption:
+      'Track all 20 sample roles (10 AI agents, 10 automations) across Philippine PFRS & BIR departments, weekly hand-offs, top-scoring checks, and pending Partner approvals.',
+    icon: LayoutDashboard
+  },
+  {
+    id: 'swarms',
+    label: 'Swarms',
+    shortLabel: 'Swarms',
+    hash: 'flows',
+    title: 'Accounting department swarms',
+    caption:
+      'Switch between Client Onboarding, Bookkeeping & AP/AR, Financial Statements (FS), Taxation & BIR, and Advisory & Care to inspect fixed n8n rule gates.',
+    icon: Workflow
+  },
+  {
+    id: 'canvas',
+    label: 'n8n Canvas',
+    shortLabel: 'Canvas',
+    hash: 'task:tax-marco',
+    title: 'RR 10-2002 EAR catch (₱69,000 disallowed)',
+    caption:
+      'Replay Harbourline Roasters Inc. Q3 tax review step by step. BIR tax & EAR check disallows ₱69,000 excess meals and ₱4,800 non-VAT input VAT, loops back to draft 2, and pauses at Partner.',
+    icon: Play
+  },
+  {
+    id: 'kanban',
+    label: 'Task Board',
+    shortLabel: 'Tasks',
+    hash: 'kanban',
+    title: 'Engagement & filing queue',
+    caption:
+      'Follow every 12% VAT proposal, QBO close batch, PFRS for SMEs FS pack, BIR tax memo, and advisory reply from Queued to Managing Partner approval.',
+    icon: Kanban
+  },
+  {
+    id: 'conversations',
+    label: 'Conversations',
+    shortLabel: 'Inbox',
+    hash: 'chat',
+    title: 'Client conversations',
+    caption:
+      'Review Harbourline Roasters Inc. threads alongside drafts grounded in Philippine Peso (₱) schedules, add a note, or take over any thread.',
+    icon: MessagesSquare
+  },
+  {
+    id: 'analytics',
+    label: 'Analytics',
+    shortLabel: 'Analytics',
+    hash: 'numbers',
+    title: 'Weekly compliance metrics',
+    caption:
+      'Compare hand-offs against last week, check average step times, and track how many EAR, VAT, and duplicate-bill issues were caught before review.',
+    icon: BarChart3
+  }
+]
+
+const BRIGHTFOLD_DEPT_STYLE: Record<string, { bg: string; color: string }> = {
   sales: { bg: '#d0ee7e', color: '#252523' },
   operations: { bg: '#252523', color: '#d0ee7e' },
   finance: { bg: '#fde2d8', color: '#a3341c' },
@@ -127,16 +195,32 @@ const DEPT_STYLE: Record<string, { bg: string; color: string }> = {
   'customer-care': { bg: '#e4f3e5', color: '#2c6b39' }
 }
 
+const ACCOUNTING_DEPT_STYLE: Record<string, { bg: string; color: string }> = {
+  onboarding: { bg: '#25344b', color: '#f4cbbd' },
+  bookkeeping: { bg: '#1d6f52', color: '#ffffff' },
+  'financial-statements': { bg: '#b8522e', color: '#ffffff' },
+  taxation: { bg: '#c97b2b', color: '#1c2430' },
+  advisory: { bg: '#475569', color: '#ffffff' }
+}
+
 function DeptGlyph({ slug }: { slug: string }) {
   switch (slug) {
     case 'operations':
       return <CalendarCheck className="h-4 w-4" aria-hidden="true" />
     case 'finance':
+    case 'bookkeeping':
       return <Receipt className="h-4 w-4" aria-hidden="true" />
     case 'marketing':
       return <Megaphone className="h-4 w-4" aria-hidden="true" />
     case 'customer-care':
+    case 'advisory':
       return <MessageCircle className="h-4 w-4" aria-hidden="true" />
+    case 'onboarding':
+      return <ClipboardList className="h-4 w-4" aria-hidden="true" />
+    case 'financial-statements':
+      return <BookOpen className="h-4 w-4" aria-hidden="true" />
+    case 'taxation':
+      return <Calculator className="h-4 w-4" aria-hidden="true" />
     default:
       return <PenLine className="h-4 w-4" aria-hidden="true" />
   }
@@ -144,12 +228,13 @@ function DeptGlyph({ slug }: { slug: string }) {
 
 let previewImagesWarmed = false
 
-/** Warms all six dashboard preview WebPs so switching tabs never flashes blank. */
+/** Warms all six Brightfold Solar preview WebPs so switching tabs never flashes blank. */
 export function warmDashboardPreviewImages() {
   if (previewImagesWarmed || typeof window === 'undefined') return
   previewImagesWarmed = true
 
-  for (const tab of SHOWCASE_TABS) {
+  for (const tab of BRIGHTFOLD_TABS) {
+    if (!tab.image) continue
     const img = new window.Image()
 
     img.decoding = 'async'
@@ -160,30 +245,38 @@ export function warmDashboardPreviewImages() {
 const LOGICAL_W = 1440
 const LOGICAL_H = 900
 
-function DashboardSkeletonUnderlay() {
+function DashboardSkeletonUnderlay({ tone = 'solar' }: { tone?: 'solar' | 'accounting' }) {
+  const isAcct = tone === 'accounting'
+
   return (
     <div
       aria-hidden="true"
-      className="absolute inset-0 z-0 grid grid-cols-[18%_1fr] gap-3 bg-[#f1f0eb] p-3 sm:gap-4 sm:p-4"
+      className={`absolute inset-0 z-0 grid grid-cols-[18%_1fr] gap-3 p-3 sm:gap-4 sm:p-4 ${
+        isAcct ? 'bg-[#f3f5f8]' : 'bg-[#f1f0eb]'
+      }`}
     >
-      <div className="flex flex-col gap-2 rounded-xl bg-[#e7e5de] p-2.5 sm:p-3">
-        <div className="h-4 w-3/4 rounded bg-[#d9d6ce]" />
-        <div className="mt-2 h-2.5 w-full rounded bg-[#dfdcd5]" />
-        <div className="h-2.5 w-5/6 rounded bg-[#dfdcd5]" />
-        <div className="h-2.5 w-4/5 rounded bg-[#dfdcd5]" />
-        <div className="h-2.5 w-2/3 rounded bg-[#dfdcd5]" />
+      <div
+        className={`flex flex-col gap-2 rounded-xl p-2.5 sm:p-3 ${
+          isAcct ? 'bg-[#e5e9ef]' : 'bg-[#e7e5de]'
+        }`}
+      >
+        <div className={`h-4 w-3/4 rounded ${isAcct ? 'bg-[#cbd2dc]' : 'bg-[#d9d6ce]'}`} />
+        <div className={`mt-2 h-2.5 w-full rounded ${isAcct ? 'bg-[#d8dfe8]' : 'bg-[#dfdcd5]'}`} />
+        <div className={`h-2.5 w-5/6 rounded ${isAcct ? 'bg-[#d8dfe8]' : 'bg-[#dfdcd5]'}`} />
+        <div className={`h-2.5 w-4/5 rounded ${isAcct ? 'bg-[#d8dfe8]' : 'bg-[#dfdcd5]'}`} />
+        <div className={`h-2.5 w-2/3 rounded ${isAcct ? 'bg-[#d8dfe8]' : 'bg-[#dfdcd5]'}`} />
       </div>
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
-          <div className="h-5 w-1/3 rounded bg-[#e2dfd7]" />
-          <div className="h-5 w-1/5 rounded-full bg-[#e2dfd7]" />
+          <div className={`h-5 w-1/3 rounded ${isAcct ? 'bg-[#d8dfe8]' : 'bg-[#e2dfd7]'}`} />
+          <div className={`h-5 w-1/5 rounded-full ${isAcct ? 'bg-[#f4cbbd]' : 'bg-[#e2dfd7]'}`} />
         </div>
         <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
-          <div className="h-16 rounded-xl bg-[#e9e7e1] sm:h-20" />
-          <div className="h-16 rounded-xl bg-[#e9e7e1] sm:h-20" />
-          <div className="h-16 rounded-xl bg-[#e9e7e1] sm:h-20" />
+          <div className={`h-16 rounded-xl sm:h-20 ${isAcct ? 'bg-white' : 'bg-[#e9e7e1]'}`} />
+          <div className={`h-16 rounded-xl sm:h-20 ${isAcct ? 'bg-white' : 'bg-[#e9e7e1]'}`} />
+          <div className={`h-16 rounded-xl sm:h-20 ${isAcct ? 'bg-white' : 'bg-[#e9e7e1]'}`} />
         </div>
-        <div className="min-h-0 flex-1 rounded-xl bg-[#e9e7e1]" />
+        <div className={`min-h-0 flex-1 rounded-xl ${isAcct ? 'bg-white' : 'bg-[#e9e7e1]'}`} />
       </div>
     </div>
   )
@@ -192,11 +285,13 @@ function DashboardSkeletonUnderlay() {
 function ScaledDashboardFrame({
   basePath,
   hash,
-  title
+  title,
+  tone = 'solar'
 }: {
   basePath: string
   hash: string
   title: string
+  tone?: 'solar' | 'accounting'
 }) {
   const hostRef = useRef<HTMLDivElement>(null)
   const iframeRef = useRef<HTMLIFrameElement>(null)
@@ -207,6 +302,7 @@ function ScaledDashboardFrame({
   const [scale, setScale] = useState(1)
   const [measured, setMeasured] = useState(false)
   const [frameReady, setFrameReady] = useState(false)
+  const isAcct = tone === 'accounting'
 
   useEffect(() => {
     latestHashRef.current = hash
@@ -293,9 +389,9 @@ function ScaledDashboardFrame({
         src={iframeSrc}
         title={title}
         onLoad={handleLoad}
-        className={`border-0 bg-[#f1f0eb] transition-opacity duration-200 ${
-          visible ? 'opacity-100' : 'opacity-0'
-        }`}
+        className={`border-0 transition-opacity duration-200 ${
+          isAcct ? 'bg-[#f3f5f8]' : 'bg-[#f1f0eb]'
+        } ${visible ? 'opacity-100' : 'opacity-0'}`}
         style={{
           width: `${LOGICAL_W}px`,
           height: `${LOGICAL_H}px`,
@@ -305,8 +401,15 @@ function ScaledDashboardFrame({
       />
 
       {!visible && (
-        <div className="pointer-events-none absolute right-3 bottom-3 inline-flex items-center gap-2 rounded-full bg-[#252523]/92 px-3.5 py-2 text-xs font-medium text-white shadow-[0_12px_26px_-12px_rgba(0,0,0,0.5)] backdrop-blur-sm sm:right-4 sm:bottom-4">
-          <Loader2 className="h-3.5 w-3.5 animate-spin text-[#d0ee7e]" aria-hidden="true" />
+        <div
+          className={`pointer-events-none absolute right-3 bottom-3 inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-medium text-white shadow-[0_12px_26px_-12px_rgba(0,0,0,0.5)] backdrop-blur-sm sm:right-4 sm:bottom-4 ${
+            isAcct ? 'bg-[#1c2430]/92' : 'bg-[#252523]/92'
+          }`}
+        >
+          <Loader2
+            className={`h-3.5 w-3.5 animate-spin ${isAcct ? 'text-[#f4cbbd]' : 'text-[#d0ee7e]'}`}
+            aria-hidden="true"
+          />
           Loading live dashboard...
         </div>
       )}
@@ -314,8 +417,19 @@ function ScaledDashboardFrame({
   )
 }
 
-export function AgentDashboardTeaser({ runs }: { runs: AgentRun[] }) {
-  const { ai, automation } = countRoles(runs)
+export function AgentDashboardTeaser({
+  runs,
+  accountingRuns = []
+}: {
+  runs: AgentRun[]
+  accountingRuns?: AgentRun[]
+}) {
+  const hasAccounting = accountingRuns.length > 0
+  const [activeCompany, setActiveCompany] = useState<CompanyId>('brightfold')
+  const isAccounting = hasAccounting && activeCompany === 'alder-finch'
+
+  const currentRuns = isAccounting ? accountingRuns : runs
+  const { ai, automation } = countRoles(currentRuns)
   const totalBuilt = ai + automation
   const reduced = useReducedMotion()
   const tabListId = useId()
@@ -346,7 +460,7 @@ export function AgentDashboardTeaser({ runs }: { runs: AgentRun[] }) {
 
     const alreadyComplete: ShowcaseTabId[] = []
 
-    for (const tab of SHOWCASE_TABS) {
+    for (const tab of BRIGHTFOLD_TABS) {
       const el = imgRefs.current[tab.id]
 
       if (el && el.complete && el.naturalWidth > 0) {
@@ -371,86 +485,211 @@ export function AgentDashboardTeaser({ runs }: { runs: AgentRun[] }) {
     }
   }, [markLoaded])
 
+  const handleSelectCompany = (company: CompanyId) => {
+    if (company === activeCompany) return
+    setActiveCompany(company)
+    setActiveTabId('overview')
+    activeTabIdRef.current = 'overview'
+    setLiveMode(company === 'alder-finch')
+  }
+
   const handleSelectTab = (id: ShowcaseTabId) => {
     if (id === activeTabId) return
 
-    if (loadedIds[activeTabId]) {
-      setUnderlayId(activeTabId)
-    } else if (lastLoadedId) {
-      setUnderlayId(lastLoadedId)
+    if (!isAccounting) {
+      if (loadedIds[activeTabId]) {
+        setUnderlayId(activeTabId)
+      } else if (lastLoadedId) {
+        setUnderlayId(lastLoadedId)
+      }
+
+      if (loadedIds[id]) {
+        setLastLoadedId(id)
+      }
     }
 
     activeTabIdRef.current = id
     setActiveTabId(id)
-
-    if (loadedIds[id]) {
-      setLastLoadedId(id)
-    }
   }
 
-  const activeTab = SHOWCASE_TABS.find(item => item.id === activeTabId) ?? SHOWCASE_TABS[0]
-  const activeHref = `/agent-demo#${activeTab.hash}`
+  const tabs = isAccounting ? ACCOUNTING_TABS : BRIGHTFOLD_TABS
+  const activeTab = tabs.find(item => item.id === activeTabId) ?? tabs[0]
+  const basePath = isAccounting ? '/accounting-demo' : '/agent-demo'
+  const activeHref = `${basePath}#${activeTab.hash}`
   const activeLoaded = Boolean(loadedIds[activeTab.id])
+  const deptStyles = isAccounting ? ACCOUNTING_DEPT_STYLE : BRIGHTFOLD_DEPT_STYLE
 
   const stats = [
-    { value: String(totalBuilt), label: 'Built roles', note: `All ${runs.length} solar departments` },
-    { value: String(ai), label: 'AI agents', note: 'Read, research, draft, and check' },
-    { value: String(automation), label: 'Automations', note: 'Prices, parts, permits, and dates' },
-    { value: '14', label: 'Dashboard pages', note: 'Swarms, n8n canvases, tasks, inbox' }
+    {
+      value: String(totalBuilt),
+      label: 'Built roles',
+      note: isAccounting ? `All ${currentRuns.length} PFRS & BIR depts` : `All ${currentRuns.length} solar departments`
+    },
+    {
+      value: String(ai),
+      label: 'AI agents',
+      note: isAccounting ? 'Scope, research, draft, and check' : 'Read, research, draft, and check'
+    },
+    {
+      value: String(automation),
+      label: 'Automations',
+      note: isAccounting ? 'VAT, EAR, TB tie-out, and dates' : 'Prices, parts, permits, and dates'
+    },
+    {
+      value: '14',
+      label: 'Dashboard pages',
+      note: 'Swarms, n8n canvases, tasks, inbox'
+    }
   ]
+
+  const palette = isAccounting
+    ? {
+        shell: 'border-[#d8dfe8] bg-[#f3f5f8] text-[#1c2430] shadow-[0_18px_48px_-30px_rgba(28,36,48,0.28)]',
+        ink: 'text-[#1c2430]',
+        muted: 'text-[#525d6e]',
+        brandPill: 'bg-[#1c2430] text-[#f4cbbd]',
+        samplePill: 'bg-white text-[#525d6e] shadow-[0_0_0_1px_#e5e9ef]',
+        safePill: 'bg-[#e2f5ea] text-[#166534]',
+        primaryBtn: 'bg-[#1c2430] text-white hover:bg-[#2b3648] focus-visible:outline-[#1c2430]',
+        accentBtn: 'bg-[#f4cbbd] text-[#1c2430] hover:bg-[#f0beac] focus-visible:outline-[#1c2430]',
+        statCard: 'border-[#d8dfe8] bg-white shadow-[0_1px_2px_rgba(28,36,48,0.05)]',
+        tabBar: 'border-[#d8dfe8] bg-[#e4e8ef]',
+        tabInactive: 'text-[#525d6e] hover:text-[#1c2430]',
+        accentIcon: 'text-[#b8522e]',
+        chrome: 'border-[#e5e9ef] bg-[#f8fafc]',
+        chromeBorder: 'border-[#d8dfe8]',
+        urlPill: 'border-[#e5e9ef] bg-white text-[#525d6e]',
+        modeTrack: 'border-[#d8dfe8] bg-[#eef1f5]',
+        modeActive: 'bg-[#1c2430] text-[#f4cbbd]',
+        linkBtn: 'border-[#d8dfe8] bg-white text-[#1c2430] hover:bg-[#f3f5f8]',
+        deptCard: 'border-[#e5e9ef] bg-white hover:border-[#cbd2dc] hover:shadow-[0_12px_24px_-18px_rgba(28,36,48,0.35)]',
+        noticeBox: 'border-[#e5e9ef] bg-white/85 text-[#525d6e]'
+      }
+    : {
+        shell: 'border-[#e5e2d9] bg-[#f1f0eb] text-[#252523] shadow-[0_18px_48px_-30px_rgba(37,37,35,0.28)]',
+        ink: 'text-[#252523]',
+        muted: 'text-[#66645e]',
+        brandPill: 'bg-[#252523] text-[#d0ee7e]',
+        samplePill: 'bg-white text-[#66645e] shadow-[0_0_0_1px_#e9e7e1]',
+        safePill: 'bg-[#e4f3e5] text-[#2c6b39]',
+        primaryBtn: 'bg-[#252523] text-white hover:bg-[#3d3c39] focus-visible:outline-[#252523]',
+        accentBtn: 'bg-[#d0ee7e] text-[#252523] hover:bg-[#c5e669] focus-visible:outline-[#252523]',
+        statCard: 'border-[#e5e2d9] bg-white shadow-[0_1px_2px_rgba(37,37,35,0.04)]',
+        tabBar: 'border-[#e2dfd7] bg-[#e7e5de]',
+        tabInactive: 'text-[#5c5a54] hover:text-[#252523]',
+        accentIcon: 'text-[#93a955]',
+        chrome: 'border-[#e5e2d9] bg-[#f8f7f3]',
+        chromeBorder: 'border-[#dcd9d0]',
+        urlPill: 'border-[#e5e2d9] bg-white text-[#5c5a54]',
+        modeTrack: 'border-[#e2dfd7] bg-[#efeee9]',
+        modeActive: 'bg-[#252523] text-[#d0ee7e]',
+        linkBtn: 'border-[#dcd9d0] bg-white text-[#252523] hover:bg-[#f1f0eb]',
+        deptCard: 'border-[#e5e2d9] bg-white hover:border-[#cfccc4] hover:shadow-[0_12px_24px_-18px_rgba(37,37,35,0.35)]',
+        noticeBox: 'border-[#e5e2d9] bg-white/80 text-[#66645e]'
+      }
 
   return (
     <motion.div
       initial={reduced ? false : { opacity: 0.01, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: reduced ? 0 : 0.24, ease: [0.2, 0.8, 0.2, 1] }}
-      className="mx-auto w-full max-w-6xl space-y-5 rounded-[28px] border border-[#e5e2d9] bg-[#f1f0eb] p-4 text-[#252523] shadow-[0_18px_48px_-30px_rgba(37,37,35,0.28)] sm:p-7"
+      className={`mx-auto w-full max-w-6xl space-y-5 rounded-[28px] border p-4 transition-colors duration-200 sm:p-7 ${palette.shell}`}
     >
+      {/* Industry switcher (Brightfold Solar vs Alder & Finch Accounting) */}
+      {hasAccounting && (
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div
+            role="tablist"
+            aria-label="Sample company dashboards"
+            className={`inline-flex max-w-full flex-wrap items-center gap-1 rounded-full border p-1 ${palette.tabBar}`}
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={!isAccounting}
+              onClick={() => handleSelectCompany('brightfold')}
+              className={`inline-flex min-h-[38px] cursor-pointer items-center gap-2 rounded-full px-4 text-xs font-medium transition-colors sm:text-[0.84rem] ${
+                !isAccounting
+                  ? 'bg-[#252523] text-[#d0ee7e] shadow-[0_1px_3px_rgba(37,37,35,0.18)]'
+                  : palette.tabInactive
+              }`}
+            >
+              <Sun className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              Brightfold Solar
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={isAccounting}
+              onClick={() => handleSelectCompany('alder-finch')}
+              className={`inline-flex min-h-[38px] cursor-pointer items-center gap-2 rounded-full px-4 text-xs font-medium transition-colors sm:text-[0.84rem] ${
+                isAccounting
+                  ? 'bg-[#1c2430] text-[#f4cbbd] shadow-[0_1px_3px_rgba(28,36,48,0.18)]'
+                  : palette.tabInactive
+              }`}
+            >
+              <Calculator className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              Alder &amp; Finch Accounting (PH)
+            </button>
+          </div>
+          <span className={`text-xs ${palette.muted}`}>2 sample industries · 20 roles each</span>
+        </div>
+      )}
+
       {/* Header */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#252523] px-3 py-1 text-xs font-medium text-[#d0ee7e]">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${palette.brandPill}`}
+            >
               <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
-              Brightfold Solar
+              {isAccounting ? 'Alder & Finch Accounting' : 'Brightfold Solar'}
             </span>
-            <span className="inline-flex items-center rounded-full bg-white px-3 py-1 text-xs font-medium text-[#66645e] shadow-[0_0_0_1px_#e9e7e1]">
+            <span
+              className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-medium ${palette.samplePill}`}
+            >
               Sample data
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e4f3e5] px-3 py-1 text-xs font-medium text-[#2c6b39]">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${palette.safePill}`}
+            >
               <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-              Nothing sends without your yes
+              {isAccounting ? 'QBO read-only · Partner gate' : 'Nothing sends without your yes'}
             </span>
           </div>
 
           <div className="space-y-1.5">
-            <p className="text-xs font-medium tracking-[0.12em] text-[#66645e] uppercase">
+            <p className={`text-xs font-medium tracking-[0.12em] uppercase ${palette.muted}`}>
               Multi-AI Agentic Workflow System
             </p>
-            <h3 className="text-[clamp(1.55rem,3vw,2.25rem)] leading-[1.12] font-medium tracking-[-0.03em] text-[#252523]">
-              Explore the {totalBuilt}-role company dashboard
+            <h3 className={`text-[clamp(1.55rem,3vw,2.25rem)] leading-[1.12] font-medium tracking-[-0.03em] ${palette.ink}`}>
+              {isAccounting
+                ? `Explore the ${totalBuilt}-role Philippine accounting dashboard`
+                : `Explore the ${totalBuilt}-role company dashboard`}
             </h3>
-            <p className="max-w-[64ch] text-[0.95rem] leading-relaxed text-[#66645e]">
-              Built by an AI Automation Specialist as a sample residential solar setup. Preview six screens below
-              or switch to live mode to click through all 14 dashboard pages right here.
+            <p className={`max-w-[64ch] text-[0.95rem] leading-relaxed ${palette.muted}`}>
+              {isAccounting
+                ? 'Sample Philippine PFRS & BIR setup for Harbourline Roasters Inc. using Peso (₱) schedules, deterministic BIR checks, and Managing Partner sign-off across all 14 views.'
+                : 'Built by an AI Automation Specialist as a sample residential solar setup. Preview six screens below or switch to live mode to click through all 14 dashboard pages right here.'}
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
           <Link
-            href="/agent-demo"
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-[#252523] px-5 text-sm font-medium text-white transition-colors hover:bg-[#3d3c39] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#252523]"
+            href={basePath}
+            className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ${palette.primaryBtn}`}
           >
             Open full dashboard
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
           <Link
-            href="/agent-demo#task:sales-dana"
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-[#d0ee7e] px-5 text-sm font-medium text-[#252523] transition-colors hover:bg-[#c5e669] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#252523]"
+            href={isAccounting ? '/accounting-demo#task:tax-marco' : '/agent-demo#task:sales-dana'}
+            className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ${palette.accentBtn}`}
           >
             <Play className="h-4 w-4" aria-hidden="true" />
-            Watch Dana&apos;s quote get fixed
+            {isAccounting ? 'Watch BIR check catch ₱69,000' : "Watch Dana's quote get fixed"}
           </Link>
         </div>
       </div>
@@ -458,15 +697,12 @@ export function AgentDashboardTeaser({ runs }: { runs: AgentRun[] }) {
       {/* 4-stat scope bar */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map(stat => (
-          <div
-            key={stat.label}
-            className="rounded-2xl border border-[#e5e2d9] bg-white px-4 py-3.5 shadow-[0_1px_2px_rgba(37,37,35,0.04)]"
-          >
-            <p className="text-[1.9rem] leading-none font-medium tracking-[-0.04em] text-[#252523] tabular-nums">
+          <div key={stat.label} className={`rounded-2xl border px-4 py-3.5 ${palette.statCard}`}>
+            <p className={`text-[1.9rem] leading-none font-medium tracking-[-0.04em] tabular-nums ${palette.ink}`}>
               {stat.value}
             </p>
-            <p className="mt-1.5 text-sm font-medium text-[#252523]">{stat.label}</p>
-            <p className="mt-0.5 text-xs leading-snug text-[#66645e]">{stat.note}</p>
+            <p className={`mt-1.5 text-sm font-medium ${palette.ink}`}>{stat.label}</p>
+            <p className={`mt-0.5 text-xs leading-snug ${palette.muted}`}>{stat.note}</p>
           </div>
         ))}
       </div>
@@ -476,33 +712,33 @@ export function AgentDashboardTeaser({ runs }: { runs: AgentRun[] }) {
         <div
           role="tablist"
           aria-label="Dashboard screens"
-          className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-[#e2dfd7] bg-[#e7e5de] p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className={`inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full border p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${palette.tabBar}`}
         >
-          {SHOWCASE_TABS.map(item => {
+          {tabs.map(item => {
             const Icon = item.icon
             const selected = item.id === activeTab.id
 
             return (
               <button
-                key={item.id}
+                key={`${activeCompany}-${item.id}`}
                 type="button"
                 role="tab"
-                id={`${tabListId}-${item.id}`}
+                id={`${tabListId}-${activeCompany}-${item.id}`}
                 aria-selected={selected}
                 onClick={() => handleSelectTab(item.id)}
-                className={`relative inline-flex min-h-[38px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[0.84rem] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#252523] ${
-                  selected ? 'text-[#252523]' : 'text-[#5c5a54] hover:text-[#252523]'
+                className={`relative inline-flex min-h-[38px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[0.84rem] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ${
+                  selected ? palette.ink : palette.tabInactive
                 }`}
               >
                 {selected && (
                   <motion.span
-                    layoutId="portfolio-dashboard-tab"
+                    layoutId={`portfolio-dashboard-tab-${activeCompany}`}
                     transition={
                       reduced
                         ? { duration: 0 }
                         : { type: 'spring', stiffness: 460, damping: 36 }
                     }
-                    className="absolute inset-0 rounded-full bg-white shadow-[0_1px_3px_rgba(37,37,35,0.12)]"
+                    className="absolute inset-0 rounded-full bg-white shadow-[0_1px_3px_rgba(28,36,48,0.12)]"
                     aria-hidden="true"
                   />
                 )}
@@ -514,16 +750,22 @@ export function AgentDashboardTeaser({ runs }: { runs: AgentRun[] }) {
           })}
         </div>
 
-        <span className="hidden items-center gap-1.5 text-xs text-[#66645e] sm:inline-flex">
-          <Bot className="h-3.5 w-3.5 text-[#93a955]" aria-hidden="true" />
-          {liveMode ? 'Interactive mode active' : '6 crisp preview views · 14 pages live'}
+        <span className={`hidden items-center gap-1.5 text-xs sm:inline-flex ${palette.muted}`}>
+          <Bot className={`h-3.5 w-3.5 ${palette.accentIcon}`} aria-hidden="true" />
+          {isAccounting
+            ? 'Interactive sample dashboard · 14 pages'
+            : liveMode
+              ? 'Interactive mode active'
+              : '6 crisp preview views · 14 pages live'}
         </span>
       </div>
 
       {/* Browser-framed dashboard showcase */}
-      <div className="overflow-hidden rounded-[22px] border border-[#dcd9d0] bg-white shadow-[0_24px_60px_-34px_rgba(37,37,35,0.42)]">
+      <div
+        className={`overflow-hidden rounded-[22px] border bg-white shadow-[0_24px_60px_-34px_rgba(28,36,48,0.42)] ${palette.chromeBorder}`}
+      >
         {/* Window Chrome Bar */}
-        <div className="flex items-center justify-between gap-3 border-b border-[#e5e2d9] bg-[#f8f7f3] px-3.5 py-2.5 sm:px-4">
+        <div className={`flex items-center justify-between gap-3 border-b px-3.5 py-2.5 sm:px-4 ${palette.chrome}`}>
           <div className="flex shrink-0 items-center gap-1.5" aria-hidden="true">
             <span className="h-2.5 w-2.5 rounded-full bg-[#e39b92]" />
             <span className="h-2.5 w-2.5 rounded-full bg-[#e8cc7c]" />
@@ -531,47 +773,51 @@ export function AgentDashboardTeaser({ runs }: { runs: AgentRun[] }) {
           </div>
 
           <div className="flex min-w-0 flex-1 items-center justify-center">
-            <span className="inline-flex max-w-full items-center gap-1.5 truncate rounded-full border border-[#e5e2d9] bg-white px-3 py-1 font-mono text-[11px] text-[#5c5a54]">
-              <Monitor className="h-3 w-3 shrink-0 text-[#93a955]" aria-hidden="true" />
-              <span className="truncate">ramonvallejera.com/agent-demo#{activeTab.hash}</span>
+            <span
+              className={`inline-flex max-w-full items-center gap-1.5 truncate rounded-full border px-3 py-1 font-mono text-[11px] ${palette.urlPill}`}
+            >
+              <Monitor className={`h-3 w-3 shrink-0 ${palette.accentIcon}`} aria-hidden="true" />
+              <span className="truncate">
+                ramonvallejera.com{basePath}#{activeTab.hash}
+              </span>
             </span>
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            <div
-              role="group"
-              aria-label="Dashboard showcase mode"
-              className="hidden items-center gap-0.5 rounded-full border border-[#e2dfd7] bg-[#efeee9] p-0.5 sm:inline-flex"
-            >
-              <button
-                type="button"
-                aria-pressed={!liveMode}
-                onClick={() => setLiveMode(false)}
-                className={`cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#252523] ${
-                  !liveMode
-                    ? 'bg-white text-[#252523] shadow-[0_1px_2px_rgba(37,37,35,0.1)]'
-                    : 'text-[#66645e] hover:text-[#252523]'
-                }`}
+            {!isAccounting && (
+              <div
+                role="group"
+                aria-label="Dashboard showcase mode"
+                className={`hidden items-center gap-0.5 rounded-full border p-0.5 sm:inline-flex ${palette.modeTrack}`}
               >
-                Preview
-              </button>
-              <button
-                type="button"
-                aria-pressed={liveMode}
-                onClick={() => setLiveMode(true)}
-                className={`cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#252523] ${
-                  liveMode
-                    ? 'bg-[#252523] text-[#d0ee7e] shadow-[0_1px_2px_rgba(37,37,35,0.14)]'
-                    : 'text-[#66645e] hover:text-[#252523]'
-                }`}
-              >
-                Try live
-              </button>
-            </div>
+                <button
+                  type="button"
+                  aria-pressed={!liveMode}
+                  onClick={() => setLiveMode(false)}
+                  className={`cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                    !liveMode
+                      ? `bg-white ${palette.ink} shadow-[0_1px_2px_rgba(37,37,35,0.1)]`
+                      : palette.muted
+                  }`}
+                >
+                  Preview
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={liveMode}
+                  onClick={() => setLiveMode(true)}
+                  className={`cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                    liveMode ? `${palette.modeActive} shadow-[0_1px_2px_rgba(37,37,35,0.14)]` : palette.muted
+                  }`}
+                >
+                  Try live
+                </button>
+              </div>
+            )}
 
             <Link
               href={activeHref}
-              className="inline-flex min-h-[30px] items-center gap-1 rounded-full border border-[#dcd9d0] bg-white px-2.5 text-[11px] font-medium text-[#252523] transition-colors hover:bg-[#f1f0eb] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#252523]"
+              className={`inline-flex min-h-[30px] items-center gap-1 rounded-full border px-2.5 text-[11px] font-medium transition-colors ${palette.linkBtn}`}
             >
               <span className="hidden md:inline">Full screen</span>
               <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -582,76 +828,100 @@ export function AgentDashboardTeaser({ runs }: { runs: AgentRun[] }) {
         {/* 16:10 Viewport */}
         <div
           role="tabpanel"
-          aria-labelledby={`${tabListId}-${activeTab.id}`}
-          className="relative aspect-[16/10] w-full overflow-hidden bg-[#f1f0eb]"
+          aria-labelledby={`${tabListId}-${activeCompany}-${activeTab.id}`}
+          className={`relative aspect-[16/10] w-full overflow-hidden ${isAccounting ? 'bg-[#f3f5f8]' : 'bg-[#f1f0eb]'}`}
         >
-          {lastLoadedId === null && !activeLoaded && <DashboardSkeletonUnderlay />}
-
-          {SHOWCASE_TABS.map(item => {
-            const isActive = item.id === activeTab.id
-            const isHoldover = !isActive && (item.id === underlayId || (!activeLoaded && item.id === lastLoadedId))
-            const isVisible = isActive ? activeLoaded || lastLoadedId === null : isHoldover
-            const zClass = isActive ? 'z-10' : isHoldover ? 'z-[5]' : 'z-0 pointer-events-none'
-
-            return (
-              <img
-                key={item.id}
-                ref={el => {
-                  imgRefs.current[item.id] = el
-                }}
-                src={item.image}
-                alt={isActive ? item.alt : ''}
-                aria-hidden={!isActive || undefined}
-                width={1600}
-                height={1000}
-                loading="eager"
-                decoding="async"
-                fetchPriority={isActive ? 'high' : 'low'}
-                onLoad={() => markLoaded(item.id)}
-                className={`absolute inset-0 h-full w-full object-cover object-top ${
-                  isActive && !reduced ? 'transition-opacity duration-200 ease-out' : ''
-                } ${zClass} ${isVisible ? 'opacity-100' : 'opacity-0'}`}
+          {isAccounting ? (
+            <>
+              <DashboardSkeletonUnderlay tone="accounting" />
+              <ScaledDashboardFrame
+                key="accounting-frame"
+                basePath="/accounting-demo"
+                hash={activeTab.hash}
+                title={`Interactive Alder & Finch Accounting Dashboard: ${activeTab.label}`}
+                tone="accounting"
               />
-            )
-          })}
-
-          {liveMode ? (
-            <ScaledDashboardFrame
-              basePath="/agent-demo"
-              hash={activeTab.hash}
-              title={`Interactive Brightfold Solar Agent Dashboard: ${activeTab.label}`}
-            />
+            </>
           ) : (
             <>
-              {!activeLoaded && lastLoadedId !== null && (
-                <div className="pointer-events-none absolute top-3 right-3 z-20 inline-flex items-center gap-1.5 rounded-full bg-[#252523]/90 px-3 py-1.5 text-[11px] font-medium text-white shadow-sm backdrop-blur-sm sm:top-4 sm:right-4">
-                  <Loader2 className="h-3 w-3 animate-spin text-[#d0ee7e]" aria-hidden="true" />
-                  Loading {activeTab.shortLabel}...
-                </div>
-              )}
+              {lastLoadedId === null && !activeLoaded && <DashboardSkeletonUnderlay tone="solar" />}
 
-              <button
-                type="button"
-                onClick={() => setLiveMode(true)}
-                className="z-20 hidden cursor-pointer items-center gap-2 rounded-full bg-[#252523] px-4 py-2 text-xs font-medium text-white shadow-[0_14px_30px_-14px_rgba(0,0,0,0.65)] transition-transform hover:scale-[1.02] hover:bg-[#3a3936] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#252523] sm:absolute sm:right-4 sm:bottom-4 sm:inline-flex"
-              >
-                <Play className="h-3.5 w-3.5 text-[#d0ee7e]" aria-hidden="true" />
-                Try live inside frame
-              </button>
+              {BRIGHTFOLD_TABS.map(item => {
+                const isActive = item.id === activeTab.id
+
+                const isHoldover =
+                  !isActive && (item.id === underlayId || (!activeLoaded && item.id === lastLoadedId))
+
+                const isVisible = isActive ? activeLoaded || lastLoadedId === null : isHoldover
+                const zClass = isActive ? 'z-10' : isHoldover ? 'z-[5]' : 'z-0 pointer-events-none'
+
+                return (
+                  <img
+                    key={item.id}
+                    ref={el => {
+                      imgRefs.current[item.id] = el
+                    }}
+                    src={item.image}
+                    alt={isActive ? item.alt : ''}
+                    aria-hidden={!isActive || undefined}
+                    width={1600}
+                    height={1000}
+                    loading="eager"
+                    decoding="async"
+                    fetchPriority={isActive ? 'high' : 'low'}
+                    onLoad={() => markLoaded(item.id)}
+                    className={`absolute inset-0 h-full w-full object-cover object-top ${
+                      isActive && !reduced ? 'transition-opacity duration-200 ease-out' : ''
+                    } ${zClass} ${isVisible ? 'opacity-100' : 'opacity-0'}`}
+                  />
+                )
+              })}
+
+              {liveMode ? (
+                <ScaledDashboardFrame
+                  key="brightfold-frame"
+                  basePath="/agent-demo"
+                  hash={activeTab.hash}
+                  title={`Interactive Brightfold Solar Agent Dashboard: ${activeTab.label}`}
+                  tone="solar"
+                />
+              ) : (
+                <>
+                  {!activeLoaded && lastLoadedId !== null && (
+                    <div className="pointer-events-none absolute top-3 right-3 z-20 inline-flex items-center gap-1.5 rounded-full bg-[#252523]/90 px-3 py-1.5 text-[11px] font-medium text-white shadow-sm backdrop-blur-sm sm:top-4 sm:right-4">
+                      <Loader2 className="h-3 w-3 animate-spin text-[#d0ee7e]" aria-hidden="true" />
+                      Loading {activeTab.shortLabel}...
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => setLiveMode(true)}
+                    className="z-20 hidden cursor-pointer items-center gap-2 rounded-full bg-[#252523] px-4 py-2 text-xs font-medium text-white shadow-[0_14px_30px_-14px_rgba(0,0,0,0.65)] transition-transform hover:scale-[1.02] hover:bg-[#3a3936] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#252523] sm:absolute sm:right-4 sm:bottom-4 sm:inline-flex"
+                  >
+                    <Play className="h-3.5 w-3.5 text-[#d0ee7e]" aria-hidden="true" />
+                    Try live inside frame
+                  </button>
+                </>
+              )}
             </>
           )}
         </div>
 
         {/* Caption & Action Bar */}
-        <div className="flex flex-col gap-3 border-t border-[#e5e2d9] bg-white px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+        <div
+          className={`flex flex-col gap-3 border-t bg-white px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5 ${
+            isAccounting ? 'border-[#e5e9ef]' : 'border-[#e5e2d9]'
+          }`}
+        >
           <div className="min-w-0">
-            <p className="text-[0.98rem] font-medium text-[#252523]">{activeTab.title}</p>
-            <p className="mt-0.5 max-w-[68ch] text-[0.86rem] leading-relaxed text-[#66645e]">
+            <p className={`text-[0.98rem] font-medium ${palette.ink}`}>{activeTab.title}</p>
+            <p className={`mt-0.5 max-w-[68ch] text-[0.86rem] leading-relaxed ${palette.muted}`}>
               {activeTab.caption}
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
-            {liveMode && (
+            {!isAccounting && liveMode && (
               <button
                 type="button"
                 onClick={() => setLiveMode(false)}
@@ -662,7 +932,7 @@ export function AgentDashboardTeaser({ runs }: { runs: AgentRun[] }) {
             )}
             <Link
               href={activeHref}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[#d0ee7e] px-4 text-xs font-medium text-[#252523] transition-colors hover:bg-[#c5e669]"
+              className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-4 text-xs font-medium transition-colors ${palette.accentBtn}`}
             >
               Open {activeTab.shortLabel}
               <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -673,15 +943,15 @@ export function AgentDashboardTeaser({ runs }: { runs: AgentRun[] }) {
 
       {/* 5-Department Quick-Jump Row */}
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
-        {runs.map(run => {
+        {currentRuns.map(run => {
           const roleCount = countRoles([run])
-          const style = DEPT_STYLE[run.slug] ?? DEPT_STYLE.sales
+          const style = deptStyles[run.slug] ?? Object.values(deptStyles)[0]
 
           return (
             <Link
-              key={run.slug}
-              href={`/agent-demo#${run.slug}`}
-              className="group flex items-center gap-2.5 rounded-2xl border border-[#e5e2d9] bg-white px-3 py-2.5 transition-all hover:-translate-y-0.5 hover:border-[#cfccc4] hover:shadow-[0_12px_24px_-18px_rgba(37,37,35,0.35)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#252523]"
+              key={`${activeCompany}-${run.slug}`}
+              href={`${basePath}#${run.slug}`}
+              className={`group flex items-center gap-2.5 rounded-2xl border px-3 py-2.5 transition-all hover:-translate-y-0.5 ${palette.deptCard}`}
             >
               <span
                 className="grid h-8 w-8 shrink-0 place-items-center rounded-full"
@@ -690,15 +960,13 @@ export function AgentDashboardTeaser({ runs }: { runs: AgentRun[] }) {
                 <DeptGlyph slug={run.slug} />
               </span>
               <span className="min-w-0 flex-1">
-                <b className="block truncate text-[0.86rem] font-medium text-[#252523]">
-                  {run.department}
-                </b>
-                <span className="block truncate text-[11px] text-[#66645e]">
+                <b className={`block truncate text-[0.86rem] font-medium ${palette.ink}`}>{run.department}</b>
+                <span className={`block truncate text-[11px] ${palette.muted}`}>
                   {roleCount.ai} AI · {roleCount.automation} auto
                 </span>
               </span>
               <ArrowUpRight
-                className="h-3.5 w-3.5 shrink-0 text-[#9c9991] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#252523]"
+                className="h-3.5 w-3.5 shrink-0 text-[#9c9991] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-current"
                 aria-hidden="true"
               />
             </Link>
@@ -706,11 +974,11 @@ export function AgentDashboardTeaser({ runs }: { runs: AgentRun[] }) {
         })}
       </div>
 
-      <p className="rounded-xl border border-[#e5e2d9] bg-white/80 px-4 py-3 text-xs leading-relaxed text-[#66645e]">
-        <strong className="font-medium text-[#252523]">Sample data:</strong> Brightfold Solar is a made-up
-        residential solar company with sample customer Dana Whitlock. All 5 departments are modeled as interactive
-        sample workflows covering {totalBuilt} roles total ({ai} AI agents and {automation} automations). Nothing
-        runs against real customer data or sends without owner approval.
+      <p className={`rounded-xl border px-4 py-3 text-xs leading-relaxed ${palette.noticeBox}`}>
+        <strong className={`font-medium ${palette.ink}`}>Sample data:</strong>{' '}
+        {isAccounting
+          ? `Alder & Finch Accounting is a fictional Makati firm with sample client Harbourline Roasters Inc. (Marco Santos). All 5 Philippine PFRS & BIR departments are modeled as sample workflows covering ${totalBuilt} roles total (${ai} AI agents and ${automation} automations). QuickBooks Online stays read-only and nothing is filed with BIR or sent.`
+          : `Brightfold Solar is a made-up residential solar company with sample customer Dana Whitlock. All 5 departments are modeled as interactive sample workflows covering ${totalBuilt} roles total (${ai} AI agents and ${automation} automations). Nothing runs against real customer data or sends without owner approval.`}
       </p>
     </motion.div>
   )

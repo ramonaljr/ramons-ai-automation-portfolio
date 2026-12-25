@@ -281,3 +281,271 @@ export type DashboardStoreValue = {
   showToast: (msg: string) => void
   clearToast: () => void
 }
+
+export type BusyStripItem = {
+  roleName: string
+  doing: string
+  progress: number
+  status: string
+  tone: 'g' | 'k' | 'w' | 'n'
+  canvasId: string
+}
+
+export type MessageChannelItem = {
+  label: string
+  count: number
+  color: string
+}
+
+export type AvgStepTimeItem = {
+  label: string
+  seconds: number
+  color: string
+}
+
+export type DashboardCanvasTheme = {
+  accent: string
+  accentSoft: string
+  accentBg: string
+  accentBorder: string
+  accentBorderStrong: string
+  accentInk: string
+  accentInkMuted: string
+  accentFrameBg: string
+  accentChipBg: string
+  accentChipBorder: string
+  accentChipInk: string
+  accentDash: string
+  accentDashWire: string
+  olive: string
+  ink: string
+  inkHover: string
+  text: string
+  textMuted: string
+  bg: string
+  surface: string
+  surfaceAlt: string
+  surfaceSoft: string
+  tabTrack: string
+  dot: string
+  dotSwarm: string
+  hair: string
+  line: string
+  borderCard: string
+  good: string
+  goodBg: string
+  goodBorder: string
+  wait: string
+  waitBg: string
+  waitSurface: string
+  waitBorder: string
+  waitStrong: string
+  waitPill: string
+  bad: string
+  badBg: string
+  badWire: string
+  badWireSoft: string
+  badBorder: string
+  checksFrameBg: string
+  checksFrameBorder: string
+  approvalFrameBg: string
+  approvalFrameBorder: string
+  approvalFrameTitle: string
+  approvalFrameSub: string
+  chartDotOpacity: number
+  minimapSwarmBg: string
+  minimapChecksBg: string
+  minimapApprovalBg: string
+  minimapIdleFill: string
+  minimapViewportFill: string
+  gradeGoodColor: string
+  gradeWatchColor: string
+  chartCompareText: string
+  darkDeptText: string
+}
+
+export type DashboardCopy = {
+  home: {
+    description: string
+    watchCtaLabel: string
+    approvedKpiTitle: string
+    approvedKpiSub: string
+    rightFirstTimePct: number
+    todayRightFirstTimeLabel: string
+    loadFooter: string
+    requestModalTitle: string
+    requestModalDesc: string
+    requestNameLabel: string
+    requestNamePlaceholder: string
+    requestMessagePlaceholder: string
+  }
+  agents: {
+    description: string
+    builtKpiDetail: string
+    builtSparkline: number[]
+    modalTitle: string
+    modalDesc: string
+    modalFooterNote: string
+  }
+  chat: {
+    description: string
+    sampleCustomerLabel: string
+    ownerLabel: string
+  }
+  workflows: {
+    swarmDescription: string
+    swarmModelBadge: string
+    swarmFooterTitle: string
+    swarmFooterBody: string
+    canvasCustomerLabel: string
+    bookedStatusDeptSlug: string
+    bookedStatusLabel: string
+    defaultAppLabel: string
+    approvalToastEmail: string
+  }
+  kanban: {
+    description: string
+    modalTitle: string
+    modalDesc: string
+    modalTitlePlaceholder: string
+  }
+  know: {
+    description: string
+    readTodayCount: number
+    readTodayDetail: string
+    readTodaySparkline: number[]
+    keptInValue: string
+    keptInDetail: string
+    whyTitle: string
+    whyBody: string
+    whyRows: { label: string; value: string }[]
+    addModalTitle: string
+    addModalDesc: string
+    addModalSheetsTitle: string
+    addModalSheetsBody: string
+    addModalDocsTitle: string
+    addModalDocsBody: string
+    addModalFooter: string
+  }
+  prompts: {
+    description: string
+    defaultSelectedIndex: number
+    draftModalRole: string
+    draftModalDept: string
+    draftModalText: string
+    draftModalGuardrail: string
+  }
+  links: {
+    description: string
+    addModalDesc: string
+    addModalFooter: string
+  }
+  autos: {
+    description: string
+    totalDetail: string
+    defaultLatestName: string
+    defaultLatestFallbackTime: string
+  }
+  analytics: {
+    description: string
+    caught7d: string
+    caught14d: string
+    caught7dBars: number[]
+    caught14dBars: number[]
+    avgStepValue: string
+    avgStepDetail: string
+    rightFirstTime7d: number
+    rightFirstTime14d: number
+    rightFirstTimeDelta7d: string
+    rightFirstTimeDelta14d: string
+    workByDeptDesc: string
+    channelsSubtitle7d: string
+    channelsSubtitle14d: string
+    deptShortLabels?: Record<string, string>
+  }
+  team: {
+    description: string
+    invitePlaceholder: string
+    changeModalDesc: string
+    inviteModalDesc: string
+    defaultHelperRole: string
+    defaultHelperAccessFallback: string
+  }
+  notes: {
+    description: string
+    deptIcons?: Record<string, string>
+  }
+  audit: {
+    description: string
+  }
+  settings: {
+    description: string
+    languageOptions: string[]
+    safetyCheckTitle: string
+    safetyCheckDesc: string
+  }
+}
+
+export type DashboardDataset = {
+  id: string
+  storageKey: string
+  themeClass: string
+  brandName: string
+  brandSubtitle: string
+  brandIcon: string
+  ownerLabel: string
+  ownerDisplayName: string
+  backHref: string
+  backLabel: string
+  sampleNotice: string
+  exportFilename: string
+  heroTaskId: string
+  defaultDeptSlug: string
+  defaultChatId: string
+  avatarColors: string[]
+  darkDeptSlugs: string[]
+  deptHues: Record<string, string>
+  deptDefaultHandler: Record<string, string>
+  deptToPrimaryTask: Record<string, string>
+  deptAliases?: Record<string, string>
+  canvasTheme: DashboardCanvasTheme
+  helperAccessOptions: readonly string[]
+  roleKindLabel: Record<'source' | 'ai' | 'automation' | 'person' | 'app', string>
+  days: readonly string[]
+  weekByDept: Record<string, number[]>
+  lastWeekSeries: number[]
+  perDay: number[]
+  weekTotal: number
+  lastWeekTotal: number
+  plannedTotalRoles: number
+  plannedAiAgents: number
+  plannedAutomations: number
+  builtRolesCount: number
+  roleCounts: { ai: number; automation: number }
+  runs: AgentRun[]
+  roles: RoleRecord[]
+  aiAgents: RoleRecord[]
+  automations: RoleRecord[]
+  topRoles: RoleRecord[]
+  subNodesByDept: Record<string, Record<string, NodeSubNode[]>>
+  groupFramesByDept: Record<string, NodeGroupFrame[]>
+  taskRuns: TaskRun[]
+  approvalTaskIds: readonly string[]
+  initialApprovedIds: readonly string[]
+  initialSettings: DashboardSettings
+  initialChatThreads: ChatThread[]
+  kanbanColumns: { id: KanbanColumnId; label: string }[]
+  initialKanbanTasks: KanbanTask[]
+  busyStrips: BusyStripItem[]
+  initialNotifications: NotificationItem[]
+  knowledgeSources: KnowledgeSource[]
+  prompts: PromptRecord[]
+  integrations: IntegrationItem[]
+  automationMeta: Record<string, AutomationMeta>
+  initialTeamMembers: TeamMember[]
+  activityFeed: ActivityItem[]
+  messageChannels: MessageChannelItem[]
+  avgStepTimes: AvgStepTimeItem[]
+  navGroups: NavGroup[]
+  copy: DashboardCopy
+}

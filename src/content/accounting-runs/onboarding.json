@@ -1,0 +1,126 @@
+{
+  "slug": "onboarding",
+  "department": "Client Onboarding",
+  "title": "Engagement request to approved proposal",
+  "icon": "clipboard",
+  "company": "Alder & Finch Accounting",
+  "draft": true,
+  "ranOn": "2026-12-25",
+  "places": [
+    {
+      "id": "intake",
+      "name": "Client request",
+      "does": "Harbourline onboarding form",
+      "kind": "source",
+      "icon": "user"
+    },
+    {
+      "id": "planner",
+      "name": "Engagement planner",
+      "does": "Scopes checks and deliverables",
+      "kind": "ai",
+      "icon": "clipboard"
+    },
+    {
+      "id": "fee_vat",
+      "name": "Fee & VAT check",
+      "does": "Computes 12% VAT and retainer",
+      "kind": "automation",
+      "icon": "calculator"
+    },
+    {
+      "id": "conflict_kyc",
+      "name": "Conflict & KYC check",
+      "does": "Screens TIN, directors, and docs",
+      "kind": "automation",
+      "icon": "shield"
+    },
+    {
+      "id": "proposal",
+      "name": "Proposal writer",
+      "does": "Drafts plain-English proposal",
+      "kind": "ai",
+      "icon": "pen"
+    },
+    {
+      "id": "partner",
+      "name": "Managing Partner",
+      "does": "Approve proposal draft",
+      "kind": "person",
+      "icon": "approve"
+    },
+    {
+      "id": "gmail",
+      "name": "Gmail draft",
+      "does": "Holds approved draft + HubSpot deal",
+      "kind": "app",
+      "icon": "mail"
+    }
+  ],
+  "approve": "Approve proposal draft",
+  "request": {
+    "name": "Marco Santos (Harbourline Roasters Inc.)",
+    "message": "Placeholder: Sample TIN 009-482-115-000. Requesting 3 months of Monthly Bookkeeping & AP/AR, Quarterly BIR Tax Compliance (2550Q, 1601-EQ, 1702Q), and Annual PFRS for SMEs Financial Statements Setup."
+  },
+  "steps": [
+    {
+      "from": "intake",
+      "to": "planner",
+      "title": "Onboarding request received",
+      "detail": "Placeholder: Captures Harbourline Roasters Inc. (marco@example.com), SEC CS2021-048215, and 4 KYC documents from the intake form.",
+      "status": "done",
+      "at": 0
+    },
+    {
+      "from": "planner",
+      "to": "fee_vat",
+      "title": "Engagement scope planned",
+      "detail": "Placeholder: Lists compliance checks and proposal deliverables for bookkeeping, quarterly BIR tax filings, and PFRS for SMEs setup.",
+      "status": "done",
+      "at": 18
+    },
+    {
+      "from": "fee_vat",
+      "to": "conflict_kyc",
+      "title": "12% VAT fee schedule calculated",
+      "detail": "Placeholder: Computes ₱90,000 VAT-exclusive subtotal, ₱10,800 12% VAT, ₱100,800 gross total, and ₱50,400 (50%) onboarding retainer.",
+      "status": "done",
+      "at": 19
+    },
+    {
+      "from": "conflict_kyc",
+      "to": "proposal",
+      "title": "Conflict and KYC checks passed",
+      "detail": "Placeholder: Validates TIN 009-482-115-000 format, confirms zero conflicts against existing clients, and verifies all 4 KYC documents.",
+      "status": "done",
+      "at": 20,
+      "checks": [
+        { "label": "Philippine TIN format valid", "ok": true },
+        { "label": "No conflict of interest with existing clients", "ok": true },
+        { "label": "Required KYC documents complete", "ok": true }
+      ]
+    },
+    {
+      "from": "proposal",
+      "to": "partner",
+      "title": "Your turn: approve the proposal draft",
+      "detail": "Placeholder: Proposal writer drafted the client email and code checked every Peso figure and percentage against the fee schedule.",
+      "status": "waiting",
+      "at": 52,
+      "checks": [
+        { "label": "Every Peso amount matches the 12% VAT fee schedule", "ok": true }
+      ]
+    },
+    {
+      "from": "partner",
+      "to": "gmail",
+      "title": "Gmail draft saved and HubSpot deal opened",
+      "detail": "Placeholder: Saves the approved proposal as a Gmail draft to marco@example.com, creates the HubSpot deal, and logs the row in Google Sheets. No email is auto-sent.",
+      "status": "done"
+    }
+  ],
+  "reply": {
+    "subject": "Engagement proposal for Harbourline Roasters Inc.",
+    "body": "Placeholder: Hi Marco,\n\nThank you for contacting Alder & Finch Accounting. Below is our proposed fee summary for Harbourline Roasters Inc. (sample TIN 009-482-115-000):\n- 3 x Monthly Bookkeeping & AP/AR: ₱54,000\n- 1 x Quarterly BIR Tax Compliance (2550Q, 1601-EQ, 1702Q): ₱12,000\n- 1 x Annual PFRS for SMEs Financial Statements Setup: ₱24,000\n\nSubtotal (VAT-exclusive): ₱90,000\n12% VAT: ₱10,800\nGross total: ₱100,800\n50% onboarding retainer: ₱50,400\n\nThis draft is subject to Managing Partner review and does not constitute a signed engagement letter.\n\nAlder & Finch Accounting (Makati, Metro Manila)"
+  }
+}

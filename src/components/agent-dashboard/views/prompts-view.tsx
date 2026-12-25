@@ -5,36 +5,42 @@ import { useMemo, useState } from 'react'
 import { Copy, Plus } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 
-import { PROMPTS, STAGE1_RUNS } from '../data'
+import { useDataset } from '../dataset-context'
 import { useDashboard } from '../store'
 import { BadgePill, EmptyNotice, Modal, PageHeader, PillTabs, RunIcon, SearchField } from '../ui'
 
 export function PromptsView() {
   const reducedMotion = Boolean(useReducedMotion())
+  const dataset = useDataset()
   const { showToast } = useDashboard()
 
+  const defaultIdx = dataset.copy.prompts.defaultSelectedIndex
   const [deptFilter, setDeptFilter] = useState<string>('all')
   const [query, setQuery] = useState<string>('')
-  const [selectedId, setSelectedId] = useState<string>(PROMPTS[4]?.id ?? PROMPTS[0]?.id ?? '')
+
+  const [selectedId, setSelectedId] = useState<string>(
+    dataset.prompts[defaultIdx]?.id ?? dataset.prompts[0]?.id ?? ''
+  )
+
   const [draftOpen, setDraftOpen] = useState(false)
-  const [draftRole, setDraftRole] = useState('Solar follow-up drafter')
-  const [draftDept, setDraftDept] = useState('sales')
-  const [draftText, setDraftText] = useState('You write a short solar follow-up check-in two days after a panel and battery quote draft is approved.')
+  const [draftRole, setDraftRole] = useState(dataset.copy.prompts.draftModalRole)
+  const [draftDept, setDraftDept] = useState(dataset.copy.prompts.draftModalDept)
+  const [draftText, setDraftText] = useState(dataset.copy.prompts.draftModalText)
 
   const tabs = useMemo(() => {
     return [
-      { id: 'all', label: `All ${PROMPTS.length}` },
-      ...STAGE1_RUNS.map(run => ({
+      { id: 'all', label: `All ${dataset.prompts.length}` },
+      ...dataset.runs.map(run => ({
         id: run.slug,
-        label: `${run.department} ${PROMPTS.filter(prompt => prompt.deptSlug === run.slug).length}`
+        label: `${run.department} ${dataset.prompts.filter(prompt => prompt.deptSlug === run.slug).length}`
       }))
     ]
-  }, [])
+  }, [dataset.prompts, dataset.runs])
 
   const filteredPrompts = useMemo(() => {
     const q = query.trim().toLowerCase()
 
-    return PROMPTS.filter(prompt => {
+    return dataset.prompts.filter(prompt => {
       if (deptFilter !== 'all' && prompt.deptSlug !== deptFilter) return false
       if (!q) return true
 
@@ -42,18 +48,19 @@ export function PromptsView() {
         .toLowerCase()
         .includes(q)
     })
-  }, [deptFilter, query])
+  }, [dataset.prompts, deptFilter, query])
 
   const activePrompt = useMemo(() => {
     return (
       filteredPrompts.find(prompt => prompt.id === selectedId) ??
       filteredPrompts[0] ??
-      PROMPTS.find(prompt => prompt.id === selectedId) ??
-      PROMPTS[0]
+      dataset.prompts.find(prompt => prompt.id === selectedId) ??
+      dataset.prompts[0]
     )
-  }, [filteredPrompts, selectedId])
+  }, [dataset.prompts, filteredPrompts, selectedId])
 
-  const activeDeptName = STAGE1_RUNS.find(run => run.slug === activePrompt?.deptSlug)?.department ?? activePrompt?.deptSlug
+  const activeDeptName =
+    dataset.runs.find(run => run.slug === activePrompt?.deptSlug)?.department ?? activePrompt?.deptSlug
 
   const handleCopy = async () => {
     if (!activePrompt) return
@@ -94,7 +101,7 @@ export function PromptsView() {
     <motion.div className="bfs-view" {...enterProps}>
       <PageHeader
         title="Prompt Library"
-        description={`The written instructions behind the ${PROMPTS.length} Brightfold Solar AI agents across all ${STAGE1_RUNS.length} departments.`}
+        description={dataset.copy.prompts.description}
         actions={
           <div className="bfs-hd">
             <span className="bfs-tag">Sample data</span>
@@ -115,7 +122,7 @@ export function PromptsView() {
           options={tabs}
           value={deptFilter}
           onChange={setDeptFilter}
-          layoutId="prompts-filter-pill"
+          layoutId={`prompts-filter-pill-${dataset.id}`}
           ariaLabel="Filter prompts by department"
         />
         <SearchField
@@ -226,7 +233,7 @@ export function PromptsView() {
           <label className="bfs-fld">
             <span>Department</span>
             <select value={draftDept} onChange={event => setDraftDept(event.target.value)}>
-              {STAGE1_RUNS.map(run => (
+              {dataset.runs.map(run => (
                 <option key={run.slug} value={run.slug}>
                   {run.department}
                 </option>
@@ -243,7 +250,7 @@ export function PromptsView() {
             />
           </label>
           <div className="rounded-2xl border border-[var(--bfs-hair)] bg-[var(--bfs-bg)] p-3 text-xs text-[var(--bfs-text)]">
-            <b className="text-[var(--bfs-ink)]">Required guardrail:</b> Never send messages directly or promise solar or battery prices outside the Price list.
+            <b className="text-[var(--bfs-ink)]">Required guardrail:</b> {dataset.copy.prompts.draftModalGuardrail}
           </div>
         </div>
       </Modal>

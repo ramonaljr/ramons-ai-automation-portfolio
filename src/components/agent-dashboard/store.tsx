@@ -2,23 +2,15 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
+import { ALL_VIEWS } from './data'
 import {
-  ALL_VIEWS,
-  APPROVAL_TASK_IDS,
-  AUTOMATION_META,
-  INITIAL_APPROVED_IDS,
-  INITIAL_CHAT_THREADS,
-  INITIAL_KANBAN_TASKS,
-  INITIAL_NOTIFICATIONS,
-  INITIAL_SETTINGS,
-  INITIAL_TEAM_MEMBERS,
-  INTEGRATIONS,
-  STAGE1_RUNS,
-  TASK_RUNS,
-  findRole,
-  getTaskById,
-  resolveTaskId
-} from './data'
+  deptDisplayName,
+  findDatasetRole,
+  getDatasetTaskById,
+  normalizeDatasetDeptSlug,
+  resolveDatasetTaskId,
+  useDataset
+} from './dataset-context'
 import type {
   AuditRow,
   ChatThread,
@@ -31,26 +23,6 @@ import type {
   TaskStartMode,
   TeamMember
 } from './types'
-
-const STORAGE_KEY = 'bfs-demo-v2'
-
-const DEPT_DEFAULT_HANDLER: Record<string, string> = {
-  sales: 'Lead',
-  operations: 'Crew notes',
-  finance: 'Deposit invoice',
-  marketing: 'Content writer',
-  'customer-care': 'Support replies'
-}
-
-function deptDisplayName(slug: string): string {
-  return STAGE1_RUNS.find(run => run.slug === slug)?.department ?? 'Sales'
-}
-
-function normalizeDeptSlug(slug: string): string {
-  if (slug === 'care') return 'customer-care'
-
-  return STAGE1_RUNS.some(run => run.slug === slug) ? slug : 'sales'
-}
 
 const DashboardContext = createContext<DashboardStoreValue | null>(null)
 
@@ -66,32 +38,6 @@ type ParsedHash =
   | { kind: 'view'; view: DashboardView }
   | { kind: 'swarm'; deptSlug: string }
   | { kind: 'task'; taskId: string; mode: TaskStartMode }
-
-function parseHash(rawHash: string): ParsedHash | null {
-  const hash = rawHash.replace(/^#/, '').trim()
-
-  if (!hash) return null
-
-  if (hash.startsWith('task:')) {
-    const parts = hash.slice(5).split(':')
-    const taskId = parts[0]
-    const mode = isValidMode(parts[1]) ? parts[1] : 'play'
-
-    if (getTaskById(taskId)) return { kind: 'task', taskId, mode }
-
-    return null
-  }
-
-  if (STAGE1_RUNS.some(run => run.slug === hash)) {
-    return { kind: 'swarm', deptSlug: hash }
-  }
-
-  if (isValidView(hash)) {
-    return { kind: 'view', view: hash }
-  }
-
-  return null
-}
 
 function writeHash(hash: string) {
   if (typeof window === 'undefined') return
@@ -110,17 +56,11 @@ function formatNowTime(): string {
   return `${hours}:${mins}`
 }
 
-function defaultAutomationLastRun(): Record<string, string> {
-  return Object.fromEntries(Object.entries(AUTOMATION_META).map(([name, meta]) => [name, meta.lastRun]))
+function sanitizeHelperAccess(access: string, fallback: string): string {
+  if (/full access|approve/i.test(access)) return fallback
+
+  return access.trim() || fallback
 }
-
-function sanitizeHelperAccess(access: string): string {
-  if (/full access|approve/i.test(access)) return 'View Sales and Operations'
-
-  return access.trim() || 'View Sales only'
-}
-
-const AVATAR_COLORS = ['#d0ee7e', '#f7c3ab', '#f3dc9b', '#cfd9b0', '#dcd9d0']
 
 type PersistedState = {
   approvedIds?: string[]
@@ -137,11 +77,11 @@ type PersistedState = {
   sessionAuditEvents?: AuditRow[]
 }
 
-function readPersisted(): PersistedState | null {
+function readPersisted(storageKey: string): PersistedState | null {
   if (typeof window === 'undefined') return null
 
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY)
+    const raw = window.localStorage.getItem(storageKey)
 
     if (!raw) return null
     const parsed = JSON.parse(raw) as unknown
@@ -155,27 +95,69 @@ function readPersisted(): PersistedState | null {
 }
 
 export function DashboardProvider({ children }: { children: ReactNode }) {
+  const dataset = useDataset()
+
+  const defaultAutomationLastRun = useCallback((): Record<string, string> => {
+    return Object.fromEntries(Object.entries(dataset.automationMeta).map(([name, meta]) => [name, meta.lastRun]))
+  }, [dataset.automationMeta])
+
+  const defaultConnectedIds = useCallback((): Set<string> => {
+    return new Set(dataset.integrations.filter(item => item.defaultConnected).map(item => item.id))
+  }, [dataset.integrations])
+
+  const parseHash = useCallback(
+    (rawHash: string): ParsedHash | null => {
+      const hash = rawHash.replace(/^#/, '').trim()
+
+      if (!hash) return null
+
+      if (hash.startsWith('task:')) {
+        const parts = hash.slice(5).split(':')
+        const taskId = parts[0]
+        const mode = isValidMode(parts[1]) ? parts[1] : 'play'
+
+        if (getDatasetTaskById(dataset, taskId)) return { kind: 'task', taskId, mode }
+
+        return null
+      }
+
+      if (dataset.runs.some(run => run.slug === hash)) {
+        return { kind: 'swarm', deptSlug: hash }
+      }
+
+      if (isValidView(hash)) {
+        return { kind: 'view', view: hash }
+      }
+
+      return null
+    },
+    [dataset]
+  )
+
   const [view, setView] = useState<DashboardView>('home')
-  const [flowDepartment, setFlowDepartment] = useState<string>('sales')
+  const [flowDepartment, setFlowDepartment] = useState<string>(dataset.defaultDeptSlug)
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null)
   const [taskStartMode, setTaskStartMode] = useState<TaskStartMode>('play')
 
-  const [approvedIds, setApprovedIds] = useState<Set<string>>(() => new Set(INITIAL_APPROVED_IDS))
+  const [approvedIds, setApprovedIds] = useState<Set<string>>(() => new Set(dataset.initialApprovedIds))
   const [readNoteIds, setReadNoteIds] = useState<Set<string>>(() => new Set())
-  const [notifications, setNotifications] = useState<NotificationItem[]>(() => INITIAL_NOTIFICATIONS)
-  const [queuedTasks, setQueuedTasks] = useState<KanbanTask[]>(() => INITIAL_KANBAN_TASKS)
-  const [chatThreads, setChatThreads] = useState<ChatThread[]>(() => INITIAL_CHAT_THREADS)
-  const [activeChatId, setActiveChatId] = useState<string>(INITIAL_CHAT_THREADS[0]?.id ?? 'dana-sales')
+  const [notifications, setNotifications] = useState<NotificationItem[]>(() => dataset.initialNotifications)
+  const [queuedTasks, setQueuedTasks] = useState<KanbanTask[]>(() => dataset.initialKanbanTasks)
+  const [chatThreads, setChatThreads] = useState<ChatThread[]>(() => dataset.initialChatThreads)
+  const [activeChatId, setActiveChatId] = useState<string>(dataset.initialChatThreads[0]?.id ?? dataset.defaultChatId)
   const [takeoverChatIds, setTakeoverChatIds] = useState<Set<string>>(() => new Set())
   const [pausedAutos, setPausedAutos] = useState<Set<string>>(() => new Set())
-  const [automationLastRun, setAutomationLastRun] = useState<Record<string, string>>(() => defaultAutomationLastRun())
 
-  const [connectedIntegrations, setConnectedIntegrations] = useState<Set<string>>(
-    () => new Set(INTEGRATIONS.filter(item => item.defaultConnected).map(item => item.id))
+  const [automationLastRun, setAutomationLastRun] = useState<Record<string, string>>(() =>
+    Object.fromEntries(Object.entries(dataset.automationMeta).map(([name, meta]) => [name, meta.lastRun]))
   )
 
-  const [teamMembers, setTeamMembers] = useState<TeamMember[]>(() => INITIAL_TEAM_MEMBERS)
-  const [settings, setSettings] = useState<DashboardSettings>(() => INITIAL_SETTINGS)
+  const [connectedIntegrations, setConnectedIntegrations] = useState<Set<string>>(
+    () => new Set(dataset.integrations.filter(item => item.defaultConnected).map(item => item.id))
+  )
+
+  const [teamMembers, setTeamMembers] = useState<TeamMember[]>(() => dataset.initialTeamMembers)
+  const [settings, setSettings] = useState<DashboardSettings>(() => dataset.initialSettings)
   const [sessionAuditEvents, setSessionAuditEvents] = useState<AuditRow[]>([])
   const [toast, setToast] = useState<string | null>(null)
 
@@ -204,20 +186,17 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     }, 2800)
   }, [])
 
-  const appendAudit = useCallback(
-    (event: Omit<AuditRow, 'id' | 'time'>) => {
-      eventCounter.current += 1
+  const appendAudit = useCallback((event: Omit<AuditRow, 'id' | 'time'>) => {
+    eventCounter.current += 1
 
-      const entry: AuditRow = {
-        ...event,
-        id: `session-${Date.now()}-${eventCounter.current}`,
-        time: formatNowTime()
-      }
+    const entry: AuditRow = {
+      ...event,
+      id: `session-${Date.now()}-${eventCounter.current}`,
+      time: formatNowTime()
+    }
 
-      setSessionAuditEvents(prev => [entry, ...prev].slice(0, 60))
-    },
-    []
-  )
+    setSessionAuditEvents(prev => [entry, ...prev].slice(0, 60))
+  }, [])
 
   useEffect(() => {
     return () => {
@@ -225,39 +204,42 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const applyParsedHash = useCallback((parsed: ParsedHash) => {
-    if (parsed.kind === 'task') {
-      const task = getTaskById(parsed.taskId)
+  const applyParsedHash = useCallback(
+    (parsed: ParsedHash) => {
+      if (parsed.kind === 'task') {
+        const task = getDatasetTaskById(dataset, parsed.taskId)
 
-      if (task) {
-        setFlowDepartment(task.deptSlug)
-        setActiveTaskId(task.id)
-        setTaskStartMode(parsed.mode)
-        setView('flows')
+        if (task) {
+          setFlowDepartment(task.deptSlug)
+          setActiveTaskId(task.id)
+          setTaskStartMode(parsed.mode)
+          setView('flows')
+        }
+
+        return
       }
 
-      return
-    }
+      if (parsed.kind === 'swarm') {
+        setFlowDepartment(parsed.deptSlug)
+        setActiveTaskId(null)
+        setView('flows')
 
-    if (parsed.kind === 'swarm') {
-      setFlowDepartment(parsed.deptSlug)
-      setActiveTaskId(null)
-      setView('flows')
+        return
+      }
 
-      return
-    }
+      setView(parsed.view)
 
-    setView(parsed.view)
-
-    if (parsed.view === 'flows') {
-      setActiveTaskId(null)
-    }
-  }, [])
+      if (parsed.view === 'flows') {
+        setActiveTaskId(null)
+      }
+    },
+    [dataset]
+  )
 
   // Hydrate persisted sample state and sync URL hash after first paint (SSR-safe).
   useEffect(() => {
     const hydrate = () => {
-      const saved = readPersisted()
+      const saved = readPersisted(dataset.storageKey)
 
       if (saved) {
         if (Array.isArray(saved.approvedIds)) setApprovedIds(new Set(saved.approvedIds))
@@ -281,7 +263,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
         }
 
         if (saved.settings && typeof saved.settings === 'object') {
-          setSettings({ ...INITIAL_SETTINGS, ...saved.settings })
+          setSettings({ ...dataset.initialSettings, ...saved.settings })
         }
 
         if (Array.isArray(saved.sessionAuditEvents)) {
@@ -339,7 +321,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('hashchange', syncHashOnly)
       window.removeEventListener('message', onMessage)
     }
-  }, [applyParsedHash])
+  }, [applyParsedHash, dataset.initialSettings, dataset.storageKey, defaultAutomationLastRun, parseHash])
 
   useEffect(() => {
     if (!hydratedRef.current || typeof window === 'undefined') return
@@ -360,11 +342,12 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     }
 
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload))
+      window.localStorage.setItem(dataset.storageKey, JSON.stringify(payload))
     } catch {
       // Ignore storage quota or private-mode failures.
     }
   }, [
+    dataset.storageKey,
     approvedIds,
     readNoteIds,
     notifications,
@@ -393,33 +376,41 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const openSwarm = useCallback((deptSlug: string) => {
-    const valid = STAGE1_RUNS.some(run => run.slug === deptSlug) ? deptSlug : STAGE1_RUNS[0]?.slug ?? 'sales'
+  const openSwarm = useCallback(
+    (deptSlug: string) => {
+      const valid = dataset.runs.some(run => run.slug === deptSlug)
+        ? deptSlug
+        : dataset.runs[0]?.slug ?? dataset.defaultDeptSlug
 
-    setFlowDepartment(valid)
-    setActiveTaskId(null)
-    setView('flows')
-    writeHash(valid)
+      setFlowDepartment(valid)
+      setActiveTaskId(null)
+      setView('flows')
+      writeHash(valid)
 
-    if (typeof window !== 'undefined') {
-      window.scrollTo({ top: 0, behavior: 'auto' })
-    }
-  }, [])
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'auto' })
+      }
+    },
+    [dataset]
+  )
 
-  const openTaskCanvas = useCallback((taskId: string, mode: TaskStartMode = 'play') => {
-    const resolved = resolveTaskId(taskId)
-    const task = getTaskById(resolved) ?? TASK_RUNS[0]
+  const openTaskCanvas = useCallback(
+    (taskId: string, mode: TaskStartMode = 'play') => {
+      const resolved = resolveDatasetTaskId(dataset, taskId)
+      const task = getDatasetTaskById(dataset, resolved) ?? dataset.taskRuns[0]
 
-    setFlowDepartment(task.deptSlug)
-    setActiveTaskId(task.id)
-    setTaskStartMode(mode)
-    setView('flows')
-    writeHash(`task:${task.id}`)
+      setFlowDepartment(task.deptSlug)
+      setActiveTaskId(task.id)
+      setTaskStartMode(mode)
+      setView('flows')
+      writeHash(`task:${task.id}`)
 
-    if (typeof window !== 'undefined') {
-      window.scrollTo({ top: 0, behavior: 'auto' })
-    }
-  }, [])
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'auto' })
+      }
+    },
+    [dataset]
+  )
 
   const openChat = useCallback((chatId: string) => {
     setActiveChatId(chatId)
@@ -433,8 +424,9 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
 
   const approveTask = useCallback(
     (taskIdOrDeptSlug: string) => {
-      const resolved = resolveTaskId(taskIdOrDeptSlug)
-      const task = getTaskById(resolved)
+      const resolved = resolveDatasetTaskId(dataset, taskIdOrDeptSlug)
+      const task = getDatasetTaskById(dataset, resolved)
+      const deptSlug = task?.deptSlug ?? dataset.defaultDeptSlug
 
       setApprovedIds(prev => {
         if (prev.has(resolved)) return prev
@@ -454,26 +446,26 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       )
 
       appendAudit({
-        actorName: 'You',
+        actorName: dataset.ownerDisplayName,
         actorKind: 'person',
         actorIcon: 'approve',
         title: `Approved: ${task?.title ?? resolved}`,
-        deptSlug: task?.deptSlug ?? 'sales',
-        deptName: deptDisplayName(task?.deptSlug ?? 'sales'),
+        deptSlug,
+        deptName: deptDisplayName(dataset, deptSlug),
         resultLabel: 'Done',
         resultTone: 'g'
       })
     },
-    [appendAudit]
+    [appendAudit, dataset]
   )
 
   const isApproved = useCallback(
     (taskIdOrDeptSlug: string) => {
-      const resolved = resolveTaskId(taskIdOrDeptSlug)
+      const resolved = resolveDatasetTaskId(dataset, taskIdOrDeptSlug)
 
       return approvedIds.has(resolved)
     },
-    [approvedIds]
+    [approvedIds, dataset]
   )
 
   const markNoteRead = useCallback((id: string) => {
@@ -509,9 +501,9 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       if (!cleanTitle) return
       eventCounter.current += 1
       const id = `k-new-${Date.now()}-${eventCounter.current}`
-      const normalizedDept = normalizeDeptSlug(deptSlug)
-      const canvasId = resolveTaskId(normalizedDept)
-      const deptName = deptDisplayName(normalizedDept)
+      const normalizedDept = normalizeDatasetDeptSlug(dataset, deptSlug)
+      const canvasId = resolveDatasetTaskId(dataset, normalizedDept)
+      const deptName = deptDisplayName(dataset, normalizedDept)
 
       setQueuedTasks(prev => [
         {
@@ -527,7 +519,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       ])
 
       appendAudit({
-        actorName: 'You',
+        actorName: dataset.ownerDisplayName,
         actorKind: 'person',
         actorIcon: 'approve',
         title: `Queued task: ${cleanTitle}`,
@@ -539,7 +531,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
 
       showToast('Added to the queue.')
     },
-    [appendAudit, showToast]
+    [appendAudit, dataset, showToast]
   )
 
   const submitNewRequest = useCallback(
@@ -551,11 +543,16 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
 
       eventCounter.current += 1
       const stamp = `${Date.now()}-${eventCounter.current}`
-      const normalizedDept = normalizeDeptSlug(deptSlug)
-      const deptName = deptDisplayName(normalizedDept)
-      const canvasId = resolveTaskId(normalizedDept)
-      const handler = DEPT_DEFAULT_HANDLER[normalizedDept] ?? 'Lead'
-      const avatarColor = AVATAR_COLORS[eventCounter.current % AVATAR_COLORS.length]
+      const normalizedDept = normalizeDatasetDeptSlug(dataset, deptSlug)
+      const deptName = deptDisplayName(dataset, normalizedDept)
+      const canvasId = resolveDatasetTaskId(dataset, normalizedDept)
+
+      const handler =
+        dataset.deptDefaultHandler[normalizedDept] ??
+        dataset.roles.find(role => role.deptSlug === normalizedDept)?.name ??
+        'Lead'
+
+      const avatarColor = dataset.avatarColors[eventCounter.current % dataset.avatarColors.length] ?? dataset.canvasTheme.accent
       const title = `${deptName} request: ${cleanCustomer}`
 
       const newChat: ChatThread = {
@@ -622,7 +619,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
 
       showToast(`Sample request added for ${cleanCustomer}.`)
     },
-    [appendAudit, showToast]
+    [appendAudit, dataset, showToast]
   )
 
   const addChatNote = useCallback(
@@ -632,6 +629,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       if (!trimmed) return
 
       const target = chatThreads.find(thread => thread.id === chatId)
+      const deptSlug = target?.deptSlug ?? dataset.defaultDeptSlug
 
       setChatThreads(prev =>
         prev.map(thread =>
@@ -645,23 +643,24 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       )
 
       appendAudit({
-        actorName: 'You',
+        actorName: dataset.ownerDisplayName,
         actorKind: 'person',
         actorIcon: 'approve',
         title: `Added note on ${target?.customer ?? 'conversation'}`,
-        deptSlug: target?.deptSlug ?? 'sales',
-        deptName: deptDisplayName(target?.deptSlug ?? 'sales'),
+        deptSlug,
+        deptName: deptDisplayName(dataset, deptSlug),
         resultLabel: 'Done',
         resultTone: 'g'
       })
     },
-    [appendAudit, chatThreads]
+    [appendAudit, chatThreads, dataset]
   )
 
   const toggleChatTakeover = useCallback(
     (chatId: string) => {
       const target = chatThreads.find(thread => thread.id === chatId)
       const currentlyOwned = takeoverChatIds.has(chatId)
+      const deptSlug = target?.deptSlug ?? dataset.defaultDeptSlug
 
       setTakeoverChatIds(prev => {
         const next = new Set(prev)
@@ -676,14 +675,14 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       })
 
       appendAudit({
-        actorName: 'You',
+        actorName: dataset.ownerDisplayName,
         actorKind: 'person',
         actorIcon: 'approve',
         title: currentlyOwned
           ? `Returned ${target?.customer ?? 'thread'} to agent`
           : `Took over ${target?.customer ?? 'thread'} personally`,
-        deptSlug: target?.deptSlug ?? 'sales',
-        deptName: deptDisplayName(target?.deptSlug ?? 'sales'),
+        deptSlug,
+        deptName: deptDisplayName(dataset, deptSlug),
         resultLabel: 'Done',
         resultTone: 'g'
       })
@@ -694,13 +693,14 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
           : 'You are handling this conversation personally.'
       )
     },
-    [appendAudit, chatThreads, showToast, takeoverChatIds]
+    [appendAudit, chatThreads, dataset, showToast, takeoverChatIds]
   )
 
   const toggleAutomation = useCallback(
     (roleName: string) => {
-      const role = findRole(roleName)
+      const role = findDatasetRole(dataset, roleName)
       const willPause = !pausedAutos.has(roleName)
+      const deptSlug = role?.deptSlug ?? dataset.defaultDeptSlug
 
       setPausedAutos(prev => {
         const next = new Set(prev)
@@ -715,22 +715,23 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       })
 
       appendAudit({
-        actorName: 'You',
+        actorName: dataset.ownerDisplayName,
         actorKind: 'person',
         actorIcon: 'approve',
         title: `${willPause ? 'Paused' : 'Resumed'} automation: ${roleName}`,
-        deptSlug: role?.deptSlug ?? 'sales',
-        deptName: role?.deptName ?? 'Sales',
+        deptSlug,
+        deptName: role?.deptName ?? deptDisplayName(dataset, deptSlug),
         resultLabel: 'Done',
         resultTone: 'g'
       })
     },
-    [appendAudit, pausedAutos]
+    [appendAudit, dataset, pausedAutos]
   )
 
   const recordAutomationRun = useCallback(
     (roleName: string) => {
-      const role = findRole(roleName)
+      const role = findDatasetRole(dataset, roleName)
+      const deptSlug = role?.deptSlug ?? dataset.defaultDeptSlug
 
       setAutomationLastRun(prev => ({ ...prev, [roleName]: 'Just now' }))
 
@@ -739,15 +740,15 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
         actorKind: 'automation',
         actorIcon: role?.icon ?? 'calculator',
         title: `Ran sample check: ${roleName}`,
-        deptSlug: role?.deptSlug ?? 'sales',
-        deptName: role?.deptName ?? 'Sales',
+        deptSlug,
+        deptName: role?.deptName ?? deptDisplayName(dataset, deptSlug),
         resultLabel: 'Done',
         resultTone: 'g'
       })
 
       showToast(`Sample run finished for ${roleName}.`)
     },
-    [appendAudit, showToast]
+    [appendAudit, dataset, showToast]
   )
 
   const connectIntegration = useCallback(
@@ -761,19 +762,19 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       })
 
       appendAudit({
-        actorName: 'You',
+        actorName: dataset.ownerDisplayName,
         actorKind: 'person',
         actorIcon: 'approve',
         title: `Connected sample integration: ${name}`,
-        deptSlug: 'sales',
-        deptName: 'Sales',
+        deptSlug: dataset.defaultDeptSlug,
+        deptName: deptDisplayName(dataset, dataset.defaultDeptSlug),
         resultLabel: 'Done',
         resultTone: 'g'
       })
 
       showToast(`${name} connected in this sample only.`)
     },
-    [appendAudit, showToast]
+    [appendAudit, dataset, showToast]
   )
 
   const inviteTeamMember = useCallback(
@@ -782,36 +783,36 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
 
       if (!cleanName) return
       eventCounter.current += 1
-      const safeAccess = sanitizeHelperAccess(access)
+      const safeAccess = sanitizeHelperAccess(access, dataset.copy.team.defaultHelperAccessFallback)
 
       const member: TeamMember = {
         id: `tm-${Date.now()}-${eventCounter.current}`,
         name: cleanName,
-        role: role.trim() || 'Outside help',
+        role: role.trim() || dataset.copy.team.defaultHelperRole,
         summary: 'Sample invite sent (view-only)',
         access: safeAccess,
         lastSeen: 'Invited just now',
         group: 'guest',
         active: false,
-        avatarColor: AVATAR_COLORS[eventCounter.current % AVATAR_COLORS.length]
+        avatarColor: dataset.avatarColors[eventCounter.current % dataset.avatarColors.length] ?? dataset.canvasTheme.accent
       }
 
       setTeamMembers(prev => [...prev, member])
 
       appendAudit({
-        actorName: 'You',
+        actorName: dataset.ownerDisplayName,
         actorKind: 'person',
         actorIcon: 'approve',
         title: `Invited helper: ${cleanName} (${safeAccess})`,
-        deptSlug: 'sales',
-        deptName: 'Sales',
+        deptSlug: dataset.defaultDeptSlug,
+        deptName: deptDisplayName(dataset, dataset.defaultDeptSlug),
         resultLabel: 'Done',
         resultTone: 'g'
       })
 
       showToast(`Sample invite sent to ${cleanName}.`)
     },
-    [appendAudit, showToast]
+    [appendAudit, dataset, showToast]
   )
 
   const updateTeamAccess = useCallback(
@@ -824,24 +825,24 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
         return
       }
 
-      const safeAccess = sanitizeHelperAccess(access)
+      const safeAccess = sanitizeHelperAccess(access, dataset.copy.team.defaultHelperAccessFallback)
 
       setTeamMembers(prev => prev.map(member => (member.id === id ? { ...member, access: safeAccess } : member)))
 
       appendAudit({
-        actorName: 'You',
+        actorName: dataset.ownerDisplayName,
         actorKind: 'person',
         actorIcon: 'approve',
         title: `Updated access for ${target.name} to ${safeAccess}`,
-        deptSlug: 'sales',
-        deptName: 'Sales',
+        deptSlug: dataset.defaultDeptSlug,
+        deptName: deptDisplayName(dataset, dataset.defaultDeptSlug),
         resultLabel: 'Done',
         resultTone: 'g'
       })
 
       showToast(`Access updated for ${target.name}.`)
     },
-    [appendAudit, showToast, teamMembers]
+    [appendAudit, dataset, showToast, teamMembers]
   )
 
   const updateSettings = useCallback((partial: Partial<DashboardSettings>) => {
@@ -850,47 +851,47 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
 
   const saveSettings = useCallback(() => {
     appendAudit({
-      actorName: 'You',
+      actorName: dataset.ownerDisplayName,
       actorKind: 'person',
       actorIcon: 'approve',
       title: `Saved sample settings for ${settings.companyName}`,
-      deptSlug: 'sales',
-      deptName: 'Sales',
+      deptSlug: dataset.defaultDeptSlug,
+      deptName: deptDisplayName(dataset, dataset.defaultDeptSlug),
       resultLabel: 'Done',
       resultTone: 'g'
     })
     showToast('Settings saved in your browser for this sample.')
-  }, [appendAudit, settings.companyName, showToast])
+  }, [appendAudit, dataset, settings.companyName, showToast])
 
   const resetDemo = useCallback(() => {
-    setApprovedIds(new Set(INITIAL_APPROVED_IDS))
+    setApprovedIds(new Set(dataset.initialApprovedIds))
     setReadNoteIds(new Set())
-    setNotifications(INITIAL_NOTIFICATIONS)
-    setQueuedTasks(INITIAL_KANBAN_TASKS)
-    setChatThreads(INITIAL_CHAT_THREADS)
-    setActiveChatId(INITIAL_CHAT_THREADS[0]?.id ?? 'dana-sales')
+    setNotifications(dataset.initialNotifications)
+    setQueuedTasks(dataset.initialKanbanTasks)
+    setChatThreads(dataset.initialChatThreads)
+    setActiveChatId(dataset.initialChatThreads[0]?.id ?? dataset.defaultChatId)
     setTakeoverChatIds(new Set())
     setPausedAutos(new Set())
     setAutomationLastRun(defaultAutomationLastRun())
-    setConnectedIntegrations(new Set(INTEGRATIONS.filter(item => item.defaultConnected).map(item => item.id)))
-    setTeamMembers(INITIAL_TEAM_MEMBERS)
-    setSettings(INITIAL_SETTINGS)
+    setConnectedIntegrations(defaultConnectedIds())
+    setTeamMembers(dataset.initialTeamMembers)
+    setSettings(dataset.initialSettings)
     setSessionAuditEvents([])
 
     if (typeof window !== 'undefined') {
       try {
-        window.localStorage.removeItem(STORAGE_KEY)
+        window.localStorage.removeItem(dataset.storageKey)
       } catch {
         // Ignore storage errors.
       }
     }
 
     showToast('Sample demo reset to its starting state.')
-  }, [showToast])
+  }, [dataset, defaultAutomationLastRun, defaultConnectedIds, showToast])
 
   const pendingApprovalCount = useMemo(() => {
-    return APPROVAL_TASK_IDS.filter(id => !approvedIds.has(id)).length
-  }, [approvedIds])
+    return dataset.approvalTaskIds.filter(id => !approvedIds.has(id)).length
+  }, [approvedIds, dataset.approvalTaskIds])
 
   const unreadCount = useMemo(() => {
     return notifications.filter(note => {

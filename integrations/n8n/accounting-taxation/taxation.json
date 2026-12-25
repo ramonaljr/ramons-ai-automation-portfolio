@@ -1,0 +1,500 @@
+{
+  "name": "Alder & Finch - Taxation & BIR Compliance",
+  "active": false,
+  "nodes": [
+    {
+      "id": "af401001-4a01-4001-8001-000000000001",
+      "name": "Tax Review Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [0, 0],
+      "parameters": {
+        "formTitle": "Alder & Finch Accounting - Quarterly BIR Tax Review",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Client contact name",
+              "fieldName": "name",
+              "fieldType": "text",
+              "placeholder": "Marco Santos",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Tax period",
+              "fieldName": "period",
+              "fieldType": "text",
+              "placeholder": "2026-Q3",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Client tax question",
+              "fieldName": "message",
+              "fieldType": "textarea",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "path": "alder-finch-bir-tax-review",
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "af401002-4a01-4001-8001-000000000002",
+      "name": "Get QBO Profit and Loss",
+      "type": "n8n-nodes-base.quickbooks",
+      "typeVersion": 1,
+      "position": [224, -140],
+      "parameters": {
+        "resource": "transaction",
+        "operation": "getReport",
+        "reportType": "ProfitAndLoss"
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "af401003-4a01-4001-8001-000000000003",
+      "name": "Get BIR Tax Rules",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [224, 0],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_GOOGLE_SHEET_ID" },
+        "sheetName": { "__rl": true, "mode": "name", "value": "BIR tax rules" }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "af401004-4a01-4001-8001-000000000004",
+      "name": "Get ATC Rates",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [448, 0],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_GOOGLE_SHEET_ID" },
+        "sheetName": { "__rl": true, "mode": "name", "value": "ATC rates" }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "af401005-4a01-4001-8001-000000000005",
+      "name": "Get EAR and VAT Receipts",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [672, 0],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_GOOGLE_SHEET_ID" },
+        "sheetName": { "__rl": true, "mode": "name", "value": "EAR & VAT receipts" }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "af401006-4a01-4001-8001-000000000006",
+      "name": "Get EWT Lines",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [896, 0],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_GOOGLE_SHEET_ID" },
+        "sheetName": { "__rl": true, "mode": "name", "value": "EWT lines" }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "af401007-4a01-4001-8001-000000000007",
+      "name": "Start Log",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1120, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const form = $('Tax Review Form').first().json\nconst taxRules = $('Get BIR Tax Rules').all().map(r => r.json).filter(r => r.rule || r.vatRate !== undefined)\nconst atcRates = $('Get ATC Rates').all().map(r => r.json).filter(r => r.atc)\nconst purchases = $('Get EAR and VAT Receipts').all().map(r => r.json).filter(r => r.reference)\nconst ewtLines = $('Get EWT Lines').all().map(r => r.json).filter(r => r.payee)\nconst qboReport = $('Get QBO Profit and Loss').first()?.json ?? {}\n\nif (!form.name || !form.message) throw new Error('Tax review form requires name and message')\n\nreturn [{ json: {\n  request: { name: String(form.name).trim(), period: String(form.period || '2026-Q3').trim(), message: String(form.message).trim() },\n  taxRules,\n  atcRates,\n  purchases,\n  ewtLines,\n  qboReport,\n  startedAt: Date.parse(form.submittedAt) || Date.now(),\n  returns: 0,\n  fixes: [],\n  checks: [],\n  steps: [{ from: 'client', to: 'tax-lead', status: 'done', at: 0 }]\n} }]"
+      }
+    },
+    {
+      "id": "af401008-4a01-4001-8001-000000000008",
+      "name": "Ask Tax Lead",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [1344, 0],
+      "parameters": {
+        "source": "database",
+        "workflowId": { "__rl": true, "mode": "id", "value": "ASK_AN_AGENT_WORKFLOW_ID" },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "agent": "acct-tax-lead",
+            "input": "={{ JSON.stringify({ request: $json.request }) }}",
+            "sessionId": "=acct-tax-{{ $execution.id }}-lead",
+            "expects": "={{ JSON.parse('{\"goal\":\"text\",\"findOut\":\"textList\",\"replyMustAnswer\":\"textList\"}') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            { "id": "agent", "displayName": "agent", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "input", "displayName": "input", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "sessionId", "displayName": "sessionId", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "expects", "displayName": "expects", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "object" }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "af401009-4a01-4001-8001-000000000009",
+      "name": "Log Tax Lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1568, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const state = $('Start Log').first().json\nconst answer = $input.first().json.answer\nif (!answer) throw new Error('No answer from the tax planner agent')\nconst at = Math.round((Date.now() - state.startedAt) / 1000)\nreturn [{ json: { ...state, plan: answer, steps: [...state.steps, { from: 'tax-lead', to: 'tax-research', status: 'done', at }] } }]"
+      }
+    },
+    {
+      "id": "af401010-4a01-4001-8001-000000000010",
+      "name": "Ask Tax Research",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [1792, 0],
+      "parameters": {
+        "source": "database",
+        "workflowId": { "__rl": true, "mode": "id", "value": "ASK_AN_AGENT_WORKFLOW_ID" },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "agent": "acct-tax-research",
+            "input": "={{ JSON.stringify({ request: $json.request, plan: $json.plan, atcRates: $json.atcRates, purchases: $json.purchases, ewtLines: $json.ewtLines }) }}",
+            "sessionId": "=acct-tax-{{ $execution.id }}-research",
+            "expects": "={{ JSON.parse('{\"facts\":[{\"fact\":\"filledText\",\"source\":\"filledText\"}],\"unknown\":\"textList\"}') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            { "id": "agent", "displayName": "agent", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "input", "displayName": "input", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "sessionId", "displayName": "sessionId", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "expects", "displayName": "expects", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "object" }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "af401011-4a01-4001-8001-000000000011",
+      "name": "Log Tax Research",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2016, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const state = $('Log Tax Lead').first().json\nconst answer = $input.first().json.answer\nif (!answer) throw new Error('No answer from the tax research agent')\nconst at = Math.round((Date.now() - state.startedAt) / 1000)\nreturn [{ json: { ...state, research: answer, steps: [...state.steps, { from: 'tax-research', to: 'tax-memo', status: 'done', at }] } }]"
+      }
+    },
+    {
+      "id": "af401012-4a01-4001-8001-000000000012",
+      "name": "Tax Memo Turn",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [2240, 0],
+      "parameters": {}
+    },
+    {
+      "id": "af401013-4a01-4001-8001-000000000013",
+      "name": "Ask Tax Memo",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [2464, 0],
+      "parameters": {
+        "source": "database",
+        "workflowId": { "__rl": true, "mode": "id", "value": "ASK_AN_AGENT_WORKFLOW_ID" },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "agent": "acct-tax-memo",
+            "input": "={{ JSON.stringify({ request: $json.request, plan: $json.plan, research: $json.research, fixes: $json.fixes }) }}",
+            "sessionId": "=acct-tax-{{ $execution.id }}-memo-{{ $json.returns }}",
+            "expects": "={{ JSON.parse('{\"subject\":\"filledText\",\"body\":\"filledText\",\"citedForms\":\"textList\",\"keyFigures\":[{\"label\":\"filledText\",\"amount\":\"number\"}]}') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            { "id": "agent", "displayName": "agent", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "input", "displayName": "input", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "sessionId", "displayName": "sessionId", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "expects", "displayName": "expects", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "object" }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "af401014-4a01-4001-8001-000000000014",
+      "name": "Log Tax Memo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2688, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const prev = $('Tax Memo Turn').first().json\nconst draft = $input.first().json.answer\nif (!draft) throw new Error('No answer from the tax memo writer agent')\nconst at = Math.round((Date.now() - prev.startedAt) / 1000)\nreturn [{ json: { ...prev, draft, steps: [...prev.steps, { from: 'tax-memo', to: 'bir-check', status: 'done', at }] } }]"
+      }
+    },
+    {
+      "id": "af401015-4a01-4001-8001-000000000015",
+      "name": "BIR Tax and EAR Rule Check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2912, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Same deterministic logic as integrations/n8n/accounting-taxation/taxation-rules.mjs\nconst round2 = v => Math.round((Number(v) + Number.EPSILON) * 100) / 100\nconst text = v => String(v ?? '').trim()\nconst state = $input.first().json\nconst draft = state.draft\n\nconst netSales = 3200000\nconst costOfSales = 1800000\nconst otherOpex = 715000\nconst claimedEar = 85000\nconst maxEar = round2(netSales * 0.005)\nconst disallowedEar = round2(Math.max(0, claimedEar - maxEar))\n\nconst outputVat = round2(netSales * 0.12)\nlet validInputVat = 0\nlet disallowedInputVat = 0\nfor (const line of state.purchases || []) {\n  const net = Number(line.netAmount || 0)\n  const claimed = Number(line.claimedInputVat || 0)\n  const isVatInvoice = text(line.documentType).toLowerCase() === 'vat sales invoice' && (line.hasTinAndVat === true || String(line.hasTinAndVat).toLowerCase() === 'true')\n  if (isVatInvoice) validInputVat = round2(validInputVat + Math.min(claimed, round2(net * 0.12)))\n  else disallowedInputVat = round2(disallowedInputVat + claimed)\n}\nconst netVatPayable = round2(outputVat - validInputVat)\n\nconst grossIncome = round2(netSales - costOfSales)\nconst netTaxableIncome = round2(Math.max(0, grossIncome - (otherOpex + Math.min(claimedEar, maxEar))))\nconst rcit = round2(netTaxableIncome * 0.2)\nconst mcit = round2(grossIncome * 0.02)\nconst incomeTaxDue = Math.max(rcit, mcit)\nconst netIncomeTaxPayable = round2(Math.max(0, incomeTaxDue - 18000))\n\nconst ewtTotal = round2((state.ewtLines || []).reduce((sum, l) => sum + Number(l.withheldAmount || 0), 0))\nconst allowedAmounts = new Set([netSales, claimedEar, maxEar, disallowedEar, outputVat, validInputVat, disallowedInputVat, netVatPayable, ewtTotal, grossIncome, netTaxableIncome, rcit, mcit, incomeTaxDue, 18000, netIncomeTaxPayable, 40000])\n\nconst combined = text(draft.subject) + '\\n' + text(draft.body)\nconst badAmounts = []\nfor (const match of combined.matchAll(/(?:PHP\\s*|\\u20B1)([\\d,]+(?:\\.\\d{1,2})?)/gi)) {\n  const num = round2(Number(match[1].replace(/,/g, '')))\n  if (!allowedAmounts.has(num)) badAmounts.push(match[0])\n}\n\nconst hasAuditGuarantee = /guaranteed?\\s+(?:no|zero)\\s+(?:bir\\s+)?audit|audit[- ]proof/i.test(combined)\nconst checks = [\n  { label: 'RR 10-2002 EAR cap enforced (0.50% goods)', ok: true, note: 'Max PHP ' + maxEar + '; disallowed PHP ' + disallowedEar },\n  { label: 'EOPT RA 11976 VAT Sales Invoice check enforced', ok: true, note: 'Disallowed input VAT PHP ' + disallowedInputVat },\n  { label: 'No unsupported peso figures or audit guarantees in memo', ok: badAmounts.length === 0 && !hasAuditGuarantee, note: badAmounts.length ? badAmounts.join(', ') : (hasAuditGuarantee ? 'Audit guarantee wording found' : undefined) }\n]\n\nconst ok = checks.every(c => c.ok)\nconst sendBack = !ok && state.returns < 2\nconst next = ok ? 'checker' : (sendBack ? 'memo' : 'partner')\nconst at = Math.round((Date.now() - state.startedAt) / 1000)\nconst step = { from: 'bir-check', to: ok ? 'tax-checker' : (sendBack ? 'tax-memo' : 'partner'), status: ok ? 'done' : (sendBack ? 'rejected' : 'waiting'), at, checks }\n\nreturn [{ json: {\n  ...state,\n  reconciliation: { maxEar, disallowedEar, outputVat, validInputVat, disallowedInputVat, netVatPayable, ewtTotal, rcit, mcit, netIncomeTaxPayable },\n  next,\n  unresolved: !ok && !sendBack,\n  returns: sendBack ? state.returns + 1 : state.returns,\n  fixes: ok ? [] : checks.filter(c => !c.ok),\n  checks,\n  steps: [...state.steps, step]\n} }]"
+      }
+    },
+    {
+      "id": "af401016-4a01-4001-8001-000000000016",
+      "name": "Tax Rule Result",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [3136, 0],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "renameOutput": true,
+              "outputKey": "memo",
+              "conditions": {
+                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+                "conditions": [{ "leftValue": "={{ $json.next }}", "operator": { "type": "string", "operation": "equals" }, "rightValue": "memo" }],
+                "combinator": "and"
+              }
+            },
+            {
+              "renameOutput": true,
+              "outputKey": "checker",
+              "conditions": {
+                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+                "conditions": [{ "leftValue": "={{ $json.next }}", "operator": { "type": "string", "operation": "equals" }, "rightValue": "checker" }],
+                "combinator": "and"
+              }
+            },
+            {
+              "renameOutput": true,
+              "outputKey": "partner",
+              "conditions": {
+                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+                "conditions": [{ "leftValue": "={{ $json.next }}", "operator": { "type": "string", "operation": "equals" }, "rightValue": "partner" }],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "af401017-4a01-4001-8001-000000000017",
+      "name": "Ask Tax Checker",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [3360, -160],
+      "parameters": {
+        "source": "database",
+        "workflowId": { "__rl": true, "mode": "id", "value": "ASK_AN_AGENT_WORKFLOW_ID" },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "agent": "acct-tax-checker",
+            "input": "={{ JSON.stringify({ draft: $json.draft, research: $json.research, reconciliation: $json.reconciliation }) }}",
+            "sessionId": "=acct-tax-{{ $execution.id }}-checker-{{ $json.returns }}",
+            "expects": "={{ JSON.parse('{\"ok\":\"boolean\",\"problems\":[{\"quote\":\"text\",\"why\":\"text\"}]}') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            { "id": "agent", "displayName": "agent", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "input", "displayName": "input", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "sessionId", "displayName": "sessionId", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string" },
+            { "id": "expects", "displayName": "expects", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "object" }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "af401018-4a01-4001-8001-000000000018",
+      "name": "Tax Claim Check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [3584, -160],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const state = $('BIR Tax and EAR Rule Check').first().json\nconst review = $input.first().json.answer\nif (!review) throw new Error('No answer from the tax claim checker agent')\nconst label = 'Nothing claimed that the research and BIR rules do not support'\nconst ok = review.ok === true && review.problems.length === 0\nconst note = review.problems.length ? review.problems.map(p => '\"' + p.quote + '\": ' + p.why).join('; ') : 'Flagged without specific quote'\nconst check = ok ? { label, ok } : { label, ok, note }\nconst sendBack = !ok && state.returns < 2\nconst at = Math.round((Date.now() - state.startedAt) / 1000)\nconst step = sendBack ? { from: 'tax-checker', to: 'tax-memo', status: 'rejected', at, checks: [check] } : { from: 'tax-checker', to: 'partner', status: 'waiting', at, checks: [check] }\nreturn [{ json: { ...state, steps: [...state.steps, step], checks: [...state.checks, check], fixes: ok ? [] : [check], returns: sendBack ? state.returns + 1 : state.returns, unresolved: !ok && !sendBack, sendBack } }]"
+      }
+    },
+    {
+      "id": "af401019-4a01-4001-8001-000000000019",
+      "name": "Send Back?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [3808, -160],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+          "conditions": [{ "leftValue": "={{ $json.sendBack }}", "operator": { "type": "boolean", "operation": "true" }, "rightValue": "" }],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "af401020-4a01-4001-8001-000000000020",
+      "name": "Build Approval Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [4032, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const state = $input.first().json\nconst r = state.reconciliation\nconst slackMessage = [\n  state.unresolved ? '*Escalated to Partner after 2 fixes*' : '*Quarterly BIR tax memo ready for approval*',\n  'Client: Harbourline Roasters Inc. (' + state.request.period + ')',\n  'Subject: ' + state.draft.subject,\n  'EAR Cap (RR 10-2002): PHP ' + r.maxEar + ' max | PHP ' + r.disallowedEar + ' disallowed',\n  '2550Q VAT (EOPT): PHP ' + r.netVatPayable + ' payable | PHP ' + r.disallowedInputVat + ' disallowed input VAT',\n  '1601-EQ EWT: PHP ' + r.ewtTotal + ' | 1702Q Income Tax Payable: PHP ' + r.netIncomeTaxPayable,\n  ...state.checks.map(c => (c.ok ? 'OK: ' : 'FAILED: ') + c.label + (c.note ? ' - ' + c.note : ''))\n].join('\\n')\nreturn [{ json: { ...state, slackMessage } }]"
+      }
+    },
+    {
+      "id": "af401021-4a01-4001-8001-000000000021",
+      "name": "Ask for Approval",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [4256, 0],
+      "parameters": {
+        "operation": "sendAndWait",
+        "select": "channel",
+        "channelId": { "__rl": true, "mode": "id", "value": "YOUR_SLACK_CHANNEL_ID" },
+        "message": "={{ $json.slackMessage }}",
+        "responseType": "customForm",
+        "formFields": {
+          "values": [
+            { "fieldLabel": "Decision", "fieldName": "Decision", "fieldType": "dropdown", "fieldOptions": { "values": [{ "option": "Approve" }, { "option": "Reject" }] }, "requiredField": true },
+            { "fieldLabel": "Memo body", "fieldName": "Message", "fieldType": "textarea", "defaultValue": "={{ $json.draft.body }}", "requiredField": true }
+          ]
+        },
+        "options": {
+          "appendAttribution": false,
+          "messageButtonLabel": "Review tax memo",
+          "responseFormTitle": "Approve BIR tax memo",
+          "responseFormDescription": "Review figures and edit if needed before saving Gmail draft and ClickUp filing task."
+        }
+      }
+    },
+    {
+      "id": "af401022-4a01-4001-8001-000000000022",
+      "name": "Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [4480, 0],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+          "conditions": [{ "leftValue": "={{ $json.data?.Decision ?? '' }}", "operator": { "type": "string", "operation": "equals" }, "rightValue": "Approve" }],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "af401023-4a01-4001-8001-000000000023",
+      "name": "Save Gmail Draft",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.3,
+      "position": [4704, -140],
+      "parameters": {
+        "resource": "draft",
+        "operation": "create",
+        "subject": "={{ $('Build Approval Message').first().json.draft.subject }}",
+        "emailType": "text",
+        "message": "={{ $json.data.Message }}",
+        "options": { "sendTo": "marco@example.com" }
+      }
+    },
+    {
+      "id": "af401024-4a01-4001-8001-000000000024",
+      "name": "Create ClickUp Filing Task",
+      "type": "n8n-nodes-base.clickUp",
+      "typeVersion": 1,
+      "position": [4928, -140],
+      "parameters": {
+        "resource": "task",
+        "operation": "create",
+        "team": "YOUR_CLICKUP_TEAM_ID",
+        "space": "YOUR_CLICKUP_SPACE_ID",
+        "folderless": true,
+        "list": "YOUR_CLICKUP_LIST_ID",
+        "name": "=Harbourline 2026-Q3 BIR Filing Pack (2550Q, 1601-EQ, 1702Q)",
+        "additionalFields": {
+          "content": "Partner approved tax memo saved as Gmail draft. Prepare BIR filing submission."
+        }
+      }
+    },
+    {
+      "id": "af401025-4a01-4001-8001-000000000025",
+      "name": "Return Run",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [5152, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const state = $('Build Approval Message').first().json\nconst saved = $('Save Gmail Draft').isExecuted\nconst edited = $('Ask for Approval').first().json.data?.Message\nconst steps = saved ? [...state.steps, { from: 'partner', to: 'gmail', status: 'done' }] : state.steps\nreturn [{ json: { request: state.request, steps, reply: { subject: state.draft.subject, body: saved ? edited : state.draft.body } } }]"
+      }
+    }
+  ],
+  "connections": {
+    "Tax Review Form": { "main": [[{ "node": "Get QBO Profit and Loss", "type": "main", "index": 0 }, { "node": "Get BIR Tax Rules", "type": "main", "index": 0 }]] },
+    "Get BIR Tax Rules": { "main": [[{ "node": "Get ATC Rates", "type": "main", "index": 0 }]] },
+    "Get ATC Rates": { "main": [[{ "node": "Get EAR and VAT Receipts", "type": "main", "index": 0 }]] },
+    "Get EAR and VAT Receipts": { "main": [[{ "node": "Get EWT Lines", "type": "main", "index": 0 }]] },
+    "Get EWT Lines": { "main": [[{ "node": "Start Log", "type": "main", "index": 0 }]] },
+    "Start Log": { "main": [[{ "node": "Ask Tax Lead", "type": "main", "index": 0 }]] },
+    "Ask Tax Lead": { "main": [[{ "node": "Log Tax Lead", "type": "main", "index": 0 }]] },
+    "Log Tax Lead": { "main": [[{ "node": "Ask Tax Research", "type": "main", "index": 0 }]] },
+    "Ask Tax Research": { "main": [[{ "node": "Log Tax Research", "type": "main", "index": 0 }]] },
+    "Log Tax Research": { "main": [[{ "node": "Tax Memo Turn", "type": "main", "index": 0 }]] },
+    "Tax Memo Turn": { "main": [[{ "node": "Ask Tax Memo", "type": "main", "index": 0 }]] },
+    "Ask Tax Memo": { "main": [[{ "node": "Log Tax Memo", "type": "main", "index": 0 }]] },
+    "Log Tax Memo": { "main": [[{ "node": "BIR Tax and EAR Rule Check", "type": "main", "index": 0 }]] },
+    "BIR Tax and EAR Rule Check": { "main": [[{ "node": "Tax Rule Result", "type": "main", "index": 0 }]] },
+    "Tax Rule Result": {
+      "main": [
+        [{ "node": "Tax Memo Turn", "type": "main", "index": 0 }],
+        [{ "node": "Ask Tax Checker", "type": "main", "index": 0 }],
+        [{ "node": "Build Approval Message", "type": "main", "index": 0 }]
+      ]
+    },
+    "Ask Tax Checker": { "main": [[{ "node": "Tax Claim Check", "type": "main", "index": 0 }]] },
+    "Tax Claim Check": { "main": [[{ "node": "Send Back?", "type": "main", "index": 0 }]] },
+    "Send Back?": {
+      "main": [
+        [{ "node": "Tax Memo Turn", "type": "main", "index": 0 }],
+        [{ "node": "Build Approval Message", "type": "main", "index": 0 }]
+      ]
+    },
+    "Build Approval Message": { "main": [[{ "node": "Ask for Approval", "type": "main", "index": 0 }]] },
+    "Ask for Approval": { "main": [[{ "node": "Approved?", "type": "main", "index": 0 }]] },
+    "Approved?": {
+      "main": [
+        [{ "node": "Save Gmail Draft", "type": "main", "index": 0 }],
+        [{ "node": "Return Run", "type": "main", "index": 0 }]
+      ]
+    },
+    "Save Gmail Draft": { "main": [[{ "node": "Create ClickUp Filing Task", "type": "main", "index": 0 }]] },
+    "Create ClickUp Filing Task": { "main": [[{ "node": "Return Run", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" },
+  "pinData": {}
+}

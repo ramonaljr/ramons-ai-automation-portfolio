@@ -4,9 +4,9 @@ import { useMemo, useState, type CSSProperties } from 'react'
 
 import { ChevronDown, Download } from 'lucide-react'
 
-import { ROLE_KIND_LABEL, STAGE1_RUNS, buildAuditRows } from '../data'
+import { buildDatasetAuditRows, useDataset } from '../dataset-context'
 import { useDashboard } from '../store'
-import { BadgePill, EmptyNotice, PageHeader, RoleDot, RunIcon, SearchField } from '../ui'
+import { BadgePill, EmptyNotice, PageHeader, RunIcon, SearchField } from '../ui'
 
 const PAGE_SIZE = 8
 
@@ -17,14 +17,15 @@ function escapeCsvCell(value: string): string {
 }
 
 export function AuditView() {
+  const dataset = useDataset()
   const { approvedIds, sessionAuditEvents, showToast } = useDashboard()
   const [query, setQuery] = useState('')
   const [deptFilter, setDeptFilter] = useState('')
   const [page, setPage] = useState(0)
 
   const allRows = useMemo(
-    () => [...sessionAuditEvents, ...buildAuditRows(approvedIds)],
-    [approvedIds, sessionAuditEvents]
+    () => [...sessionAuditEvents, ...buildDatasetAuditRows(dataset, approvedIds)],
+    [approvedIds, dataset, sessionAuditEvents]
   )
 
   const filtered = useMemo(() => {
@@ -61,7 +62,7 @@ export function AuditView() {
       [
         row.time,
         row.actorName,
-        ROLE_KIND_LABEL[row.actorKind],
+        dataset.roleKindLabel[row.actorKind],
         row.title,
         row.deptName,
         row.resultLabel
@@ -76,19 +77,19 @@ export function AuditView() {
     const link = document.createElement('a')
 
     link.href = url
-    link.download = 'brightfold-solar-audit-sample.csv'
+    link.download = dataset.exportFilename
     document.body.appendChild(link)
     link.click()
     link.remove()
     URL.revokeObjectURL(url)
-    showToast(`Exported ${filtered.length} rows to brightfold-solar-audit-sample.csv.`)
+    showToast(`Exported ${filtered.length} rows to ${dataset.exportFilename}.`)
   }
 
   return (
     <div className="bfs-view">
       <PageHeader
         title="Audit Logs"
-        description="Every step from Dana's 5 department runs plus live actions taken in this sample session. Newest first."
+        description={dataset.copy.audit.description}
         actions={
           <div className="bfs-hd">
             <span className="bfs-tag">Sample data</span>
@@ -107,7 +108,7 @@ export function AuditView() {
             <span className="bfs-sr">Department</span>
             <select value={deptFilter} onChange={event => handleDept(event.target.value)}>
               <option value="">All departments</option>
-              {STAGE1_RUNS.map(run => (
+              {dataset.runs.map(run => (
                 <option key={run.slug} value={run.slug}>
                   {run.department}
                 </option>
@@ -137,12 +138,16 @@ export function AuditView() {
                   </span>
                   <span className="bfs-mid">
                     <b>{row.actorName}</b>
-                    <span>{ROLE_KIND_LABEL[row.actorKind]}</span>
+                    <span>{dataset.roleKindLabel[row.actorKind]}</span>
                   </span>
                 </div>
                 <span className="bfs-x bfs-x-keep">{row.title}</span>
                 <span className="bfs-x flex items-center gap-1.5">
-                  <RoleDot deptSlug={row.deptSlug} />
+                  <i
+                    className="bfs-hue"
+                    style={{ background: dataset.deptHues[row.deptSlug] ?? dataset.canvasTheme.olive }}
+                    aria-hidden="true"
+                  />
                   {row.deptName}
                 </span>
                 <BadgePill tone={row.resultTone}>{row.resultLabel}</BadgePill>

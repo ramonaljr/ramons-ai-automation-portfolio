@@ -40,6 +40,7 @@ import { formatRunDate, RUN_LOGS } from '@/lib/run-logs'
 import { SAMPLE_DEMOS } from '@/lib/sample-demos'
 
 import { AgentDashboardTeaser, warmDashboardPreviewImages } from '@/components/landing/agent-team/agent-dashboard-teaser'
+import { ACCOUNTING_RUNS } from '@/content/accounting-runs'
 import { RUNS } from '@/content/agent-runs'
 
 const loadWebsites = () => import('@/components/landing/work-websites').then(m => m.WorkWebsites)
@@ -797,7 +798,7 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
         onPointerEnter={() => warmDashboardPreviewImages()}
         onFocus={() => warmDashboardPreviewImages()}
       >
-        Multi-AI Agentic Workflow System <b>1</b>
+        Multi-AI Agentic Workflow System <b>2</b>
       </Tabs.Tab>
     </Tabs.List>
   )
@@ -808,7 +809,9 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
         {(tab === 'websites' || visitedTabs.websites) && <WorkWebsites />}
       </Tabs.Panel>
       <Tabs.Panel value='agents' keepMounted className='wk-panel'>
-        {(tab === 'agents' || visitedTabs.agents) && <AgentDashboardTeaser runs={RUNS} />}
+        {(tab === 'agents' || visitedTabs.agents) && (
+          <AgentDashboardTeaser runs={RUNS} accountingRuns={ACCOUNTING_RUNS} />
+        )}
       </Tabs.Panel>
     </>
   )

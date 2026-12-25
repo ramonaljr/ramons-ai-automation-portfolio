@@ -5,37 +5,16 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, ChevronDown, Play, Plus } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 
-import {
-  ACTIVITY_FEED,
-  APPROVAL_TASK_IDS,
-  BUILT_ROLES_COUNT,
-  DAYS,
-  DEPT_HUES,
-  PER_DAY,
-  PLANNED_TOTAL_ROLES,
-  ROLE_COUNTS,
-  STAGE1_RUNS,
-  TOP_ROLES,
-  WEEK_BY_DEPT,
-  sum
-} from '../data'
+import { gradeForDatasetScore, sumValues, useDataset } from '../dataset-context'
 import { useDashboard } from '../store'
-import { BadgePill, FaceAvatar, KpiCard, Modal, PageHeader, Ring, gradeForScore } from '../ui'
+import { BadgePill, FaceAvatar, KpiCard, Modal, PageHeader, Ring } from '../ui'
 
 const CHART_W = 700
 const CHART_H = 210
-const CHART_MAX = Math.ceil(Math.max(...PER_DAY, 10) * 1.12)
 
-function pointX(index: number) {
-  return (index * CHART_W) / (DAYS.length - 1)
-}
-
-function pointY(value: number) {
-  return 192 - (value / CHART_MAX) * 168
-}
-
-function buildCurvePath(values: number[]) {
-  const pts = values.map((val, idx) => [pointX(idx), pointY(val)] as const)
+function buildCurvePath(values: number[], chartMax: number) {
+  const denom = Math.max(values.length - 1, 1)
+  const pts = values.map((val, idx) => [(idx * CHART_W) / denom, 192 - (val / chartMax) * 168] as const)
   let path = `M${pts[0][0]},${pts[0][1]}`
 
   for (let i = 0; i < pts.length - 1; i += 1) {
@@ -49,6 +28,9 @@ function buildCurvePath(values: number[]) {
 
 export function HomeView() {
   const reducedMotion = Boolean(useReducedMotion())
+  const dataset = useDataset()
+  const theme = dataset.canvasTheme
+  const chartMax = Math.ceil(Math.max(...dataset.perDay, 10) * 1.12)
 
   const {
     chatThreads,
@@ -62,20 +44,20 @@ export function HomeView() {
   } = useDashboard()
 
   const [selectedDept, setSelectedDept] = useState<string>('all')
-  const [activeDay, setActiveDay] = useState<number>(6)
+  const [activeDay, setActiveDay] = useState<number>(dataset.days.length - 1)
   const [requestOpen, setRequestOpen] = useState(false)
   const [reqCustomer, setReqCustomer] = useState('')
-  const [reqDept, setReqDept] = useState('sales')
+  const [reqDept, setReqDept] = useState(dataset.defaultDeptSlug)
   const [reqMessage, setReqMessage] = useState('')
 
   const targetSeries = useMemo(() => {
-    if (selectedDept === 'all') return PER_DAY
+    if (selectedDept === 'all') return dataset.perDay
 
-    return WEEK_BY_DEPT[selectedDept] ?? PER_DAY
-  }, [selectedDept])
+    return dataset.weekByDept[selectedDept] ?? dataset.perDay
+  }, [dataset.perDay, dataset.weekByDept, selectedDept])
 
   const [displaySeries, setDisplaySeries] = useState<number[]>(() =>
-    reducedMotion ? targetSeries : DAYS.map(() => 0)
+    reducedMotion ? targetSeries : dataset.days.map(() => 0)
   )
 
   const displayRef = useRef<number[]>(displaySeries)
@@ -110,42 +92,44 @@ export function HomeView() {
 
   const renderedSeries = reducedMotion ? targetSeries : displaySeries
 
-  const [feedItems, setFeedItems] = useState(() => ACTIVITY_FEED.slice(0, 5))
+  const [feedItems, setFeedItems] = useState(() => dataset.activityFeed.slice(0, 5))
   const feedIndexRef = useRef(5)
 
   useEffect(() => {
-    if (reducedMotion) return
+    if (reducedMotion || dataset.activityFeed.length === 0) return
 
     const timer = window.setInterval(() => {
-      const next = ACTIVITY_FEED[feedIndexRef.current % ACTIVITY_FEED.length]
+      const next = dataset.activityFeed[feedIndexRef.current % dataset.activityFeed.length]
 
       feedIndexRef.current += 1
       setFeedItems(prev => [next, ...prev.slice(0, 4)])
     }, 3400)
 
     return () => window.clearInterval(timer)
-  }, [reducedMotion])
+  }, [dataset.activityFeed, reducedMotion])
 
   const approvedPrimaryCount = useMemo(() => {
-    return APPROVAL_TASK_IDS.filter(id => isApproved(id)).length
-  }, [isApproved])
+    return dataset.approvalTaskIds.filter(id => isApproved(id)).length
+  }, [dataset.approvalTaskIds, isApproved])
 
-  const curvePath = useMemo(() => buildCurvePath(renderedSeries), [renderedSeries])
+  const curvePath = useMemo(() => buildCurvePath(renderedSeries, chartMax), [chartMax, renderedSeries])
   const areaPath = `${curvePath}L${CHART_W},${CHART_H}L0,${CHART_H}Z`
-  const chartTotal = Math.round(sum(renderedSeries))
+  const chartTotal = Math.round(sumValues(renderedSeries))
   const activeValue = Math.round(renderedSeries[activeDay] ?? 0)
-  const knobLeftPct = (activeDay / (DAYS.length - 1)) * 100
-  const knobTopPct = (pointY(renderedSeries[activeDay] ?? 0) / CHART_H) * 100
+  const dayDenom = Math.max(dataset.days.length - 1, 1)
+  const knobLeftPct = (activeDay / dayDenom) * 100
+  const knobTopPct = ((192 - ((renderedSeries[activeDay] ?? 0) / chartMax) * 168) / CHART_H) * 100
 
   const tipTransform =
     activeDay === 0
       ? 'translate(0, calc(-100% - 16px))'
-      : activeDay === DAYS.length - 1
+      : activeDay === dataset.days.length - 1
         ? 'translate(-100%, calc(-100% - 16px))'
         : 'translate(-50%, calc(-100% - 16px))'
 
-  const maxDayTotal = Math.max(...PER_DAY, 1)
-  const todayDelta = PER_DAY[6] - PER_DAY[5]
+  const maxDayTotal = Math.max(...dataset.perDay, 1)
+  const lastIdx = dataset.perDay.length - 1
+  const todayDelta = (dataset.perDay[lastIdx] ?? 0) - (dataset.perDay[Math.max(0, lastIdx - 1)] ?? 0)
 
   const enterProps = reducedMotion
     ? {}
@@ -158,7 +142,7 @@ export function HomeView() {
   const handlePlotMove = (event: React.PointerEvent<HTMLDivElement>) => {
     const rect = event.currentTarget.getBoundingClientRect()
     const ratio = (event.clientX - rect.left) / Math.max(rect.width, 1)
-    const idx = Math.max(0, Math.min(DAYS.length - 1, Math.round(ratio * (DAYS.length - 1))))
+    const idx = Math.max(0, Math.min(dataset.days.length - 1, Math.round(ratio * dayDenom)))
 
     if (idx !== activeDay) {
       setActiveDay(idx)
@@ -175,16 +159,19 @@ export function HomeView() {
 
     submitNewRequest({ customer, deptSlug: reqDept, message })
     setReqCustomer('')
-    setReqDept('sales')
+    setReqDept(dataset.defaultDeptSlug)
     setReqMessage('')
     setRequestOpen(false)
   }
+
+  const dotPatternId = `bfs-home-dots-${dataset.id}`
+  const fadeGradientId = `bfs-home-fade-${dataset.id}`
 
   return (
     <motion.div className="bfs-view" {...enterProps}>
       <PageHeader
         title="Welcome back"
-        description={`Here is how Brightfold Solar's week is going across all ${STAGE1_RUNS.length} departments (${BUILT_ROLES_COUNT} sample roles: ${ROLE_COUNTS.ai} AI agents, ${ROLE_COUNTS.automation} automations).`}
+        description={dataset.copy.home.description}
         actions={
           <div className="bfs-hd">
             <span className="bfs-tag">Sample data</span>
@@ -199,10 +186,10 @@ export function HomeView() {
             <button
               type="button"
               className="bfs-btn max-w-full whitespace-normal text-center sm:whitespace-nowrap"
-              onClick={() => openTaskCanvas('sales-dana', 'play')}
+              onClick={() => openTaskCanvas(dataset.heroTaskId, 'play')}
             >
               <Play aria-hidden="true" />
-              Watch Dana&apos;s quote get checked &amp; fixed
+              {dataset.copy.home.watchCtaLabel}
             </button>
           </div>
         }
@@ -215,20 +202,20 @@ export function HomeView() {
               title="Roles built"
               value={
                 <>
-                  {BUILT_ROLES_COUNT}
-                  <small>/{PLANNED_TOTAL_ROLES}</small>
+                  {dataset.builtRolesCount}
+                  <small>/{dataset.plannedTotalRoles}</small>
                 </>
               }
               detail={
                 <>
-                  <em>{ROLE_COUNTS.ai} AI</em> {ROLE_COUNTS.automation} automations
+                  <em>{dataset.roleCounts.ai} AI</em> {dataset.roleCounts.automation} automations
                 </>
               }
               visual={
                 <Ring
-                  value={Math.round((BUILT_ROLES_COUNT / PLANNED_TOTAL_ROLES) * 100)}
+                  value={Math.round((dataset.builtRolesCount / Math.max(dataset.plannedTotalRoles, 1)) * 100)}
                   label="of planned roles built"
-                  color="#93a955"
+                  color={theme.olive}
                   size={58}
                   showPercent
                 />
@@ -236,32 +223,40 @@ export function HomeView() {
             />
             <KpiCard
               title="Hand-offs today"
-              value={PER_DAY[6]}
+              value={dataset.perDay[lastIdx] ?? 0}
               detail={
                 <>
-                  <em>{todayDelta >= 0 ? `+${todayDelta}` : todayDelta}</em> 94% right first time
-                </>
-              }
-              visual={<Ring value={94} label="right first time" color="#252523" size={58} showPercent />}
-            />
-            <KpiCard
-              title="Quotes & plans approved"
-              value={
-                <>
-                  {approvedPrimaryCount}
-                  <small>/{APPROVAL_TASK_IDS.length}</small>
-                </>
-              }
-              detail={
-                <>
-                  <em>{pendingApprovalCount === 0 ? 'All done' : `${pendingApprovalCount} waiting`}</em> in 5 depts
+                  <em>{todayDelta >= 0 ? `+${todayDelta}` : todayDelta}</em> {dataset.copy.home.todayRightFirstTimeLabel}
                 </>
               }
               visual={
                 <Ring
-                  value={Math.round((approvedPrimaryCount / Math.max(APPROVAL_TASK_IDS.length, 1)) * 100)}
+                  value={dataset.copy.home.rightFirstTimePct}
+                  label="right first time"
+                  color={theme.ink}
+                  size={58}
+                  showPercent
+                />
+              }
+            />
+            <KpiCard
+              title={dataset.copy.home.approvedKpiTitle}
+              value={
+                <>
+                  {approvedPrimaryCount}
+                  <small>/{dataset.approvalTaskIds.length}</small>
+                </>
+              }
+              detail={
+                <>
+                  <em>{pendingApprovalCount === 0 ? 'All done' : `${pendingApprovalCount} waiting`}</em> {dataset.copy.home.approvedKpiSub}
+                </>
+              }
+              visual={
+                <Ring
+                  value={Math.round((approvedPrimaryCount / Math.max(dataset.approvalTaskIds.length, 1)) * 100)}
                   label="approved"
-                  color="#f59a73"
+                  color={theme.badBorder}
                   size={58}
                   showPercent
                 />
@@ -281,7 +276,7 @@ export function HomeView() {
                 <span className="bfs-sr">Department</span>
                 <select value={selectedDept} onChange={event => setSelectedDept(event.target.value)}>
                   <option value="all">All departments</option>
-                  {STAGE1_RUNS.map(run => (
+                  {dataset.runs.map(run => (
                     <option key={run.slug} value={run.slug}>
                       {run.department}
                     </option>
@@ -294,16 +289,16 @@ export function HomeView() {
             <div className="bfs-plot" onPointerMove={handlePlotMove}>
               <svg viewBox={`0 0 ${CHART_W} ${CHART_H}`} preserveAspectRatio="none" aria-hidden="true">
                 <defs>
-                  <pattern id="bfs-home-dots" width="7" height="7" patternUnits="userSpaceOnUse">
-                    <circle cx="1.5" cy="1.5" r="1" fill="#252523" opacity="0.2" />
+                  <pattern id={dotPatternId} width="7" height="7" patternUnits="userSpaceOnUse">
+                    <circle cx="1.5" cy="1.5" r="1" fill={theme.ink} opacity={theme.chartDotOpacity} />
                   </pattern>
-                  <linearGradient id="bfs-home-fade" x2="0" y2="1">
-                    <stop stopColor="#d0ee7e" stopOpacity="0.75" />
-                    <stop offset="1" stopColor="#d0ee7e" stopOpacity="0" />
+                  <linearGradient id={fadeGradientId} x2="0" y2="1">
+                    <stop stopColor={theme.accent} stopOpacity="0.75" />
+                    <stop offset="1" stopColor={theme.accent} stopOpacity="0" />
                   </linearGradient>
                 </defs>
-                <path fill="url(#bfs-home-fade)" d={areaPath} />
-                <path fill="url(#bfs-home-dots)" d={areaPath} />
+                <path fill={`url(#${fadeGradientId})`} d={areaPath} />
+                <path fill={`url(#${dotPatternId})`} d={areaPath} />
                 <path className="bfs-line-path" d={curvePath} />
               </svg>
               <i
@@ -315,13 +310,13 @@ export function HomeView() {
                 className="bfs-tip"
                 style={{ left: `${knobLeftPct}%`, top: `${knobTopPct}%`, transform: tipTransform }}
               >
-                <small>{DAYS[activeDay]}</small>
+                <small>{dataset.days[activeDay]}</small>
                 {activeValue}
               </output>
             </div>
 
             <div className="bfs-days" role="group" aria-label="Select day">
-              {DAYS.map((day, idx) => (
+              {dataset.days.map((day, idx) => (
                 <button
                   key={day}
                   type="button"
@@ -387,7 +382,9 @@ export function HomeView() {
                       transition={{ duration: 0.45, ease: [0.2, 0.8, 0.2, 1] }}
                       style={{
                         width: `${item.width}%`,
-                        background: item.deptSlug === 'operations' ? '#e3e0d8' : DEPT_HUES[item.deptSlug] ?? '#d0ee7e'
+                        background: dataset.darkDeptSlugs.includes(item.deptSlug)
+                          ? theme.tabTrack
+                          : dataset.deptHues[item.deptSlug] ?? theme.accent
                       }}
                     >
                       <b>{item.title}</b>
@@ -409,8 +406,8 @@ export function HomeView() {
               </div>
             </header>
             <div>
-              {TOP_ROLES.map(role => {
-                const grade = gradeForScore(role.score)
+              {dataset.topRoles.map(role => {
+                const grade = gradeForDatasetScore(dataset, role.score)
 
                 return (
                   <button
@@ -440,11 +437,11 @@ export function HomeView() {
             <h2>Department load</h2>
             <p>Hand-offs per day</p>
             <div className="bfs-cols">
-              {DAYS.map((day, idx) => (
-                <div key={day} title={`${day}: ${PER_DAY[idx]}`}>
+              {dataset.days.map((day, idx) => (
+                <div key={day} title={`${day}: ${dataset.perDay[idx]}`}>
                   <span>
-                    {STAGE1_RUNS.map(run => {
-                      const val = WEEK_BY_DEPT[run.slug]?.[idx] ?? 0
+                    {dataset.runs.map(run => {
+                      const val = dataset.weekByDept[run.slug]?.[idx] ?? 0
 
                       if (!val) return null
 
@@ -453,28 +450,28 @@ export function HomeView() {
                           key={run.slug}
                           style={{
                             flex: val,
-                            background: DEPT_HUES[run.slug] ?? '#93a955'
+                            background: dataset.deptHues[run.slug] ?? theme.olive
                           }}
                         />
                       )
                     })}
-                    <u style={{ flex: Math.max(0, maxDayTotal - PER_DAY[idx]) }} />
+                    <u style={{ flex: Math.max(0, maxDayTotal - (dataset.perDay[idx] ?? 0)) }} />
                   </span>
                   <small>{day}</small>
                 </div>
               ))}
             </div>
             <ul className="bfs-leg">
-              {STAGE1_RUNS.map(run => (
+              {dataset.runs.map(run => (
                 <li key={run.slug}>
-                  <i style={{ background: DEPT_HUES[run.slug] ?? '#93a955' }} aria-hidden="true" />
+                  <i style={{ background: dataset.deptHues[run.slug] ?? theme.olive }} aria-hidden="true" />
                   {run.department}
-                  <b>{sum(WEEK_BY_DEPT[run.slug] ?? [])}</b>
+                  <b>{sumValues(dataset.weekByDept[run.slug] ?? [])}</b>
                 </li>
               ))}
             </ul>
             <p className="mt-3 text-xs text-[var(--bfs-text)]">
-              Sample week across all {STAGE1_RUNS.length} Brightfold Solar departments.
+              {dataset.copy.home.loadFooter}
             </p>
             <button
               type="button"
@@ -492,8 +489,8 @@ export function HomeView() {
       <Modal
         open={requestOpen}
         onClose={() => setRequestOpen(false)}
-        title="New quote request"
-        description="Add a sample customer request. It appears in Conversations, Task Board (Queued), Notifications, and Audit Logs."
+        title={dataset.copy.home.requestModalTitle}
+        description={dataset.copy.home.requestModalDesc}
         footer={
           <>
             <button type="button" className="bfs-btn bfs-btn-ghost" onClick={() => setRequestOpen(false)}>
@@ -507,19 +504,19 @@ export function HomeView() {
       >
         <form id="bfs-new-request-form" className="bfs-modal-form" onSubmit={handleRequestSubmit}>
           <label className="bfs-fld">
-            <span>Customer name</span>
+            <span>{dataset.copy.home.requestNameLabel}</span>
             <input
               type="text"
               required
               value={reqCustomer}
               onChange={event => setReqCustomer(event.target.value)}
-              placeholder="e.g. Jordan Patel"
+              placeholder={dataset.copy.home.requestNamePlaceholder}
             />
           </label>
           <label className="bfs-fld">
             <span>Department</span>
             <select value={reqDept} onChange={event => setReqDept(event.target.value)}>
-              {STAGE1_RUNS.map(run => (
+              {dataset.runs.map(run => (
                 <option key={run.slug} value={run.slug}>
                   {run.department}
                 </option>
@@ -534,7 +531,7 @@ export function HomeView() {
               rows={3}
               value={reqMessage}
               onChange={event => setReqMessage(event.target.value)}
-              placeholder="Ask about solar panels, a battery, or a site visit..."
+              placeholder={dataset.copy.home.requestMessagePlaceholder}
             />
           </label>
         </form>

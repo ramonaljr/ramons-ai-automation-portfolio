@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react'
 import { FileSpreadsheet, FileText, Play, Plus } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 
-import { KNOWLEDGE_SOURCES } from '../data'
+import { useDataset } from '../dataset-context'
 import { useDashboard } from '../store'
 import { BadgePill, EmptyNotice, KpiCard, Modal, PageHeader, PillTabs, Ring, SearchField, Sparkline } from '../ui'
 
@@ -13,35 +13,36 @@ type SourceFilter = 'all' | 'sheet' | 'doc'
 
 export function KnowView() {
   const reducedMotion = Boolean(useReducedMotion())
+  const dataset = useDataset()
   const { openTaskCanvas } = useDashboard()
 
   const [filter, setFilter] = useState<SourceFilter>('all')
   const [query, setQuery] = useState<string>('')
-  const [selectedSourceId, setSelectedSourceId] = useState<string>(KNOWLEDGE_SOURCES[0]?.id ?? '')
+  const [selectedSourceId, setSelectedSourceId] = useState<string>(dataset.knowledgeSources[0]?.id ?? '')
   const [addOpen, setAddOpen] = useState(false)
 
-  const sheetCount = KNOWLEDGE_SOURCES.filter(source => source.kind === 'sheet').length
-  const docCount = KNOWLEDGE_SOURCES.filter(source => source.kind === 'doc').length
+  const sheetCount = dataset.knowledgeSources.filter(source => source.kind === 'sheet').length
+  const docCount = dataset.knowledgeSources.filter(source => source.kind === 'doc').length
 
   const filteredSources = useMemo(() => {
     const q = query.trim().toLowerCase()
 
-    return KNOWLEDGE_SOURCES.filter(source => {
+    return dataset.knowledgeSources.filter(source => {
       if (filter !== 'all' && source.kind !== filter) return false
       if (!q) return true
 
       return `${source.name} ${source.summary} ${source.usedBy}`.toLowerCase().includes(q)
     })
-  }, [filter, query])
+  }, [dataset.knowledgeSources, filter, query])
 
   const selectedSource = useMemo(() => {
     return (
       filteredSources.find(source => source.id === selectedSourceId) ??
-      KNOWLEDGE_SOURCES.find(source => source.id === selectedSourceId) ??
+      dataset.knowledgeSources.find(source => source.id === selectedSourceId) ??
       filteredSources[0] ??
-      KNOWLEDGE_SOURCES[0]
+      dataset.knowledgeSources[0]
     )
-  }, [filteredSources, selectedSourceId])
+  }, [dataset.knowledgeSources, filteredSources, selectedSourceId])
 
   const enterProps = reducedMotion
     ? {}
@@ -55,7 +56,7 @@ export function KnowView() {
     <motion.div className="bfs-view" {...enterProps}>
       <PageHeader
         title="Knowledge Base"
-        description="The facts your Brightfold Solar roles may use. If it is not in here, they may not promise it."
+        description={dataset.copy.know.description}
         actions={
           <div className="bfs-hd">
             <span className="bfs-tag">Sample data</span>
@@ -74,34 +75,38 @@ export function KnowView() {
       <div className="bfs-kpis bfs-kpis-4">
         <KpiCard
           title="Sources"
-          value={KNOWLEDGE_SOURCES.length}
-          detail={`${sheetCount} sheets, ${docCount} documents`}
+          value={dataset.knowledgeSources.length}
+          detail={`${sheetCount} ${sheetCount === 1 ? 'sheet' : 'sheets'}, ${docCount} ${docCount === 1 ? 'document' : 'documents'}`}
         />
         <KpiCard
           title="Read today"
-          value={41}
-          detail="By Brightfold Solar roles"
-          visual={<Sparkline values={[3, 5, 4, 7, 6, 9, 7]} bars />}
+          value={dataset.copy.know.readTodayCount}
+          detail={dataset.copy.know.readTodayDetail}
+          visual={<Sparkline values={dataset.copy.know.readTodaySparkline} bars />}
         />
         <KpiCard
           title="Up to date"
           value="100%"
           detail="Checked this morning"
-          visual={<Ring value={100} label="up to date" color="#93a955" size={58} showPercent />}
+          visual={<Ring value={100} label="up to date" color={dataset.canvasTheme.olive} size={58} showPercent />}
         />
-        <KpiCard title="Kept in" value="Google" detail="Sheets and Docs" />
+        <KpiCard
+          title="Kept in"
+          value={dataset.copy.know.keptInValue}
+          detail={dataset.copy.know.keptInDetail}
+        />
       </div>
 
       <div className="bfs-tools">
         <PillTabs<SourceFilter>
           options={[
-            { id: 'all', label: `All ${KNOWLEDGE_SOURCES.length}` },
+            { id: 'all', label: `All ${dataset.knowledgeSources.length}` },
             { id: 'sheet', label: `Sheets ${sheetCount}` },
             { id: 'doc', label: `Documents ${docCount}` }
           ]}
           value={filter}
           onChange={setFilter}
-          layoutId="know-filter-pill"
+          layoutId={`know-filter-pill-${dataset.id}`}
           ariaLabel="Filter knowledge sources"
         />
         <SearchField
@@ -200,24 +205,22 @@ export function KnowView() {
         </div>
 
         <section className="bfs-card min-w-0">
-          <h2>Why this matters</h2>
+          <h2>{dataset.copy.know.whyTitle}</h2>
           <p className="mt-2 mb-4">
-            Dana mentioned $8,200 for the 10 kWh battery while our price list says $9,800. Checking sent back
-            unsupported claims twice, and Price check flagged the stray $8,200 figure before you reviewed the draft in
-            Slack.
+            {dataset.copy.know.whyBody}
           </p>
           <dl>
-            <dt>Checked against</dt>
-            <dd>Price list</dd>
-            <dt>Caught by</dt>
-            <dd>Checking &amp; Price check</dd>
-            <dt>Reached Dana</dt>
-            <dd>No</dd>
+            {dataset.copy.know.whyRows.map(row => (
+              <div key={row.label} className="contents">
+                <dt>{row.label}</dt>
+                <dd>{row.value}</dd>
+              </div>
+            ))}
           </dl>
           <button
             type="button"
             className="bfs-sm"
-            onClick={() => openTaskCanvas('sales-dana', 'play')}
+            onClick={() => openTaskCanvas(dataset.heroTaskId, 'play')}
           >
             <Play aria-hidden="true" />
             See it happen
@@ -228,8 +231,8 @@ export function KnowView() {
       <Modal
         open={addOpen}
         onClose={() => setAddOpen(false)}
-        title="Add a knowledge source"
-        description="In a live Brightfold Solar workspace, approved facts stay in Google Sheets and Google Docs so your team can update a price or rule once."
+        title={dataset.copy.know.addModalTitle}
+        description={dataset.copy.know.addModalDesc}
         footer={
           <button type="button" className="bfs-btn" onClick={() => setAddOpen(false)}>
             Got it
@@ -238,15 +241,15 @@ export function KnowView() {
       >
         <div className="grid gap-3 text-sm text-[var(--bfs-text)]">
           <div className="rounded-2xl border border-[var(--bfs-hair)] bg-[var(--bfs-bg)] p-3.5">
-            <b className="text-[var(--bfs-ink)]">Google Sheets (fixed facts)</b>
-            <p className="mt-1">Solar price lists, panel and battery stock, electrical permit lead times, and crew site visit slots are read directly by n8n automations.</p>
+            <b className="text-[var(--bfs-ink)]">{dataset.copy.know.addModalSheetsTitle}</b>
+            <p className="mt-1">{dataset.copy.know.addModalSheetsBody}</p>
           </div>
           <div className="rounded-2xl border border-[var(--bfs-hair)] bg-[var(--bfs-bg)] p-3.5">
-            <b className="text-[var(--bfs-ink)]">Google Docs (plain guidance)</b>
-            <p className="mt-1">Solar and battery warranty terms and plain-English writing guides give AI agents clear limits on what they may promise.</p>
+            <b className="text-[var(--bfs-ink)]">{dataset.copy.know.addModalDocsTitle}</b>
+            <p className="mt-1">{dataset.copy.know.addModalDocsBody}</p>
           </div>
           <p className="text-xs">
-            Sample dashboard only. No Google Drive account is connected here.
+            {dataset.copy.know.addModalFooter}
           </p>
         </div>
       </Modal>

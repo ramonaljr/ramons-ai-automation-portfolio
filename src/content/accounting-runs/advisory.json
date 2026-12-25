@@ -1,0 +1,115 @@
+{
+  "slug": "advisory",
+  "department": "Advisory & Care",
+  "title": "Client tax question to approved reply",
+  "icon": "message",
+  "company": "Alder & Finch Accounting",
+  "draft": true,
+  "ranOn": "2026-12-25",
+  "places": [
+    {
+      "id": "client",
+      "name": "Client",
+      "does": "Asks about BIR deadlines",
+      "kind": "source",
+      "icon": "user"
+    },
+    {
+      "id": "advisory-drafter",
+      "name": "Advisory reply drafter",
+      "does": "Drafts grounded answer",
+      "kind": "ai",
+      "icon": "message"
+    },
+    {
+      "id": "scheduler",
+      "name": "Filing & review scheduler",
+      "does": "Sets call & deadlines",
+      "kind": "automation",
+      "icon": "calendar"
+    },
+    {
+      "id": "query-summary",
+      "name": "Client query summary",
+      "does": "Groups repeat topics",
+      "kind": "ai",
+      "icon": "file"
+    },
+    {
+      "id": "partner",
+      "name": "Managing Partner",
+      "does": "Approves the reply",
+      "kind": "person",
+      "icon": "approve"
+    },
+    {
+      "id": "gmail",
+      "name": "Gmail",
+      "does": "Holds the draft",
+      "kind": "app",
+      "icon": "mail"
+    }
+  ],
+  "approve": "Approve advisory reply",
+  "request": {
+    "name": "Marco Santos",
+    "message": "Hi Alder & Finch, thanks for the Q3 tax reconciliation. Can you remind us why the EAR cap applies, confirm our upcoming BIR filing deadlines for 2550Q, 1601-EQ, and 1702Q, and book a quick review call before filing?"
+  },
+  "steps": [
+    {
+      "from": "client",
+      "to": "advisory-drafter",
+      "title": "Marco sends a follow-up advisory query",
+      "detail": "Query for Harbourline Roasters Inc. (AF-2026-001) enters with the approved BIR & PFRS reference guide.",
+      "status": "done",
+      "at": 0
+    },
+    {
+      "from": "advisory-drafter",
+      "to": "scheduler",
+      "title": "Advisory reply drafter prepares answer",
+      "detail": "Explains the RR 10-2002 EAR cap (0.50% goods, 1.00% services) and EOPT VAT Sales Invoice rules using only approved reference rates.",
+      "status": "done",
+      "at": 38,
+      "checks": [
+        {
+          "label": "Zero invented tax rates or BIR audit guarantees",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "from": "scheduler",
+      "to": "query-summary",
+      "title": "Filing dates and review call scheduled",
+      "detail": "Proposes Friday 9 October 2026 (10:00 AM PHT) review call and rolls weekend BIR deadlines to weekdays: 2550Q (2026-10-26), 1601-EQ (2026-11-02), 0619-E (2026-11-10), 1702Q (2026-11-30).",
+      "status": "done",
+      "at": 39
+    },
+    {
+      "from": "query-summary",
+      "to": "partner",
+      "title": "Managing Partner approval requested",
+      "detail": "Summarizes 6 logged client queries (EOPT VAT Sales Invoice rules: 3, EAR meal cap: 2, 1702Q MSME RCIT vs MCIT: 1) and waits in Slack.",
+      "status": "waiting",
+      "at": 64,
+      "checks": [
+        {
+          "label": "Topic counts match client query log",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "from": "partner",
+      "to": "gmail",
+      "title": "Draft saved in Gmail and call added to Calendar",
+      "detail": "Creates the Google Calendar review call event, saves the approved Gmail draft for marco@example.com, and appends to the Advisory log.",
+      "status": "done"
+    }
+  ],
+  "reply": {
+    "subject": "Q3 EAR cap rules, BIR deadlines, and review call",
+    "body": "Hi Marco,\n\nUnder RR 10-2002, entertainment, amusement, and recreation (EAR) expenses are capped at 0.50% of net sales for sellers of goods (1.00% for services). Under the EOPT Act (RA 11976), only valid VAT Sales Invoices qualify for 12% input VAT credit.\n\nProposed Partner review call: Friday 9 October 2026 (10:00 AM PHT)\nUpcoming BIR filing deadlines:\n- BIR Form 2550Q: Monday 26 October 2026 (Quarterly VAT return)\n- BIR Form 1601-EQ + QAP: Monday 2 November 2026 (Quarterly EWT return)\n- BIR Form 0619-E: Tuesday 10 November 2026 (Monthly EWT remittance)\n- BIR Form 1702Q: Monday 30 November 2026 (Quarterly corporate income tax return)\n\nAlder & Finch Accounting (Makati, Metro Manila)"
+  }
+}

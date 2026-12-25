@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react'
 import { ArrowRight, Bot, Hand, Send } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 
-import { STAGE1_RUNS } from '../data'
+import { useDataset } from '../dataset-context'
 import { useDashboard } from '../store'
 import { BadgePill, EmptyNotice, FaceAvatar, PageHeader, PillTabs, SearchField } from '../ui'
 
@@ -13,6 +13,7 @@ type ChatFilter = 'all' | 'w' | 'g'
 
 export function ChatView() {
   const reducedMotion = Boolean(useReducedMotion())
+  const dataset = useDataset()
 
   const {
     chatThreads,
@@ -65,11 +66,11 @@ export function ChatView() {
       if (filter === 'g' && needsYou) return false
       if (!q) return true
 
-      const deptName = STAGE1_RUNS.find(run => run.slug === thread.deptSlug)?.department ?? thread.deptSlug
+      const deptName = dataset.runs.find(run => run.slug === thread.deptSlug)?.department ?? thread.deptSlug
 
       return `${thread.customer} ${thread.preview} ${thread.handledBy} ${deptName}`.toLowerCase().includes(q)
     })
-  }, [chatThreads, filter, isApproved, query, takeoverChatIds])
+  }, [chatThreads, dataset.runs, filter, isApproved, query, takeoverChatIds])
 
   const selectedThread = useMemo(() => {
     return (
@@ -83,7 +84,7 @@ export function ChatView() {
     ? getStatus(selectedThread.id)
     : { label: 'Handled', tone: 'g' as const, needsYou: false, ownerHandling: false }
 
-  const selectedDept = STAGE1_RUNS.find(run => run.slug === selectedThread?.deptSlug)
+  const selectedDept = dataset.runs.find(run => run.slug === selectedThread?.deptSlug)
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -109,7 +110,7 @@ export function ChatView() {
     <motion.div className="bfs-view" {...enterProps}>
       <PageHeader
         title="Conversations"
-        description="Sample customer messages across all 5 solar departments, and which role picked each one up."
+        description={dataset.copy.chat.description}
       />
 
       <div className="bfs-tools">
@@ -121,7 +122,7 @@ export function ChatView() {
           ]}
           value={filter}
           onChange={setFilter}
-          layoutId="chat-filter-pill"
+          layoutId={`chat-filter-pill-${dataset.id}`}
           ariaLabel="Filter conversations"
         />
         <SearchField
@@ -137,7 +138,7 @@ export function ChatView() {
           {filteredThreads.length > 0 ? (
             filteredThreads.map(thread => {
               const status = getStatus(thread.id)
-              const deptName = STAGE1_RUNS.find(run => run.slug === thread.deptSlug)?.department ?? thread.deptSlug
+              const deptName = dataset.runs.find(run => run.slug === thread.deptSlug)?.department ?? thread.deptSlug
               const isSelected = selectedThread?.id === thread.id
 
               return (
@@ -243,12 +244,12 @@ export function ChatView() {
             <div className="bfs-info">
               <FaceAvatar name={selectedThread.customer} color={selectedThread.avatarColor} size={56} />
               <h2>{selectedThread.customer}</h2>
-              <p>Sample customer</p>
+              <p>{dataset.copy.chat.sampleCustomerLabel}</p>
               <dl>
                 <dt>Department</dt>
                 <dd>{selectedDept?.department ?? selectedThread.deptSlug}</dd>
                 <dt>Handled by</dt>
-                <dd>{selectedStatus.ownerHandling ? 'You (owner)' : selectedThread.handledBy}</dd>
+                <dd>{selectedStatus.ownerHandling ? dataset.copy.chat.ownerLabel : selectedThread.handledBy}</dd>
                 <dt>Came in by</dt>
                 <dd>{selectedThread.channel}</dd>
                 <dt>Waiting for</dt>

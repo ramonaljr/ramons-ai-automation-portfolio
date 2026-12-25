@@ -1,0 +1,121 @@
+{
+  "slug": "financial-statements",
+  "department": "Financial Statements (FS)",
+  "title": "Trial balance to approved FS pack",
+  "icon": "book",
+  "company": "Alder & Finch Accounting",
+  "draft": true,
+  "ranOn": "2026-12-25",
+  "places": [
+    {
+      "id": "trial_balance",
+      "name": "QBO trial balance",
+      "does": "Get Report (read-only)",
+      "kind": "source",
+      "icon": "book"
+    },
+    {
+      "id": "tb_tieout",
+      "name": "Trial balance tie-out",
+      "does": "Verifies DR equals CR",
+      "kind": "automation",
+      "icon": "calculator"
+    },
+    {
+      "id": "bs_variance",
+      "name": "BS & variance check",
+      "does": "A = L + E and >15% moves",
+      "kind": "automation",
+      "icon": "shield"
+    },
+    {
+      "id": "fs_pack",
+      "name": "PFRS FS pack builder",
+      "does": "Assembles PFRS for SMEs pack",
+      "kind": "automation",
+      "icon": "package"
+    },
+    {
+      "id": "commentary",
+      "name": "FS executive commentary",
+      "does": "Drafts plain-English recap",
+      "kind": "ai",
+      "icon": "file"
+    },
+    {
+      "id": "partner",
+      "name": "Managing Partner",
+      "does": "Approve FS pack draft",
+      "kind": "person",
+      "icon": "approve"
+    },
+    {
+      "id": "gmail",
+      "name": "Gmail draft",
+      "does": "Holds approved FS transmittal",
+      "kind": "app",
+      "icon": "mail"
+    }
+  ],
+  "approve": "Approve FS pack draft",
+  "request": {
+    "name": "Harbourline Roasters Inc. (Q3 2026)",
+    "message": "Placeholder: Quarterly Financial Statements close as of 2026-09-30 under PFRS for SMEs in Philippine Peso (₱)."
+  },
+  "steps": [
+    {
+      "from": "trial_balance",
+      "to": "tb_tieout",
+      "title": "QBO trial balance report loaded",
+      "detail": "Placeholder: Reads 19 accounts from QBO TrialBalance Get Report (read-only) and compares against Q2 2026 prior balances in Google Sheets.",
+      "status": "done",
+      "at": 0
+    },
+    {
+      "from": "tb_tieout",
+      "to": "bs_variance",
+      "title": "Trial balance tied out peso-for-peso",
+      "detail": "Placeholder: Confirms ₱7,394,000 total debits equal ₱7,394,000 total credits with ₱0 difference.",
+      "status": "done",
+      "at": 3
+    },
+    {
+      "from": "bs_variance",
+      "to": "fs_pack",
+      "title": "BS equation checked and 3 variances flagged",
+      "detail": "Placeholder: Assets ₱4,478,000 = Liabilities ₱1,430,000 + Ending Equity ₱3,048,000. Flags 3 moves above 15%: Cash (1010, +20.3%), Sales (4010, +17.6%), and EAR (6050, +123.7%).",
+      "status": "done",
+      "at": 4
+    },
+    {
+      "from": "fs_pack",
+      "to": "commentary",
+      "title": "PFRS for SMEs FS pack assembled",
+      "detail": "Placeholder: Prepares Statement of Financial Position and Comprehensive Income (₱3,200,000 revenue, ₱1,280,000 gross profit at 40%, ₱284,000 net income at 8.9%).",
+      "status": "done",
+      "at": 5
+    },
+    {
+      "from": "commentary",
+      "to": "partner",
+      "title": "Your turn: approve the FS pack draft",
+      "detail": "Placeholder: FS executive commentary agent drafted the summary and code verified every Peso figure and percentage peso-for-peso.",
+      "status": "waiting",
+      "at": 44,
+      "checks": [
+        { "label": "Every Peso figure matches the PFRS FS pack", "ok": true }
+      ]
+    },
+    {
+      "from": "partner",
+      "to": "gmail",
+      "title": "FS transmittal saved as Gmail draft",
+      "detail": "Placeholder: Saves the approved FS pack transmittal to marco@example.com in Gmail drafts and logs status in Google Sheets. Not filed with BIR or SEC.",
+      "status": "done"
+    }
+  ],
+  "reply": {
+    "subject": "Harbourline Roasters Inc. Q3 2026 PFRS for SMEs Financial Statements Pack",
+    "body": "Placeholder: Hi Marco,\n\nHere is the draft Q3 2026 Financial Statements pack for Harbourline Roasters Inc. prepared under PFRS for SMEs as of 2026-09-30.\n\nTrial balance tie-out: ₱7,394,000 DR = ₱7,394,000 CR (Balanced)\nStatement of Financial Position: Assets ₱4,478,000 = Liabilities ₱1,430,000 + Equity ₱3,048,000\nRevenue: ₱3,200,000\nGross profit: ₱1,280,000 (40%)\nNet income: ₱284,000 (8.9%)\n\nFlagged variances above 15%:\n- 1010 Cash and Cash Equivalents: ₱1,180,000 to ₱1,420,000 (+20.3%)\n- 4010 Sales of Roasted Coffee and Goods: ₱2,720,000 to ₱3,200,000 (+17.6%)\n- 6050 Meals and Entertainment (EAR): ₱38,000 to ₱85,000 (+123.7%)\n\nPrepared by Alder & Finch Accounting for Managing Partner review. Not yet filed with BIR or SEC."
+  }
+}

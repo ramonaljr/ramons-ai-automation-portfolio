@@ -4,29 +4,17 @@ import { useMemo, useState } from 'react'
 
 import { motion, useReducedMotion } from 'motion/react'
 
-import {
-  AVG_STEP_TIMES,
-  BUILT_ROLES_COUNT,
-  DAYS,
-  DEPT_HUES,
-  LAST_WEEK_SERIES,
-  LAST_WEEK_TOTAL,
-  MESSAGE_CHANNELS,
-  PER_DAY,
-  ROLE_COUNTS,
-  STAGE1_RUNS,
-  WEEK_BY_DEPT,
-  WEEK_TOTAL,
-  sum
-} from '../data'
-import { KpiCard, PageHeader, PillTabs, Ring, RoleDot, Sparkline } from '../ui'
+import { sumValues, useDataset } from '../dataset-context'
+import { KpiCard, PageHeader, PillTabs, Ring, Sparkline } from '../ui'
 
 type Timeframe = '7d' | '14d'
 
 function areaLinePath(values: number[], maxVal: number): string {
+  const stepX = values.length > 1 ? 600 / (values.length - 1) : 600
+
   return values
     .map((val, idx) => {
-      const x = idx * 100
+      const x = idx * stepX
       const y = 190 - (val / maxVal) * 168
 
       return `${idx === 0 ? 'M' : 'L'}${x} ${y}`
@@ -36,6 +24,8 @@ function areaLinePath(values: number[], maxVal: number): string {
 
 export function AnalyticsView() {
   const reduced = useReducedMotion()
+  const dataset = useDataset()
+  const theme = dataset.canvasTheme
   const [timeframe, setTimeframe] = useState<Timeframe>('7d')
   const [hoverDay, setHoverDay] = useState<number | null>(null)
   const [hoverDeptBar, setHoverDeptBar] = useState<string | null>(null)
@@ -43,20 +33,20 @@ export function AnalyticsView() {
   const [hoverChannel, setHoverChannel] = useState<string | null>(null)
 
   const currentSeries = useMemo(
-    () => (timeframe === '7d' ? PER_DAY : PER_DAY.map((val, i) => val + LAST_WEEK_SERIES[i])),
-    [timeframe]
+    () => (timeframe === '7d' ? dataset.perDay : dataset.perDay.map((val, i) => val + (dataset.lastWeekSeries[i] ?? 0))),
+    [dataset.lastWeekSeries, dataset.perDay, timeframe]
   )
 
   const compareSeries = useMemo(
     () =>
       timeframe === '7d'
-        ? LAST_WEEK_SERIES
-        : LAST_WEEK_SERIES.map((val, i) => Math.round(val * 1.65 + (i % 2 === 0 ? 4 : 6))),
-    [timeframe]
+        ? dataset.lastWeekSeries
+        : dataset.lastWeekSeries.map((val, i) => Math.round(val * 1.65 + (i % 2 === 0 ? 4 : 6))),
+    [dataset.lastWeekSeries, timeframe]
   )
 
-  const currentTotal = useMemo(() => sum(currentSeries), [currentSeries])
-  const compareTotal = useMemo(() => sum(compareSeries), [compareSeries])
+  const currentTotal = useMemo(() => sumValues(currentSeries), [currentSeries])
+  const compareTotal = useMemo(() => sumValues(compareSeries), [compareSeries])
 
   const growthPercent = useMemo(
     () => Math.round((currentTotal / Math.max(compareTotal, 1) - 1) * 100),
@@ -71,9 +61,9 @@ export function AnalyticsView() {
   const deptShares = useMemo(() => {
     const multiplier = timeframe === '7d' ? 1 : 1.85
 
-    const raw = STAGE1_RUNS.map(run => {
-      const total = Math.round(sum(WEEK_BY_DEPT[run.slug] ?? []) * multiplier)
-      const baseTotal = Math.round((WEEK_TOTAL || 1) * multiplier)
+    const raw = dataset.runs.map(run => {
+      const total = Math.round(sumValues(dataset.weekByDept[run.slug] ?? []) * multiplier)
+      const baseTotal = Math.round((dataset.weekTotal || 1) * multiplier)
       const percent = (total / Math.max(baseTotal, 1)) * 100
 
       return { run, total, percent }
@@ -90,27 +80,27 @@ export function AnalyticsView() {
         rounded: Math.round(item.percent),
         dashArray: `${Math.max(item.percent - 1.2, 0)} ${101.2 - item.percent}`,
         dashOffset: -start,
-        color: DEPT_HUES[item.run.slug] ?? '#93a955'
+        color: dataset.deptHues[item.run.slug] ?? theme.olive
       }
     })
-  }, [timeframe])
+  }, [dataset.deptHues, dataset.runs, dataset.weekByDept, dataset.weekTotal, theme.olive, timeframe])
 
   const channels = useMemo(
     () =>
-      MESSAGE_CHANNELS.map(ch => ({
+      dataset.messageChannels.map(ch => ({
         ...ch,
         count: timeframe === '7d' ? ch.count : Math.round(ch.count * 1.9)
       })),
-    [timeframe]
+    [dataset.messageChannels, timeframe]
   )
 
   const stepTimes = useMemo(
     () =>
-      AVG_STEP_TIMES.map((item, idx) => ({
+      dataset.avgStepTimes.map((item, idx) => ({
         ...item,
         seconds: timeframe === '7d' ? item.seconds : item.seconds + (idx % 2 === 0 ? 0 : 1)
       })),
-    [timeframe]
+    [dataset.avgStepTimes, timeframe]
   )
 
   const thisWeekLine = useMemo(() => areaLinePath(currentSeries, areaMax), [areaMax, currentSeries])
@@ -120,26 +110,28 @@ export function AnalyticsView() {
   const maxStepSeconds = Math.max(...stepTimes.map(item => item.seconds), 1)
   const maxChannelCount = Math.max(...channels.map(item => item.count), 1)
 
-  const activeDayIdx = hoverDay ?? DAYS.length - 1
+  const activeDayIdx = hoverDay ?? dataset.days.length - 1
   const activeDayVal = currentSeries[activeDayIdx] ?? 0
   const activeDayPrev = compareSeries[activeDayIdx] ?? 0
-  const activeDayLeftPct = (activeDayIdx / (DAYS.length - 1)) * 100
+  const activeDayLeftPct = (activeDayIdx / Math.max(dataset.days.length - 1, 1)) * 100
   const activeDayTopPct = Math.max(24, Math.min(82, ((190 - (activeDayVal / areaMax) * 168) / 200) * 100))
 
   const activeTipTransform =
     activeDayIdx === 0
       ? 'translate(0, calc(-100% - 10px))'
-      : activeDayIdx === DAYS.length - 1
+      : activeDayIdx === dataset.days.length - 1
         ? 'translate(-100%, calc(-100% - 10px))'
         : 'translate(-50%, calc(-100% - 10px))'
 
   const activeSlice = deptShares.find(item => item.slug === hoverSlice) ?? null
+  const rftPct = timeframe === '7d' ? dataset.copy.analytics.rightFirstTime7d : dataset.copy.analytics.rightFirstTime14d
+  const rftDelta = timeframe === '7d' ? dataset.copy.analytics.rightFirstTimeDelta7d : dataset.copy.analytics.rightFirstTimeDelta14d
 
   return (
     <div className="bfs-view">
       <PageHeader
         title="Analytics"
-        description={`Sample metrics across all ${BUILT_ROLES_COUNT} Brightfold Solar roles (${ROLE_COUNTS.ai} AI agents and ${ROLE_COUNTS.automation} automations across 5 departments).`}
+        description={dataset.copy.analytics.description}
         actions={
           <div className="bfs-hd">
             <PillTabs
@@ -149,7 +141,7 @@ export function AnalyticsView() {
               ]}
               value={timeframe}
               onChange={setTimeframe}
-              layoutId="bfs-analytics-range"
+              layoutId={`bfs-analytics-range-${dataset.id}`}
               ariaLabel="Select analytics timeframe"
             />
           </div>
@@ -170,28 +162,33 @@ export function AnalyticsView() {
         />
         <KpiCard
           title="Caught before you"
-          value={timeframe === '7d' ? '5' : '9'}
+          value={timeframe === '7d' ? dataset.copy.analytics.caught7d : dataset.copy.analytics.caught14d}
           detail="Mistakes sent back and fixed"
-          visual={<Sparkline values={timeframe === '7d' ? [0, 0, 1, 1, 1, 1, 1] : [1, 1, 2, 1, 2, 1, 1]} bars />}
+          visual={
+            <Sparkline
+              values={timeframe === '7d' ? dataset.copy.analytics.caught7dBars : dataset.copy.analytics.caught14dBars}
+              bars
+            />
+          }
         />
         <KpiCard
           title="Average step"
-          value="6 s"
-          detail="Without waiting for you"
+          value={dataset.copy.analytics.avgStepValue}
+          detail={dataset.copy.analytics.avgStepDetail}
         />
         <KpiCard
           title="Right first time"
-          value={timeframe === '7d' ? '94%' : '93%'}
+          value={`${rftPct}%`}
           detail={
             <>
-              <em>+{timeframe === '7d' ? '2' : '1'}</em> on prior period
+              <em>+{rftDelta}</em> on prior period
             </>
           }
           visual={
             <Ring
-              value={timeframe === '7d' ? 94 : 93}
+              value={rftPct}
               label="right first time"
-              color="#93a955"
+              color={theme.olive}
               size={56}
               showPercent
             />
@@ -209,7 +206,11 @@ export function AnalyticsView() {
                 <span>{timeframe === '7d' ? 'Last week' : 'Prior 14 days'}</span>
               </p>
             </div>
-            <span className="bfs-tag text-xs">{timeframe === '7d' ? `${WEEK_TOTAL} vs ${LAST_WEEK_TOTAL}` : `${currentTotal} vs ${compareTotal}`}</span>
+            <span className="bfs-tag text-xs">
+              {timeframe === '7d'
+                ? `${dataset.weekTotal} vs ${dataset.lastWeekTotal}`
+                : `${currentTotal} vs ${compareTotal}`}
+            </span>
           </header>
 
           <div
@@ -218,7 +219,7 @@ export function AnalyticsView() {
             onPointerMove={event => {
               const rect = event.currentTarget.getBoundingClientRect()
               const ratio = (event.clientX - rect.left) / Math.max(rect.width, 1)
-              const idx = Math.max(0, Math.min(DAYS.length - 1, Math.round(ratio * (DAYS.length - 1))))
+              const idx = Math.max(0, Math.min(dataset.days.length - 1, Math.round(ratio * Math.max(dataset.days.length - 1, 1))))
 
               setHoverDay(idx)
             }}
@@ -250,13 +251,16 @@ export function AnalyticsView() {
               }}
               aria-live="polite"
             >
-              <small>{DAYS[activeDayIdx]}</small>
-              {activeDayVal} <span className="font-normal text-[#c9c7c0]">vs {activeDayPrev}</span>
+              <small>{dataset.days[activeDayIdx]}</small>
+              {activeDayVal}{' '}
+              <span className="font-normal" style={{ color: theme.chartCompareText }}>
+                vs {activeDayPrev}
+              </span>
             </div>
           </div>
 
           <div className="bfs-days bfs-days-static">
-            {DAYS.map((day, idx) => (
+            {dataset.days.map((day, idx) => (
               <button
                 key={day}
                 type="button"
@@ -276,6 +280,7 @@ export function AnalyticsView() {
           <div className="bfs-vb">
             {stepTimes.map((item, idx) => {
               const hovered = hoverDeptBar === item.label
+              const shortLabel = dataset.copy.analytics.deptShortLabels?.[item.label] ?? item.label
 
               return (
                 <div key={item.label} className="bfs-bar-interactive">
@@ -296,7 +301,7 @@ export function AnalyticsView() {
                     animate={{ scaleY: 1, opacity: hoverDeptBar && !hovered ? 0.55 : 1 }}
                     transition={{ duration: 0.45, delay: reduced ? 0 : idx * 0.06, ease: [0.2, 0.8, 0.2, 1] }}
                   />
-                  <span className="truncate">{item.label === 'Customer care' ? 'Care' : item.label}</span>
+                  <span className="truncate">{shortLabel}</span>
                 </div>
               )
             })}
@@ -313,7 +318,7 @@ export function AnalyticsView() {
         <section className="bfs-card">
           <h2>Work by department</h2>
           <p className="text-[0.88rem] text-[var(--bfs-text)]">
-            Share of hand-offs across Sales, Operations, Finance, Marketing, and Customer care.
+            {dataset.copy.analytics.workByDeptDesc}
           </p>
           <div className="bfs-donut">
             <motion.svg
@@ -363,11 +368,9 @@ export function AnalyticsView() {
                     onMouseEnter={() => setHoverSlice(share.slug)}
                     onMouseLeave={() => setHoverSlice(null)}
                   >
-                    <RoleDot deptSlug={share.slug} />
+                    <i className="bfs-hue" style={{ background: share.color }} aria-hidden="true" />
                     <span>{share.name}</span>
-                    <b>
-                      {share.rounded}%
-                    </b>
+                    <b>{share.rounded}%</b>
                   </li>
                 ))}
               </ul>
@@ -383,7 +386,9 @@ export function AnalyticsView() {
         <section className="bfs-card">
           <h2>Where customers write</h2>
           <p className="text-[0.88rem] text-[var(--bfs-text)]">
-            {timeframe === '7d' ? 'Sample messages this week' : 'Sample messages over 14 days'}
+            {timeframe === '7d'
+              ? dataset.copy.analytics.channelsSubtitle7d
+              : dataset.copy.analytics.channelsSubtitle14d}
           </p>
           <div className="bfs-vb">
             {channels.map((channel, idx) => {

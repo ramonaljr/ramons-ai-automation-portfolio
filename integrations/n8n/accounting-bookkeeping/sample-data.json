@@ -1,0 +1,110 @@
+{
+  "firm": "Alder & Finch Accounting",
+  "client": {
+    "companyName": "Harbourline Roasters Inc.",
+    "tin": "009-482-115-000",
+    "period": "2026-Q3 (September close)",
+    "sampleNote": "Fictional sample QBO bills, vendors, receipts, and ATC mappings."
+  },
+  "chartOfAccounts": [
+    { "code": "1150", "name": "Creditable Input VAT", "type": "asset" },
+    { "code": "2010", "name": "Accounts Payable", "type": "liability" },
+    { "code": "2110", "name": "Withholding Tax Payable (EWT)", "type": "liability" },
+    { "code": "5010", "name": "Green Coffee Beans (COGS)", "type": "expense" },
+    { "code": "6010", "name": "Packaging & Supplies", "type": "expense" },
+    { "code": "6020", "name": "Utilities & Roasting Power", "type": "expense" },
+    { "code": "6030", "name": "Rent & Warehouse Lease", "type": "expense" },
+    { "code": "6040", "name": "Professional Fees", "type": "expense" },
+    { "code": "6050", "name": "Meals & Entertainment (EAR)", "type": "expense" }
+  ],
+  "atcTable": [
+    { "code": "NONE", "description": "No withholding required", "rate": 0 },
+    { "code": "WC158", "description": "Income payment to local supplier of goods", "rate": 0.01 },
+    { "code": "WC160", "description": "Income payment to local supplier of services", "rate": 0.02 },
+    { "code": "WC100", "description": "Rentals of real properties", "rate": 0.05 },
+    { "code": "WC010", "description": "Professional fees paid to corporations", "rate": 0.1 }
+  ],
+  "existingBills": [
+    {
+      "billId": "BILL-2026-081",
+      "vendor": "Cordillera Beans Corp.",
+      "invoiceNumber": "SI-4410",
+      "billDate": "2026-08-18",
+      "grossAmount": 224000
+    },
+    {
+      "billId": "BILL-2026-082",
+      "vendor": "Metro Manila Power Inc.",
+      "invoiceNumber": "SI-8820",
+      "billDate": "2026-08-25",
+      "grossAmount": 44800
+    }
+  ],
+  "incomingBills": [
+    {
+      "vendor": "Cordillera Beans Corp.",
+      "vendorTin": "004-210-331-000",
+      "invoiceNumber": "SI-4592",
+      "billDate": "2026-09-05",
+      "docType": "VAT Sales Invoice",
+      "vatInvoice": true,
+      "grossAmount": 268800,
+      "claimedInputVat": 28800,
+      "accountCode": "5010",
+      "atcCode": "WC158",
+      "memo": "Arabica green coffee beans, 20 sacks"
+    },
+    {
+      "vendor": "Metro Manila Power Inc.",
+      "vendorTin": "001-102-887-000",
+      "invoiceNumber": "SI-8820",
+      "billDate": "2026-08-25",
+      "docType": "VAT Sales Invoice",
+      "vatInvoice": true,
+      "grossAmount": 44800,
+      "claimedInputVat": 4800,
+      "accountCode": "6020",
+      "atcCode": "WC160",
+      "memo": "Duplicate re-upload of August roasting power bill"
+    },
+    {
+      "vendor": "Makati Roast Lease Corp.",
+      "vendorTin": "005-883-412-000",
+      "invoiceNumber": "SI-1109",
+      "billDate": "2026-09-01",
+      "docType": "VAT Sales Invoice",
+      "vatInvoice": true,
+      "grossAmount": 112000,
+      "claimedInputVat": 12000,
+      "accountCode": "6030",
+      "atcCode": "WC100",
+      "memo": "September roastery warehouse lease"
+    },
+    {
+      "vendor": "Cafe Corner Catering",
+      "vendorTin": "006-554-190-000",
+      "invoiceNumber": "NVR-0218",
+      "billDate": "2026-09-14",
+      "docType": "Non-VAT Receipt",
+      "vatInvoice": false,
+      "grossAmount": 40000,
+      "claimedInputVat": 4800,
+      "accountCode": "6050",
+      "atcCode": "NONE",
+      "memo": "Client tasting event meals (non-VAT acknowledgement receipt)"
+    },
+    {
+      "vendor": "Bayfront Packaging Ltd.",
+      "vendorTin": "003-771-609-000",
+      "invoiceNumber": "SI-3091",
+      "billDate": "2026-09-19",
+      "docType": "VAT Sales Invoice",
+      "vatInvoice": true,
+      "grossAmount": 67200,
+      "claimedInputVat": 7200,
+      "accountCode": "6010",
+      "atcCode": "WC158",
+      "memo": "Valve coffee bags and kraft cartons"
+    }
+  ]
+}

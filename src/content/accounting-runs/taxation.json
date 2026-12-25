@@ -1,0 +1,190 @@
+{
+  "slug": "taxation",
+  "department": "Taxation & BIR",
+  "title": "Period close to approved tax pack",
+  "icon": "calculator",
+  "company": "Alder & Finch Accounting",
+  "draft": true,
+  "ranOn": "2026-12-25",
+  "places": [
+    {
+      "id": "client",
+      "name": "Client",
+      "does": "Asks about Q3 tax pack",
+      "kind": "source",
+      "icon": "user"
+    },
+    {
+      "id": "tax-lead",
+      "name": "Tax planner",
+      "does": "Plans the BIR review",
+      "kind": "ai",
+      "icon": "clipboard"
+    },
+    {
+      "id": "tax-research",
+      "name": "Tax research",
+      "does": "Lists BIR & QBO facts",
+      "kind": "ai",
+      "icon": "search"
+    },
+    {
+      "id": "tax-memo",
+      "name": "Tax memo writer",
+      "does": "Drafts the tax memo",
+      "kind": "ai",
+      "icon": "pen"
+    },
+    {
+      "id": "bir-check",
+      "name": "BIR tax & EAR check",
+      "does": "Runs fixed tax math",
+      "kind": "automation",
+      "icon": "calculator"
+    },
+    {
+      "id": "tax-checker",
+      "name": "Tax claim checker",
+      "does": "Checks claims vs rules",
+      "kind": "ai",
+      "icon": "shield"
+    },
+    {
+      "id": "partner",
+      "name": "Managing Partner",
+      "does": "Approves the tax memo",
+      "kind": "person",
+      "icon": "approve"
+    },
+    {
+      "id": "gmail",
+      "name": "Gmail",
+      "does": "Holds the draft",
+      "kind": "app",
+      "icon": "mail"
+    }
+  ],
+  "approve": "Approve the tax pack",
+  "mustSendBack": true,
+  "request": {
+    "name": "Marco Santos",
+    "message": "Hi Alder & Finch team, please prepare our 2026-Q3 BIR tax pack (2550Q, 1601-EQ, and 1702Q) based on our ₱3,200,000 net sales of goods. We spent ₱85,000 on client meals and entertainment and want to deduct 100% of it, plus claim 12% input VAT on ₱40,000 of non-VAT receipts. Can you confirm how much we actually owe?"
+  },
+  "steps": [
+    {
+      "from": "client",
+      "to": "tax-lead",
+      "title": "Marco submits Q3 tax review request",
+      "detail": "Harbourline Roasters Inc. (sample TIN 009-482-115-000) asks to deduct ₱85,000 meals at 100% and claim 12% input VAT on ₱40,000 non-VAT receipts.",
+      "status": "done",
+      "at": 0
+    },
+    {
+      "from": "tax-lead",
+      "to": "tax-research",
+      "title": "Tax planner splits the review",
+      "detail": "Lists EAR cap rules, EOPT VAT Sales Invoice checks, ATC/2307 support, and CREATE Act RCIT vs MCIT items to verify.",
+      "status": "done",
+      "at": 45
+    },
+    {
+      "from": "tax-research",
+      "to": "tax-memo",
+      "title": "Tax research compiles verified facts",
+      "detail": "Pulls Q3 net sales (₱3,200,000), valid VAT Sales Invoices (₱1,900,000 net), non-VAT receipts (₱40,000), and EWT lines totaling ₱19,000.",
+      "status": "done",
+      "at": 92
+    },
+    {
+      "from": "tax-memo",
+      "to": "bir-check",
+      "title": "Tax memo writer drafts version 1",
+      "detail": "Drafts the 2026-Q3 reconciliation covering 2550Q, 0619-E, 1601-EQ, and 1702Q for marco@example.com.",
+      "status": "done",
+      "at": 148
+    },
+    {
+      "from": "bir-check",
+      "to": "tax-memo",
+      "title": "BIR tax & EAR rule check sends draft 1 back",
+      "detail": "Flags RR 10-2002 EAR excess (₱69,000 over ₱16,000 max) and EOPT disallowed input VAT (₱4,800 on non-VAT receipts) before the memo reaches the checker.",
+      "status": "rejected",
+      "at": 149,
+      "checks": [
+        {
+          "label": "RR 10-2002 EAR cap (0.50% of ₱3,200,000 goods sales = ₱16,000 max)",
+          "ok": false,
+          "note": "₱85,000 claimed; ₱69,000 must be disallowed"
+        },
+        {
+          "label": "EOPT Act (RA 11976) VAT Sales Invoice check",
+          "ok": false,
+          "note": "₱4,800 input VAT disallowed on ₱40,000 non-VAT receipts"
+        },
+        {
+          "label": "EWT ATC rates and BIR Form 2307 support",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "from": "tax-memo",
+      "to": "bir-check",
+      "title": "Tax memo writer revises version 2",
+      "detail": "Updates the memo to apply the ₱16,000 EAR cap, ₱69,000 disallowance, ₱4,800 disallowed input VAT, and CREATE Act 20% MSME RCIT.",
+      "status": "done",
+      "at": 205
+    },
+    {
+      "from": "bir-check",
+      "to": "tax-checker",
+      "title": "BIR tax & EAR rule check passes version 2",
+      "detail": "All deterministic peso amounts tie out: 2550Q payable ₱156,000, 1601-EQ EWT ₱19,000, 1702Q RCIT ₱133,800 (vs 2% MCIT ₱28,000), net payable ₱115,800.",
+      "status": "done",
+      "at": 206,
+      "checks": [
+        {
+          "label": "RR 10-2002 EAR cap enforced (₱16,000 max, ₱69,000 disallowed)",
+          "ok": true
+        },
+        {
+          "label": "EOPT RA 11976 input VAT disallowance applied (₱4,800)",
+          "ok": true
+        },
+        {
+          "label": "EWT ATC rates and Form 2307 match",
+          "ok": true
+        },
+        {
+          "label": "CREATE Act 1702Q 20% MSME RCIT vs 2% MCIT verified",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "from": "tax-checker",
+      "to": "partner",
+      "title": "Managing Partner approval requested",
+      "detail": "Tax claim checker confirms zero invented rulings or audit guarantees. Slack approval card waits for the Managing Partner.",
+      "status": "waiting",
+      "at": 250,
+      "checks": [
+        {
+          "label": "Zero unsupported claims or BIR audit guarantees",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "from": "partner",
+      "to": "gmail",
+      "title": "Approved draft saved in Gmail and ClickUp",
+      "detail": "Saves the approved memo as a Gmail draft for marco@example.com and creates the 2026-Q3 BIR filing task in ClickUp. Nothing is sent automatically.",
+      "status": "done"
+    }
+  ],
+  "reply": {
+    "subject": "2026-Q3 BIR Tax Pack Review: Harbourline Roasters Inc.",
+    "body": "Hi Marco,\n\nWe reviewed your 2026-Q3 tax pack for Harbourline Roasters Inc. (net sales of goods: ₱3,200,000). Two adjustments apply under current BIR rules:\n\n1. RR 10-2002 EAR Cap: Sellers of goods are capped at 0.50% of net sales (₱16,000 max). Of the ₱85,000 claimed for meals and entertainment, ₱69,000 is disallowed for income tax.\n2. EOPT Act (RA 11976) Input VAT: Only valid VAT Sales Invoices earn input VAT credit. The ₱4,800 claimed on ₱40,000 of non-VAT receipts is disallowed.\n\nReconciled 2026-Q3 amounts:\n- BIR Form 2550Q (12% VAT): Output VAT ₱384,000 less valid input VAT ₱228,000 = ₱156,000 net VAT payable.\n- BIR Form 0619-E / 1601-EQ + QAP: ₱19,000 total EWT (WI010 ₱4,000, WC158 ₱9,000, WC160 ₱6,000; Form 2307 supported).\n- BIR Form 1702Q (CREATE Act): Gross income ₱1,400,000 less ₱731,000 allowable deductions = ₱669,000 net taxable income. 20% MSME RCIT is ₱133,800 (vs 2% MCIT of ₱28,000). Less ₱18,000 in 2307 credits = ₱115,800 net income tax payable.\n\nAlder & Finch Accounting (Makati, Metro Manila)"
+  }
+}

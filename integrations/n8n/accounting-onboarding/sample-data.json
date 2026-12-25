@@ -1,0 +1,56 @@
+{
+  "firm": "Alder & Finch Accounting",
+  "sampleNote": "All companies, TINs, SEC numbers, directors, emails, and fees are fictional sample data.",
+  "request": {
+    "submittedAt": "2026-12-25T09:10:00.000+08:00",
+    "companyName": "Harbourline Roasters Inc.",
+    "tin": "009-482-115-000",
+    "secNumber": "CS2021-048215",
+    "entityType": "Domestic MSME Corporation",
+    "vatRegistered": true,
+    "contactName": "Marco Santos",
+    "contactEmail": "marco@example.com",
+    "directors": ["Marco Santos", "Sofia Navarro"],
+    "requestedServices": [
+      { "service": "Monthly Bookkeeping & AP/AR", "qty": 3 },
+      { "service": "Quarterly BIR Tax Compliance (2550Q, 1601-EQ, 1702Q)", "qty": 1 },
+      { "service": "Annual PFRS for SMEs Financial Statements Setup", "qty": 1 }
+    ],
+    "kycDocuments": [
+      "SEC Certificate of Registration",
+      "BIR Form 2303",
+      "Latest General Information Sheet (GIS)",
+      "Authorized Signatory Valid ID"
+    ],
+    "message": "We are a VAT-registered coffee roaster in Makati looking for monthly bookkeeping, quarterly BIR tax filings, and a PFRS for SMEs Financial Statements setup starting Q3."
+  },
+  "rateCard": [
+    { "service": "Monthly Bookkeeping & AP/AR", "unitPrice": 18000, "billingCycle": "monthly" },
+    { "service": "Quarterly BIR Tax Compliance (2550Q, 1601-EQ, 1702Q)", "unitPrice": 12000, "billingCycle": "quarterly" },
+    { "service": "Annual PFRS for SMEs Financial Statements Setup", "unitPrice": 24000, "billingCycle": "one-time" },
+    { "service": "Payroll & Statutory Compliance Add-On", "unitPrice": 8000, "billingCycle": "monthly" }
+  ],
+  "existingClients": [
+    {
+      "companyName": "Manila Bean Trading Corp.",
+      "tin": "008-112-304-000",
+      "directors": ["Elena Reyes", "Victor Tan"]
+    },
+    {
+      "companyName": "Cavite Cold Brew Co.",
+      "tin": "007-993-210-000",
+      "directors": ["Liza Mendoza", "David Ong"]
+    },
+    {
+      "companyName": "Southgate Packaging Inc.",
+      "tin": "009-301-884-000",
+      "directors": ["Ramon Cruz", "Grace Lim"]
+    }
+  ],
+  "requiredKycDocs": [
+    "SEC Certificate of Registration",
+    "BIR Form 2303",
+    "Latest General Information Sheet (GIS)",
+    "Authorized Signatory Valid ID"
+  ]
+}

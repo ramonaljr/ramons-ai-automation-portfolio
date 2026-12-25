@@ -12,21 +12,15 @@ import {
   PanelLeft,
   RotateCcw,
   Search,
-  Sun,
   UserCheck,
   Workflow
 } from 'lucide-react'
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react'
 
-import {
-  BUILT_ROLES_COUNT,
-  NAV_GROUPS,
-  PLANNED_TOTAL_ROLES,
-  ROLES,
-  TASK_RUNS
-} from './data'
+import { BRIGHTFOLD_DATASET } from './brightfold-dataset'
+import { DatasetProvider, useDataset } from './dataset-context'
 import { DashboardProvider, useDashboard } from './store'
-import type { DashboardView } from './types'
+import type { DashboardDataset, DashboardView } from './types'
 import { RunIcon, UiIcon } from './ui'
 import { AgentsView } from './views/agents-view'
 import { AnalyticsView } from './views/analytics-view'
@@ -97,6 +91,8 @@ const getIsEmbedded = () => {
 const getServerIsEmbedded = () => false
 
 function DashboardShellInner() {
+  const dataset = useDataset()
+
   const {
     view,
     unreadCount,
@@ -123,7 +119,7 @@ function DashboardShellInner() {
   const reduced = useReducedMotion()
 
   const allItems = useMemo<SearchHit[]>(() => {
-    const pages: SearchHit[] = NAV_GROUPS.flatMap(group =>
+    const pages: SearchHit[] = dataset.navGroups.flatMap(group =>
       group.items.map(item => ({
         key: `page-${item.id}`,
         kind: 'page',
@@ -134,7 +130,7 @@ function DashboardShellInner() {
       }))
     )
 
-    const roles: SearchHit[] = ROLES.map(role => ({
+    const roles: SearchHit[] = dataset.roles.map(role => ({
       key: `role-${role.id}`,
       kind: 'role',
       label: role.name,
@@ -146,7 +142,7 @@ function DashboardShellInner() {
     const seenTasks = new Set<string>()
     const tasks: SearchHit[] = []
 
-    for (const task of TASK_RUNS) {
+    for (const task of dataset.taskRuns) {
       seenTasks.add(task.id)
       const isWaiting = task.status === 'waiting' && !approvedIds.has(task.id)
 
@@ -174,7 +170,7 @@ function DashboardShellInner() {
     }
 
     return [...pages, ...roles, ...tasks]
-  }, [approvedIds, queuedTasks])
+  }, [approvedIds, dataset.navGroups, dataset.roles, dataset.taskRuns, queuedTasks])
 
   const hits = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -280,17 +276,18 @@ function DashboardShellInner() {
     }
   }
 
-  const progressPct = Math.round((BUILT_ROLES_COUNT / PLANNED_TOTAL_ROLES) * 100)
+  const progressPct = Math.round((dataset.builtRolesCount / Math.max(dataset.plannedTotalRoles, 1)) * 100)
+  const rootClassName = dataset.themeClass ? `bfs-app ${dataset.themeClass}` : 'bfs-app'
 
   return (
-    <div className="bfs-app">
+    <div className={rootClassName}>
       <div className={`bfs-shell ${collapsed ? 'bfs-app-min' : ''}`}>
         <aside className="bfs-aside" aria-label="Sidebar">
           <div className="bfs-brand">
             <span className="bfs-brand-mark" aria-hidden="true">
-              <Sun />
+              <UiIcon name={dataset.brandIcon} />
             </span>
-            <span className="bfs-nl">Brightfold Solar</span>
+            <span className="bfs-nl">{dataset.brandName}</span>
             <button
               type="button"
               className="bfs-fold"
@@ -302,7 +299,7 @@ function DashboardShellInner() {
           </div>
 
           <nav ref={navRef} className="bfs-nav" aria-label="Dashboard">
-            {NAV_GROUPS.map(group => (
+            {dataset.navGroups.map(group => (
               <div key={group.title} className="contents">
                 <small>{group.title}</small>
                 {group.items.map(item => {
@@ -353,19 +350,19 @@ function DashboardShellInner() {
 
           <div className="bfs-foot">
             <b>
-              Sample data · {BUILT_ROLES_COUNT} roles
+              Sample data · {dataset.builtRolesCount} roles
             </b>
             <span>
-              All 5 departments ready: Sales, Operations, Finance, Marketing, and Customer care ({BUILT_ROLES_COUNT} of {PLANNED_TOTAL_ROLES} roles).
+              {dataset.brandSubtitle}
             </span>
             <div className="bfs-bar" aria-hidden="true">
               <i style={{ width: `${progressPct}%` }} />
             </div>
             <div className="bfs-foot-actions">
               {!embedded && (
-                <Link href="/#work-agents" className="bfs-foot-link">
+                <Link href={dataset.backHref} className="bfs-foot-link">
                   <ArrowLeft aria-hidden="true" />
-                  Back to portfolio
+                  {dataset.backLabel}
                 </Link>
               )}
               <button type="button" className="bfs-foot-reset" onClick={resetDemo}>
@@ -379,9 +376,9 @@ function DashboardShellInner() {
         <div className="bfs-col">
           <div className="bfs-mobile-actions">
             {!embedded && (
-              <Link href="/#work-agents" className="bfs-mobile-back">
+              <Link href={dataset.backHref} className="bfs-mobile-back">
                 <ArrowLeft aria-hidden="true" />
-                Back to portfolio
+                {dataset.backLabel}
               </Link>
             )}
             <button type="button" className="bfs-mobile-back" onClick={resetDemo}>
@@ -462,7 +459,7 @@ function DashboardShellInner() {
               <span className="bfs-ic" aria-hidden="true">
                 <UserCheck />
               </span>
-              <b>You, the owner</b>
+              <b>{dataset.ownerLabel}</b>
             </div>
           </div>
 
@@ -505,12 +502,14 @@ function DashboardShellInner() {
   )
 }
 
-export function AgentDashboardShell() {
+export function AgentDashboardShell({ dataset = BRIGHTFOLD_DATASET }: { dataset?: DashboardDataset }) {
   return (
     <MotionConfig reducedMotion="user">
-      <DashboardProvider>
-        <DashboardShellInner />
-      </DashboardProvider>
+      <DatasetProvider dataset={dataset}>
+        <DashboardProvider>
+          <DashboardShellInner />
+        </DashboardProvider>
+      </DatasetProvider>
     </MotionConfig>
   )
 }

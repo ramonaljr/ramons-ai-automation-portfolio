@@ -2,13 +2,13 @@
 
 import { useMemo, useState } from 'react'
 
-import { ArrowRight, CalendarCheck, Check, Megaphone, MessageCircle, PenLine, Receipt, Star, TriangleAlert } from 'lucide-react'
+import { ArrowRight, Check, Star, TriangleAlert } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 
-import { STAGE1_RUNS } from '../data'
+import { useDataset } from '../dataset-context'
 import { useDashboard } from '../store'
 import type { NotificationItem, ToneKey } from '../types'
-import { BadgePill, EmptyNotice, PageHeader, PillTabs } from '../ui'
+import { BadgePill, EmptyNotice, PageHeader, PillTabs, UiIcon } from '../ui'
 
 type NoteFilter = 'all' | 'you' | 'check' | 'news'
 
@@ -18,18 +18,18 @@ const KIND_BADGE: Record<NotificationItem['kind'], { label: string; tone: ToneKe
   news: { label: 'News', tone: 'g' }
 }
 
-function NoteIcon({ item }: { item: NotificationItem }) {
+function NoteIcon({ item, deptIcons }: { item: NotificationItem; deptIcons?: Record<string, string> }) {
   if (item.kind === 'check') return <TriangleAlert aria-hidden="true" />
   if (item.kind === 'news') return <Star aria-hidden="true" />
-  if (item.deptSlug === 'operations') return <CalendarCheck aria-hidden="true" />
-  if (item.deptSlug === 'finance') return <Receipt aria-hidden="true" />
-  if (item.deptSlug === 'marketing') return <Megaphone aria-hidden="true" />
-  if (item.deptSlug === 'customer-care') return <MessageCircle aria-hidden="true" />
 
-  return <PenLine aria-hidden="true" />
+  const iconName = deptIcons?.[item.deptSlug] ?? 'PenLine'
+
+  return <UiIcon name={iconName} />
 }
 
 export function NotesView() {
+  const dataset = useDataset()
+
   const {
     notifications,
     approvedIds,
@@ -72,7 +72,7 @@ export function NotesView() {
   }, [filtered, notifications, selectedId])
 
   const deptNameFor = (slug: string) =>
-    STAGE1_RUNS.find(run => run.slug === slug)?.department ?? slug
+    dataset.runs.find(run => run.slug === slug)?.department ?? slug
 
   const options = [
     { id: 'all' as const, label: `All ${notifications.length}` },
@@ -109,7 +109,7 @@ export function NotesView() {
     <div className="bfs-view">
       <PageHeader
         title="Notifications"
-        description="What needs your yes, and what the checks caught along the way."
+        description={dataset.copy.notes.description}
         actions={
           <div className="bfs-hd">
             <span className="bfs-tag">Sample data</span>
@@ -126,7 +126,7 @@ export function NotesView() {
           options={options}
           value={filter}
           onChange={setFilter}
-          layoutId="bfs-notes-filter"
+          layoutId={`bfs-notes-filter-${dataset.id}`}
           ariaLabel="Filter notifications"
         />
       </div>
@@ -153,7 +153,7 @@ export function NotesView() {
                   className="bfs-row bfs-nt"
                 >
                   <span className="bfs-ic bfs-ic-soft">
-                    <NoteIcon item={note} />
+                    <NoteIcon item={note} deptIcons={dataset.copy.notes.deptIcons} />
                   </span>
                   <span className="bfs-mid">
                     <b>{note.title}</b>

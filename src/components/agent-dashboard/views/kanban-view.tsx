@@ -5,12 +5,14 @@ import { useMemo, useState } from 'react'
 import { Check, Plus } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 
-import { BUSY_STRIPS, DEPT_HUES, KANBAN_COLUMNS, ROLES, STAGE1_RUNS, findRole } from '../data'
+import { findDatasetRole, useDataset } from '../dataset-context'
 import { useDashboard } from '../store'
 import { BadgePill, Modal, PageHeader, RunIcon } from '../ui'
 
 export function KanbanView() {
   const reducedMotion = Boolean(useReducedMotion())
+  const dataset = useDataset()
+  const theme = dataset.canvasTheme
 
   const {
     queuedTasks,
@@ -24,14 +26,21 @@ export function KanbanView() {
 
   const [newTaskOpen, setNewTaskOpen] = useState(false)
   const [taskTitle, setTaskTitle] = useState('')
-  const [taskDept, setTaskDept] = useState('sales')
+  const [taskDept, setTaskDept] = useState(dataset.defaultDeptSlug)
 
-  const deptRoles = useMemo(() => ROLES.filter(role => role.deptSlug === taskDept), [taskDept])
-  const [taskRole, setTaskRole] = useState<string>('Lead')
+  const deptRoles = useMemo(
+    () => dataset.roles.filter(role => role.deptSlug === taskDept),
+    [dataset.roles, taskDept]
+  )
+
+  const defaultRoleName =
+    dataset.deptDefaultHandler[dataset.defaultDeptSlug] ?? dataset.roles[0]?.name ?? 'Lead'
+
+  const [taskRole, setTaskRole] = useState<string>(defaultRoleName)
 
   const effectiveRole = deptRoles.some(role => role.name === taskRole)
     ? taskRole
-    : deptRoles[0]?.name ?? 'Lead'
+    : deptRoles[0]?.name ?? defaultRoleName
 
   const handleCreateTask = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -42,8 +51,8 @@ export function KanbanView() {
 
     addQueuedTask(title, effectiveRole, taskDept)
     setTaskTitle('')
-    setTaskDept('sales')
-    setTaskRole('Lead')
+    setTaskDept(dataset.defaultDeptSlug)
+    setTaskRole(defaultRoleName)
     setNewTaskOpen(false)
   }
 
@@ -59,7 +68,7 @@ export function KanbanView() {
     <motion.div className="bfs-view" {...enterProps}>
       <PageHeader
         title="Task Board"
-        description="Every Brightfold Solar task from queued to done across all 5 departments. Click any card or Review button to open its n8n canvas."
+        description={dataset.copy.kanban.description}
         actions={
           <div className="bfs-hd">
             <span className="bfs-tag">Sample data</span>
@@ -74,17 +83,19 @@ export function KanbanView() {
       <section className="bfs-card">
         <h2>Who is busy</h2>
         <div className="bfs-busy">
-          {BUSY_STRIPS.map(item => {
-            const role = findRole(item.roleName)
-            const deptSlug = role?.deptSlug ?? 'sales'
-            const bg = DEPT_HUES[deptSlug] ?? '#d0ee7e'
-            const fg = deptSlug === 'operations' ? '#ffffff' : '#252523'
+          {dataset.busyStrips.map(item => {
+            const role = findDatasetRole(dataset, item.roleName)
+            const deptSlug = role?.deptSlug ?? dataset.defaultDeptSlug
+            const bg = dataset.deptHues[deptSlug] ?? theme.accent
+            const fg = dataset.darkDeptSlugs.includes(deptSlug) ? theme.darkDeptText : theme.ink
             const approvedNow = item.tone === 'w' && isApproved(item.canvasId)
             const badgeLabel = approvedNow ? 'Approved' : item.status
             const badgeTone = approvedNow ? 'g' : item.tone
             const doingText = approvedNow ? 'Approved by you' : item.doing
             const progress = approvedNow ? 100 : item.progress
-            const barColor = progress > 95 ? '#93a955' : progress > 80 ? '#e0b13f' : '#f07f50'
+
+            const barColor =
+              progress > 95 ? theme.olive : progress > 80 ? theme.gradeGoodColor : theme.gradeWatchColor
 
             return (
               <button
@@ -123,7 +134,7 @@ export function KanbanView() {
         </header>
 
         <div className="bfs-board" tabIndex={0} role="group" aria-label="Task pipeline">
-          {KANBAN_COLUMNS.map(col => {
+          {dataset.kanbanColumns.map(col => {
             const tasks = queuedTasks.filter(task => task.column === col.id)
 
             return (
@@ -135,7 +146,7 @@ export function KanbanView() {
                 </h3>
 
                 {tasks.map(task => {
-                  const deptColor = DEPT_HUES[task.deptSlug] ?? '#93a955'
+                  const deptColor = dataset.deptHues[task.deptSlug] ?? theme.olive
                   const openMode = task.column === 'n' ? 'waiting' : 'play'
 
                   return (
@@ -201,8 +212,8 @@ export function KanbanView() {
       <Modal
         open={newTaskOpen}
         onClose={() => setNewTaskOpen(false)}
-        title="New queued task"
-        description="Add a sample task to the Queued column. It persists in this browser session and logs to Audit Logs."
+        title={dataset.copy.kanban.modalTitle}
+        description={dataset.copy.kanban.modalDesc}
         footer={
           <>
             <button type="button" className="bfs-btn bfs-btn-ghost" onClick={() => setNewTaskOpen(false)}>
@@ -222,13 +233,13 @@ export function KanbanView() {
               required
               value={taskTitle}
               onChange={event => setTaskTitle(event.target.value)}
-              placeholder="e.g. Check battery stock for Cedar Ave"
+              placeholder={dataset.copy.kanban.modalTitlePlaceholder}
             />
           </label>
           <label className="bfs-fld">
             <span>Department</span>
             <select value={taskDept} onChange={event => setTaskDept(event.target.value)}>
-              {STAGE1_RUNS.map(run => (
+              {dataset.runs.map(run => (
                 <option key={run.slug} value={run.slug}>
                   {run.department}
                 </option>

@@ -4,13 +4,14 @@ import { useState, type CSSProperties } from 'react'
 
 import { Save } from 'lucide-react'
 
-import { ROLE_COUNTS } from '../data'
+import { useDataset } from '../dataset-context'
 import { useDashboard } from '../store'
 import { BadgePill, PageHeader, PillTabs, ToggleSwitch } from '../ui'
 
 type SettingsTab = 'gen' | 'ai' | 'safe'
 
 export function SettingsView() {
+  const dataset = useDataset()
   const { settings, updateSettings, saveSettings, showToast } = useDashboard()
   const [tab, setTab] = useState<SettingsTab>('gen')
 
@@ -26,7 +27,7 @@ export function SettingsView() {
     <div className="bfs-view">
       <PageHeader
         title="Settings"
-        description="How Brightfold Solar runs, saved in your browser for this sample session, with locked safety rules."
+        description={dataset.copy.settings.description}
         actions={
           <div className="bfs-hd">
             <span className="bfs-tag">Sample data</span>
@@ -43,7 +44,7 @@ export function SettingsView() {
           options={options}
           value={tab}
           onChange={setTab}
-          layoutId="bfs-settings-tab"
+          layoutId={`bfs-settings-tab-${dataset.id}`}
           ariaLabel="Settings sections"
         />
       </div>
@@ -65,8 +66,9 @@ export function SettingsView() {
                 value={settings.language}
                 onChange={event => updateSettings({ language: event.target.value })}
               >
-                <option>English</option>
-                <option>Spanish</option>
+                {dataset.copy.settings.languageOptions.map(lang => (
+                  <option key={lang}>{lang}</option>
+                ))}
               </select>
             </label>
             <label className="bfs-fld">
@@ -127,7 +129,7 @@ export function SettingsView() {
             <div className="bfs-opt">
               <span className="bfs-mid">
                 <b>Free models</b>
-                <span>Used by all {ROLE_COUNTS.ai} built agents</span>
+                <span>Used by all {dataset.roleCounts.ai} built agents</span>
               </span>
               <BadgePill tone="g">In use</BadgePill>
             </div>
@@ -198,11 +200,11 @@ export function SettingsView() {
             </div>
             <div className="bfs-opt">
               <span className="bfs-mid">
-                <b>Check every price</b>
-                <span>Against the price list</span>
+                <b>{dataset.copy.settings.safetyCheckTitle}</b>
+                <span>{dataset.copy.settings.safetyCheckDesc}</span>
               </span>
               <ToggleSwitch
-                label="Check every price"
+                label={dataset.copy.settings.safetyCheckTitle}
                 checked
                 locked
                 onToggle={lockedToast}
