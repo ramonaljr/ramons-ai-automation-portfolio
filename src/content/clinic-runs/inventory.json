@@ -83,16 +83,16 @@
       "from": "expiry-check",
       "to": "reorder-writer",
       "title": "Expiry quarantine and FEFO flags raised",
-      "detail": "Flags Lidocaine exp 2027-01-18 (24d) as QUARANTINE and Whitening Gel exp 2027-02-10 (47d) as USE_FIRST. Composite A2 and Sutures 3-0 clear.",
+      "detail": "Flags Lidocaine lot LID-2025-11 exp 2027-01-18 (24d) as QUARANTINE and Whitening Gel lot WHT-2026-02 exp 2027-02-10 (47d) as USE_FIRST. Composite A2 and Sutures 3-0 clear.",
       "status": "done",
       "at": 3,
       "checks": [
         {
-          "label": "Lidocaine exp 2027-01-18 (24d) flagged QUARANTINE",
+          "label": "Lidocaine LID-2025-11 exp 2027-01-18 (24d) flagged QUARANTINE",
           "ok": true
         },
         {
-          "label": "Whitening Gel exp 2027-02-10 (47d) flagged USE_FIRST",
+          "label": "Whitening Gel WHT-2026-02 exp 2027-02-10 (47d) flagged USE_FIRST",
           "ok": true
         }
       ]
@@ -129,6 +129,6 @@
   ],
   "reply": {
     "subject": "Draft PO (₱29,350) & expiry quarantine log: 2026-12-25",
-    "body": "Weekly BGC supply room action plan:\n- Lidocaine (2% carpules): order 6 x ₱1,450 = ₱8,700 | Lot exp 2027-01-18 (24d) -> QUARANTINE\n- Whitening Gel (35% kit): order 5 x ₱2,800 = ₱14,000 | Lot exp 2027-02-10 (47d) -> USE_FIRST\n- Composite A2 (syringe): 14/10 on hand -> OK (no order)\n- Sutures 3-0 (braided): order 7 x ₱950 = ₱6,650 | OK\n\nTotal draft PO: ₱29,350\n\nNote: Nothing is ordered automatically. Pending Dr. Bianca Santos approval."
+    "body": "Weekly BGC supply room action plan:\n- Lidocaine (2% carpules): order 6 x ₱1,450 = ₱8,700 | Lot LID-2025-11 exp 2027-01-18 (24d) -> QUARANTINE\n- Whitening Gel (35% kit): order 5 x ₱2,800 = ₱14,000 | Lot WHT-2026-02 exp 2027-02-10 (47d) -> USE_FIRST\n- Composite A2 (syringe): 14/10 on hand -> OK (no order)\n- Sutures 3-0 (braided): order 7 x ₱950 = ₱6,650 | OK\n\nTotal draft PO: ₱29,350\n\nNote: Nothing is ordered automatically. Pending Dr. Bianca Santos approval."
   }
 }

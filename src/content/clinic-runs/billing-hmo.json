@@ -59,7 +59,7 @@
   ],
   "approve": "Approve billing statement",
   "request": {
-    "name": "Tricia Lim",
+    "name": "Camille Reyes",
     "message": "Completed visit: Consultation + OPG X-ray, oral prophylaxis, and in-office whitening. Apply Maxicare LOA-MAX-2026-0914 and prepare the itemized patient balance."
   },
   "steps": [
@@ -67,7 +67,7 @@
       "from": "visit",
       "to": "fee-check",
       "title": "Chairside services captured",
-      "detail": "Reads completed procedures for Tricia Lim (tricia@example.com): consult + OPG, oral prophylaxis, and in-office cosmetic whitening.",
+      "detail": "Reads completed procedures for Camille Reyes (camille@example.com): consult + OPG, oral prophylaxis, and in-office cosmetic whitening.",
       "status": "done",
       "at": 0
     },
@@ -129,12 +129,12 @@
       "from": "doctor",
       "to": "gmail-qbo",
       "title": "Statement saved in Gmail drafts",
-      "detail": "Saves the approved billing breakdown for tricia@example.com in Gmail drafts and logs the HMO claim row in Google Sheets.",
+      "detail": "Saves the approved billing breakdown for camille@example.com in Gmail drafts and logs the HMO claim row in Google Sheets.",
       "status": "done"
     }
   ],
   "reply": {
-    "subject": "Itemized statement & Maxicare LOA summary for Tricia Lim",
-    "body": "Hi Tricia,\n\nThank you for visiting Kalinaw Dental & Aesthetics today. Here is your itemized statement:\n- Consultation + OPG X-ray (VAT-exempt): ₱1,500\n- Oral prophylaxis (VAT-exempt): ₱2,500\n- In-office whitening (aesthetic): ₱10,000\n- 12% VAT on aesthetic whitening: ₱1,200\nGross total: ₱15,200\n\nHMO coverage:\n- Maxicare LOA-MAX-2026-0914 applied: -₱4,000\n- Annual cap: ₱5,000 (₱1,000 remaining)\n\nPatient balance due: ₱11,200\n\nThis is a sample draft saved for clinic sign-off prior to sending.\n\nKalinaw Dental & Aesthetics, BGC"
+    "subject": "Itemized statement & Maxicare LOA summary for Camille Reyes",
+    "body": "Hi Camille,\n\nThank you for visiting Kalinaw Dental & Aesthetics today. Here is your itemized statement:\n- Consultation + OPG X-ray (VAT-exempt): ₱1,500\n- Oral prophylaxis (VAT-exempt): ₱2,500\n- In-office whitening (aesthetic): ₱10,000\n- 12% VAT on aesthetic whitening: ₱1,200\nGross total: ₱15,200\n\nHMO coverage:\n- Maxicare LOA-MAX-2026-0914 applied: -₱4,000\n- Annual cap: ₱5,000 (₱1,000 remaining)\n\nPatient balance due: ₱11,200\n\nThis is a sample draft saved for clinic sign-off prior to sending.\n\nKalinaw Dental & Aesthetics, BGC"
   }
 }

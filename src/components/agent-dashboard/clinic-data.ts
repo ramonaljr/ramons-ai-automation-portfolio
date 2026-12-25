@@ -693,8 +693,8 @@ const TASK_RUNS: TaskRun[] = [
   {
     id: 'bill-tricia',
     deptSlug: 'billing-hmo',
-    title: 'Maxicare LOA & ₱15,200 statement for Tricia',
-    customer: 'Tricia Lim',
+    title: 'Maxicare LOA & ₱15,200 statement for Camille',
+    customer: 'Camille Reyes',
     summary: 'LOA-MAX-2026-0914 covers ₱4,000 (₱1,000 left). Net balance ₱11,200; QBO read-only.',
     status: 'waiting',
     isPrimary: true,
@@ -751,7 +751,7 @@ const TASK_RUNS: TaskRun[] = [
     deptSlug: 'inventory',
     title: 'Weekly PO (₱29,350) & expiry quarantine',
     customer: 'Nurse Bea Mendoza',
-    summary: 'Lidocaine 24d QUARANTINE, Whitening Gel 47d USE_FIRST, Composite A2 14/10 OK.',
+    summary: 'Lidocaine LID-2025-11 24d QUARANTINE, Whitening Gel WHT-2026-02 47d USE_FIRST, Composite A2 14/10 OK.',
     status: 'waiting',
     isPrimary: true,
     badgeLabel: 'Needs you',
@@ -849,7 +849,7 @@ const INITIAL_CHAT_THREADS: ChatThread[] = [
   },
   {
     id: 'chat-tricia',
-    customer: 'Tricia Lim',
+    customer: 'Camille Reyes',
     preview: 'Apply Maxicare LOA-MAX-2026-0914 to today’s bill.',
     time: '21m',
     statusLabel: 'Needs you',
@@ -862,7 +862,7 @@ const INITIAL_CHAT_THREADS: ChatThread[] = [
     linkedApprovalId: 'bill-tricia',
     messages: [
       {
-        sender: 'Tricia',
+        sender: 'Camille',
         text: 'Hi team, please share the itemized statement with my Maxicare LOA-MAX-2026-0914 applied.',
         fromCustomer: true
       },
@@ -1024,7 +1024,7 @@ const INITIAL_KANBAN_TASKS: KanbanTask[] = [
   {
     id: 'kdc-n3',
     column: 'n',
-    title: 'Tricia statement (₱11,200 net after LOA)',
+    title: 'Camille statement (₱11,200 net after LOA)',
     roleName: 'Billing writer',
     deptSlug: 'billing-hmo',
     canvasId: 'bill-tricia',
@@ -1124,7 +1124,7 @@ const INITIAL_NOTIFICATIONS: NotificationItem[] = [
     deptSlug: 'billing-hmo',
     canvasId: 'bill-tricia',
     kind: 'you',
-    title: 'Itemized statement for Tricia Lim',
+    title: 'Itemized statement for Camille Reyes',
     summary: 'Gross ₱15,200 less ₱4,000 Maxicare LOA-MAX-2026-0914 = ₱11,200 patient balance.',
     time: '21 min ago',
     approvalId: 'bill-tricia'
@@ -1145,7 +1145,7 @@ const INITIAL_NOTIFICATIONS: NotificationItem[] = [
     canvasId: 'inv-bea',
     kind: 'you',
     title: 'Draft supplier PO (₱29,350) ready',
-    summary: 'Lidocaine 24d QUARANTINE and Whitening Gel 47d USE_FIRST flagged for Nurse Bea Mendoza.',
+    summary: 'Lidocaine LID-2025-11 24d QUARANTINE and Whitening Gel WHT-2026-02 47d USE_FIRST flagged for Nurse Bea Mendoza.',
     time: '36 min ago',
     approvalId: 'inv-bea'
   },
