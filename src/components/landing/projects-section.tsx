@@ -47,13 +47,13 @@ const WorkWebsites = dynamic(loadWebsites, {
 })
 
 const loadAgents = async () => {
-  const [{ CompanyDemo }, { RUNS }] = await Promise.all([
-    import('@/components/landing/agent-team/company-demo'),
+  const [{ AgentDashboardTeaser }, { RUNS }] = await Promise.all([
+    import('@/components/landing/agent-team/agent-dashboard-teaser'),
     import('@/content/agent-runs')
   ])
 
   return function SolarCompany() {
-    return <CompanyDemo runs={RUNS} />
+    return <AgentDashboardTeaser runs={RUNS} />
   }
 }
 
@@ -780,7 +780,7 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
         onPointerEnter={() => void loadAgents()}
         onFocus={() => void loadAgents()}
       >
-        Multi-AI Agentic and Workflow System <b>1</b>
+        Multi-AI Agentic Workflow System <b>1</b>
       </Tabs.Tab>
     </Tabs.List>
   )
