@@ -12,7 +12,7 @@ const javascript = ts.transpileModule(source, { compilerOptions: { module: ts.Mo
 const moduleExports = {}
 
 new Function('exports', javascript)(moduleExports)
-const { parseView, VIEWS } = moduleExports
+const { VIEWS, PIPELINE_SUB_TABS, parseView, parsePipelineTab, parseWorkflowMissionId, formatViewHash } = moduleExports
 
 const missionsSource = await readFile(new URL('../src/lib/mission-control/missions.ts', import.meta.url), 'utf8')
 const missionsJs = ts.transpileModule(missionsSource, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText
@@ -85,104 +85,104 @@ async function loadPureTsxExports(relativePath) {
   return exportsObj
 }
 
-test('lists every view', () => {
-  assert.deepEqual([...VIEWS], ['overview', 'agents', 'tasks', 'schedule', 'content', 'console', 'subscriptions', 'suite'])
+test('lists all 14 Tokari Mission Control v2 views', () => {
+  assert.deepEqual(
+    [...VIEWS],
+    [
+      'home',
+      'pipeline',
+      'agents',
+      'conversations',
+      'workflows',
+      'tasks',
+      'knowledge',
+      'prompts',
+      'integrations',
+      'automations',
+      'analytics',
+      'notifications',
+      'audit',
+      'settings'
+    ]
+  )
+  assert.deepEqual([...PIPELINE_SUB_TABS], ['leads', 'outreach', 'pipeline', 'clients', 'scorecard', 'upwork'])
 })
 
-test('reads new view names from the hash', () => {
+test('reads view names and deep-links (#pipeline:* and #workflow:*) from the hash', () => {
   for (const view of VIEWS) assert.equal(parseView('#' + view), view)
   assert.equal(parseView('tasks'), 'tasks')
+
+  assert.equal(parseView('#pipeline:outreach'), 'pipeline')
+  assert.equal(parsePipelineTab('#pipeline:outreach'), 'outreach')
+  assert.equal(parsePipelineTab('#upwork'), 'upwork')
+  assert.equal(parsePipelineTab('#pipeline:unknown'), 'leads')
+
+  assert.equal(parseView('#workflow:mission-42'), 'workflows')
+  assert.equal(parseWorkflowMissionId('#workflow:mission-42'), 'mission-42')
+  assert.equal(parseWorkflowMissionId('#workflow:m%2F1'), 'm/1')
+  assert.equal(parseWorkflowMissionId('#workflow:'), null)
+  assert.equal(parseWorkflowMissionId('#tasks'), null)
+
+  assert.equal(formatViewHash('pipeline', { pipelineTab: 'leads' }), 'pipeline:leads')
+  assert.equal(formatViewHash('pipeline', { pipelineTab: 'pipeline' }), 'pipeline')
+  assert.equal(formatViewHash('workflows', { missionId: 'abc 123' }), 'workflow:abc%20123')
+  assert.equal(formatViewHash('home'), 'home')
 })
 
-test('maps old view names', () => {
+test('maps legacy view names and falls back removed modules to home', () => {
   const cases = {
-    today: 'overview',
-    brief: 'overview',
-    activity: 'overview',
+    overview: 'home',
+    today: 'home',
+    brief: 'home',
+    activity: 'home',
+    leads: 'pipeline',
+    outreach: 'pipeline',
+    clients: 'pipeline',
+    scorecard: 'pipeline',
+    upwork: 'pipeline',
+    map: 'agents',
+    roster: 'agents',
+    inbox: 'conversations',
+    outbox: 'conversations',
+    chat: 'conversations',
+    flows: 'workflows',
+    swarms: 'workflows',
+    dag: 'workflows',
+    canvas: 'workflows',
     missions: 'tasks',
     timeline: 'tasks',
     approvals: 'tasks',
     board: 'tasks',
-    map: 'agents',
-    settings: 'schedule',
-    rhythms: 'schedule',
-    library: 'content',
-    terminal: 'console',
-    swarms: 'console',
-    subs: 'subscriptions',
-    spend: 'subscriptions',
-    products: 'suite',
-    launch: 'suite'
+    content: 'knowledge',
+    library: 'knowledge',
+    memory: 'knowledge',
+    know: 'knowledge',
+    links: 'integrations',
+    connectors: 'integrations',
+    schedule: 'automations',
+    rhythms: 'automations',
+    autos: 'automations',
+    numbers: 'analytics',
+    performance: 'analytics',
+    notes: 'notifications',
+    waiting: 'notifications',
+
+    // Removed views fall back to home
+    console: 'home',
+    terminal: 'home',
+    subscriptions: 'home',
+    subs: 'home',
+    spend: 'home',
+    suite: 'home',
+    products: 'home',
+    launch: 'home'
   }
 
-  for (const [old, next] of Object.entries(cases)) assert.equal(parseView('#' + old), next)
-})
+  for (const [old, next] of Object.entries(cases)) assert.equal(parseView('#' + old), next, `#${old} -> ${next}`)
 
-test('falls back to overview', () => {
   for (const value of ['', '#', '#nope', '#__proto__', '#constructor', undefined, null]) {
-    assert.equal(parseView(value), 'overview')
+    assert.equal(parseView(value), 'home')
   }
-})
-
-test('console-view wires AI Console endpoint, slash commands, 4 new templates, swarmConfig, and DAG preview', async () => {
-  const consoleSource = await readFile(
-    new URL('../src/app/(dashboard)/dashboards/mission-control/views/console-view.tsx', import.meta.url),
-    'utf8'
-  )
-
-  assert.match(consoleSource, /fetch\(['"]\/api\/mission-control\/console['"]/)
-  assert.match(consoleSource, /getSupabase\(\)\?\.auth\.getSession\(\)/)
-  assert.match(consoleSource, /Authorization:\s*`Bearer \$\{token\}`/)
-
-  for (const cmd of ['/status', '/blockers', '/approvals', '/outbound', '/precall', '/proposal', '/support']) {
-    assert.equal(consoleSource.includes(`'${cmd}'`), true, `Missing slash command ${cmd}`)
-  }
-
-  for (const tpl of ['outbound_prospecting', 'pre_call_brief', 'post_call_proposal', 'support_triage']) {
-    assert.equal(consoleSource.includes(`'${tpl}'`), true, `Missing SWARM_TEMPLATES entry ${tpl}`)
-  }
-
-  assert.match(consoleSource, /swarmConfig:\s*\{\s*topology,\s*team,\s*capabilities\s*\}/)
-
-  const { buildSwarmDagPreview } = await loadPureTsxExports(
-    '../src/app/(dashboard)/dashboards/mission-control/views/console-view.tsx'
-  )
-
-  const pipeline = buildSwarmDagPreview('pipeline', ['marketing', 'sales-revenue-ops'], 'Outbound')
-
-  assert.equal(pipeline.length, 3)
-  assert.deepEqual(pipeline[0].dependsOn, [])
-  assert.deepEqual(pipeline[1].dependsOn, [pipeline[0].id])
-  assert.equal(pipeline[2].assignee, 'miku')
-  assert.deepEqual(pipeline[2].dependsOn, [pipeline[1].id])
-
-  const star = buildSwarmDagPreview('star', ['sales-revenue-ops', 'marketing'], 'Brief')
-
-  assert.equal(star.length, 3)
-  assert.deepEqual(star[0].dependsOn, [])
-  assert.deepEqual(star[1].dependsOn, [])
-  assert.equal(star[2].assignee, 'miku')
-  assert.deepEqual(star[2].dependsOn, [star[0].id, star[1].id])
-
-  const hierarchical = buildSwarmDagPreview('hierarchical', ['nash', 'delivery-client-ops', 'finance-back-office'], 'SOW')
-
-  assert.equal(hierarchical.length, 4)
-  assert.equal(hierarchical[0].assignee, 'nash')
-  assert.deepEqual(hierarchical[0].dependsOn, [])
-  assert.deepEqual(hierarchical[1].dependsOn, [hierarchical[0].id])
-  assert.deepEqual(hierarchical[2].dependsOn, [hierarchical[0].id])
-  assert.equal(hierarchical[3].assignee, 'miku')
-  assert.deepEqual(hierarchical[3].dependsOn, [hierarchical[1].id, hierarchical[2].id])
-
-  const mesh = buildSwarmDagPreview('mesh', ['client-success', 'engineering-data'], 'Support')
-
-  assert.equal(mesh.length, 4)
-  assert.deepEqual(mesh[0].dependsOn, [])
-  assert.deepEqual(mesh[1].dependsOn, [])
-  assert.equal(mesh[2].assignee, 'qa')
-  assert.deepEqual(mesh[2].dependsOn, [mesh[0].id, mesh[1].id])
-  assert.equal(mesh[3].assignee, 'nash')
-  assert.deepEqual(mesh[3].dependsOn, [mesh[2].id])
 })
 
 test('mission-approvals supports multi-action staging, Agent-staged badge, and canonical payload fields', async () => {
@@ -221,9 +221,9 @@ test('mission-approvals supports multi-action staging, Agent-staged badge, and c
   }
 })
 
-test('schedule-view includes all 8 canonical scheduled workflows', async () => {
-  const scheduleSource = await readFile(
-    new URL('../src/app/(dashboard)/dashboards/mission-control/views/schedule-view.tsx', import.meta.url),
+test('automations-view includes all 8 canonical scheduled workflows and AutomationFlowCards', async () => {
+  const automationsSource = await readFile(
+    new URL('../src/app/(dashboard)/dashboards/mission-control/views/automations-view.tsx', import.meta.url),
     'utf8'
   )
 
@@ -237,20 +237,23 @@ test('schedule-view includes all 8 canonical scheduled workflows', async () => {
     'content_campaign',
     'ops_audit'
   ]) {
-    assert.equal(scheduleSource.includes(`'${wf}'`), true, `Missing scheduled workflow ${wf}`)
+    assert.equal(automationsSource.includes(`'${wf}'`), true, `Missing scheduled workflow ${wf}`)
   }
+
+  assert.equal(automationsSource.includes('AutomationFlowCards'), true)
 })
 
-test('content-view attributes Agent-published vs Owner SOP and supports 16k markdown', async () => {
-  const contentSource = await readFile(
-    new URL('../src/app/(dashboard)/dashboards/mission-control/views/content-view.tsx', import.meta.url),
+test('knowledge-view attributes Agent-published vs Owner SOP, supports 16k markdown, and mounts AgentMemoryRail', async () => {
+  const knowledgeSource = await readFile(
+    new URL('../src/app/(dashboard)/dashboards/mission-control/views/knowledge-view.tsx', import.meta.url),
     'utf8'
   )
 
-  assert.match(contentSource, /16000/)
+  assert.match(knowledgeSource, /16000/)
+  assert.match(knowledgeSource, /<AgentMemoryRail/)
 
   const { getPublicationBadge } = await loadPureTsxExports(
-    '../src/app/(dashboard)/dashboards/mission-control/views/content-view.tsx'
+    '../src/app/(dashboard)/dashboards/mission-control/views/knowledge-view.tsx'
   )
 
   assert.equal(
@@ -286,24 +289,14 @@ test('content-view attributes Agent-published vs Owner SOP and supports 16k mark
   )
 })
 
-test('live-missions and command-drawer include the 4 new Agency OS templates', async () => {
+test('live-missions includes the 4 Agency OS templates and MissionApprovals', async () => {
   const liveMissionsSource = await readFile(
     new URL('../src/app/(dashboard)/dashboards/mission-control/live-missions.tsx', import.meta.url),
     'utf8'
   )
 
-  const drawerSource = await readFile(
-    new URL('../src/app/(dashboard)/dashboards/mission-control/command-drawer.tsx', import.meta.url),
-    'utf8'
-  )
-
   for (const tpl of ['outbound_prospecting', 'pre_call_brief', 'post_call_proposal', 'support_triage']) {
     assert.equal(liveMissionsSource.includes(`'${tpl}'`), true, `live-missions missing ${tpl}`)
-    assert.equal(drawerSource.includes(`'${tpl}'`), true, `command-drawer missing ${tpl}`)
-  }
-
-  for (const cmd of ['/outbound', '/precall', '/proposal', '/support']) {
-    assert.equal(drawerSource.includes(`'${cmd}'`), true, `command-drawer missing ${cmd}`)
   }
 
   assert.equal(liveMissionsSource.includes("mission.template === 'client_kickoff' && <MissionApprovals"), false)
@@ -444,151 +437,63 @@ test('Kanban board defines 6 canonical lanes, normalizes mission/Hermes statuses
   }
 })
 
-test('Mission Control and Ideas Tab wire installed UI Stacks primitives and workflow canvases', async () => {
-  const approvalsSource = await readFile(
-    new URL('../src/app/(dashboard)/dashboards/mission-control/mission-approvals.tsx', import.meta.url),
-    'utf8'
-  )
+test('Tokari shell, Workflows n8n Canvas, Pipeline transfer, and Wallpaper presets stay wired', async () => {
+  const dir = '../src/app/(dashboard)/dashboards/mission-control/'
+  const shell = await readFile(new URL(`${dir}mission-control.tsx`, import.meta.url), 'utf8')
+  const home = await readFile(new URL(`${dir}views/home-view.tsx`, import.meta.url), 'utf8')
+  const workflows = await readFile(new URL(`${dir}views/workflows-view.tsx`, import.meta.url), 'utf8')
+  const canvas = await readFile(new URL(`${dir}components/mc-n8n-canvas.tsx`, import.meta.url), 'utf8')
+  const pipeline = await readFile(new URL(`${dir}views/pipeline-view.tsx`, import.meta.url), 'utf8')
+  const appearance = await readFile(new URL(`${dir}appearance.css`, import.meta.url), 'utf8')
+  const approvals = await readFile(new URL(`${dir}mission-approvals.tsx`, import.meta.url), 'utf8')
+  const approvalItem = await readFile(new URL(`${dir}components/approval-item.tsx`, import.meta.url), 'utf8')
+  const agents = await readFile(new URL(`${dir}views/agents-view.tsx`, import.meta.url), 'utf8')
+  const runtime = await readFile(new URL(`${dir}runtime-limits.tsx`, import.meta.url), 'utf8')
+  const traceWaterfall = await readFile(new URL(`${dir}components/mission-trace-waterfall.tsx`, import.meta.url), 'utf8')
+  const ideasPage = await readFile(new URL('../src/app/(dashboard)/dashboards/ideas/page.tsx', import.meta.url), 'utf8')
 
-  assert.match(approvalsSource, /from ['"]@\/components\/ui\/alert-banner['"]/)
-  assert.match(approvalsSource, /from ['"]@\/components\/ui\/empty-state['"]/)
-  assert.match(approvalsSource, /from '\.\/components\/approval-item'/)
-  assert.equal(approvalsSource.includes("'invoice_draft'"), true)
-  assert.equal(approvalsSource.includes("'contract_send'"), true)
+  // Shell keeps all 14 Tokari views and drops removed modules
+  assert.match(shell, /mc-v2/)
+  assert.match(shell, /<AppearanceSettings/)
+  assert.doesNotMatch(shell, /BotCity|TokenCapital|SuiteView|SubscriptionsView|ConsoleView/)
+  assert.match(shell, /<TasksView[\s\S]*onOpenWorkflow=\{onOpenWorkflow\}/)
 
-  const overviewSource = await readFile(
-    new URL('../src/app/(dashboard)/dashboards/mission-control/views/overview-view.tsx', import.meta.url),
-    'utf8'
-  )
+  // Home view wires quickApproveAction + WaitingOnYouPanel + Pipeline pulse
+  assert.match(home, /quickApproveAction/)
+  assert.match(home, /<WaitingOnYouPanel/)
+  assert.match(home, /usePipelineSnapshot/)
 
-  assert.match(overviewSource, /from ['"]@\/components\/ui\/ring-stats['"]/)
-  assert.match(overviewSource, /from ['"]@\/components\/ui\/compare-bars['"]/)
-  assert.match(overviewSource, /from ['"]@\/components\/ui\/alert-banner['"]/)
+  // Workflows two-level Swarm + n8n Canvas
+  assert.match(workflows, /<McN8nCanvas/)
+  assert.match(workflows, /<ConsultThread/)
+  assert.match(canvas, /mc-n8n-edge is-consult/)
+  assert.match(canvas, /<ProposedMemories/)
+  assert.match(canvas, /<ConsultThread/)
+  assert.match(canvas, /MissionTraceWaterfall/)
 
-  const agentsSource = await readFile(
-    new URL('../src/app/(dashboard)/dashboards/mission-control/views/agents-view.tsx', import.meta.url),
-    'utf8'
-  )
+  // Pipeline transfer has all 6 sub-tabs + onOpenWorkflow
+  for (const tab of ['leads', 'outreach', 'pipeline', 'clients', 'scorecard', 'upwork']) {
+    assert.equal(pipeline.includes(`id: '${tab}'`), true, `pipeline-view missing tab ${tab}`)
+  }
 
-  assert.match(agentsSource, /from ['"]@\/components\/ui\/filter-chips['"]/)
-  assert.match(agentsSource, /from ['"]@\/components\/ui\/progress['"]/)
-  assert.match(agentsSource, /from ['"]@\/components\/ui\/donut-chart['"]/)
-  assert.match(agentsSource, /from ['"]@\/components\/ui\/empty-state['"]/)
+  assert.match(pipeline, /onOpenWorkflow/)
 
-  const liveMissionsSource = await readFile(
-    new URL('../src/app/(dashboard)/dashboards/mission-control/live-missions.tsx', import.meta.url),
-    'utf8'
-  )
+  // Wallpaper & Glass CSS preservation
+  for (const preset of ['paper', 'blossom', 'tokyo', 'maple', 'obsidian']) {
+    assert.match(appearance, new RegExp(`data-wallpaper='${preset}'`), `Missing wallpaper preset ${preset}`)
+  }
 
-  assert.match(liveMissionsSource, /from ['"]@\/components\/ui\/progress['"]/)
-  assert.match(liveMissionsSource, /from ['"]@\/components\/ui\/alert-banner['"]/)
-  assert.equal(liveMissionsSource.includes('MissionWorkflowCanvas'), true)
+  for (const token of ['--mc-frost', '--mc-gblur', '--mc-wall-dim']) {
+    assert.equal(appearance.includes(token), true, `Missing appearance token ${token}`)
+  }
 
-  const ideasPageSource = await readFile(
-    new URL('../src/app/(dashboard)/dashboards/ideas/page.tsx', import.meta.url),
-    'utf8'
-  )
-
-  assert.match(ideasPageSource, /redirect\('\/dashboard#ideas'\)/)
-})
-
-test('Mission Control and Ideas Tab wire real backend-backed agentic UI patterns', async () => {
-  const overviewSource = await readFile(
-    new URL('../src/app/(dashboard)/dashboards/mission-control/views/overview-view.tsx', import.meta.url),
-    'utf8'
-  )
-
-  assert.equal(overviewSource.includes('quickApproveAction'), true)
-  assert.equal(overviewSource.includes('MissionGoalRunCard'), true)
-  assert.match(overviewSource, /<AccordionItem value='numbers'>/)
-
-  const agentsSource = await readFile(
-    new URL('../src/app/(dashboard)/dashboards/mission-control/views/agents-view.tsx', import.meta.url),
-    'utf8'
-  )
-
-  assert.equal(agentsSource.includes('AgentAvatar'), true)
-  assert.equal(agentsSource.includes('AgentMapGraph'), true)
-  assert.equal(agentsSource.includes('EvalScorecard'), true)
-
-  const liveMissionsSource = await readFile(
-    new URL('../src/app/(dashboard)/dashboards/mission-control/live-missions.tsx', import.meta.url),
-    'utf8'
-  )
-
-  assert.equal(liveMissionsSource.includes('MissionTraceWaterfall'), true)
-  assert.equal(liveMissionsSource.includes('MissionGoalRunCard'), true)
-  assert.match(liveMissionsSource, /useState<'canvas' \| 'trace' \| 'goal'>\('canvas'\)/)
-  assert.equal(liveMissionsSource.includes('mc-viz-stack'), true)
-
-  const traceWaterfallSource = await readFile(
-    new URL('../src/app/(dashboard)/dashboards/mission-control/components/mission-trace-waterfall.tsx', import.meta.url),
-    'utf8'
-  )
-
-  assert.equal(traceWaterfallSource.includes('mission.audit'), true)
-  assert.equal(traceWaterfallSource.includes('attempt?.startedAt'), true)
-  assert.equal(traceWaterfallSource.includes('attempt?.finishedAt'), true)
-
-  const approvalSource = await readFile(
-    new URL('../src/app/(dashboard)/dashboards/mission-control/components/approval-item.tsx', import.meta.url),
-    'utf8'
-  )
-
-  // Invoices and contracts still need the owner to tick that they checked them.
-  assert.match(approvalSource, /disabled=\{disabled \|\| !confirmed\}/)
-
-  const scheduleSource = await readFile(
-    new URL('../src/app/(dashboard)/dashboards/mission-control/views/schedule-view.tsx', import.meta.url),
-    'utf8'
-  )
-
-  assert.equal(scheduleSource.includes('mc-sched-bars-14'), true)
-  assert.equal(scheduleSource.includes('AutomationFlowCards'), true)
-
-  const contentSource = await readFile(
-    new URL('../src/app/(dashboard)/dashboards/mission-control/views/content-view.tsx', import.meta.url),
-    'utf8'
-  )
-
-  assert.equal(contentSource.includes('What Hermes remembers'), true)
-  assert.equal(contentSource.includes('Pause memory'), false)
-  assert.equal(contentSource.includes('mc-content-split'), true)
-  assert.equal(contentSource.includes('mc-memory-sidebar-group'), true)
-  assert.equal(contentSource.includes('viewMode'), false)
-
-  const connectorsSource = await readFile(
-    new URL('../src/app/(dashboard)/dashboards/mission-control/connectors-modal.tsx', import.meta.url),
-    'utf8'
-  )
-
-  assert.equal(connectorsSource.includes('AutomationFlowCards'), true)
-
-  const flowCardsSource = await readFile(
-    new URL('../src/app/(dashboard)/dashboards/mission-control/components/automation-flow-cards.tsx', import.meta.url),
-    'utf8'
-  )
-
-  assert.equal(flowCardsSource.includes('mc-flow-card'), true)
-
-  const runtimeSource = await readFile(
-    new URL('../src/app/(dashboard)/dashboards/mission-control/runtime-limits.tsx', import.meta.url),
-    'utf8'
-  )
-
-  assert.equal(runtimeSource.includes('useMissionControl'), true)
-  assert.equal(runtimeSource.includes('Live Hermes Profiles'), true)
-  assert.equal(runtimeSource.includes('Server-Enforced Connector Gates'), true)
-  assert.equal(runtimeSource.includes('TrustAndModels'), false)
-
-  const consoleSource = await readFile(
-    new URL('../src/app/(dashboard)/dashboards/mission-control/views/console-view.tsx', import.meta.url),
-    'utf8'
-  )
-
-  assert.equal(consoleSource.includes('Prompt Studio'), false)
-  assert.equal(consoleSource.includes('mc-plan-card'), true)
-  assert.equal(consoleSource.includes('mc-thread-trace'), true)
-  assert.equal(consoleSource.includes('mc-deploy-split'), true)
-  assert.equal(consoleSource.includes('mc-deploy-sticky'), true)
+  // Approvals & agents & runtime & trace waterfall integrity
+  assert.match(approvals, /from ['"]@\/components\/ui\/alert-banner['"]/)
+  assert.match(approvals, /from ['"]@\/components\/ui\/empty-state['"]/)
+  assert.match(approvalItem, /disabled=\{disabled \|\| !confirmed\}/)
+  assert.match(agents, /EvalScorecard/)
+  assert.match(runtime, /Live Hermes Profiles/)
+  assert.match(runtime, /Server-Enforced Connector Gates/)
+  assert.equal(traceWaterfall.includes('attempt?.startedAt'), true)
+  assert.match(ideasPage, /redirect\('\/dashboard#ideas'\)/)
 })

@@ -2,39 +2,27 @@
 
 import { useMemo, useState } from 'react'
 
-import { ArrowRight, ChevronDown, ChevronUp, Cpu, FilterX, Terminal } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 
-import { DonutChart } from '@/components/ui/donut-chart'
-import { EmptyState } from '@/components/ui/empty-state'
-import { FilterChips } from '@/components/ui/filter-chips'
-import { Progress } from '@/components/ui/progress'
 import { computeAgentOsSummary, relativeTimeShort } from '@/lib/mission-control/agentos-metrics'
-import { isOpenMission } from '@/lib/mission-control/missions'
 import type { MissionControlOverview } from '@/lib/mission-control/types'
 import type { View } from '@/lib/mission-control/views'
 
-import { AgentAvatar } from '../components/agent-avatar'
-import { AgentMapGraph } from '../components/agent-map-graph'
 import { AgentRosterTable } from '../components/agent-roster-table'
-import { BotCity } from '../components/bot-city'
-import { useConsults } from '../components/use-consults'
 import { CapabilitiesSection } from '../components/capabilities-section'
-import { GovernanceSection } from '../components/governance-section'
-import { TokenCapitalSection } from '../components/token-capital-section'
-import { WorkerAgentsSection } from '../components/worker-agents-section'
 import { EvalScorecard } from '../components/eval-scorecard'
+import { WorkerAgentsSection } from '../components/worker-agents-section'
 import { useMissionControl } from '../mission-control-context'
 import '../agentos-uistacks.css'
+import './setup-views.css'
 
-// Roster first: it is the page you manage from. The office and the map are optional views.
-type AgentsTab = 'roster' | 'health' | 'budgets' | 'capabilities' | 'map'
+type AgentsTab = 'roster' | 'health' | 'capabilities' | 'workers'
 
 const AGENT_TABS: { id: AgentsTab; label: string }[] = [
   { id: 'roster', label: 'Roster' },
   { id: 'health', label: 'Health' },
-  { id: 'budgets', label: 'Budgets' },
   { id: 'capabilities', label: 'Capabilities' },
-  { id: 'map', label: 'Map' }
+  { id: 'workers', label: 'Workers' }
 ]
 
 export function AgentsView({
@@ -44,489 +32,253 @@ export function AgentsView({
   overview: MissionControlOverview | null
   onNavigate: (v: View) => void
 }) {
-  const { missionsData, runtime, actionsInbox, roster, rosterAvailable, reloadRoster, selectMission } = useMissionControl()
-  const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null)
-  const [statusFilter, setStatusFilter] = useState<string[]>([])
-  const [logsOpen, setLogsOpen] = useState(false)
+  const { missionsData, runtime, roster, rosterAvailable, reloadRoster, selectMission } = useMissionControl()
   const [tab, setTab] = useState<AgentsTab>('roster')
 
-  // Consults between agents follow the mission data: reload whenever any mission changes.
-  const latestMissionUpdate = (missionsData?.missions ?? []).reduce((latest, m) => (m.updatedAt > latest ? m.updatedAt : latest), '')
-  const { consults } = useConsults(null, latestMissionUpdate)
+  const latestMissionUpdate = useMemo(
+    () => (missionsData?.missions ?? []).reduce((latest, m) => (m.updatedAt > latest ? m.updatedAt : latest), ''),
+    [missionsData]
+  )
 
   const summary = useMemo(
     () => computeAgentOsSummary({ missionsData, runtime, overview, roster }),
     [missionsData, runtime, overview, roster]
   )
 
-  const enrichedCollectives = useMemo(() => {
-    const missions = missionsData?.missions ?? []
+  const kpis = useMemo(() => {
+    const total = roster.length
+    const active = roster.filter(agent => agent.status === 'active').length
 
-    return summary.collectives.map(agent => {
-      const agentAssignments = missions.flatMap(m =>
-        m.assignments.filter(a => a.assignee === agent.id).map(a => ({ ...a, missionId: m.id, open: isOpenMission(m) }))
-      )
+    const pausedOrDraft = roster.filter(
+      agent => agent.status === 'paused' || agent.status === 'draft' || agent.status === 'onboarding'
+    ).length
 
-      // Only open missions can make an agent working or blocked right now.
-      const liveAssignments = agentAssignments.filter(a => a.open)
-      const activeStep = liveAssignments.find(a => a.status === 'in_progress')
-      const blockedStep = liveAssignments.find(a => a.status === 'blocked' || a.status === 'returned')
-      const runtimeProfile = runtime?.profiles.find(p => p.profile === agent.id)
-      const hasError = Boolean(runtimeProfile?.latest?.errorCode)
+    const retired = roster.filter(agent => agent.status === 'retired').length
+    const healthChecked = roster.filter(agent => Boolean(agent.checkResult?.passed && !agent.checkResult?.stale)).length
 
-      const boardStatus = hasError
-        ? 'error'
-        : blockedStep
-          ? 'blocked'
-          : agent.status === 'active' || Boolean(activeStep)
-            ? 'working'
-            : agent.status
+    return { total, active, pausedOrDraft, retired, healthChecked }
+  }, [roster])
 
-      const acceptedSteps = agentAssignments.filter(a => a.status === 'accepted').length
+  const healthStats = useMemo(() => {
+    const weekTotal = summary.collectives.reduce((sum, c) => sum + c.daily7.reduce((s, v) => s + v, 0), 0)
 
-      return {
-        ...agent,
-        boardStatus,
-        currentStepTitle: activeStep?.title ?? blockedStep?.title ?? agent.latestAction,
-        activeMissionId: activeStep?.missionId ?? blockedStep?.missionId ?? agentAssignments[0]?.missionId ?? null,
-        acceptedSteps,
-        totalSteps: agentAssignments.length
-      }
-    })
-  }, [missionsData, runtime, summary.collectives])
+    const topAgent =
+      summary.collectives.length > 0
+        ? [...summary.collectives].sort((a, b) => b.totalRuns - a.totalRuns)[0]
+        : null
 
-  const filterOptions = useMemo(() => {
-    const countOf = (st: string) => enrichedCollectives.filter(c => c.boardStatus === st).length
-
-    return [
-      { value: 'working', label: 'Working', count: countOf('working') },
-      { value: 'idle', label: 'Idle', count: countOf('idle') },
-      { value: 'blocked', label: 'Blocked', count: countOf('blocked') },
-      { value: 'error', label: 'Error', count: countOf('error') },
-      { value: 'dormant', label: 'Dormant', count: countOf('dormant') }
-    ].filter(option => option.count > 0 || statusFilter.includes(option.value))
-  }, [enrichedCollectives, statusFilter])
-
-  // The header line counts the same board status the filter chips use, so the two never disagree.
-  const statusCounts = useMemo(() => {
-    const countOf = (...states: string[]) => enrichedCollectives.filter(c => states.includes(c.boardStatus)).length
-
-    return {
-      working: countOf('working'),
-      idle: countOf('idle'),
-      attention: countOf('blocked', 'error'),
-      dormant: countOf('dormant')
-    }
-  }, [enrichedCollectives])
-
-  const filteredCollectives = useMemo(() => {
-    if (statusFilter.length === 0) return enrichedCollectives
-
-    return enrichedCollectives.filter(agent => statusFilter.includes(agent.boardStatus))
-  }, [enrichedCollectives, statusFilter])
-
-  const connectors = useMemo(() => actionsInbox?.connectors ?? [], [actionsInbox])
-
-  const donutSlices = useMemo(() => {
-    if (summary.distribution.length <= 6) {
-      return summary.distribution.map(item => ({ label: item.label, value: item.count }))
-    }
-
-    const top = summary.distribution.slice(0, 5).map(item => ({ label: item.label, value: item.count }))
-    const restCount = summary.distribution.slice(5).reduce((sum, item) => sum + item.count, 0)
-
-    return restCount > 0 ? [...top, { label: 'Other', value: restCount }] : top
-  }, [summary.distribution])
-
-  const weekTotal = useMemo(
-    () => summary.collectives.reduce((sum, c) => sum + c.daily7.reduce((s, v) => s + v, 0), 0),
-    [summary.collectives]
-  )
-
-  const topAgent = useMemo(() => {
-    if (summary.collectives.length === 0) return null
-
-    return [...summary.collectives].sort((a, b) => b.totalRuns - a.totalRuns)[0]
-  }, [summary.collectives])
-
-  const avgSuccessRate = useMemo(() => {
     const finished = summary.collectives.filter(c => c.resolvedRuns > 0)
 
-    if (finished.length === 0) return null
+    const avgSuccessRate =
+      finished.length > 0 ? Math.round(finished.reduce((sum, c) => sum + c.successPct, 0) / finished.length) : null
 
-    return Math.round(finished.reduce((sum, c) => sum + c.successPct, 0) / finished.length)
-  }, [summary.collectives])
+    const attentionCount = summary.collectives.filter(agent => {
+      const hasBlockedStep = (missionsData?.missions ?? []).some(mission =>
+        mission.lifecycle === 'active' &&
+        mission.assignments.some(
+          step => step.assignee === agent.id && (step.status === 'blocked' || step.status === 'returned')
+        )
+      )
 
-  const filteredLogs = useMemo(() => {
-    if (!selectedAgentId) return summary.recentActivity
+      const runtimeProfile = runtime?.profiles.find(p => p.profile === agent.id)
 
-    return summary.recentActivity.filter(item => item.agentId === selectedAgentId)
-  }, [summary.recentActivity, selectedAgentId])
+      return hasBlockedStep || Boolean(runtimeProfile?.latest?.errorCode)
+    }).length
 
-  const workers = roster.filter(agent => agent.kind === 'worker')
-  const leadId = (workers.find(agent => agent.slug === 'nash') ?? workers[0])?.slug
-
-  const selectedAgent = summary.collectives.find(c => c.id === selectedAgentId) ?? null
-
-  // Picking an agent is asking about it, so its log opens with it.
-  const logsVisible = logsOpen || selectedAgent !== null
+    return { weekTotal, topAgent, avgSuccessRate, attentionCount }
+  }, [missionsData, runtime, summary.collectives])
 
   function openMission(missionId: string) {
     selectMission(missionId)
-    onNavigate('tasks')
-    window.setTimeout(() => window.dispatchEvent(new Event('mc-open-missions-tab')), 40)
+    onNavigate('workflows')
   }
 
   return (
-    <div className='aos-agents'>
-      <header className='mc-page-head'>
-        <div>
+    <section className='mc-v2-page' aria-label='Agents workspace'>
+      <header className='mc-v2-page-head'>
+        <div className='mc-v2-page-title'>
+          <span className='mc-v2-eyebrow'>Work</span>
           <h1>Agents</h1>
-          <p>
-            {[
-              statusCounts.working ? `${statusCounts.working} working` : null,
-              `${statusCounts.idle} idle`,
-              statusCounts.attention ? `${statusCounts.attention} need a look` : null
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </p>
+          <p>Live registry, onboarding, health checks, capabilities, and persistent workers.</p>
         </div>
+        <button type='button' className='mc-v2-btn' onClick={() => onNavigate('prompts')}>
+          Inspect policies <ArrowRight size={14} aria-hidden='true' />
+        </button>
       </header>
 
-      <div className='mc-subtabs' role='tablist' aria-label='Agents sections'>
+      <div className='mc-v2-kpi-grid' aria-label='Agent summary metrics'>
+        <article className='mc-v2-kpi'>
+          <span className='mc-v2-kpi-label'>Total agents</span>
+          <strong className='mc-v2-kpi-value'>{kpis.total}</strong>
+          <span className='mc-v2-kpi-meta'>
+            {kpis.retired > 0 ? `${kpis.retired} retired in history` : 'Registered in Hermes roster'}
+          </span>
+        </article>
+        <article className='mc-v2-kpi'>
+          <span className='mc-v2-kpi-label'>Active</span>
+          <strong className='mc-v2-kpi-value'>{kpis.active}</strong>
+          <span className='mc-v2-kpi-meta'>
+            {summary.activeAgents > 0 ? `${summary.activeAgents} running now` : 'Ready for assignments'}
+          </span>
+        </article>
+        <article className='mc-v2-kpi'>
+          <span className='mc-v2-kpi-label'>Paused / Draft</span>
+          <strong className='mc-v2-kpi-value'>{kpis.pausedOrDraft}</strong>
+          <span className='mc-v2-kpi-meta'>Paused, draft, or onboarding</span>
+        </article>
+        <article className='mc-v2-kpi'>
+          <span className='mc-v2-kpi-label'>Health checked</span>
+          <strong className='mc-v2-kpi-value'>
+            {kpis.healthChecked}/{kpis.total}
+          </strong>
+          <span className='mc-v2-kpi-meta'>Fresh passing Hermes checks</span>
+        </article>
+      </div>
+
+      <div className='mc-v2-tabs' role='tablist' aria-label='Agents sections'>
         {AGENT_TABS.map(item => (
           <button
             key={item.id}
             type='button'
             role='tab'
+            className='mc-v2-tab'
             aria-selected={tab === item.id}
             onClick={() => setTab(item.id)}
           >
             {item.label}
-            {item.id === 'health' && statusCounts.attention > 0 && (
-              <span className='mc-subtab-badge'>{statusCounts.attention}</span>
-            )}
+            {item.id === 'health' && healthStats.attentionCount > 0 ? ` (${healthStats.attentionCount})` : ''}
           </button>
         ))}
       </div>
 
       {tab === 'roster' && (
-        <>
-        {/* FilterChips Bar */}
-        <div className='aos-filter-bar'>
-          <FilterChips
-            options={filterOptions}
-            value={statusFilter}
-            onValueChange={setStatusFilter}
-            multiple={false}
-            all='All'
-            allCount={summary.collectives.length}
-            clearLabel={false}
-            size='sm'
-            aria-label='Filter collective by status'
-          />
-        </div>
-
-        {/* Collective Card Grid */}
-        {filteredCollectives.length === 0 ? (
-          <section className='aos-card aos-empty-center'>
-            <EmptyState
-              variant='no-results'
-              size='sm'
-              meta={`0 of ${summary.collectives.length} match`}
-              title='No agents match this status'
-              description='Switch back to All or pick another status chip to inspect collective agents.'
-              primaryAction={{ label: 'Show all agents', onClick: () => setStatusFilter([]) }}
-            />
-          </section>
-        ) : (
-          <section className='aos-collective-grid' aria-label='Agent Collective'>
-            {filteredCollectives.map(agent => {
-              const isSelected = selectedAgentId === agent.id
-              const maxDaily = Math.max(1, ...agent.daily7)
-
-              const progressTone =
-                agent.resolvedRuns === 0
-                  ? 'default'
-                  : agent.successPct >= 80
-                    ? 'success'
-                    : agent.successPct >= 50
-                      ? 'accent'
-                      : 'danger'
-
-              return (
-                <button
-                  key={agent.id}
-                  type='button'
-                  className='aos-agent-card'
-                  data-selected={isSelected ? 'true' : undefined}
-                  data-status={agent.boardStatus}
-                  onClick={() => setSelectedAgentId(prev => (prev === agent.id ? null : agent.id))}
-                  aria-pressed={isSelected}
-                >
-                  <div className='aos-agent-card-top'>
-                    <AgentAvatar id={agent.id} name={agent.name} size={40} className='aos-agent-avatar-frame' />
-                    <div className='aos-agent-identity'>
-                      <strong>{agent.name}</strong>
-                      <span>{agent.role || agent.department}</span>
-                    </div>
-                    <span className='aos-agent-status-pill' data-status={agent.boardStatus} title={agent.boardStatus}>
-                      <span className='aos-agent-status-dot' data-status={agent.boardStatus} aria-hidden='true' />
-                      <span>{agent.boardStatus}</span>
-                    </span>
-                  </div>
-
-                  {isSelected && (
-                  <div className='aos-bubble-strip' aria-label='7-day activity'>
-                    {agent.daily7.map((count, idx) => {
-                      const ratio = count > 0 ? Math.max(0.35, count / maxDaily) : 0.22
-                      const sizePx = Math.round(6 + ratio * 10)
-
-                      return (
-                        <span
-                          key={idx}
-                          className='aos-bubble-slot'
-                          title={`${summary.throughput.dayLabels[idx] ?? `Day ${idx + 1}`}: ${count} events`}
-                        >
-                          <span
-                            className='aos-bubble'
-                            data-active={count > 0 ? 'true' : undefined}
-                            style={{
-                              width: `${sizePx}px`,
-                              height: `${sizePx}px`,
-                              opacity: count > 0 ? 0.45 + ratio * 0.55 : 0.22
-                            }}
-                          />
-                        </span>
-                      )
-                    })}
-                  </div>
-                  )}
-
-                  {/* An idle agent with nothing assigned has no progress to show. */}
-                  {(agent.totalSteps > 0 || isSelected) && (
-                  <Progress
-                    className='aos-agent-progress'
-                    size='sm'
-                    value={agent.totalSteps > 0 ? agent.acceptedSteps : agent.resolvedRuns > 0 ? agent.successPct : 0}
-                    max={agent.totalSteps > 0 ? agent.totalSteps : 100}
-                    tone={progressTone}
-                    label={agent.currentStepTitle || 'Run success'}
-                    valueText={
-                      agent.totalSteps > 0
-                        ? `${agent.acceptedSteps} of ${agent.totalSteps}`
-                        : agent.resolvedRuns > 0
-                          ? `${agent.successPct}% · ${agent.totalRuns} runs`
-                          : 'Standby'
-                    }
-                  />
-                  )}
-
-                  {isSelected && (
-                  <>
-                  <dl className='aos-agent-metrics'>
-                    <div>
-                      <dt>Runs</dt>
-                      <dd>{agent.totalRuns}</dd>
-                    </div>
-                    <div>
-                      <dt>Success</dt>
-                      <dd>{agent.resolvedRuns > 0 ? `${agent.successPct}%` : '—'}</dd>
-                    </div>
-                    <div>
-                      <dt>Model</dt>
-                      <dd className='aos-model-tag'>{agent.modelServed || 'Standby'}</dd>
-                    </div>
-                  </dl>
-
-                  <div className='aos-agent-latest'>
-                    <p>{agent.latestAction || 'Standing by for mission assignment'}</p>
-                    {agent.latestAt && <time dateTime={agent.latestAt}>{relativeTimeShort(agent.latestAt)}</time>}
-                  </div>
-                  </>
-                  )}
+        <div className='mc-v2-page'>
+          {rosterAvailable ? (
+            <div className='mc-v2-card'>
+              <AgentRosterTable agents={roster} onChanged={reloadRoster} />
+            </div>
+          ) : (
+            <div className='mc-v2-card'>
+              <div className='mc-v2-empty'>
+                <strong>Agent roster unavailable</strong>
+                <p>Check your sign-in session or verify that the agent registry migration is applied.</p>
+                <button type='button' className='mc-v2-btn is-sm' onClick={() => void reloadRoster()}>
+                  Retry roster load
                 </button>
-              )
-            })}
-          </section>
-        )}
+              </div>
+            </div>
+          )}
 
-        {/* Roster: the registry with pause, resume and retire */}
-        {rosterAvailable && (
-          <details className='mc-fold aos-card'>
-            <summary>
-              Add, pause or retire agents <span>{roster.length}</span>
-            </summary>
-            <AgentRosterTable agents={roster} onChanged={reloadRoster} />
-          </details>
-        )}
-
-        {/* Worker agents: Nash and Miku, inbox counts and always-on triggers */}
-        <WorkerAgentsSection refreshKey={latestMissionUpdate} />
-
-        </>
+          <div className='mc-v2-card'>
+            <div className='mc-v2-card-head'>
+              <h2>Recent agent activity</h2>
+              <span className='mc-v2-pill'>{summary.recentActivity.length} events</span>
+            </div>
+            {summary.recentActivity.length === 0 ? (
+              <p className='mc-v2-note'>No mission audit events recorded yet.</p>
+            ) : (
+              <div className='mc-v2-table-wrap'>
+                <table className='mc-v2-table'>
+                  <thead>
+                    <tr>
+                      <th scope='col'>Agent</th>
+                      <th scope='col'>Summary</th>
+                      <th scope='col'>Status</th>
+                      <th scope='col'>When</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {summary.recentActivity.slice(0, 12).map(log => (
+                      <tr key={log.id}>
+                        <td>
+                          <strong>{log.agentLabel}</strong>
+                        </td>
+                        <td>{log.summary}</td>
+                        <td>
+                          <span
+                            className='mc-v2-pill'
+                            data-tone={
+                              log.status === 'accepted' || log.status === 'completed'
+                                ? 'good'
+                                : log.status === 'blocked' || log.status === 'failed'
+                                  ? 'bad'
+                                  : 'wait'
+                            }
+                          >
+                            {log.status}
+                          </span>
+                        </td>
+                        <td>
+                          <time dateTime={log.at}>{relativeTimeShort(log.at)}</time>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
       )}
 
       {tab === 'health' && (
-        <>
-        <EvalScorecard
-          missions={missionsData?.missions ?? []}
-          collectives={summary.collectives}
-          onOpenMission={openMission}
-        />
-
-        {/* Agent Statistics 2x2 Grid + UI Stacks DonutChart */}
-        <section className='aos-stats-split' aria-label='Agent Statistics'>
-          <div className='aos-stats-2x2'>
-            <article className='aos-mini-stat'>
-              <span>Tasks Today</span>
-              <strong>{summary.todayCount}</strong>
-              <small>Events in last 24h</small>
+        <div className='mc-v2-page'>
+          <div className='mc-v2-kpi-grid'>
+            <article className='mc-v2-kpi'>
+              <span className='mc-v2-kpi-label'>Tasks today</span>
+              <strong className='mc-v2-kpi-value'>{summary.todayCount}</strong>
+              <span className='mc-v2-kpi-meta'>Events in last 24 hours</span>
             </article>
-            <article className='aos-mini-stat'>
-              <span>Tasks This Week</span>
-              <strong>{weekTotal}</strong>
-              <small>7-day collective volume</small>
+            <article className='mc-v2-kpi'>
+              <span className='mc-v2-kpi-label'>This week</span>
+              <strong className='mc-v2-kpi-value'>{healthStats.weekTotal}</strong>
+              <span className='mc-v2-kpi-meta'>7-day collective volume</span>
             </article>
-            <article className='aos-mini-stat'>
-              <span>Most Active</span>
-              <strong>{topAgent ? topAgent.name : '—'}</strong>
-              <small>{topAgent ? `${topAgent.totalRuns} total runs` : 'No runs yet'}</small>
+            <article className='mc-v2-kpi'>
+              <span className='mc-v2-kpi-label'>Most active</span>
+              <strong className='mc-v2-kpi-value'>{healthStats.topAgent ? healthStats.topAgent.name : 'None'}</strong>
+              <span className='mc-v2-kpi-meta'>
+                {healthStats.topAgent ? `${healthStats.topAgent.totalRuns} total runs` : 'No runs recorded yet'}
+              </span>
             </article>
-            <article className='aos-mini-stat'>
-              <span>Success Rate</span>
-              <strong>{avgSuccessRate === null ? '—' : `${avgSuccessRate}%`}</strong>
-              <small>{avgSuccessRate === null ? 'No finished runs yet' : 'Collective average'}</small>
+            <article className='mc-v2-kpi'>
+              <span className='mc-v2-kpi-label'>Success rate</span>
+              <strong className='mc-v2-kpi-value'>
+                {healthStats.avgSuccessRate === null ? 'No data' : `${healthStats.avgSuccessRate}%`}
+              </strong>
+              <span className='mc-v2-kpi-meta'>
+                {healthStats.avgSuccessRate === null ? 'No finished runs yet' : 'Collective average'}
+              </span>
             </article>
           </div>
 
-          <article className='aos-card aos-donut-card'>
-            <header className='aos-card-head'>
-              <div>
-                <span className='aos-eyebrow'>Workload share</span>
-                <h2>Task Distribution</h2>
-              </div>
-              <button type='button' className='aos-link-btn' onClick={() => onNavigate('console')}>
-                <Cpu size={13} aria-hidden='true' /> Deploy <ArrowRight size={13} aria-hidden='true' />
-              </button>
-            </header>
-
-            {donutSlices.length === 0 ? (
-              <div className='aos-empty-center'>
-                <EmptyState
-                  size='sm'
-                  variant='first-use'
-                  title='No workload recorded yet'
-                  description='Launch a mission or deploy a swarm to see workload share by department.'
-                  primaryAction={{ label: 'Deploy from Hermes', onClick: () => onNavigate('console') }}
-                />
-              </div>
-            ) : (
-              <DonutChart
-                className='aos-donut-embedded'
-                slices={donutSlices}
-                totalLabel='Runs'
-                format={v => Math.round(v).toLocaleString('en-US')}
-              />
-            )}
-          </article>
-        </section>
-
-        {/* Governance: policy matrix, violations, reviews, kill switches, auto-pause threshold */}
-        <GovernanceSection refreshKey={latestMissionUpdate} />
-
-        </>
+          <div className='mc-v2-card'>
+            <EvalScorecard
+              missions={missionsData?.missions ?? []}
+              collectives={summary.collectives}
+              onOpenMission={openMission}
+            />
+          </div>
+        </div>
       )}
 
-      {tab === 'budgets' && <TokenCapitalSection refreshKey={latestMissionUpdate} />}
-
-      {tab === 'capabilities' && <CapabilitiesSection refreshKey={latestMissionUpdate} />}
-
-      {tab === 'map' && (
-        <>
-        {/* Bot City: a 3D office where every agent stands where its real state puts it */}
-        {rosterAvailable && <BotCity roster={roster} onOpenMission={openMission} />}
-
-        {/* Interactive SVG Agent & Tool Map + Eval Scorecard */}
-        <AgentMapGraph
-          collectives={summary.collectives}
-          leadId={leadId}
-          connectors={connectors}
-          consults={consults}
-          selectedAgentId={selectedAgentId}
-          onSelectAgent={setSelectedAgentId}
-        />
-
-        </>
+      {tab === 'capabilities' && (
+        <div className='mc-v2-card'>
+          <CapabilitiesSection refreshKey={latestMissionUpdate} />
+        </div>
       )}
 
-      {/* The audit log follows the agent picked on the Roster or the Map. */}
-      {(tab === 'roster' || tab === 'map') && (
-        <>
-        {/* Collapsible Agent Logs Panel */}
-        <section className='aos-card aos-logs-panel'>
-          <header className='aos-logs-head'>
-            <button
-              type='button'
-              className='aos-logs-toggle'
-              onClick={() => setLogsOpen(prev => !prev)}
-              aria-expanded={logsVisible}
-            >
-              <Terminal size={15} aria-hidden='true' />
-              <span>{selectedAgent ? `What ${selectedAgent.name} did` : 'What agents did'}</span>
-              <span className='aos-count-badge'>{filteredLogs.length}</span>
-              {logsVisible ? <ChevronUp size={15} aria-hidden='true' /> : <ChevronDown size={15} aria-hidden='true' />}
+      {tab === 'workers' && (
+        <div className='mc-v2-card'>
+          <WorkerAgentsSection refreshKey={latestMissionUpdate} />
+          <p className='mc-v2-note'>
+            Persistent workers run on schedules and event triggers. Manage schedules and triggers in{' '}
+            <button type='button' className='mc-v2-btn is-sm is-ghost' onClick={() => onNavigate('automations')}>
+              Automations
             </button>
-
-            {selectedAgent && (
-              <button type='button' className='aos-filter-clear' onClick={() => setSelectedAgentId(null)}>
-                <FilterX size={13} aria-hidden='true' />
-                <span>Filter: {selectedAgent.name}</span>
-              </button>
-            )}
-          </header>
-
-          {logsVisible && (
-            <div className='aos-logs-body'>
-              {filteredLogs.length === 0 ? (
-                <div className='aos-empty-center'>
-                  <EmptyState
-                    variant={selectedAgent ? 'no-results' : 'first-use'}
-                    size='sm'
-                    meta={selectedAgent ? `0 of ${summary.recentActivity.length} events` : undefined}
-                    title={selectedAgent ? `No audit events for ${selectedAgent.name}` : 'No mission audit events yet'}
-                    description={
-                      selectedAgent
-                        ? 'This department has no recorded mission audit events in the current window.'
-                        : 'Audit events appear here as collective agents execute assignments.'
-                    }
-                    primaryAction={
-                      selectedAgent
-                        ? { label: 'Clear agent filter', onClick: () => setSelectedAgentId(null) }
-                        : undefined
-                    }
-                  />
-                </div>
-              ) : (
-                filteredLogs.map(log => (
-                  <div key={log.id} className='aos-log-row'>
-                    <span className='aos-log-agent'>{log.agentLabel}</span>
-                    <span className='aos-log-summary'>{log.summary}</span>
-                    <span className='aos-status-pill' data-status={log.status}>
-                      {log.status}
-                    </span>
-                    <time className='aos-feed-time' dateTime={log.at}>
-                      {relativeTimeShort(log.at)}
-                    </time>
-                  </div>
-                ))
-              )}
-            </div>
-          )}
-        </section>
-        </>
+          </p>
+        </div>
       )}
-    </div>
+    </section>
   )
 }

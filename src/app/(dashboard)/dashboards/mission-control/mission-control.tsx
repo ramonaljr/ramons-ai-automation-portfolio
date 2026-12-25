@@ -1,65 +1,118 @@
 'use client'
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+  type RefObject
+} from 'react'
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
+  BarChart3,
+  Bell,
+  BookOpen,
   Bot,
+  BriefcaseBusiness,
   CalendarClock,
   Check,
   ChevronDown,
   Compass,
-  CreditCard,
-  Package,
   FileText,
+  GitBranch,
+  Home,
   LayoutGrid,
   ListTodo,
   LogOut,
-  MoreHorizontal,
+  Menu,
+  MessageSquare,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plug,
   Plus,
   RefreshCw,
+  ScrollText,
   Search,
-  Sun,
-  Terminal,
+  Settings,
   X
 } from 'lucide-react'
 
 import { rememberDashboard } from '@/lib/dashboard-home'
-import { getSupabase } from '@/lib/supabase'
 import { computeAgentOsSummary } from '@/lib/mission-control/agentos-metrics'
-import { liveConnectorCount } from '@/lib/mission-control/connector-light'
 import { boardDownLabel, boardOnlyDown, parseWorkerPollStatus } from '@/lib/mission-control/connection'
-import type { MissionControlOverview } from '@/lib/mission-control/types'
 import { missionControlSample } from '@/lib/mission-control/sample'
-import { parseView, type View } from '@/lib/mission-control/views'
+import type { MissionControlOverview } from '@/lib/mission-control/types'
+import {
+  formatViewHash,
+  parsePipelineTab,
+  parseView,
+  parseWorkflowMissionId,
+  type PipelineSubTab,
+  type View
+} from '@/lib/mission-control/views'
+import { getSupabase } from '@/lib/supabase'
 
 import { type AgentBoardTask } from './agent-board'
-import './agentic-patterns.css'
 import { AppearanceSettings, useMissionAppearance } from './appearance'
-import { getSpringCurve, riseElement, runSweep } from './motion'
-import { CommandDrawer } from './command-drawer'
 import { CommandPalette } from './components/command-palette'
 import { ConfirmCodeHost } from './components/confirm-code'
 import { useMergedWaitingItems } from './components/waiting-on-you'
-import { ConnectorsModal } from './connectors-modal'
+import type { McNavigateOptions, McViewProps } from './mc-view-types'
 import { MissionControlProvider, useMissionControl } from './mission-control-context'
 import { RuntimeLimits } from './runtime-limits'
 import { AgentsView } from './views/agents-view'
-import { ConsoleView } from './views/console-view'
-import { ContentView } from './views/content-view'
-import { OverviewView } from './views/overview-view'
-import { ScheduleView } from './views/schedule-view'
-import { SubscriptionsView } from './views/subscriptions-view'
-import { SuiteView } from './views/suite-view'
+import { AnalyticsView } from './views/analytics-view'
+import { AuditView } from './views/audit-view'
+import { AutomationsView } from './views/automations-view'
+import { ConversationsView } from './views/conversations-view'
+import { HomeView } from './views/home-view'
+import { IntegrationsView } from './views/integrations-view'
+import { KnowledgeView } from './views/knowledge-view'
+import { NotificationsView } from './views/notifications-view'
+import { PipelineView } from './views/pipeline-view'
+import { PromptsView } from './views/prompts-view'
+import { SettingsView } from './views/settings-view'
 import { TasksView } from './views/tasks-view'
-import './uistacks-bridge.css'
+import { WorkflowsView } from './views/workflows-view'
 
 type Task = AgentBoardTask
 type Overview = MissionControlOverview
+type NavGroup = 'Work' | 'Set up' | 'Track' | 'System'
 
-const tasks: Task[] = missionControlSample.tasks.map(task => ({
+type NavItem = {
+  id: View
+  label: string
+  group: NavGroup
+  icon: typeof Home
+}
+
+const SIDEBAR_MIN_KEY = 'rv-mc-v2-sidebar-min'
+
+const NAV_GROUPS: NavGroup[] = ['Work', 'Set up', 'Track', 'System']
+
+const NAV_ITEMS: NavItem[] = [
+  { id: 'home', label: 'Home', group: 'Work', icon: Home },
+  { id: 'pipeline', label: 'Pipeline', group: 'Work', icon: BriefcaseBusiness },
+  { id: 'agents', label: 'Agents', group: 'Work', icon: Bot },
+  { id: 'conversations', label: 'Conversations', group: 'Work', icon: MessageSquare },
+  { id: 'workflows', label: 'Workflows', group: 'Work', icon: GitBranch },
+  { id: 'tasks', label: 'Task Board', group: 'Work', icon: ListTodo },
+  { id: 'knowledge', label: 'Knowledge', group: 'Set up', icon: BookOpen },
+  { id: 'prompts', label: 'Prompts', group: 'Set up', icon: FileText },
+  { id: 'integrations', label: 'Integrations', group: 'Set up', icon: Plug },
+  { id: 'automations', label: 'Automations', group: 'Set up', icon: CalendarClock },
+  { id: 'analytics', label: 'Analytics', group: 'Track', icon: BarChart3 },
+  { id: 'notifications', label: 'Notifications', group: 'Track', icon: Bell },
+  { id: 'audit', label: 'Audit log', group: 'Track', icon: ScrollText },
+  { id: 'settings', label: 'Settings', group: 'System', icon: Settings }
+]
+
+const sampleTasks: Task[] = missionControlSample.tasks.map(task => ({
   id: task.id,
   title: task.title,
   owner: task.assignee || 'Unassigned',
@@ -68,26 +121,39 @@ const tasks: Task[] = missionControlSample.tasks.map(task => ({
   evidence: 'Illustrative sample record'
 }))
 
+const sidebarListeners = new Set<() => void>()
 
-// 5 primary tabs stay in the bar; Content, Product Suite and Subscriptions live under More so desktop and
-// mobile both fit cleanly without horizontal overflow or 8 cramped mobile cells.
-const nav: { id: View; label: string; shortLabel: string; icon: typeof Sun }[] = [
-  { id: 'overview', label: 'Overview', shortLabel: 'Home', icon: Sun },
-  { id: 'tasks', label: 'Tasks', shortLabel: 'Tasks', icon: ListTodo },
-  { id: 'console', label: 'Hermes', shortLabel: 'Hermes', icon: Terminal },
-  { id: 'agents', label: 'Agents', shortLabel: 'Agents', icon: Bot },
-  { id: 'schedule', label: 'Schedule', shortLabel: 'Plan', icon: CalendarClock },
-  { id: 'content', label: 'Content', shortLabel: 'Docs', icon: FileText },
-  { id: 'suite', label: 'Product Suite', shortLabel: 'Suite', icon: Package },
-  { id: 'subscriptions', label: 'Subscriptions', shortLabel: 'Subs', icon: CreditCard }
-]
+function readInitialSidebarMin(): boolean {
+  try {
+    return window.localStorage.getItem(SIDEBAR_MIN_KEY) === '1'
+  } catch {
+    return false
+  }
+}
 
-const primaryNav = nav.slice(0, 5)
-const moreNav = nav.slice(5)
+function subscribeSidebarMin(listener: () => void) {
+  sidebarListeners.add(listener)
+
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === SIDEBAR_MIN_KEY) listener()
+  }
+
+  window.addEventListener('storage', onStorage)
+
+  return () => {
+    sidebarListeners.delete(listener)
+    window.removeEventListener('storage', onStorage)
+  }
+}
 
 function MissionShellInner({
   view,
-  setView,
+  pipelineTab,
+  workflowMissionId,
+  onNavigate,
+  onPipelineTabChange,
+  onOpenWorkflow,
+  onOpenNewMission,
   selectedTask,
   setSelectedTask,
   overview,
@@ -100,9 +166,14 @@ function MissionShellInner({
   taskDialog
 }: {
   view: View
-  setView: (v: View) => void
+  pipelineTab: PipelineSubTab
+  workflowMissionId: string | null
+  onNavigate: (view: View, opts?: McNavigateOptions) => void
+  onPipelineTabChange: (tab: PipelineSubTab) => void
+  onOpenWorkflow: (missionId: string) => void
+  onOpenNewMission: () => void
   selectedTask: Task | null
-  setSelectedTask: (t: Task | null) => void
+  setSelectedTask: (task: Task | null) => void
   overview: Overview | null
   connection: string
   liveTasks: Task[]
@@ -110,140 +181,58 @@ function MissionShellInner({
   appearance: ReturnType<typeof useMissionAppearance>['appearance']
   reducedMotion: boolean
   motionEnabled: boolean
-  taskDialog: React.RefObject<HTMLDialogElement | null>
+  taskDialog: RefObject<HTMLDialogElement | null>
 }) {
-  const { missionsData, runtime, runtimeUnavailable, actionsInbox, roster, busy, refreshAll, selectMission, pulse } =
+  const { missionsData, runtime, runtimeUnavailable, roster, busy, refreshAll, selectMission, pulse } =
     useMissionControl()
 
+  const sidebarMin = useSyncExternalStore(subscribeSidebarMin, readInitialSidebarMin, () => false)
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const [brandMenuOpen, setBrandMenuOpen] = useState(false)
+  const [appearanceOpen, setAppearanceOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
-  const [connectorsOpen, setConnectorsOpen] = useState(false)
-  const [settingsOpen, setSettingsOpen] = useState(false)
-  const [brandMenuOpen, setBrandMenuOpen] = useState(false)
-  const [moreOpen, setMoreOpen] = useState(false)
+
   const brandMenuRef = useRef<HTMLDivElement>(null)
-  const moreMenuRef = useRef<HTMLDivElement>(null)
-  const shellRef = useRef<HTMLDivElement>(null)
-  const navRef = useRef<HTMLElement>(null)
-  const navPillRef = useRef<HTMLSpanElement>(null)
-  const sweepRef = useRef<HTMLDivElement>(null)
-  const mainRef = useRef<HTMLElement>(null)
   const router = useRouter()
 
-  const openMissionsCount = pulse.openMissions
-
-  // The header count reads the same merged Waiting on you queue that #mc-waiting displays.
   const waitingQueue = useMergedWaitingItems()
   const waitingCount = waitingQueue.count
+  const openMissionsCount = pulse.openMissions
 
-  // Agents online counts working and idle agents the way Overview and Agents do, sharing the lifted roster.
   const agentSummary = computeAgentOsSummary({ missionsData, runtime, overview, roster })
   const onlineAgentsCount = agentSummary.activeAgents + agentSummary.idleAgents
   const totalAgentsCount = agentSummary.collectives.length
-  const enabledConnectorsCount = liveConnectorCount(actionsInbox?.connectors ?? [])
 
-  // Signing in lands on the dashboard used last, so opening Mission Control makes it the next landing page.
   useEffect(() => {
     rememberDashboard('mission-control')
   }, [])
 
-  useEffect(() => {
-    if (shellRef.current) {
-      shellRef.current.style.setProperty('--mc-spring', getSpringCurve())
-    }
-  }, [])
+  function toggleSidebarMin() {
+    const next = !sidebarMin
 
-  useLayoutEffect(() => {
-    const movePill = () => {
-      const nav = navRef.current
-      const pill = navPillRef.current
-
-      if (!nav || !pill) return
-      const active = nav.querySelector<HTMLElement>("button[aria-current='page']")
-
-      if (!active) return
-      pill.style.left = `${active.offsetLeft}px`
-      pill.style.width = `${active.offsetWidth}px`
-
-      // Like the Client Desk: when the bar is narrower than its tabs, bring the open one into view.
-      if (nav.scrollWidth > nav.clientWidth) {
-        const left = active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2
-
-        nav.scrollTo({ left, behavior: reducedMotion ? 'auto' : 'smooth' })
-      }
+    try {
+      window.localStorage.setItem(SIDEBAR_MIN_KEY, next ? '1' : '0')
+    } catch {
+      /* ignore private mode */
     }
 
-    movePill()
-    const raf = requestAnimationFrame(movePill)
-
-    window.addEventListener('resize', movePill)
-    void document.fonts?.ready.then(movePill)
-
-    return () => {
-      cancelAnimationFrame(raf)
-      window.removeEventListener('resize', movePill)
-    }
-  }, [view, openMissionsCount, onlineAgentsCount, enabledConnectorsCount, reducedMotion])
+    sidebarListeners.forEach(listener => listener())
+  }
 
   useEffect(() => {
-    if (!motionEnabled || !mainRef.current) return
-
-    runSweep(sweepRef.current)
-    const root = mainRef.current
-
-    const targets = Array.from(
-      root.querySelectorAll<HTMLElement>(
-        '.mc-workspace, .mc-cmdbar, .mc-page-heading, .mc-deck-section, .mc-panel, .mc-stats > button, .mc-department, .mc-mission-full, .mc-section-title, .agent-board-lane, .agent-board-card, [class*="aos-hero"], [class*="aos-kpi"], [class*="aos-card"], [class*="aos-panel"], .aos-agent-card, .aos-mini-stat, .aos-feed-item, .mc-ops-header, .mc-ops-kpi, .mc-ops-card, .mc-cron-timeline, .mc-studio-head, .mc-studio-kpi, .mc-studio-pane, .mc-terminal-shell, .mc-swarm-card, .mc-wizard-shell'
-      )
-    )
-
-    let ioIdx = 0
-
-    const observer = new IntersectionObserver(
-      entries => {
-        for (const entry of entries) {
-          if (!entry.isIntersecting) continue
-          const target = entry.target as HTMLElement
-
-          riseElement(target, 0.05 + Math.min(ioIdx++, 5) * 0.06, 24)
-          observer.unobserve(target)
-        }
-      },
-      { threshold: 0.06 }
-    )
-
-    let aboveIdx = 0
-
-    for (const el of targets) {
-      const rect = el.getBoundingClientRect()
-
-      if (rect.top < window.innerHeight) {
-        riseElement(el, Math.min(aboveIdx++, 8) * 0.06, 18)
-      } else {
-        observer.observe(el)
-      }
-    }
-
-    return () => observer.disconnect()
-  }, [view, motionEnabled])
-
-  useEffect(() => {
-    if (!brandMenuOpen && !moreOpen) return
+    if (!brandMenuOpen && !drawerOpen) return
 
     const onPointerDown = (event: MouseEvent) => {
       if (brandMenuOpen && brandMenuRef.current && !brandMenuRef.current.contains(event.target as Node)) {
         setBrandMenuOpen(false)
-      }
-
-      if (moreOpen && moreMenuRef.current && !moreMenuRef.current.contains(event.target as Node)) {
-        setMoreOpen(false)
       }
     }
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setBrandMenuOpen(false)
-        setMoreOpen(false)
+        setDrawerOpen(false)
       }
     }
 
@@ -254,52 +243,43 @@ function MissionShellInner({
       document.removeEventListener('mousedown', onPointerDown)
       document.removeEventListener('keydown', onKeyDown)
     }
-  }, [brandMenuOpen, moreOpen])
+  }, [brandMenuOpen, drawerOpen])
 
-  const openInbox = useCallback(() => {
-    setMoreOpen(false)
-    setView('overview')
-
-    // Wait for the overview to render, then smoothly scroll and focus #mc-waiting.
-    window.setTimeout(() => {
-      const target = document.getElementById('mc-waiting') ?? document.getElementById('mc-inbox')
-
-      if (!target) return
-      target.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' })
-      target.focus({ preventScroll: true })
-    }, 60)
-  }, [reducedMotion, setView])
+  const openNotifications = useCallback(() => {
+    setDrawerOpen(false)
+    onNavigate('notifications')
+  }, [onNavigate])
 
   useEffect(() => {
-    window.addEventListener('mc-focus-waiting', openInbox)
+    window.addEventListener('mc-focus-waiting', openNotifications)
 
-    return () => window.removeEventListener('mc-focus-waiting', openInbox)
-  }, [openInbox])
+    return () => window.removeEventListener('mc-focus-waiting', openNotifications)
+  }, [openNotifications])
 
-  const badgeFor = (id: View): string | null => {
-    if (id === 'tasks' && openMissionsCount > 0) return String(openMissionsCount)
-    if (id === 'agents' && onlineAgentsCount < totalAgentsCount) return `${onlineAgentsCount}/${totalAgentsCount}`
+  const badgeFor = (id: View): { text: string; warn?: boolean } | null => {
+    if (id === 'tasks' && openMissionsCount > 0) return { text: String(openMissionsCount) }
+    if (id === 'notifications' && waitingCount > 0) return { text: String(waitingCount), warn: true }
+
+    if (id === 'agents' && totalAgentsCount > 0 && onlineAgentsCount < totalAgentsCount) {
+      return { text: `${onlineAgentsCount}/${totalAgentsCount}` }
+    }
 
     return null
   }
 
-  // Until the first live check answers, the header says so instead of claiming everything is fine.
   const isChecking = !overview && connection === 'Checking connection'
 
   const isDegraded =
     !isChecking &&
     !(!runtimeUnavailable && boardOnlyDown(overview, runtime)) &&
     (runtimeUnavailable ||
-    Boolean(overview?.stale) ||
-    overview?.status === 'error' ||
-    overview?.status === 'disconnected')
+      Boolean(overview?.stale) ||
+      overview?.status === 'error' ||
+      overview?.status === 'disconnected')
 
-  // Only the connection shows here. Work that needs Ramon is counted once, in Waiting on you.
   const opState = isChecking ? 'checking' : isDegraded ? 'down' : 'ok'
-  const opLabel = isChecking ? 'Checking' : isDegraded ? 'Hermes is having trouble' : 'Connected'
+  const opLabel = isChecking ? 'Checking' : isDegraded ? 'Hermes issue' : 'Connected'
   const opTitle = isChecking ? 'Checking Hermes' : connection
-
-  const activeMoreItem = moreNav.find(item => item.id === view) ?? null
 
   async function handleSignOut() {
     setBrandMenuOpen(false)
@@ -309,23 +289,50 @@ function MissionShellInner({
 
   const trimmed = search.trim().toLowerCase()
 
-  const searchHits = trimmed
-    ? (missionsData?.missions ?? [])
-        .filter(
-          m =>
-            m.title.toLowerCase().includes(trimmed) ||
-            m.objective.toLowerCase().includes(trimmed) ||
-            m.assignments.some(
-              a => a.title.toLowerCase().includes(trimmed) || a.department.toLowerCase().includes(trimmed)
-            )
-        )
-        .slice(0, 6)
-    : []
+  const searchResults = useMemo(() => {
+    if (!trimmed) return { pages: [], missions: [], agents: [] }
+
+    const pages = NAV_ITEMS.filter(item => item.label.toLowerCase().includes(trimmed)).slice(0, 4)
+
+    const missions = (missionsData?.missions ?? [])
+      .filter(
+        mission =>
+          mission.title.toLowerCase().includes(trimmed) ||
+          mission.objective.toLowerCase().includes(trimmed) ||
+          mission.assignments.some(
+            step => step.title.toLowerCase().includes(trimmed) || step.department.toLowerCase().includes(trimmed)
+          )
+      )
+      .slice(0, 5)
+
+    const agents = roster
+      .filter(
+        entry =>
+          entry.displayName.toLowerCase().includes(trimmed) ||
+          entry.department.toLowerCase().includes(trimmed) ||
+          entry.hermesProfile.toLowerCase().includes(trimmed)
+      )
+      .slice(0, 4)
+
+    return { pages, missions, agents }
+  }, [trimmed, missionsData, roster])
+
+  const hasSearchHits =
+    searchResults.pages.length > 0 || searchResults.missions.length > 0 || searchResults.agents.length > 0
+
+  const viewProps: McViewProps = {
+    onNavigate,
+    onOpenWorkflow,
+    onOpenNewMission,
+    overview,
+    connection,
+    appearance,
+    reducedMotion
+  }
 
   return (
     <div
-      ref={shellRef}
-      className='mc mc-shell'
+      className={`mc mc-v2${sidebarMin ? ' mc-v2-min' : ''}`}
       data-wallpaper={appearance.wallpaper}
       data-tint={appearance.tint}
       data-motion={motionEnabled ? 'on' : 'off'}
@@ -340,29 +347,73 @@ function MissionShellInner({
     >
       <div className='mc-wallpaper' aria-hidden='true' />
 
-      <header className='mc-topbar'>
-        <div className='mc-wrap mc-header-grid'>
-          <div className='mc-brand-menu' ref={brandMenuRef}>
+      {drawerOpen && <div className='mc-v2-backdrop' aria-hidden='true' onClick={() => setDrawerOpen(false)} />}
+
+      <div className='mc-v2-shell'>
+        <aside className={`mc-v2-aside${drawerOpen ? ' is-open' : ''}`} aria-label='Mission Control sidebar'>
+          <div className='mc-v2-brand-wrap' ref={brandMenuRef}>
             <button
               type='button'
-              className='mc-brand'
+              className='mc-v2-brand'
               aria-haspopup='menu'
               aria-expanded={brandMenuOpen}
               onClick={() => setBrandMenuOpen(open => !open)}
+              title='Switch workspace'
             >
-              <span className='mc-logo' aria-hidden='true'>
-                <Compass size={23} />
+              <span className='mc-v2-brand-mark' aria-hidden='true'>
+                <Compass size={19} />
               </span>
-              <span>
-                <strong>Ramon Vallejera Jr.</strong>
-                <small className='mc-brand-sub'>
-                  Mission Control{' '}
-                  <ChevronDown size={13} className={brandMenuOpen ? 'mc-chev open' : 'mc-chev'} aria-hidden='true' />
+              <span className='mc-v2-brand-copy'>
+                <strong>Mission Control</strong>
+                <small>
+                  Ramon Vallejera Jr.
+                  <ChevronDown
+                    size={12}
+                    className={`mc-v2-chev${brandMenuOpen ? ' is-open' : ''}`}
+                    aria-hidden='true'
+                  />
                 </small>
               </span>
             </button>
-            {brandMenuOpen ? (
-              <div className='mc-brand-drop' role='menu' aria-label='Switch dashboard'>
+
+            <button
+              type='button'
+              className='mc-v2-fold'
+              onClick={toggleSidebarMin}
+              aria-label={sidebarMin ? 'Expand sidebar' : 'Collapse sidebar'}
+              title={sidebarMin ? 'Expand sidebar' : 'Collapse sidebar'}
+            >
+              {sidebarMin ? <PanelLeftOpen size={16} aria-hidden='true' /> : <PanelLeftClose size={16} aria-hidden='true' />}
+            </button>
+
+            <button
+              type='button'
+              className='mc-v2-aside-close'
+              onClick={() => setDrawerOpen(false)}
+              aria-label='Close navigation'
+            >
+              <X size={16} aria-hidden='true' />
+            </button>
+
+            {brandMenuOpen && (
+              <div className='mc-v2-brand-drop' role='menu' aria-label='Switch dashboard'>
+                <button
+                  type='button'
+                  role='menuitemradio'
+                  aria-checked='true'
+                  className='is-active'
+                  onClick={() => {
+                    onNavigate('home')
+                    setBrandMenuOpen(false)
+                    setDrawerOpen(false)
+                  }}
+                >
+                  <span>
+                    <strong>Mission Control</strong>
+                    <small>AI agents, Pipeline &amp; operations</small>
+                  </span>
+                  <Check size={15} aria-hidden='true' />
+                </button>
                 <a
                   role='menuitemradio'
                   aria-checked='false'
@@ -373,26 +424,10 @@ function MissionShellInner({
                   }}
                 >
                   <span>
-                    <strong>Client desk</strong>
-                    <small>Leads, Projects, Playbook, ROI &amp; Ideas</small>
+                    <strong>Client Desk</strong>
+                    <small>Projects, Playbook, ROI &amp; Ideas</small>
                   </span>
                 </a>
-                <button
-                  type='button'
-                  role='menuitemradio'
-                  aria-checked='true'
-                  className='active'
-                  onClick={() => {
-                    setView('overview')
-                    setBrandMenuOpen(false)
-                  }}
-                >
-                  <span>
-                    <strong>Mission Control</strong>
-                    <small>AI organization &amp; operations</small>
-                  </span>
-                  <Check size={15} aria-hidden='true' />
-                </button>
                 <Link role='menuitem' href='/dashboards' onClick={() => setBrandMenuOpen(false)}>
                   <span>
                     <strong>All dashboards</strong>
@@ -408,222 +443,258 @@ function MissionShellInner({
                   <LogOut size={15} aria-hidden='true' />
                 </button>
               </div>
-            ) : null}
-          </div>
-
-          <div className='mc-nav-wrap' ref={moreMenuRef}>
-            <nav ref={navRef} aria-label='Mission Control navigation' className='mc-nav'>
-              <span className='mc-nav-pill' ref={navPillRef} aria-hidden='true' />
-              {primaryNav.map(({ id, label, shortLabel, icon: Icon }) => {
-                const badge = badgeFor(id)
-
-                return (
-                  <button
-                    key={id}
-                    type='button'
-                    aria-label={label}
-                    title={label}
-                    onClick={event => {
-                      setView(id)
-                      setSelectedTask(null)
-                      setMoreOpen(false)
-                      event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-                    }}
-                    aria-current={view === id ? 'page' : undefined}
-                  >
-                    <Icon size={17} aria-hidden='true' />
-                    <span className='mc-nav-label'>{label}</span>
-                    <span className='mc-nav-short'>{shortLabel}</span>
-                    {badge && <span className='mc-nav-badge'>{badge}</span>}
-                  </button>
-                )
-              })}
-              {(() => {
-                const MoreIcon = activeMoreItem?.icon ?? MoreHorizontal
-                const moreLabel = activeMoreItem ? activeMoreItem.label : 'More'
-                const moreShort = activeMoreItem ? activeMoreItem.shortLabel : 'More'
-
-                return (
-                  <button
-                    type='button'
-                    className='mc-nav-more-btn'
-                    aria-label={activeMoreItem ? `More (${activeMoreItem.label})` : 'More sections'}
-                    title={activeMoreItem ? activeMoreItem.label : 'Content, Product Suite, Subscriptions'}
-                    aria-haspopup='menu'
-                    aria-expanded={moreOpen}
-                    aria-current={activeMoreItem ? 'page' : undefined}
-                    onClick={() => setMoreOpen(open => !open)}
-                  >
-                    <MoreIcon size={17} aria-hidden='true' />
-                    <span className='mc-nav-label'>{moreLabel}</span>
-                    <span className='mc-nav-short'>{moreShort}</span>
-                    <ChevronDown size={13} className={moreOpen ? 'mc-chev open' : 'mc-chev'} aria-hidden='true' />
-                  </button>
-                )
-              })()}
-            </nav>
-            {moreOpen && (
-              <div className='mc-nav-more-menu' role='menu' aria-label='More sections'>
-                {moreNav.map(({ id, label, icon: Icon }) => (
-                  <button
-                    key={id}
-                    type='button'
-                    role='menuitemradio'
-                    aria-checked={view === id}
-                    className={view === id ? 'active' : undefined}
-                    onClick={() => {
-                      setView(id)
-                      setSelectedTask(null)
-                      setMoreOpen(false)
-                    }}
-                  >
-                    <span className='mc-nav-more-item-label'>
-                      <Icon size={16} aria-hidden='true' />
-                      <strong>{label}</strong>
-                    </span>
-                    {view === id && <Check size={15} aria-hidden='true' />}
-                  </button>
-                ))}
-              </div>
             )}
           </div>
 
-          <div className='mc-top-right'>
-            <button
-              type='button'
-              className='mc-cmd-apps-btn'
-              onClick={() => setConnectorsOpen(true)}
-              title='n8n apps that are configured here and active in n8n'
-            >
-              <Plug size={14} aria-hidden='true' />
-              <span className='mc-apps-word'>Apps</span>
-              {actionsInbox?.connectors?.length ? (
-                <span>
-                  {enabledConnectorsCount}/{actionsInbox.connectors.length}
-                </span>
-              ) : null}
-            </button>
-            <AppearanceSettings
-              appearance={appearance}
-              reducedMotion={reducedMotion}
-              open={settingsOpen}
-              onOpenChange={setSettingsOpen}
-              title='Settings'
-            >
-              <RuntimeLimits />
-            </AppearanceSettings>
-            <span className='mc-avatar-owner' aria-hidden='true'>
-              RV
-            </span>
-          </div>
-        </div>
-        <div className='mc-sweep' ref={sweepRef} aria-hidden='true' />
-      </header>
+          <nav className='mc-v2-nav' aria-label='Mission Control navigation'>
+            {NAV_GROUPS.map(group => {
+              const items = NAV_ITEMS.filter(item => item.group === group)
 
-      <main ref={mainRef} className='mc-wrap mc-content'>
-        <div className='mc-cmdbar'>
-          <div className='mc-cmd-search-wrap'>
-            <Search size={15} className='mc-cmd-search-icon' aria-hidden='true' />
-            <input
-              type='search'
-              className='mc-cmd-search'
-              placeholder='Search missions and tasks'
-              value={search}
-              onFocus={() => setSearchOpen(true)}
-              onBlur={() => setTimeout(() => setSearchOpen(false), 160)}
-              onChange={e => {
-                setSearch(e.target.value)
-                setSearchOpen(true)
-              }}
-              aria-label='Search missions, departments, or tasks'
-            />
-            {searchOpen && trimmed && (
-              <div className='mc-cmd-results' role='listbox'>
-                {searchHits.length > 0 ? (
-                  searchHits.map(hit => (
-                    <button
-                      key={hit.id}
-                      type='button'
-                      onMouseDown={e => e.preventDefault()}
-                      onClick={() => {
-                        selectMission(hit.id)
-                        setView('tasks')
-                        setSearch('')
-                        setSearchOpen(false)
-                      }}
-                    >
-                      <strong>{hit.title}</strong>
-                      <span>{hit.status.replaceAll('_', ' ')}</span>
-                    </button>
-                  ))
-                ) : (
-                  <p className='mc-note'>No matching missions.</p>
+              return (
+                <div key={group} className='mc-v2-nav-group'>
+                  <span className='mc-v2-nav-heading'>{group}</span>
+                  {items.map(({ id, label, icon: Icon }) => {
+                    const badge = badgeFor(id)
+                    const active = view === id
+
+                    return (
+                      <button
+                        key={id}
+                        type='button'
+                        className='mc-v2-nav-item'
+                        title={label}
+                        aria-label={label}
+                        aria-current={active ? 'page' : undefined}
+                        onClick={() => {
+                          onNavigate(id)
+                          setSelectedTask(null)
+                          setDrawerOpen(false)
+                        }}
+                      >
+                        <Icon size={17} aria-hidden='true' />
+                        <span className='mc-v2-nav-label'>{label}</span>
+                        {badge && (
+                          <span className={`mc-v2-nav-badge${badge.warn ? ' is-warn' : ''}`}>{badge.text}</span>
+                        )}
+                      </button>
+                    )
+                  })}
+                </div>
+              )
+            })}
+          </nav>
+
+          <div className='mc-v2-aside-foot'>
+            <a
+              href='/dashboard'
+              className='mc-v2-desk-link'
+              onClick={() => rememberDashboard('client-desk')}
+            >
+              <span>Open Client Desk</span>
+              <LayoutGrid size={14} aria-hidden='true' />
+            </a>
+          </div>
+        </aside>
+
+        <div className='mc-v2-main-col'>
+          <header className='mc-v2-topbar'>
+            <div className='mc-v2-topbar-left'>
+              <button
+                type='button'
+                className='mc-v2-menu-btn'
+                onClick={() => setDrawerOpen(true)}
+                aria-label='Open navigation menu'
+              >
+                <Menu size={18} aria-hidden='true' />
+              </button>
+
+              <div className='mc-v2-search-wrap'>
+                <Search size={15} className='mc-v2-search-icon' aria-hidden='true' />
+                <input
+                  type='search'
+                  className='mc-v2-search'
+                  placeholder='Search missions, agents, and pages'
+                  value={search}
+                  onFocus={() => setSearchOpen(true)}
+                  onBlur={() => setTimeout(() => setSearchOpen(false), 160)}
+                  onChange={event => {
+                    setSearch(event.target.value)
+                    setSearchOpen(true)
+                  }}
+                  aria-label='Search missions, agents, and pages'
+                />
+
+                {searchOpen && trimmed && (
+                  <div className='mc-v2-search-drop' role='listbox' aria-label='Search results'>
+                    {!hasSearchHits && <p className='mc-v2-note' style={{ padding: '6px 8px' }}>No matching results.</p>}
+
+                    {searchResults.pages.length > 0 && (
+                      <>
+                        <span className='mc-v2-search-group-label'>Pages</span>
+                        {searchResults.pages.map(item => (
+                          <button
+                            key={`page:${item.id}`}
+                            type='button'
+                            className='mc-v2-search-hit'
+                            onMouseDown={event => event.preventDefault()}
+                            onClick={() => {
+                              onNavigate(item.id)
+                              setSearch('')
+                              setSearchOpen(false)
+                            }}
+                          >
+                            <span>{item.label}</span>
+                            <small>{item.group}</small>
+                          </button>
+                        ))}
+                      </>
+                    )}
+
+                    {searchResults.missions.length > 0 && (
+                      <>
+                        <span className='mc-v2-search-group-label'>Missions</span>
+                        {searchResults.missions.map(mission => (
+                          <button
+                            key={`mission:${mission.id}`}
+                            type='button'
+                            className='mc-v2-search-hit'
+                            onMouseDown={event => event.preventDefault()}
+                            onClick={() => {
+                              onOpenWorkflow(mission.id)
+                              setSearch('')
+                              setSearchOpen(false)
+                            }}
+                          >
+                            <span>{mission.title}</span>
+                            <small>{mission.status.replaceAll('_', ' ')}</small>
+                          </button>
+                        ))}
+                      </>
+                    )}
+
+                    {searchResults.agents.length > 0 && (
+                      <>
+                        <span className='mc-v2-search-group-label'>Agents</span>
+                        {searchResults.agents.map(entry => (
+                          <button
+                            key={`agent:${entry.id}`}
+                            type='button'
+                            className='mc-v2-search-hit'
+                            onMouseDown={event => event.preventDefault()}
+                            onClick={() => {
+                              onNavigate('agents')
+                              setSearch('')
+                              setSearchOpen(false)
+                            }}
+                          >
+                            <span>{entry.displayName}</span>
+                            <small>{entry.department}</small>
+                          </button>
+                        ))}
+                      </>
+                    )}
+                  </div>
                 )}
               </div>
-            )}
-          </div>
+            </div>
 
-          <div className='mc-cmd-actions'>
-            <span className='mc-conn' data-state={opState} role='status' title={opTitle}>
-              <i aria-hidden='true' />
-              {opLabel}
-            </span>
-            {waitingCount > 0 && view !== 'overview' && (
-              <button type='button' className='mc-btn-ghost' onClick={openInbox}>
-                {waitingCount} waiting on you
+            <div className='mc-v2-topbar-right'>
+              <span className='mc-v2-conn' data-state={opState} role='status' title={opTitle}>
+                <i aria-hidden='true' />
+                <span className='mc-v2-conn-text'>{opLabel}</span>
+              </span>
+
+              <button
+                type='button'
+                className='mc-v2-icon-btn'
+                onClick={openNotifications}
+                aria-label={waitingCount > 0 ? `Notifications (${waitingCount} waiting)` : 'Notifications'}
+                title={waitingCount > 0 ? `${waitingCount} waiting on you` : 'Notifications'}
+              >
+                <Bell size={17} aria-hidden='true' />
+                {waitingCount > 0 && <span className='mc-v2-bell-badge'>{waitingCount > 99 ? '99+' : waitingCount}</span>}
               </button>
-            )}
-            <button
-              type='button'
-              className='mc-cmd-new-btn'
-              onClick={() => {
-                setView('tasks')
-                setTimeout(() => window.dispatchEvent(new Event('mc-open-create-mission')), 50)
-              }}
-            >
-              <Plus size={15} aria-hidden='true' />
-              <span>New mission</span>
-            </button>
-            <button
-              type='button'
-              className='mc-live-refresh'
-              disabled={busy}
-              onClick={() => void refreshAll()}
-              aria-label='Refresh'
-              title='Refresh'
-            >
-              <RefreshCw size={14} className={busy ? 'mc-spin' : undefined} aria-hidden='true' />
-            </button>
-          </div>
-        </div>
 
-        <div key={view} className='mc-view'>
-          {view === 'overview' && <OverviewView overview={overview} onNavigate={setView} />}
-          {view === 'agents' && <AgentsView overview={overview} onNavigate={setView} />}
-          {view === 'tasks' && (
-            <TasksView overview={overview} sampleTasks={tasks} liveTasks={liveTasks} onOpenTask={openTask} />
-          )}
-          {view === 'schedule' && <ScheduleView onNavigate={setView} />}
-          {view === 'content' && <ContentView />}
-          {view === 'console' && <ConsoleView onNavigate={setView} />}
-          {view === 'subscriptions' && <SubscriptionsView />}
-          {view === 'suite' && <SuiteView onNavigate={setView} />}
-        </div>
-      </main>
+              <AppearanceSettings
+                appearance={appearance}
+                reducedMotion={reducedMotion}
+                open={appearanceOpen}
+                onOpenChange={setAppearanceOpen}
+                title='Wallpaper & glass'
+              >
+                <RuntimeLimits />
+              </AppearanceSettings>
 
-      <ConnectorsModal
-        open={connectorsOpen}
-        onClose={() => setConnectorsOpen(false)}
-        onOpenSettings={() => setView('schedule')}
-      />
-      <CommandDrawer onNavigateMissions={() => setView('tasks')} />
-      <CommandPalette views={nav} onNavigate={setView} />
+              <button
+                type='button'
+                className='mc-v2-btn is-primary mc-v2-new-btn'
+                onClick={onOpenNewMission}
+                aria-label='New mission'
+              >
+                <Plus size={15} aria-hidden='true' />
+                <span className='mc-v2-cta-label'>New mission</span>
+              </button>
+
+              <button
+                type='button'
+                className='mc-v2-icon-btn'
+                disabled={busy}
+                onClick={() => void refreshAll()}
+                aria-label='Refresh data'
+                title='Refresh data'
+              >
+                <RefreshCw size={15} className={busy ? 'mc-v2-spin' : undefined} aria-hidden='true' />
+              </button>
+
+              <span className='mc-v2-avatar' aria-label='Ramon Vallejera Jr.' title='Ramon Vallejera Jr.'>
+                RV
+              </span>
+            </div>
+          </header>
+
+          <main className='mc-v2-content'>
+            <div key={view} className='mc-v2-view'>
+              {view === 'home' && <HomeView {...viewProps} />}
+              {view === 'pipeline' && (
+                <PipelineView
+                  initialTab={pipelineTab}
+                  onOpenWorkflow={onOpenWorkflow}
+                  onTabChange={onPipelineTabChange}
+                />
+              )}
+              {view === 'agents' && <AgentsView overview={overview} onNavigate={onNavigate} />}
+              {view === 'conversations' && <ConversationsView {...viewProps} />}
+              {view === 'workflows' && <WorkflowsView {...viewProps} initialMissionId={workflowMissionId} />}
+              {view === 'tasks' && (
+                <TasksView
+                  overview={overview}
+                  sampleTasks={sampleTasks}
+                  liveTasks={liveTasks}
+                  onOpenTask={openTask}
+                  onOpenWorkflow={onOpenWorkflow}
+                  onNavigate={onNavigate}
+                />
+              )}
+              {view === 'knowledge' && <KnowledgeView {...viewProps} />}
+              {view === 'prompts' && <PromptsView {...viewProps} />}
+              {view === 'integrations' && <IntegrationsView {...viewProps} />}
+              {view === 'automations' && <AutomationsView {...viewProps} />}
+              {view === 'analytics' && <AnalyticsView {...viewProps} />}
+              {view === 'notifications' && <NotificationsView {...viewProps} />}
+              {view === 'audit' && <AuditView {...viewProps} />}
+              {view === 'settings' && <SettingsView {...viewProps} />}
+            </div>
+          </main>
+        </div>
+      </div>
+
+      <CommandPalette views={NAV_ITEMS} onNavigate={onNavigate} />
       <ConfirmCodeHost />
 
       {selectedTask && (
         <dialog
           ref={taskDialog}
-          className='mc-modal'
+          className='mc-modal mc-v2-modal'
           aria-labelledby='mc-task-title'
           onClose={() => {
             setSelectedTask(null)
@@ -640,104 +711,60 @@ function MissionShellInner({
         >
           <div className='mc-modal-body'>
             <button
+              type='button'
               className='mc-modal-close'
               aria-label='Close task details'
               onClick={() => taskDialog.current?.close()}
             >
-              <X size={19} />
+              <X size={18} />
             </button>
-            <span className='mc-eyebrow'>
+            <span className='mc-v2-eyebrow'>
               {selectedTask.source === 'mission'
-                ? 'MISSION ASSIGNMENT DETAIL'
+                ? 'Mission assignment detail'
                 : selectedTask.source === 'hermes'
-                  ? 'HERMES TASK DETAIL'
-                  : 'SAMPLE TASK DETAIL'}
+                  ? 'Hermes task detail'
+                  : 'Sample task detail'}
             </span>
             <h2 id='mc-task-title'>{selectedTask.title}</h2>
             <p>{selectedTask.description}</p>
-            <dl>
+            <dl style={{ display: 'grid', gap: 10, margin: 0 }}>
               <div>
-                <dt>STATUS</dt>
-                <dd>
-                  {selectedTask.rawStatus
-                    ? selectedTask.rawStatus.replaceAll('_', ' ')
-                    : selectedTask.status.replaceAll('_', ' ')}
+                <dt className='mc-v2-eyebrow'>Status</dt>
+                <dd style={{ margin: 0 }}>
+                  {(selectedTask.rawStatus ?? selectedTask.status).replaceAll('_', ' ')}
                 </dd>
               </div>
               <div>
-                <dt>ASSIGNED TO</dt>
-                <dd>{selectedTask.owner}</dd>
+                <dt className='mc-v2-eyebrow'>Assigned to</dt>
+                <dd style={{ margin: 0 }}>{selectedTask.owner}</dd>
               </div>
               <div>
-                <dt>
-                  {selectedTask.source === 'mission'
-                    ? 'MISSION CONTEXT'
-                    : selectedTask.source === 'hermes'
-                      ? 'BOARD DETAILS'
-                      : 'SAMPLE EVIDENCE'}
-                </dt>
-                <dd>{selectedTask.evidence}</dd>
+                <dt className='mc-v2-eyebrow'>Context</dt>
+                <dd style={{ margin: 0 }}>{selectedTask.evidence}</dd>
               </div>
-              {(selectedTask.source === 'hermes' || selectedTask.source === 'mission') && (
-                <>
-                  <div>
-                    <dt>DEPENDS ON</dt>
-                    <dd>
-                      {selectedTask.parents?.length
-                        ? selectedTask.source === 'mission'
-                          ? selectedTask.parents.join(', ')
-                          : selectedTask.parents
-                              .map(id => overview?.tasks.find(task => task.id === id)?.title || id)
-                              .join(', ')
-                        : 'None listed'}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>DEPENDENTS</dt>
-                    <dd>
-                      {selectedTask.children?.length
-                        ? selectedTask.source === 'mission'
-                          ? selectedTask.children.join(', ')
-                          : selectedTask.children
-                              .map(id => overview?.tasks.find(task => task.id === id)?.title || id)
-                              .join(', ')
-                        : 'None listed'}
-                    </dd>
-                  </div>
-                </>
+              {selectedTask.outputSummary && (
+                <div>
+                  <dt className='mc-v2-eyebrow'>Output</dt>
+                  <dd style={{ margin: 0 }}>{selectedTask.outputSummary}</dd>
+                </div>
               )}
-              <div>
-                <dt>OUTPUT & NEXT OWNER</dt>
-                <dd>
-                  {selectedTask.source === 'mission'
-                    ? selectedTask.outputSummary || 'No submitted artifact yet'
-                    : selectedTask.source === 'hermes'
-                      ? 'Not available in this snapshot'
-                      : 'Not available in this preview'}
-                </dd>
-              </div>
             </dl>
-            {selectedTask.source === 'mission' && selectedTask.missionId ? (
-              <div className='mc-modal-actions'>
+            {selectedTask.source === 'mission' && selectedTask.missionId && (
+              <div className='mc-actions'>
                 <button
                   type='button'
-                  className='mc-ops-primary-btn'
+                  className='mc-v2-btn is-primary'
                   onClick={() => {
-                    selectMission(selectedTask.missionId!)
+                    const missionId = selectedTask.missionId!
+
+                    selectMission(missionId)
                     taskDialog.current?.close()
-                    window.dispatchEvent(new Event('mc-open-missions-tab'))
+                    onOpenWorkflow(missionId)
                   }}
                 >
-                  Open in Missions &amp; DAG
+                  Open workflow
                 </button>
-                <p className='mc-note'>Live mission assignment synced from Mission Control.</p>
               </div>
-            ) : (
-              <p className='mc-note'>
-                {selectedTask.source === 'hermes'
-                  ? 'Read-only Hermes snapshot. Comments and external actions are not connected.'
-                  : 'This task is illustrative. Comments and external actions are not connected.'}
-              </p>
             )}
           </div>
         </dialog>
@@ -746,60 +773,131 @@ function MissionShellInner({
   )
 }
 
-export function MissionControl() {
-  const [view, setView] = useState<View>('overview')
+function MissionControlStateHost() {
+  const { selectMission } = useMissionControl()
+  const [view, setView] = useState<View>('home')
+  const [pipelineTab, setPipelineTab] = useState<PipelineSubTab>('leads')
+  const [workflowMissionId, setWorkflowMissionId] = useState<string | null>(null)
   const [locationVersion, setLocationVersion] = useState(0)
-
-  useEffect(() => {
-    const syncView = () => {
-      setLocationVersion(value => value + 1)
-      setView(parseView(window.location.hash))
-    }
-
-    const navigate = (event: Event) => setView(parseView(String((event as CustomEvent<unknown>).detail)))
-
-    syncView()
-    window.addEventListener('popstate', syncView)
-    window.addEventListener('hashchange', syncView)
-    window.addEventListener('mc-navigate', navigate)
-
-    return () => {
-      window.removeEventListener('popstate', syncView)
-      window.removeEventListener('hashchange', syncView)
-      window.removeEventListener('mc-navigate', navigate)
-    }
-  }, [])
-  const viewInitialized = useRef(false)
-
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'instant' })
-  }, [view])
-
-  useEffect(() => {
-    if (!viewInitialized.current) {
-      viewInitialized.current = true
-
-      return
-    }
-
-    if (window.location.hash.slice(1) === view) return
-
-    const url = new URL(window.location.href)
-
-    url.hash = view
-    window.history.pushState(null, '', url)
-  }, [view])
   const [selectedTask, setSelectedTask] = useState<Task | null>(null)
   const [connection, setConnection] = useState('Checking connection')
   const [overview, setOverview] = useState<Overview | null>(null)
   const taskDialog = useRef<HTMLDialogElement>(null)
   const { appearance, reducedMotion, motionEnabled } = useMissionAppearance()
+  const initializedRef = useRef(false)
+
+  const applyHash = useCallback(
+    (hash: string) => {
+      const nextView = parseView(hash)
+
+      setView(nextView)
+
+      if (nextView === 'pipeline') {
+        setPipelineTab(parsePipelineTab(hash))
+      }
+
+      if (nextView === 'workflows') {
+        const missionId = parseWorkflowMissionId(hash)
+
+        setWorkflowMissionId(missionId)
+        if (missionId) selectMission(missionId)
+      }
+    },
+    [selectMission]
+  )
+
+  const onNavigate = useCallback(
+    (nextView: View, opts?: McNavigateOptions) => {
+      setView(nextView)
+
+      const nextPipelineTab = opts?.pipelineTab ?? (nextView === 'pipeline' ? pipelineTab : undefined)
+      const nextMissionId = opts?.missionId ?? (nextView === 'workflows' ? workflowMissionId : undefined)
+
+      if (opts?.pipelineTab) setPipelineTab(opts.pipelineTab)
+
+      if (opts?.missionId) {
+        setWorkflowMissionId(opts.missionId)
+        selectMission(opts.missionId)
+      }
+
+      const nextHash = formatViewHash(nextView, {
+        pipelineTab: nextPipelineTab,
+        missionId: nextMissionId ?? null
+      })
+
+      if (window.location.hash.replace(/^#/, '') !== nextHash) {
+        const url = new URL(window.location.href)
+
+        url.hash = nextHash
+        window.history.pushState(null, '', url)
+      }
+    },
+    [pipelineTab, workflowMissionId, selectMission]
+  )
+
+  const onPipelineTabChange = useCallback((tab: PipelineSubTab) => {
+    setPipelineTab(tab)
+    const nextHash = formatViewHash('pipeline', { pipelineTab: tab })
+
+    if (window.location.hash.replace(/^#/, '') !== nextHash) {
+      const url = new URL(window.location.href)
+
+      url.hash = nextHash
+      window.history.replaceState(null, '', url)
+    }
+  }, [])
+
+  const onOpenWorkflow = useCallback(
+    (missionId: string) => {
+      selectMission(missionId)
+      setWorkflowMissionId(missionId)
+      onNavigate('workflows', { missionId })
+    },
+    [onNavigate, selectMission]
+  )
+
+  const onOpenNewMission = useCallback(() => {
+    onNavigate('tasks')
+    window.setTimeout(() => window.dispatchEvent(new Event('mc-open-create-mission')), 60)
+  }, [onNavigate])
+
+  useEffect(() => {
+    const syncFromLocation = () => {
+      setLocationVersion(value => value + 1)
+      applyHash(window.location.hash)
+    }
+
+    const handleCustomNavigate = (event: Event) => {
+      const raw = String((event as CustomEvent<unknown>).detail ?? '')
+      const nextView = parseView(raw)
+
+      onNavigate(nextView, {
+        pipelineTab: nextView === 'pipeline' ? parsePipelineTab(raw) : undefined,
+        missionId: nextView === 'workflows' ? (parseWorkflowMissionId(raw) ?? undefined) : undefined
+      })
+    }
+
+    syncFromLocation()
+    initializedRef.current = true
+    window.addEventListener('popstate', syncFromLocation)
+    window.addEventListener('hashchange', syncFromLocation)
+    window.addEventListener('mc-navigate', handleCustomNavigate)
+
+    return () => {
+      window.removeEventListener('popstate', syncFromLocation)
+      window.removeEventListener('hashchange', syncFromLocation)
+      window.removeEventListener('mc-navigate', handleCustomNavigate)
+    }
+  }, [applyHash, onNavigate])
+
+  useEffect(() => {
+    if (!initializedRef.current) return
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [view])
 
   useEffect(() => {
     if (selectedTask && !taskDialog.current?.open) taskDialog.current?.showModal()
   }, [selectedTask])
-
-
 
   useEffect(() => {
     let active = true
@@ -833,7 +931,6 @@ export function MissionControl() {
           if (data.status === 'error' || data.status === 'disconnected') {
             setOverview(previous => (previous?.source === 'hermes' ? { ...previous, stale: true } : data))
 
-            // The board bridge is down, but the worker may still be polling, so ask it before saying Hermes is offline.
             const worker = await fetch('/api/mission-control/runtime', {
               headers: token ? { Authorization: `Bearer ${token}` } : {},
               cache: 'no-store',
@@ -877,16 +974,16 @@ export function MissionControl() {
 
   const liveTasks: Task[] =
     overview?.source === 'hermes'
-      ? overview.tasks.map(t => ({
-          id: t.id,
-          title: t.title,
-          parents: t.parents,
-          children: t.children,
-          owner: t.assignee || 'Unassigned',
-          status: t.status,
-          description: t.body || 'No task description available.',
+      ? overview.tasks.map(task => ({
+          id: task.id,
+          title: task.title,
+          parents: task.parents,
+          children: task.children,
+          owner: task.assignee || 'Unassigned',
+          status: task.status,
+          description: task.body || 'No task description available.',
           source: 'hermes',
-          evidence: `Priority: ${t.priority ?? 'Not recorded'} · Blockers: ${t.blockers.length ? t.blockers.join(', ') : 'None listed'} · Review requested: ${t.reviewRequested ? 'Yes' : 'No'}`
+          evidence: `Priority: ${task.priority ?? 'Not recorded'} · Blockers: ${task.blockers.length ? task.blockers.join(', ') : 'None listed'} · Review requested: ${task.reviewRequested ? 'Yes' : 'No'}`
         }))
       : []
 
@@ -907,30 +1004,39 @@ export function MissionControl() {
     const id = new URLSearchParams(window.location.search).get('task')
     const task = liveTasks.find(item => item.id === id)
 
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- keeps the open task in step with the address and the live snapshot
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- keeps open task in sync with URL and snapshot
     if (task) setSelectedTask(task)
     else if (!id && taskDialog.current?.open) taskDialog.current.close()
-
-    // The task snapshot changes only when the overview changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, overview, locationVersion])
 
   return (
+    <MissionShellInner
+      view={view}
+      pipelineTab={pipelineTab}
+      workflowMissionId={workflowMissionId}
+      onNavigate={onNavigate}
+      onPipelineTabChange={onPipelineTabChange}
+      onOpenWorkflow={onOpenWorkflow}
+      onOpenNewMission={onOpenNewMission}
+      selectedTask={selectedTask}
+      setSelectedTask={setSelectedTask}
+      overview={overview}
+      connection={connection}
+      liveTasks={liveTasks}
+      openTask={openTask}
+      appearance={appearance}
+      reducedMotion={reducedMotion}
+      motionEnabled={motionEnabled}
+      taskDialog={taskDialog}
+    />
+  )
+}
+
+export function MissionControl() {
+  return (
     <MissionControlProvider>
-      <MissionShellInner
-        view={view}
-        setView={setView}
-        selectedTask={selectedTask}
-        setSelectedTask={setSelectedTask}
-        overview={overview}
-        connection={connection}
-        liveTasks={liveTasks}
-        openTask={openTask}
-        appearance={appearance}
-        reducedMotion={reducedMotion}
-        motionEnabled={motionEnabled}
-        taskDialog={taskDialog}
-      />
+      <MissionControlStateHost />
     </MissionControlProvider>
   )
 }

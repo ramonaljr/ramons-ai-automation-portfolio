@@ -10,8 +10,8 @@ const PATHS: Record<DashboardHome, string> = {
   'client-desk': '/dashboard',
   'mission-control': '/dashboards/mission-control',
 
-  // Leads & Pipeline is a tab of Client Desk.
-  pipeline: '/dashboard#leads'
+  // Leads & Pipeline now lives inside Mission Control.
+  pipeline: '/dashboards/mission-control#pipeline'
 }
 
 export function rememberDashboard(home: DashboardHome) {

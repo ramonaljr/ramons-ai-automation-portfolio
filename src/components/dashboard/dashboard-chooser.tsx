@@ -117,7 +117,7 @@ export function DashboardChooser() {
               <div>
                 <span style={{ display: 'block', marginBottom: 8, fontSize: 22, fontWeight: 650 }}>Client Desk</span>
                 <span style={{ color: 'var(--chooser-muted)', fontSize: 14 }}>
-                  Leads and pipeline, client engagements, Playbook, ROI calculator, and Ideas
+                  Projects, Playbook, ROI calculator, and Ideas
                 </span>
               </div>
               <span style={{ display: 'block', marginTop: 22, color: 'var(--chooser-accent)', fontWeight: 600 }}>
@@ -135,7 +135,7 @@ export function DashboardChooser() {
                   Mission Control
                 </span>
                 <span style={{ color: 'var(--chooser-muted)', fontSize: 14 }}>
-                  Private AI organization and business operations
+                  AI agents, Leads &amp; Pipeline, workflows, and live operations
                 </span>
               </div>
               <span style={{ display: 'block', marginTop: 22, color: 'var(--chooser-accent)', fontWeight: 600 }}>

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 
 import { ImagePlus, Settings2, X } from 'lucide-react'
 
@@ -305,6 +305,201 @@ const TINTS: { id: DeskTint; label: string }[] = [
   { id: 'auto', label: 'Match system' }
 ]
 
+export function AppearanceControls({
+  appearance,
+  reducedMotion,
+  showActions = false,
+  onDone,
+  children
+}: {
+  appearance: MissionAppearance
+  reducedMotion: boolean
+  showActions?: boolean
+  onDone?: () => void
+  children?: ReactNode
+}) {
+  const fileInput = useRef<HTMLInputElement>(null)
+  const radioName = useId()
+  const state = useSyncExternalStore(subscribeShared, () => shared, () => serverShared)
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
+  const current = state.settings
+  const wall = current.wall
+
+  function choose(next: DeskWall) {
+    saveShared({ ...current, wall: next })
+  }
+
+  const isWall = (kind: DeskWall['kind'], id?: string) =>
+    wall.kind === kind && (id === undefined || ('id' in wall && wall.id === id))
+
+  return (
+    <>
+      <p className='mc-note mc-shared-note'>Shared with the Client Desk: a change here changes both.</p>
+
+      <fieldset className='mc-wallpaper-picker'>
+        <legend>Wallpaper</legend>
+        <div className='mc-wallpaper-options'>
+          <label>
+            <input
+              type='radio'
+              name={radioName}
+              checked={isWall('none')}
+              onChange={() => choose({ kind: 'none' })}
+            />
+            <span className='mc-wallpaper-thumb' data-wallpaper='paper' aria-hidden='true' />
+            <span>Plain paper</span>
+          </label>
+          {WALL_PRESETS.map(({ id, label }) => (
+            <label key={id}>
+              <input
+                type='radio'
+                name={radioName}
+                checked={isWall('preset', id)}
+                onChange={() => choose({ kind: 'preset', id })}
+              />
+              <span className='mc-wallpaper-thumb' data-wallpaper={id} aria-hidden='true' />
+              <span>{label}</span>
+            </label>
+          ))}
+          {current.mine.map((id, index) => (
+            <label key={id} className='mc-wallpaper-mine'>
+              <input
+                type='radio'
+                name={radioName}
+                checked={isWall('asset', id)}
+                onChange={() => choose({ kind: 'asset', id })}
+              />
+              <span
+                className='mc-wallpaper-thumb'
+                aria-hidden='true'
+                style={state.signed[id] ? ({ '--mc-wall-thumb': `url("${state.signed[id]}")` } as CSSProperties) : undefined}
+              />
+              <span>Your picture {current.mine.length > 1 ? index + 1 : ''}</span>
+              <button
+                type='button'
+                className='mc-wallpaper-delete'
+                aria-label={confirmDelete === id ? 'Confirm: delete this picture for good' : 'Delete this picture'}
+                title={confirmDelete === id ? 'Click again to delete for good' : 'Delete this picture'}
+                onClick={event => {
+                  event.preventDefault()
+
+                  if (confirmDelete !== id) {
+                    setConfirmDelete(id)
+
+                    return
+                  }
+
+                  setConfirmDelete(null)
+                  void deletePicture(id)
+                }}
+              >
+                {confirmDelete === id ? '✓' : <X size={13} aria-hidden='true' />}
+              </button>
+            </label>
+          ))}
+          {deviceWall() && (
+            <label>
+              <input
+                type='radio'
+                name={radioName}
+                checked={isWall('data')}
+                onChange={() => choose({ kind: 'data' })}
+              />
+              <span
+                className='mc-wallpaper-thumb'
+                aria-hidden='true'
+                style={{ '--mc-wall-thumb': `url("${deviceWall()}")` } as CSSProperties}
+              />
+              <span>This device only</span>
+            </label>
+          )}
+          <button type='button' className='mc-wallpaper-upload' onClick={() => fileInput.current?.click()}>
+            <ImagePlus size={20} aria-hidden='true' />
+            <span>Upload picture</span>
+          </button>
+        </div>
+        <input
+          ref={fileInput}
+          type='file'
+          accept='image/*'
+          hidden
+          onChange={event => {
+            const file = event.currentTarget.files?.[0]
+
+            event.currentTarget.value = ''
+            if (file) void uploadPicture(file)
+          }}
+        />
+      </fieldset>
+
+      <fieldset className='mc-wallpaper-picker'>
+        <legend>Glass</legend>
+        <div className='mc-tint-seg' role='group' aria-label='Glass tint'>
+          {TINTS.map(({ id, label }) => (
+            <button
+              key={id}
+              type='button'
+              aria-pressed={current.tint === id}
+              onClick={() => saveShared({ ...current, tint: id })}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {(
+          [
+            ['frost', 'Frost', '%', [68, 92]],
+            ['blur', 'Blur', 'px', RANGES.blur],
+            ['dim', 'Dim wallpaper', '%', RANGES.dim]
+          ] as const
+        ).map(([key, label, unit, [min, max]]) => (
+          <label key={key} className='mc-appearance-control'>
+            <span>
+              {label}{' '}
+              <output>
+                {current[key]}
+                {unit}
+              </output>
+            </span>
+            <input
+              type='range'
+              min={min}
+              max={max}
+              value={current[key]}
+              disabled={key === 'dim' && appearance.wallpaper === 'paper'}
+              onChange={event => saveShared({ ...current, [key]: event.currentTarget.valueAsNumber })}
+            />
+          </label>
+        ))}
+      </fieldset>
+
+      <label className='mc-motion-control'>
+        <input
+          type='checkbox'
+          checked={appearance.motion}
+          onChange={event => saveMotion(event.currentTarget.checked)}
+        />
+        <span>Animate view changes (this device)</span>
+      </label>
+      {reducedMotion && <p className='mc-note'>Your device’s reduced-motion setting takes precedence.</p>}
+      {children && <div className='mc-settings-extra'>{children}</div>}
+      <div className='mc-actions'>
+        <p className='mc-note' role='status'>
+          {state.note || (state.status === 'synced' ? 'Shared with the Client Desk' : 'Saved on this device')}
+        </p>
+        <button type='button' onClick={() => saveShared(resetGlass(current))}>
+          Reset glass
+        </button>
+        {showActions && onDone && (
+          <button type='button' onClick={onDone}>
+            Done
+          </button>
+        )}
+      </div>
+    </>
+  )
+}
+
 export function AppearanceSettings({
   appearance,
   reducedMotion,
@@ -321,11 +516,6 @@ export function AppearanceSettings({
   children?: ReactNode
 }) {
   const settings = useRef<HTMLDialogElement>(null)
-  const fileInput = useRef<HTMLInputElement>(null)
-  const state = useSyncExternalStore(subscribeShared, () => shared, () => serverShared)
-  const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
-  const current = state.settings
-  const wall = current.wall
 
   useEffect(() => {
     const dialog = settings.current
@@ -342,16 +532,8 @@ export function AppearanceSettings({
 
   function closeSettings() {
     settings.current?.close()
-    setConfirmDelete(null)
     onOpenChange?.(false)
   }
-
-  function choose(next: DeskWall) {
-    saveShared({ ...current, wall: next })
-  }
-
-  const isWall = (kind: DeskWall['kind'], id?: string) =>
-    wall.kind === kind && (id === undefined || ('id' in wall && wall.id === id))
 
   return (
     <>
@@ -379,166 +561,14 @@ export function AppearanceSettings({
             <X size={19} aria-hidden='true' />
           </button>
           <h2 id='mc-appearance-title'>{title}</h2>
-          <p className='mc-note mc-shared-note'>Shared with the Client Desk: a change here changes both.</p>
-
-          <fieldset className='mc-wallpaper-picker'>
-            <legend>Wallpaper</legend>
-            <div className='mc-wallpaper-options'>
-              <label>
-                <input
-                  type='radio'
-                  name='mission-control-wallpaper'
-                  checked={isWall('none')}
-                  onChange={() => choose({ kind: 'none' })}
-                />
-                <span className='mc-wallpaper-thumb' data-wallpaper='paper' aria-hidden='true' />
-                <span>Plain paper</span>
-              </label>
-              {WALL_PRESETS.map(({ id, label }) => (
-                <label key={id}>
-                  <input
-                    type='radio'
-                    name='mission-control-wallpaper'
-                    checked={isWall('preset', id)}
-                    onChange={() => choose({ kind: 'preset', id })}
-                  />
-                  <span className='mc-wallpaper-thumb' data-wallpaper={id} aria-hidden='true' />
-                  <span>{label}</span>
-                </label>
-              ))}
-              {current.mine.map((id, index) => (
-                <label key={id} className='mc-wallpaper-mine'>
-                  <input
-                    type='radio'
-                    name='mission-control-wallpaper'
-                    checked={isWall('asset', id)}
-                    onChange={() => choose({ kind: 'asset', id })}
-                  />
-                  <span
-                    className='mc-wallpaper-thumb'
-                    aria-hidden='true'
-                    style={state.signed[id] ? ({ '--mc-wall-thumb': `url("${state.signed[id]}")` } as CSSProperties) : undefined}
-                  />
-                  <span>Your picture {current.mine.length > 1 ? index + 1 : ''}</span>
-                  <button
-                    type='button'
-                    className='mc-wallpaper-delete'
-                    aria-label={confirmDelete === id ? 'Confirm: delete this picture for good' : 'Delete this picture'}
-                    title={confirmDelete === id ? 'Click again to delete for good' : 'Delete this picture'}
-                    onClick={event => {
-                      event.preventDefault()
-
-                      if (confirmDelete !== id) {
-                        setConfirmDelete(id)
-
-                        return
-                      }
-
-                      setConfirmDelete(null)
-                      void deletePicture(id)
-                    }}
-                  >
-                    {confirmDelete === id ? '✓' : <X size={13} aria-hidden='true' />}
-                  </button>
-                </label>
-              ))}
-              {deviceWall() && (
-                <label>
-                  <input
-                    type='radio'
-                    name='mission-control-wallpaper'
-                    checked={isWall('data')}
-                    onChange={() => choose({ kind: 'data' })}
-                  />
-                  <span
-                    className='mc-wallpaper-thumb'
-                    aria-hidden='true'
-                    style={{ '--mc-wall-thumb': `url("${deviceWall()}")` } as CSSProperties}
-                  />
-                  <span>This device only</span>
-                </label>
-              )}
-              <button type='button' className='mc-wallpaper-upload' onClick={() => fileInput.current?.click()}>
-                <ImagePlus size={20} aria-hidden='true' />
-                <span>Upload picture</span>
-              </button>
-            </div>
-            <input
-              ref={fileInput}
-              type='file'
-              accept='image/*'
-              hidden
-              onChange={event => {
-                const file = event.currentTarget.files?.[0]
-
-                event.currentTarget.value = ''
-                if (file) void uploadPicture(file)
-              }}
-            />
-          </fieldset>
-
-          <fieldset className='mc-wallpaper-picker'>
-            <legend>Glass</legend>
-            <div className='mc-tint-seg' role='group' aria-label='Glass tint'>
-              {TINTS.map(({ id, label }) => (
-                <button
-                  key={id}
-                  type='button'
-                  aria-pressed={current.tint === id}
-                  onClick={() => saveShared({ ...current, tint: id })}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            {(
-              [
-                ['frost', 'Frost', '%', [68, 92]],
-                ['blur', 'Blur', 'px', RANGES.blur],
-                ['dim', 'Dim wallpaper', '%', RANGES.dim]
-              ] as const
-            ).map(([key, label, unit, [min, max]]) => (
-              <label key={key} className='mc-appearance-control'>
-                <span>
-                  {label}{' '}
-                  <output>
-                    {current[key]}
-                    {unit}
-                  </output>
-                </span>
-                <input
-                  type='range'
-                  min={min}
-                  max={max}
-                  value={current[key]}
-                  disabled={key === 'dim' && appearance.wallpaper === 'paper'}
-                  onChange={event => saveShared({ ...current, [key]: event.currentTarget.valueAsNumber })}
-                />
-              </label>
-            ))}
-          </fieldset>
-
-          <label className='mc-motion-control'>
-            <input
-              type='checkbox'
-              checked={appearance.motion}
-              onChange={event => saveMotion(event.currentTarget.checked)}
-            />
-            <span>Animate view changes (this device)</span>
-          </label>
-          {reducedMotion && <p className='mc-note'>Your device’s reduced-motion setting takes precedence.</p>}
-          {children && <div className='mc-settings-extra'>{children}</div>}
-          <div className='mc-actions'>
-            <p className='mc-note' role='status'>
-              {state.note || (state.status === 'synced' ? 'Shared with the Client Desk' : 'Saved on this device')}
-            </p>
-            <button type='button' onClick={() => saveShared(resetGlass(current))}>
-              Reset glass
-            </button>
-            <button type='button' onClick={closeSettings}>
-              Done
-            </button>
-          </div>
+          <AppearanceControls
+            appearance={appearance}
+            reducedMotion={reducedMotion}
+            showActions
+            onDone={closeSettings}
+          >
+            {children}
+          </AppearanceControls>
         </div>
       </dialog>
     </>

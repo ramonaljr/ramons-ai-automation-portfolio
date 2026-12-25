@@ -632,3 +632,178 @@
   flex: 1;
   margin: 0;
 }
+
+/* ---------- Mission Control v2 (.mc-v2) glass, dark tint & obsidian overrides ---------- */
+
+.mc.mc-v2:not([data-wallpaper='paper']) {
+  background: transparent;
+  --mc-glass: color-mix(in oklab, var(--mc-surface) calc(var(--mc-frost, 0.76) * 100%), transparent);
+  --mc-glass-strong: color-mix(
+    in oklab,
+    var(--mc-surface) min(100%, calc(var(--mc-frost, 0.76) * 100% + 12%)),
+    transparent
+  );
+  --mc-glass-border: rgb(255 255 255 / 44%);
+  --mc-glass-shadow: 0 1px 0 rgb(255 255 255 / 38%) inset, 0 14px 34px -20px rgb(15 23 42 / 34%);
+}
+
+.mc.mc-v2[data-tint='dark']:not([data-wallpaper='paper']),
+.mc.mc-v2[data-wallpaper='obsidian'] {
+  --mc-glass: color-mix(in oklab, var(--mc-surface) calc(var(--mc-frost, 0.82) * 100%), transparent);
+  --mc-glass-strong: color-mix(
+    in oklab,
+    var(--mc-surface) min(100%, calc(var(--mc-frost, 0.82) * 100% + 10%)),
+    transparent
+  );
+  --mc-glass-border: rgb(255 255 255 / 12%);
+  --mc-glass-shadow: 0 1px 0 rgb(255 255 255 / 8%) inset, 0 16px 38px -18px rgb(0 0 0 / 74%);
+}
+
+@media (prefers-color-scheme: dark) {
+  .mc.mc-v2[data-tint='auto']:not([data-wallpaper='paper']) {
+    --mc-glass: color-mix(in oklab, var(--mc-surface) calc(var(--mc-frost, 0.82) * 100%), transparent);
+    --mc-glass-strong: color-mix(
+      in oklab,
+      var(--mc-surface) min(100%, calc(var(--mc-frost, 0.82) * 100% + 10%)),
+      transparent
+    );
+    --mc-glass-border: rgb(255 255 255 / 12%);
+    --mc-glass-shadow: 0 1px 0 rgb(255 255 255 / 8%) inset, 0 16px 38px -18px rgb(0 0 0 / 74%);
+  }
+}
+
+.mc.mc-v2[data-wallpaper='obsidian'] {
+  --mc-bg: #0a0b12;
+  --mc-surface: #121420;
+  --mc-raised: #191c2c;
+  --mc-ink: #f3f5fc;
+  --mc-secondary: #c5cbe0;
+  --mc-muted: #929bb8;
+  --mc-hair: rgb(148 163 199 / 14%);
+  --mc-line: rgb(148 163 199 / 22%);
+  --mc-accent: #f28a3d;
+  --mc-accent-ink: #120c07;
+  --mc-accent-soft: rgb(242 138 61 / 20%);
+  --mc-accent-wash: rgb(242 138 61 / 12%);
+  --mc-ok: #3cd096;
+  --mc-ok-soft: rgb(60 208 150 / 16%);
+  --mc-warn: #f5b84c;
+  --mc-warn-soft: rgb(245 184 76 / 16%);
+  --mc-bad: #f27a72;
+  --mc-bad-soft: rgb(242 122 114 / 16%);
+  --mc-canvas-bg: #0e101a;
+  --mc-canvas-dot: rgb(148 163 199 / 18%);
+  color-scheme: dark;
+}
+
+.mc.mc-v2:not([data-wallpaper='paper'])
+  :is(.mc-v2-aside, .mc-v2-topbar, .mc-v2-card, .mc-v2-kpi, .mc-v2-canvas-surface) {
+  border-color: var(--mc-glass-border, var(--mc-hair));
+  background: var(--mc-glass);
+  backdrop-filter: blur(var(--mc-gblur, 24px)) saturate(1.38);
+  box-shadow: var(--mc-glass-shadow);
+}
+
+.mc.mc-v2:not([data-wallpaper='paper']) .mc-v2-topbar {
+  background: var(--mc-glass-strong);
+}
+
+.mc.mc-v2:not([data-wallpaper='paper']) .mc-v2-canvas-surface {
+  background-color: var(--mc-glass);
+  background-image: radial-gradient(circle, var(--mc-canvas-dot) 1.1px, transparent 1.1px);
+  background-size: 20px 20px;
+}
+
+.mc.mc-v2:not([data-wallpaper='paper']) :is(.mc-v2-modal, .mc-modal) {
+  border-color: var(--mc-glass-border, var(--mc-line));
+  background: var(--mc-glass-strong);
+  backdrop-filter: blur(calc(var(--mc-gblur, 24px) * 1.1)) saturate(1.35);
+}
+
+.mc.mc-v2:not([data-wallpaper='paper']) .mc-v2-search {
+  border-color: var(--mc-hair);
+  background: color-mix(in oklab, var(--mc-raised) 76%, transparent);
+  color: var(--mc-ink);
+}
+
+.mc.mc-v2:not([data-wallpaper='paper']) .mc-v2-search:focus {
+  background: var(--mc-surface);
+}
+
+.mc.mc-v2:not([data-wallpaper='paper']) .mc-v2-table-wrap {
+  border-color: var(--mc-glass-border, var(--mc-hair));
+  background: var(--mc-glass);
+  backdrop-filter: blur(calc(var(--mc-gblur, 24px) * 0.8)) saturate(1.25);
+}
+
+.mc.mc-v2:not([data-wallpaper='paper']) .mc-v2-table th {
+  background: color-mix(in oklab, var(--mc-raised) 72%, transparent);
+  color: var(--mc-secondary);
+}
+
+.mc.mc-v2:not([data-wallpaper='paper']) .mc-v2-table td {
+  color: var(--mc-ink);
+}
+
+.mc.mc-v2:not([data-wallpaper='paper']) .mc-v2-pill {
+  background: color-mix(in oklab, var(--mc-raised) 82%, transparent);
+  color: var(--mc-ink);
+}
+
+.mc.mc-v2:not([data-wallpaper='paper']) .mc-v2-pill[data-tone='good'] {
+  background: var(--mc-ok-soft);
+  color: var(--mc-ok);
+}
+
+.mc.mc-v2:not([data-wallpaper='paper']) .mc-v2-pill[data-tone='wait'] {
+  background: var(--mc-warn-soft);
+  color: var(--mc-warn);
+}
+
+.mc.mc-v2:not([data-wallpaper='paper']) .mc-v2-pill[data-tone='bad'] {
+  background: var(--mc-bad-soft);
+  color: var(--mc-bad);
+}
+
+.mc.mc-v2:not([data-wallpaper='paper']) .mc-v2-pill[data-tone='accent'] {
+  background: var(--mc-accent-soft);
+  color: var(--mc-ink);
+}
+
+.mc.mc-v2:not([data-wallpaper='paper']) .mc-v2-btn:not(.is-primary):not(.is-ghost):not(.is-danger) {
+  border-color: var(--mc-line);
+  background: color-mix(in oklab, var(--mc-surface) 84%, transparent);
+  color: var(--mc-ink);
+}
+
+.mc.mc-v2:not([data-wallpaper='paper']) .mc-v2-btn:not(.is-primary):not(.is-ghost):not(.is-danger):hover {
+  background: var(--mc-surface);
+}
+
+.mc.mc-v2:not([data-wallpaper='paper']) .mc-v2-page-head {
+  padding: 14px 18px;
+  border: 1px solid var(--mc-glass-border, var(--mc-hair));
+  border-radius: var(--mc-radius-card);
+  background: var(--mc-glass);
+  backdrop-filter: blur(var(--mc-gblur, 24px)) saturate(1.3);
+  box-shadow: var(--mc-glass-shadow);
+}
+
+.mc.mc-v2:not([data-wallpaper='paper']) .mc-v2-tabs {
+  border-color: var(--mc-glass-border, var(--mc-hair));
+  background: var(--mc-glass);
+  backdrop-filter: blur(var(--mc-gblur, 24px)) saturate(1.25);
+}
+
+.mc.mc-v2:not([data-wallpaper='paper']) .mc-v2-aside .mc-v2-nav-item[aria-current='page'] {
+  background: var(--mc-accent-soft);
+  color: var(--mc-ink);
+}
+
+.mc.mc-v2[data-wallpaper='obsidian'] :is(.mc-v2-btn, .mc-v2-search, .mc-v2-pill, .mc-v2-table td) {
+  color: var(--mc-ink);
+}
+
+.mc.mc-v2[data-wallpaper='obsidian'] .mc-v2-btn.is-primary {
+  color: var(--mc-accent-ink);
+}

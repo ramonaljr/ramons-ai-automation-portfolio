@@ -5,8 +5,6 @@ import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import { matchPalette, paletteItems, type PaletteItem } from '@/lib/mission-control/tool-registry'
 import type { View } from '@/lib/mission-control/views'
 
-import { openConsole } from './console-intent'
-
 import './tools-runs.css'
 
 /** Cmd+K (or Ctrl+K) palette that jumps to any page, tool, engine or action. */
@@ -47,21 +45,15 @@ export function CommandPalette({
     if (target.kind === 'view') return onNavigate(target.view as View)
 
     if (target.kind === 'tool') {
-      onNavigate('console')
-
-      return openConsole({ tab: 'tools', tool: target.tool })
+      return onNavigate('integrations')
     }
 
     if (target.name === 'mc-open-hub') {
-      onNavigate('console')
-
-      return openConsole({ tab: 'hub' })
+      return onNavigate('conversations')
     }
 
     if (target.name === 'mc-open-runs') {
-      onNavigate('console')
-
-      return openConsole({ tab: 'runs' })
+      return onNavigate('analytics')
     }
 
     onNavigate('tasks')

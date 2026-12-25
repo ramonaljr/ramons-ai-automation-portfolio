@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 
 import { getSupabase } from '@/lib/supabase'
 
@@ -125,22 +125,66 @@ export function LeadStatesNote({ states }: { states: DeskAlwaysOn['leadStates'] 
   return null
 }
 
+/** A clickable mission link that prefers in-app navigation when onOpenMission is provided. */
+function MissionLink({
+  missionId,
+  onOpenMission,
+  className,
+  title,
+  children
+}: {
+  missionId: string | null | undefined
+  onOpenMission?: (missionId: string) => void
+  className?: string
+  title?: string
+  children: ReactNode
+}) {
+  return (
+    <a
+      className={className}
+      href={missionHref(missionId)}
+      title={title}
+      onClick={event => {
+        if (
+          onOpenMission &&
+          missionId &&
+          !event.metaKey &&
+          !event.ctrlKey &&
+          !event.shiftKey &&
+          !event.altKey &&
+          event.button === 0
+        ) {
+          event.preventDefault()
+          onOpenMission(missionId)
+        }
+      }}
+    >
+      {children}
+    </a>
+  )
+}
+
 /** Hermes's chip for one lead, linking to its mission, and the follow-up day when one is set. */
-export function LeadStateChip({ state }: { state: LeadState | undefined }) {
+export function LeadStateChip({
+  state,
+  onOpenMission
+}: {
+  state: LeadState | undefined
+  onOpenMission?: (missionId: string) => void
+}) {
   if (!state) return null
   const followUp = followUpLabel(state)
 
   return (
     <span className='cdp-ao-lead'>
-      <a
+      <MissionLink
         className='cdp-ao-chip'
-        data-state={state.state}
-        href={missionHref(state.missionId)}
-        target='_top'
+        missionId={state.missionId}
+        onOpenMission={onOpenMission}
         title='Open this lead’s mission in Mission Control'
       >
-        Hermes · {leadStateLabels[state.state]}
-      </a>
+        <span data-state={state.state}>Hermes · {leadStateLabels[state.state]}</span>
+      </MissionLink>
       {followUp ? <span className='cdp-ao-follow'>{followUp}</span> : null}
     </span>
   )
@@ -151,7 +195,15 @@ function Off({ children }: { children?: string }) {
 }
 
 /** The Clients tab: lead-stage waiting items (if any), plus one card per client with Waiting on you, Client notes and History. */
-export function ClientsTab({ clients, data }: { clients: DeskClient[]; data: DeskAlwaysOn }) {
+export function ClientsTab({
+  clients,
+  data,
+  onOpenMission
+}: {
+  clients: DeskClient[]
+  data: DeskAlwaysOn
+  onOpenMission?: (missionId: string) => void
+}) {
   const leadStageWaiting = data.waiting.state === 'ok' ? unlinkedWaiting(data.waiting.data) : []
 
   if (clients.length === 0 && leadStageWaiting.length === 0) {
@@ -168,7 +220,7 @@ export function ClientsTab({ clients, data }: { clients: DeskClient[]; data: Des
   return (
     <>
       {leadStageWaiting.length > 0 ? (
-        <section className='cdp-card' aria-label='Waiting on you — Leads and general'>
+        <section className='cdp-card' aria-label='Waiting on you: Leads and general'>
           <h2>
             Waiting on you · Leads &amp; general{' '}
             <span className='cdp-muted'>· {leadStageWaiting.length} waiting on you</span>
@@ -177,7 +229,7 @@ export function ClientsTab({ clients, data }: { clients: DeskClient[]; data: Des
             Items from lead-stage or general missions waiting on your decision in Mission Control before a client is
             linked.
           </p>
-          <WaitingBlock waiting={data.waiting} items={leadStageWaiting} />
+          <WaitingBlock waiting={data.waiting} items={leadStageWaiting} onOpenMission={onOpenMission} />
         </section>
       ) : null}
       {clients.length === 0 ? (
@@ -189,13 +241,21 @@ export function ClientsTab({ clients, data }: { clients: DeskClient[]; data: Des
         </section>
       ) : null}
       {clients.map(client => (
-        <ClientCard key={client.engagementId} client={client} data={data} />
+        <ClientCard key={client.engagementId} client={client} data={data} onOpenMission={onOpenMission} />
       ))}
     </>
   )
 }
 
-function ClientCard({ client, data }: { client: DeskClient; data: DeskAlwaysOn }) {
+function ClientCard({
+  client,
+  data,
+  onOpenMission
+}: {
+  client: DeskClient
+  data: DeskAlwaysOn
+  onOpenMission?: (missionId: string) => void
+}) {
   const waiting = data.waiting.state === 'ok' ? waitingFor(data.waiting.data, client.engagementId) : []
 
   return (
@@ -210,19 +270,27 @@ function ClientCard({ client, data }: { client: DeskClient; data: DeskAlwaysOn }
         ) : null}
       </h2>
       <div className='cdp-ao-grid'>
-        <WaitingBlock waiting={data.waiting} items={waiting} />
+        <WaitingBlock waiting={data.waiting} items={waiting} onOpenMission={onOpenMission} />
         <NotesBlock engagementId={client.engagementId} />
-        <HistoryBlock outbox={data.history} engagementId={client.engagementId} />
+        <HistoryBlock outbox={data.history} engagementId={client.engagementId} onOpenMission={onOpenMission} />
       </div>
     </section>
   )
 }
 
-function WaitingBlock({ waiting, items }: { waiting: DeskAlwaysOn['waiting']; items: WaitingItem[] }) {
+function WaitingBlock({
+  waiting,
+  items,
+  onOpenMission
+}: {
+  waiting: DeskAlwaysOn['waiting']
+  items: WaitingItem[]
+  onOpenMission?: (missionId: string) => void
+}) {
   return (
     <div className='cdp-ao-block'>
       <h3>
-        Waiting on you <span className='cdp-ao-count'>{waiting.state === 'ok' ? items.length : '–'}</span>
+        Waiting on you <span className='cdp-ao-count'>{waiting.state === 'ok' ? items.length : '-'}</span>
       </h3>
       {waiting.state === 'loading' ? <Off>Loading…</Off> : null}
       {waiting.state === 'off' ? <Off /> : null}
@@ -234,9 +302,9 @@ function WaitingBlock({ waiting, items }: { waiting: DeskAlwaysOn['waiting']; it
             <li key={`${item.kind}:${item.id}`}>
               <span className='cdp-pill'>{waitingKindLabels[item.kind]}</span> {waitingText(item)}
               <div>
-                <a href={missionHref(item.missionId)} target='_top'>
+                <MissionLink missionId={item.missionId} onOpenMission={onOpenMission}>
                   Open in Mission Control
-                </a>
+                </MissionLink>
                 {item.missionTitle ? <span className='cdp-muted'> · {item.missionTitle}</span> : null}
               </div>
             </li>
@@ -473,7 +541,15 @@ function NotesBlock({ engagementId }: { engagementId: string }) {
   )
 }
 
-function HistoryBlock({ outbox, engagementId }: { outbox: DeskAlwaysOn['history']; engagementId: string }) {
+function HistoryBlock({
+  outbox,
+  engagementId,
+  onOpenMission
+}: {
+  outbox: DeskAlwaysOn['history']
+  engagementId: string
+  onOpenMission?: (missionId: string) => void
+}) {
   const items = outbox.state === 'ok' ? clientHistory(outbox.data, engagementId) : []
 
   return (
@@ -502,9 +578,9 @@ function HistoryBlock({ outbox, engagementId }: { outbox: DeskAlwaysOn['history'
                   {item.missionId ? (
                     <>
                       {' · '}
-                      <a href={missionHref(item.missionId)} target='_top'>
+                      <MissionLink missionId={item.missionId} onOpenMission={onOpenMission}>
                         Mission
-                      </a>
+                      </MissionLink>
                     </>
                   ) : null}
                 </div>

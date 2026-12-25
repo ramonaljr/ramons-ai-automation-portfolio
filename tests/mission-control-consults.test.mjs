@@ -68,7 +68,8 @@ test('consult pairs count total and open consults per asking and asked profile',
 
 test('the consults API is owner only and the dashboard surfaces consult edges, thread and cancel', () => {
   const route = readFileSync(new URL('../src/app/api/mission-control/consults/route.ts', import.meta.url), 'utf8')
-  const map = readFileSync(new URL('../src/app/(dashboard)/dashboards/mission-control/components/agent-map-graph.tsx', import.meta.url), 'utf8')
+  const workflows = readFileSync(new URL('../src/app/(dashboard)/dashboards/mission-control/views/workflows-view.tsx', import.meta.url), 'utf8')
+  const canvas = readFileSync(new URL('../src/app/(dashboard)/dashboards/mission-control/components/mc-n8n-canvas.tsx', import.meta.url), 'utf8')
   const dag = readFileSync(new URL('../src/app/(dashboard)/dashboards/mission-control/mission-dag.tsx', import.meta.url), 'utf8')
   const live = readFileSync(new URL('../src/app/(dashboard)/dashboards/mission-control/live-missions.tsx', import.meta.url), 'utf8')
   const thread = readFileSync(new URL('../src/app/(dashboard)/dashboards/mission-control/components/consult-thread.tsx', import.meta.url), 'utf8')
@@ -76,7 +77,9 @@ test('the consults API is owner only and the dashboard surfaces consult edges, t
   assert.equal((route.match(/getMissionOwner\(request\)/g) ?? []).length, 2)
   assert.match(route, /mc_consults_list/)
   assert.match(route, /mc_consult_cancel/)
-  assert.match(map, /mc-map-edge-consult/)
+  assert.match(workflows, /<ConsultThread/)
+  assert.match(canvas, /mc-n8n-edge is-consult/)
+  assert.match(canvas, /<ConsultThread/)
   assert.match(dag, /consult for/)
   assert.match(live, /state: 'consult'/)
   assert.match(live, /<ConsultThread/)

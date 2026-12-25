@@ -83,7 +83,7 @@ export function deskCsp(html: string) {
     "img-src 'self' data: blob: https:",
     "media-src 'self' blob:",
     "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
-    "frame-src 'self'",
+    "frame-src 'none'",
     "frame-ancestors 'none'",
     "base-uri 'none'",
     "form-action 'self'",
@@ -93,17 +93,6 @@ export function deskCsp(html: string) {
 }
 
 const DESK_CSP = deskCsp(readFileSync(join(process.cwd(), 'public/dashboard/index.html'), 'utf8'))
-
-// Leads & Pipeline is shown inside Client Desk (/dashboard), so only that page may sit in a frame, and only on
-// this site's own pages.
-export const PIPELINE_CSP = DASHBOARDS_CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'")
-
-const PIPELINE_HEADERS = [
-  ...BASE_PRIVATE_HEADERS.map(header =>
-    header.key === 'X-Frame-Options' ? { key: 'X-Frame-Options', value: 'SAMEORIGIN' } : header
-  ),
-  { key: 'Content-Security-Policy', value: PIPELINE_CSP }
-]
 
 // The concept demos (Solvale Solar, Aldergate Advisory, Vela Dental, Solene Aesthetics, Marlowe Studio, Kaeva
 // Atelier, Hearth & Desk, Saltmere, Fugari Realty, Cendrelle) are separate Next.js apps shown through this one.
@@ -166,9 +155,6 @@ const nextConfig: NextConfig = {
       source: '/dashboards',
       headers: [...BASE_PRIVATE_HEADERS, { key: 'Content-Security-Policy', value: DASHBOARDS_CSP }]
     },
-
-    // After the /dashboards rules on purpose: for the same header, the later rule wins.
-    { source: '/dashboards/pipeline', headers: PIPELINE_HEADERS },
     { source: '/login', headers: [...BASE_PRIVATE_HEADERS, { key: 'Content-Security-Policy', value: DASHBOARDS_CSP }] }
   ],
 

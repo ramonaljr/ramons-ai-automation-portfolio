@@ -5,13 +5,23 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { GitBranch, Kanban, Plus, ShieldCheck, X } from 'lucide-react'
 
 import { collapseRepeatedTasks } from '@/lib/mission-control/board'
-import { missionTemplates, type Mission, type MissionTemplate } from '@/lib/mission-control/missions'
+import {
+  isOpenMission,
+  missionAssignees,
+  missionTemplates,
+  type Mission,
+  type MissionTemplate
+} from '@/lib/mission-control/missions'
 import type { MissionControlOverview } from '@/lib/mission-control/types'
 
 import { AgentBoard, normalizeKanbanStatus, type AgentBoardTask } from '../agent-board'
+import { AgentAvatar } from '../components/agent-avatar'
 import { LiveMissions } from '../live-missions'
+import type { McViewProps } from '../mc-view-types'
 import { MissionApprovals } from '../mission-approvals'
 import { useMissionControl } from '../mission-control-context'
+
+import './tasks.css'
 
 type TasksSubView = 'kanban' | 'missions' | 'approvals'
 type Priority = 'low' | 'normal' | 'high' | 'urgent'
@@ -40,7 +50,7 @@ export function mapMissionsToBoardTasks(missions: Mission[]): AgentBoardTask[] {
         parents: assignment.dependsOn.map(key => titleByKey.get(key) ?? key),
         children: assignment.handoffTo.map(key => titleByKey.get(key) ?? key),
         outputSummary: assignment.artifact
-          ? `${assignment.artifact.kind}: ${assignment.artifact.reference} — ${assignment.artifact.summary}`
+          ? `${assignment.artifact.kind}: ${assignment.artifact.reference} - ${assignment.artifact.summary}`
           : undefined
       })
     }
@@ -54,18 +64,23 @@ const CREATION_TEMPLATES: { value: MissionTemplate; label: string }[] = missionT
   label: template.replaceAll('_', ' ').replace(/\b\w/g, c => c.toUpperCase())
 }))
 
+export type TasksViewProps = {
+  overview: MissionControlOverview | null
+  sampleTasks?: AgentBoardTask[]
+  liveTasks?: AgentBoardTask[]
+  onOpenTask?: (task: AgentBoardTask) => void
+} & Partial<McViewProps>
+
 export function TasksView({
   overview,
-  sampleTasks,
-  liveTasks,
-  onOpenTask
-}: {
-  overview: MissionControlOverview | null
-  sampleTasks: AgentBoardTask[]
-  liveTasks: AgentBoardTask[]
-  onOpenTask: (task: AgentBoardTask) => void
-}) {
-  const { missionsData, actionsInbox, pulse, liveUpdates, submitMissionCommand, busy } = useMissionControl()
+  sampleTasks = [],
+  liveTasks = [],
+  onOpenTask,
+  onOpenWorkflow
+}: TasksViewProps) {
+  const { missionsData, actionsInbox, roster, runtime, pulse, liveUpdates, submitMissionCommand, busy } =
+    useMissionControl()
+
   const [subView, setSubView] = useState<TasksSubView>('kanban')
   const [dialogOpen, setDialogOpen] = useState(false)
 
@@ -77,10 +92,9 @@ export function TasksView({
   const [launchSuccess, setLaunchSuccess] = useState('')
   const titleInputRef = useRef<HTMLInputElement>(null)
 
-  const missionBoardTasks = useMemo(
-    () => mapMissionsToBoardTasks(missionsData?.missions ?? []),
-    [missionsData]
-  )
+  const missions = useMemo(() => missionsData?.missions ?? [], [missionsData])
+
+  const missionBoardTasks = useMemo(() => mapMissionsToBoardTasks(missions), [missions])
 
   const activeBoardTasks = useMemo(
     () =>
@@ -92,35 +106,54 @@ export function TasksView({
     [missionBoardTasks, overview?.status, liveTasks, sampleTasks]
   )
 
-  // Counts come from the board's own lanes, so each pill matches the column it names.
-  const boardCounts = useMemo(() => {
-    const counts = { backlog: 0, todo: 0, inProgress: 0, blocked: 0, review: 0, done: 0 }
+  const busyStripAgents = useMemo(() => {
+    const activeByAssignee = new Map<string, number>()
 
-    for (const task of activeBoardTasks) {
-      const lane = normalizeKanbanStatus(task.status)
+    for (const mission of missions) {
+      if (!isOpenMission(mission)) continue
 
-      if (lane === 'done') counts.done += 1
-      else if (lane === 'in_progress') counts.inProgress += 1
-      else if (lane === 'review') counts.review += 1
-      else if (lane === 'blocked') counts.blocked += 1
-      else if (lane === 'todo') counts.todo += 1
-      else counts.backlog += 1
+      for (const step of mission.assignments) {
+        if (step.status === 'in_progress' || step.status === 'submitted' || step.status === 'ready') {
+          const key = step.assignee.toLowerCase()
+
+          activeByAssignee.set(key, (activeByAssignee.get(key) ?? 0) + 1)
+        }
+      }
     }
 
-    return { ...counts, total: activeBoardTasks.length }
-  }, [activeBoardTasks])
+    for (const profile of runtime?.profiles ?? []) {
+      const key = profile.profile.toLowerCase()
 
-  const missionStats = useMemo(() => {
-    const completedMissions = (missionsData?.missions ?? []).filter(mission => mission.status === 'completed').length
-    const approvalsQueueCount = (actionsInbox?.actions ?? []).filter(action => action.status === 'pending').length
-
-    return {
-      activeMissions: pulse.openMissions,
-      completedMissions,
-      totalApprovals: pulse.decisions,
-      approvalsQueueCount
+      if (profile.active.length > 0) {
+        activeByAssignee.set(key, Math.max(activeByAssignee.get(key) ?? 0, profile.active.length))
+      }
     }
-  }, [actionsInbox, missionsData, pulse])
+
+    const base =
+      roster.filter(agent => agent.status !== 'retired').length > 0
+        ? roster
+            .filter(agent => agent.status !== 'retired')
+            .map(agent => ({
+              id: agent.slug,
+              name: agent.displayName,
+              profile: agent.hermesProfile
+            }))
+        : missionAssignees.map(agent => ({
+            id: agent.id,
+            name: agent.name,
+            profile: agent.id
+          }))
+
+    return base.map(agent => ({
+      ...agent,
+      count: activeByAssignee.get(agent.profile.toLowerCase()) ?? activeByAssignee.get(agent.id.toLowerCase()) ?? 0
+    }))
+  }, [missions, roster, runtime])
+
+  const approvalsQueueCount = useMemo(
+    () => (actionsInbox?.actions ?? []).filter(action => action.status === 'pending').length,
+    [actionsInbox]
+  )
 
   useEffect(() => {
     const onOpenCreate = () => setDialogOpen(true)
@@ -160,7 +193,7 @@ export function TasksView({
     const trimmedObjective = objective.trim()
 
     if (!trimmedTitle && !trimmedObjective) {
-      setFormError('Provide a task title or objective.')
+      setFormError('Provide a mission title or objective.')
 
       return
     }
@@ -175,7 +208,7 @@ export function TasksView({
     })
 
     if (!result.ok) {
-      setFormError(result.error || 'Could not launch mission task.')
+      setFormError(result.error || 'Could not launch mission.')
 
       return
     }
@@ -184,100 +217,132 @@ export function TasksView({
     setObjective('')
     setPriority('normal')
     setDialogOpen(false)
-    setLaunchSuccess('Mission task queued for execution.')
+    setLaunchSuccess('Mission queued for execution.')
     setSubView('missions')
   }
 
   const liveBoardMeta =
     overview?.status === 'connected' ? { stale: overview.stale, fetchedAt: overview.fetchedAt } : null
 
+  const handleBoardOpen = (task: AgentBoardTask) => {
+    if (task.missionId && onOpenWorkflow) {
+      onOpenWorkflow(task.missionId)
+
+      return
+    }
+
+    onOpenTask?.(task)
+  }
+
   return (
-    <section className='mc-ops-view' aria-label='Execution and Task Board'>
-      <header className='mc-page-head'>
-        <div>
-          <h1>Tasks</h1>
+    <section className='mc-v2-page' aria-label='Task Board'>
+      <header className='mc-v2-page-head'>
+        <div className='mc-v2-page-title'>
+          <span className='mc-v2-eyebrow'>Work</span>
+          <h1>Task Board</h1>
           <p>
-            {missionStats.activeMissions} open {missionStats.activeMissions === 1 ? 'mission' : 'missions'} ·{' '}
-            {boardCounts.total} {boardCounts.total === 1 ? 'task' : 'tasks'}
+            {pulse.openMissions} open {pulse.openMissions === 1 ? 'mission' : 'missions'} · {activeBoardTasks.length}{' '}
+            {activeBoardTasks.length === 1 ? 'task' : 'tasks'}
             {missionBoardTasks.length === 0 && liveTasks.length === 0 ? ' · sample board' : ''}
           </p>
         </div>
         <button
           type='button'
-          className='mc-btn-secondary'
+          className='mc-v2-btn is-primary'
           onClick={() => {
             setFormError('')
             setDialogOpen(true)
           }}
         >
-          <Plus size={16} aria-hidden='true' />
-          Add task
+          <Plus size={15} aria-hidden='true' />
+          New mission
         </button>
       </header>
 
+      <div className='mc-tasks-strip' aria-label='Active agents busy strip'>
+        {busyStripAgents.map(agent => (
+          <span key={agent.id} className='mc-tasks-agent-pill' data-busy={agent.count > 0 ? 'true' : undefined}>
+            <AgentAvatar id={agent.id} size={22} />
+            <span>{agent.name}</span>
+            <small>{agent.count > 0 ? `${agent.count} active` : 'idle'}</small>
+          </span>
+        ))}
+      </div>
+
       {launchSuccess && (
-        <div className='mc-ops-banner mc-ops-banner-ok' role='status'>
+        <div className='mc-tasks-banner' role='status'>
           <span>{launchSuccess}</span>
-          <button type='button' onClick={() => setLaunchSuccess('')} aria-label='Dismiss notice'>
+          <button
+            type='button'
+            className='mc-v2-btn is-sm is-ghost'
+            onClick={() => setLaunchSuccess('')}
+            aria-label='Dismiss notice'
+          >
             <X size={14} aria-hidden='true' />
           </button>
         </div>
       )}
 
-      <div className='mc-ops-subnav'>
-        <div className='mc-ops-seg' role='tablist' aria-label='Execution sub-views'>
+      <div>
+        <div className='mc-v2-tabs' role='tablist' aria-label='Task Board views'>
           <button
             type='button'
             role='tab'
             aria-selected={subView === 'kanban'}
-            className='mc-ops-seg-btn'
+            className='mc-v2-tab'
             onClick={() => setSubView('kanban')}
           >
-            <Kanban size={15} aria-hidden='true' />
+            <Kanban size={13} style={{ marginRight: 5, verticalAlign: '-2px' }} aria-hidden='true' />
             Board
           </button>
           <button
             type='button'
             role='tab'
             aria-selected={subView === 'missions'}
-            className='mc-ops-seg-btn'
+            className='mc-v2-tab'
             onClick={() => setSubView('missions')}
           >
-            <GitBranch size={15} aria-hidden='true' />
+            <GitBranch size={13} style={{ marginRight: 5, verticalAlign: '-2px' }} aria-hidden='true' />
             Missions
           </button>
           <button
             type='button'
             role='tab'
             aria-selected={subView === 'approvals'}
-            className='mc-ops-seg-btn'
+            className='mc-v2-tab'
             onClick={() => setSubView('approvals')}
           >
-            <ShieldCheck size={15} aria-hidden='true' />
+            <ShieldCheck size={13} style={{ marginRight: 5, verticalAlign: '-2px' }} aria-hidden='true' />
             Approvals
-            {missionStats.approvalsQueueCount > 0 && (
-              <span className='mc-ops-seg-badge'>{missionStats.approvalsQueueCount}</span>
+            {approvalsQueueCount > 0 && (
+              <span className='mc-v2-nav-badge is-warn' style={{ marginLeft: 6 }}>
+                {approvalsQueueCount}
+              </span>
             )}
           </button>
         </div>
       </div>
 
-      <div className='mc-ops-stage'>
+      <div className='mc-tasks-stage'>
         {subView === 'kanban' && (
           <AgentBoard
             tasks={sampleTasks}
             liveTasks={liveTasks}
             missionTasks={missionBoardTasks}
             live={liveBoardMeta}
-            onOpenTask={onOpenTask}
+            onOpenTask={handleBoardOpen}
             liveUpdates={liveUpdates}
           />
         )}
 
-        {subView === 'missions' && <LiveMissions view='missions' />}
+        {subView === 'missions' && (
+          <div className='mc-v2-card'>
+            <LiveMissions view='missions' />
+          </div>
+        )}
 
         {subView === 'approvals' && (
-          <div className='mc-ops-approvals-stack'>
+          <div className='mc-v2-card'>
             <MissionApprovals />
           </div>
         )}
@@ -285,26 +350,23 @@ export function TasksView({
 
       {dialogOpen && (
         <div
-          className='mc-ops-modal-backdrop'
+          className='mc-tasks-modal-backdrop'
           role='presentation'
           onClick={event => {
             if (event.target === event.currentTarget) setDialogOpen(false)
           }}
         >
-          <div
-            className='mc-ops-modal'
-            role='dialog'
-            aria-modal='true'
-            aria-labelledby='mc-add-task-title'
-          >
-            <div className='mc-ops-modal-head'>
+          <div className='mc-tasks-modal' role='dialog' aria-modal='true' aria-labelledby='mc-new-mission-title'>
+            <div className='mc-tasks-modal-head'>
               <div>
-                <span className='mc-ops-eyebrow'>Quick Launch</span>
-                <h2 id='mc-add-task-title'>Add execution task</h2>
+                <span className='mc-v2-eyebrow'>Quick launch</span>
+                <h2 id='mc-new-mission-title' style={{ marginTop: 2 }}>
+                  New mission
+                </h2>
               </div>
               <button
                 type='button'
-                className='mc-ops-icon-btn'
+                className='mc-v2-btn is-sm is-ghost'
                 onClick={() => setDialogOpen(false)}
                 aria-label='Close dialog'
               >
@@ -312,15 +374,15 @@ export function TasksView({
               </button>
             </div>
 
-            <form className='mc-ops-form' onSubmit={handleCreateTask}>
+            <form className='mc-tasks-form' onSubmit={handleCreateTask}>
               {formError && (
-                <p className='mc-ops-form-error' role='alert'>
+                <p className='mc-v2-note' role='alert' style={{ color: 'var(--mc-bad)' }}>
                   {formError}
                 </p>
               )}
 
-              <label className='mc-ops-field'>
-                <span>Task title</span>
+              <label className='mc-tasks-field'>
+                <span>Mission title</span>
                 <input
                   ref={titleInputRef}
                   type='text'
@@ -331,13 +393,10 @@ export function TasksView({
                 />
               </label>
 
-              <div className='mc-ops-form-row'>
-                <label className='mc-ops-field'>
+              <div className='mc-tasks-form-row'>
+                <label className='mc-tasks-field'>
                   <span>Workflow template</span>
-                  <select
-                    value={template}
-                    onChange={e => setTemplate(e.target.value as MissionTemplate)}
-                  >
+                  <select value={template} onChange={e => setTemplate(e.target.value as MissionTemplate)}>
                     {CREATION_TEMPLATES.map(opt => (
                       <option key={opt.value} value={opt.value}>
                         {opt.label}
@@ -346,7 +405,7 @@ export function TasksView({
                   </select>
                 </label>
 
-                <label className='mc-ops-field'>
+                <label className='mc-tasks-field'>
                   <span>Priority</span>
                   <select value={priority} onChange={e => setPriority(e.target.value as Priority)}>
                     <option value='low'>Low</option>
@@ -357,7 +416,7 @@ export function TasksView({
                 </label>
               </div>
 
-              <label className='mc-ops-field'>
+              <label className='mc-tasks-field'>
                 <span>Objective</span>
                 <textarea
                   rows={3}
@@ -368,16 +427,12 @@ export function TasksView({
                 />
               </label>
 
-              <div className='mc-ops-modal-foot'>
-                <button
-                  type='button'
-                  className='mc-ops-ghost-btn'
-                  onClick={() => setDialogOpen(false)}
-                >
+              <div className='mc-tasks-modal-foot'>
+                <button type='button' className='mc-v2-btn' onClick={() => setDialogOpen(false)}>
                   Cancel
                 </button>
-                <button type='submit' className='mc-ops-primary-btn' disabled={busy}>
-                  {busy ? 'Launching…' : 'Launch Task'}
+                <button type='submit' className='mc-v2-btn is-primary' disabled={busy}>
+                  {busy ? 'Launching...' : 'Launch mission'}
                 </button>
               </div>
             </form>

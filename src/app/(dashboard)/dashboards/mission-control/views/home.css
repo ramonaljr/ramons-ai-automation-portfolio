@@ -1,0 +1,434 @@
+/* Mission Control v2 Home view styles.
+   Inherits Tokari tokens and Wallpaper/Glass variables from .mc-v2. */
+
+.mc.mc-v2 .mc-home-status-line {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--mc-muted);
+  font-size: 0.9rem;
+}
+
+.mc.mc-v2 .mc-home-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--mc-ok);
+  flex: none;
+}
+
+.mc.mc-v2 .mc-home-dot[data-state='checking'] {
+  background: var(--mc-warn);
+}
+
+.mc.mc-v2 .mc-home-dot[data-state='down'] {
+  background: var(--mc-bad);
+}
+
+.mc.mc-v2 .mc-home-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.mc.mc-v2 .mc-home-kpi-btn {
+  width: 100%;
+  border: 1px solid var(--mc-hair);
+  cursor: pointer;
+  transition: border-color 160ms ease, transform 160ms ease;
+}
+
+.mc.mc-v2 .mc-home-kpi-btn:hover {
+  border-color: var(--mc-line);
+  transform: translateY(-1px);
+}
+
+.mc.mc-v2 .mc-home-kpi-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mc.mc-v2 .mc-home-kpi-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: var(--mc-raised);
+  color: var(--mc-accent);
+  flex: none;
+}
+
+/* WaitingOnYouPanel harmonization inside .mc-v2 card */
+.mc.mc-v2 .mc-home-waiting-card {
+  padding: 20px;
+}
+
+.mc.mc-v2 .mc-home-waiting-card .mc-wait {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.mc.mc-v2 .mc-home-waiting-card .mc-wait-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mc.mc-v2 .mc-home-waiting-card .mc-wait-head h1 {
+  font-family: var(--mc-display);
+  font-size: 1.25rem;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  color: var(--mc-ink);
+}
+
+.mc.mc-v2 .mc-home-waiting-card .mc-wait-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mc.mc-v2 .mc-home-waiting-card .mc-wait-filters button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 29px;
+  padding: 0 11px;
+  border: 1px solid var(--mc-hair);
+  border-radius: 999px;
+  background: var(--mc-raised);
+  color: var(--mc-secondary);
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+.mc.mc-v2 .mc-home-waiting-card .mc-wait-filters button[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--mc-accent-soft);
+  color: var(--mc-ink);
+  font-weight: 600;
+}
+
+.mc.mc-v2 .mc-home-waiting-card .mc-wait-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mc.mc-v2 .mc-home-waiting-card .mc-wait-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--mc-hair);
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--mc-raised) 62%, transparent);
+}
+
+.mc.mc-v2 .mc-home-waiting-card .mc-wait-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.mc.mc-v2 .mc-home-waiting-card .mc-wait-text strong {
+  color: var(--mc-ink);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.mc.mc-v2 .mc-home-waiting-card .mc-wait-text span {
+  color: var(--mc-muted);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.mc.mc-v2 .mc-home-waiting-card .mc-wait-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.mc.mc-v2 .mc-home-waiting-card :is(.mc-btn-primary, .mc-btn-secondary, .mc-btn-ghost) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 31px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 0.79rem;
+  font-weight: 500;
+}
+
+.mc.mc-v2 .mc-home-waiting-card .mc-btn-primary {
+  border: 1px solid transparent;
+  background: var(--mc-accent);
+  color: var(--mc-accent-ink);
+}
+
+.mc.mc-v2 .mc-home-waiting-card .mc-btn-secondary {
+  border: 1px solid var(--mc-line);
+  background: var(--mc-surface);
+  color: var(--mc-ink);
+}
+
+.mc.mc-v2 .mc-home-waiting-card .mc-btn-ghost {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--mc-secondary);
+}
+
+.mc.mc-v2 .mc-home-waiting-card .mc-btn-ghost:hover {
+  background: var(--mc-raised);
+  color: var(--mc-ink);
+}
+
+.mc.mc-v2 .mc-home-waiting-card .mc-ao-answer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  margin-top: 6px;
+}
+
+.mc.mc-v2 .mc-home-waiting-card .mc-ao-answer input {
+  flex: 1 1 220px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--mc-line);
+  border-radius: 11px;
+  background: var(--mc-surface);
+  color: var(--mc-ink);
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+/* 7-day activity chart */
+.mc.mc-v2 .mc-home-bars {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  align-items: end;
+  gap: 10px;
+  height: 158px;
+  padding: 16px 6px 4px;
+}
+
+.mc.mc-v2 .mc-home-bar-col {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  justify-items: center;
+  align-items: end;
+  gap: 6px;
+  height: 100%;
+  min-width: 0;
+}
+
+.mc.mc-v2 .mc-home-bar-count {
+  color: var(--mc-muted);
+  font-family: var(--mc-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.mc.mc-v2 .mc-home-bar-track {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-height: 60px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--mc-raised) 65%, transparent);
+  overflow: hidden;
+}
+
+.mc.mc-v2 .mc-home-bar-fill {
+  width: 100%;
+  border-radius: 10px 10px 4px 4px;
+  background: color-mix(in srgb, var(--mc-ink) 28%, var(--mc-accent-soft));
+  transition: height 260ms var(--mc-ease);
+}
+
+.mc.mc-v2 .mc-home-bar-fill.is-peak {
+  background: var(--mc-accent);
+}
+
+.mc.mc-v2 .mc-home-bar-day {
+  color: var(--mc-muted);
+  font-size: 0.74rem;
+  font-weight: 500;
+}
+
+/* Pipeline pulse */
+.mc.mc-v2 .mc-home-stages {
+  display: grid;
+  gap: 9px;
+}
+
+.mc.mc-v2 .mc-home-stage-btn {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) 28px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 5px 8px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: transparent;
+  text-align: left;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.mc.mc-v2 .mc-home-stage-btn:hover {
+  border-color: var(--mc-hair);
+  background: var(--mc-raised);
+}
+
+.mc.mc-v2 .mc-home-stage-label {
+  color: var(--mc-secondary);
+  font-size: 0.82rem;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mc.mc-v2 .mc-home-stage-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--mc-raised);
+  overflow: hidden;
+}
+
+.mc.mc-v2 .mc-home-stage-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--mc-accent);
+  transition: width 260ms var(--mc-ease);
+}
+
+.mc.mc-v2 .mc-home-stage-num {
+  color: var(--mc-ink);
+  font-family: var(--mc-mono);
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-align: right;
+}
+
+.mc.mc-v2 .mc-home-pipe-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--mc-hair);
+}
+
+/* Active missions list */
+.mc.mc-v2 .mc-home-missions {
+  display: grid;
+  gap: 8px;
+}
+
+.mc.mc-v2 .mc-home-mission-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) auto minmax(90px, 140px) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 13px 15px;
+  border: 1px solid var(--mc-hair);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--mc-raised) 48%, transparent);
+  text-align: left;
+  transition: border-color 150ms ease, background 150ms ease;
+}
+
+.mc.mc-v2 .mc-home-mission-row:hover {
+  border-color: var(--mc-line);
+  background: var(--mc-raised);
+}
+
+.mc.mc-v2 .mc-home-mission-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mc.mc-v2 .mc-home-mission-copy strong {
+  color: var(--mc-ink);
+  font-size: 0.9rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mc.mc-v2 .mc-home-mission-copy small {
+  color: var(--mc-muted);
+  font-size: 0.76rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mc.mc-v2 .mc-home-progress {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.mc.mc-v2 .mc-home-progress-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--mc-surface);
+  border: 1px solid var(--mc-hair);
+  overflow: hidden;
+}
+
+.mc.mc-v2 .mc-home-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--mc-ok);
+}
+
+.mc.mc-v2 .mc-home-progress span {
+  color: var(--mc-muted);
+  font-family: var(--mc-mono);
+  font-size: 0.7rem;
+}
+
+@media (max-width: 760px) {
+  .mc.mc-v2 .mc-home-mission-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .mc.mc-v2 .mc-home-progress {
+    grid-column: 1 / -1;
+  }
+}
+
+.mc.mc-v2:not([data-wallpaper='paper']) .mc-home-mission-row,
+.mc.mc-v2:not([data-wallpaper='paper']) .mc-home-waiting-card .mc-wait-row {
+  background: color-mix(in srgb, var(--mc-surface) 44%, transparent);
+  border-color: var(--mc-hair);
+}

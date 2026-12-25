@@ -190,18 +190,20 @@ test('demos open only on their own address, which shows nothing else', async () 
   }
 })
 
-test('only Leads & Pipeline may sit in a frame, and only inside this site', async () => {
+test('/dashboards/pipeline inherits strict DENY and frame-ancestors none now that iframe framing is gone', async () => {
   const rules = await config.headers()
   const index = source => rules.findIndex(rule => rule.source === source)
-  const headers = rules[index('/dashboards/pipeline')]?.headers ?? []
+
+  // No standalone SAMEORIGIN framing override should exist anymore.
+  assert.equal(index('/dashboards/pipeline'), -1)
+
+  const headers = rules[index('/dashboards/:path*')]?.headers ?? []
   const value = key => headers.find(h => h.key === key)?.value ?? ''
 
-  // Later rules win for the same header, so this one has to come after the /dashboards rules it narrows.
-  assert.ok(index('/dashboards/pipeline') > index('/dashboards/:path*'))
-  assert.match(value('Content-Security-Policy'), /frame-ancestors 'self'/)
-  assert.doesNotMatch(value('Content-Security-Policy'), /frame-ancestors 'none'/)
+  assert.match(value('Content-Security-Policy'), /frame-ancestors 'none'/)
+  assert.doesNotMatch(value('Content-Security-Policy'), /frame-ancestors 'self'/)
   assert.match(value('Content-Security-Policy'), /object-src 'none'/)
-  assert.equal(value('X-Frame-Options'), 'SAMEORIGIN')
+  assert.equal(value('X-Frame-Options'), 'DENY')
   assert.match(value('X-Robots-Tag'), /noindex/)
 })
 

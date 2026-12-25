@@ -103,7 +103,8 @@ test('the Agent Memory rail reads mc_memories and the assignment card shows prop
   const dir = '../src/app/(dashboard)/dashboards/mission-control/'
   const component = readFileSync(new URL(`${dir}components/agent-memory.tsx`, import.meta.url), 'utf8')
   const hook = readFileSync(new URL(`${dir}components/use-memories.ts`, import.meta.url), 'utf8')
-  const content = readFileSync(new URL(`${dir}views/content-view.tsx`, import.meta.url), 'utf8')
+  const knowledge = readFileSync(new URL(`${dir}views/knowledge-view.tsx`, import.meta.url), 'utf8')
+  const canvas = readFileSync(new URL(`${dir}components/mc-n8n-canvas.tsx`, import.meta.url), 'utf8')
   const live = readFileSync(new URL(`${dir}live-missions.tsx`, import.meta.url), 'utf8')
 
   assert.match(hook, /\/api\/mission-control\/memories/)
@@ -117,7 +118,8 @@ test('the Agent Memory rail reads mc_memories and the assignment card shows prop
   assert.match(component, /Edit/)
   assert.match(component, /Kept for later steps only if you accept this step/)
   assert.match(component, /Proposed memories/)
-  assert.match(content, /<AgentMemoryRail/)
+  assert.match(knowledge, /<AgentMemoryRail/)
+  assert.match(canvas, /<ProposedMemories[\s\S]*?assignmentId=/)
   assert.match(live, /<ProposedMemories assignmentId=\{assignment\.id\}/)
   assert.match(live, /useMemories\(/)
   assert.doesNotMatch(component + hook, /useCallback|useMemo\(/)
