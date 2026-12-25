@@ -9,11 +9,10 @@ import {
   AI_AGENTS,
   BUILT_ROLES_COUNT,
   PER_DAY,
-  PLANNED_AI_AGENTS,
-  PLANNED_AUTOMATIONS,
   PLANNED_TOTAL_ROLES,
+  ROLE_COUNTS,
+  ROLES,
   STAGE1_RUNS,
-  UPCOMING_AGENTS_LIST,
   WEEK_TOTAL,
   sum
 } from '../data'
@@ -36,7 +35,7 @@ export function AgentsView() {
   const { openSwarm } = useDashboard()
   const [deptFilter, setDeptFilter] = useState<string>('all')
   const [query, setQuery] = useState<string>('')
-  const [upcomingOpen, setUpcomingOpen] = useState(false)
+  const [overviewOpen, setOverviewOpen] = useState(false)
 
   const tabs = useMemo(() => {
     return [
@@ -73,14 +72,14 @@ export function AgentsView() {
     <motion.div {...enterProps}>
       <PageHeader
         title="AI Agents"
-        description={`Five built Stage 1 agents that read, write, and check. Full target across all 5 departments is ${PLANNED_AI_AGENTS} AI agents and ${PLANNED_AUTOMATIONS} automations (${PLANNED_TOTAL_ROLES} roles).`}
+        description={`${AI_AGENTS.length} sample agents that read, write, and check across all ${STAGE1_RUNS.length} Brightfold Solar departments (plus ${ROLE_COUNTS.automation} automations for ${BUILT_ROLES_COUNT} total roles).`}
         actions={
           <div className="bfs-hd">
             <span className="bfs-tag">Sample data</span>
             <button
               type="button"
               className="bfs-btn"
-              onClick={() => setUpcomingOpen(true)}
+              onClick={() => setOverviewOpen(true)}
             >
               <Plus aria-hidden="true" />
               New agent
@@ -111,14 +110,14 @@ export function AgentsView() {
           value={
             <>
               {AI_AGENTS.length}
-              <small>/{BUILT_ROLES_COUNT} built roles</small>
+              <small>/{BUILT_ROLES_COUNT} roles</small>
             </>
           }
-          detail="4 automations also built in Stage 1"
+          detail={`${ROLE_COUNTS.automation} automations run fixed rules`}
           visual={
             <Ring
               value={Math.round((AI_AGENTS.length / Math.max(BUILT_ROLES_COUNT, 1)) * 100)}
-              label="of built roles are AI agents"
+              label="of roles are AI agents"
               color="#93a955"
               size={58}
               showPercent
@@ -126,15 +125,15 @@ export function AgentsView() {
           }
         />
         <KpiCard
-          title="Full company target"
+          title="Roles across departments"
           value={
             <>
               {BUILT_ROLES_COUNT}
               <small>/{PLANNED_TOTAL_ROLES}</small>
             </>
           }
-          detail={`${PLANNED_AI_AGENTS} AI agents and ${PLANNED_AUTOMATIONS} automations planned`}
-          visual={<Sparkline values={[2, 3, 4, 6, 7, 8, 9]} />}
+          detail={`All ${STAGE1_RUNS.length} solar departments covered`}
+          visual={<Sparkline values={[4, 9, 13, 16, 18, 20, 20]} />}
         />
         <KpiCard
           title="Hand-offs this week"
@@ -185,32 +184,40 @@ export function AgentsView() {
       </div>
 
       <Modal
-        open={upcomingOpen}
-        onClose={() => setUpcomingOpen(false)}
-        title="Upcoming Stage 2 agents"
-        description="Stage 1 includes 9 built roles (5 AI agents and 4 automations) across Sales and Operations. Five more AI agents are planned next to reach 20 total roles (10 AI agents and 10 automations)."
+        open={overviewOpen}
+        onClose={() => setOverviewOpen(false)}
+        title="How Brightfold Solar adds an agent"
+        description={`All ${BUILT_ROLES_COUNT} sample roles (${ROLE_COUNTS.ai} AI agents and ${ROLE_COUNTS.automation} automations) across the ${STAGE1_RUNS.length} solar departments are shown here.`}
         footer={
-          <button type="button" className="bfs-btn" onClick={() => setUpcomingOpen(false)}>
+          <button type="button" className="bfs-btn" onClick={() => setOverviewOpen(false)}>
             Got it
           </button>
         }
       >
         <div className="grid gap-2.5">
-          {UPCOMING_AGENTS_LIST.map(agent => (
-            <div
-              key={agent.name}
-              className="rounded-2xl border border-[var(--bfs-hair)] bg-[var(--bfs-bg)] p-3.5"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <b className="text-[var(--bfs-ink)]">{agent.name}</b>
-                <BadgePill tone="n">{agent.deptName}</BadgePill>
+          {STAGE1_RUNS.map(run => {
+            const deptRoles = ROLES.filter(role => role.deptSlug === run.slug)
+            const aiCount = deptRoles.filter(role => role.kind === 'ai').length
+            const autoCount = deptRoles.filter(role => role.kind === 'automation').length
+
+            return (
+              <div
+                key={run.slug}
+                className="rounded-2xl border border-[var(--bfs-hair)] bg-[var(--bfs-bg)] p-3.5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <b className="text-[var(--bfs-ink)]">{run.department}</b>
+                  <BadgePill tone="n">
+                    {aiCount} AI, {autoCount} auto
+                  </BadgePill>
+                </div>
+                <p className="mt-1 text-sm text-[var(--bfs-text)]">{run.title}</p>
               </div>
-              <p className="mt-1 text-sm text-[var(--bfs-text)]">{agent.does}</p>
-            </div>
-          ))}
+            )
+          })}
         </div>
         <p className="mt-3 text-xs text-[var(--bfs-text)]">
-          Sample roadmap only. Future Stage 2 agents are added and tested in Hermes before joining the dashboard.
+          Sample overview only. Additional specialist solar agents are defined and tested in Hermes with strict tool-free guardrails before joining a workflow.
         </p>
       </Modal>
     </motion.div>

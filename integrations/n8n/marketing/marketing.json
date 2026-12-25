@@ -1,0 +1,789 @@
+{
+  "name": "Agent Team Demo - Marketing",
+  "active": false,
+  "nodes": [
+    {
+      "id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "name": "Finished Job Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "formTitle": "Brightfold Solar - Draft a post from a finished job",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Job number",
+              "fieldName": "jobNumber",
+              "fieldType": "text",
+              "placeholder": "BF-1042",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Platform",
+              "fieldName": "platform",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Instagram"
+                  },
+                  {
+                    "option": "Facebook"
+                  },
+                  {
+                    "option": "Google Business"
+                  }
+                ]
+              },
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "path": "brightfold-finished-job-post",
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "a1b2c3d4-0001-4000-8000-000000000002",
+      "name": "Get Completed Jobs",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Completed jobs"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "a1b2c3d4-0001-4000-8000-000000000003",
+      "name": "Get Posting Queue",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Posting queue"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "a1b2c3d4-0001-4000-8000-000000000004",
+      "name": "Get Post Log",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Post log"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "a1b2c3d4-0001-4000-8000-000000000005",
+      "name": "Find Completed Job",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// The same logic as integrations/n8n/marketing/marketing-rules.mjs\nconst DATE = /^\\d{4}-\\d{2}-\\d{2}$/\nconst text = value => String(value ?? '').trim()\nconst isTruthy = value => value === true || ['true', 'yes', '1'].includes(text(value).toLowerCase())\n\nconst form = $('Finished Job Form').first().json\nconst jobs = $('Get Completed Jobs').all().map(row => row.json)\nconst postLog = $('Get Post Log').all().map(row => row.json)\n\nconst wanted = text(form.jobNumber).toUpperCase()\nconst found = jobs.find(row => wanted && text(row.jobNumber).toUpperCase() === wanted)\nif (!found) throw new Error('No completed job has the number ' + text(form.jobNumber))\n\nconst existing = postLog.find(row => text(row.jobNumber).toUpperCase() === wanted)\nif (existing) throw new Error(wanted + ' is already queued for ' + text(existing.slotDate ?? existing.date))\n\nif (!isTruthy(found.permissionToShare)) throw new Error(wanted + ' does not have customer permission to share')\n\nconst rating = Number(found.rating)\nif (!Number.isInteger(rating) || rating < 1 || rating > 5) throw new Error('The review rating for ' + wanted + ' must be a whole number from 1 to 5')\n\nconst installDate = text(found.installDate)\nif (!DATE.test(installDate)) throw new Error('Completed job ' + wanted + ' has a date that is not YYYY-MM-DD: ' + installDate)\n\nconst publicJob = {\n  jobNumber: text(found.jobNumber),\n  firstName: text(found.firstName),\n  suburb: text(found.suburb),\n  system: text(found.system),\n  installDate,\n  rating,\n  reviewText: text(found.reviewText)\n}\nconst privateInfo = {\n  surname: text(found.surname),\n  streetAddress: text(found.streetAddress)\n}\n\nreturn [{ json: {\n  job: publicJob,\n  privateInfo,\n  platform: text(form.platform) || 'Instagram',\n  startedAt: Date.parse(form.submittedAt) || Date.now(),\n  steps: [{ from: 'finished', to: 'writer', status: 'done', at: 0 }]\n} }]"
+      }
+    },
+    {
+      "id": "a1b2c3d4-0001-4000-8000-000000000006",
+      "name": "Ask Content Writer",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "ASK_AN_AGENT_WORKFLOW_ID"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "agent": "content",
+            "input": "={{ JSON.stringify($json.job) }}",
+            "sessionId": "=marketing-{{ $execution.id }}-content",
+            "expects": "={{ JSON.parse('{\"headline\":\"filledText\",\"post\":\"filledText\",\"hashtags\":\"textList\",\"imageIdea\":\"text\"}') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "agent",
+              "displayName": "agent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "input",
+              "displayName": "input",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "sessionId",
+              "displayName": "sessionId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "expects",
+              "displayName": "expects",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a1b2c3d4-0001-4000-8000-000000000007",
+      "name": "Ask Review Replies",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "ASK_AN_AGENT_WORKFLOW_ID"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "agent": "reviews",
+            "input": "={{ JSON.stringify($('Find Completed Job').first().json.job) }}",
+            "sessionId": "=marketing-{{ $execution.id }}-reviews",
+            "expects": "={{ JSON.parse('{\"reply\":\"filledText\"}') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "agent",
+              "displayName": "agent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "input",
+              "displayName": "input",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "sessionId",
+              "displayName": "sessionId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "expects",
+              "displayName": "expects",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a1b2c3d4-0001-4000-8000-000000000008",
+      "name": "Post Scheduler Checks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// The same logic as integrations/n8n/marketing/marketing-rules.mjs\nconst DATE = /^\\d{4}-\\d{2}-\\d{2}$/\nconst DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']\nconst MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']\nconst EMAIL = /[\\w.+-]+@([\\w-]+\\.)+[a-z]{2,}/i\nconst PHONE = /(?:\\+?\\d[\\d\\s().-]{7,}\\d)/\nconst text = value => String(value ?? '').trim()\nconst utc = date => new Date(date + 'T00:00:00Z')\nconst escapeRegex = value => value.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')\nconst addDays = (date, days) => {\n  const next = utc(date)\n  next.setUTCDate(next.getUTCDate() + days)\n  return next.toISOString().slice(0, 10)\n}\n\nconst state = $('Find Completed Job').first().json\nconst content = $('Ask Content Writer').first().json.answer\nconst review = $('Ask Review Replies').first().json.answer\nconst queueRows = $('Get Posting Queue').all().map(row => row.json).filter(row => Object.keys(row).length)\nconst postLog = $('Get Post Log').all().map(row => row.json)\n\nif (!content || !review) throw new Error('Missing answer from Content writer or Review replies')\n\nconst draft = {\n  headline: text(content.headline),\n  post: text(content.post),\n  hashtags: Array.isArray(content.hashtags) ? content.hashtags.map(text).filter(Boolean) : [],\n  imageIdea: text(content.imageIdea),\n  reply: text(review.reply)\n}\n\nconst combined = [draft.headline, draft.post, draft.hashtags.join(' '), draft.reply].join('\\n')\nconst banned = [\n  [/\\b(?:guarantee(?:d|s)?|promise(?:d|s)?|assure(?:d|s)?)\\b[^.!?\\n]{0,40}\\b(?:saving|savings|save|bill|bills|payback|return|roi)\\b/i, 'Promises or guarantees savings or bill outcomes'],\n  [/\\b(?:yearly|annual|guaranteed)\\s+savings\\b/i, 'Claims yearly, annual, or guaranteed savings'],\n  [/\\bsave\\s+(?:\\$[\\d,]+|\\d+\\s*%)/i, 'States a specific dollar or percentage savings claim'],\n  [/\\b(?:cut|slash|reduce|drop)\\b[^.!?\\n]{0,30}\\bbill(?:s)?\\b[^.!?\\n]{0,20}\\b(?:\\$[\\d,]+|\\d+\\s*%)/i, 'Claims a fixed dollar or percentage bill reduction'],\n  [/\\b(?:zero|no\\s+more|eliminate(?:s|d)?)\\s+(?:power|energy|electric(?:ity)?)\\s+bills?\\b/i, 'Claims power bills will be eliminated'],\n  [/\\bfree\\s+electric(?:ity)?\\s+forever\\b/i, 'Claims free electricity forever'],\n  [/\\bpay(?:s)?\\s+for\\s+itself\\s+in\\s+\\d+/i, 'Promises a fixed payback period']\n]\nconst savingsIssues = []\nfor (const [pattern, reason] of banned) {\n  const match = combined.match(pattern)\n  if (match) savingsIssues.push(reason + ': \"' + match[0] + '\"')\n}\n\nconst leakIssues = []\nconst surname = text(state.privateInfo.surname)\nconst streetAddress = text(state.privateInfo.streetAddress)\nif (surname && new RegExp('\\\\b' + escapeRegex(surname) + '\\\\b', 'i').test(combined)) {\n  leakIssues.push('Homeowner surname leaked: \"' + surname + '\"')\n}\nif (streetAddress) {\n  if (combined.toLowerCase().includes(streetAddress.toLowerCase())) {\n    leakIssues.push('Street address leaked: \"' + streetAddress + '\"')\n  } else {\n    const streetOnly = streetAddress.replace(/^\\d+[a-z]?(?:\\s*-\\s*\\d+)?\\s+/i, '').trim()\n    if (streetOnly.length >= 5 && combined.toLowerCase().includes(streetOnly.toLowerCase())) {\n      leakIssues.push('Street name leaked: \"' + streetOnly + '\"')\n    }\n  }\n}\nif (EMAIL.test(combined)) leakIssues.push('Email address found in public copy')\nif (PHONE.test(combined)) leakIssues.push('Phone number found in public copy')\n\nconst lengthIssues = []\nconst checkLen = (label, value, min, max) => {\n  if (value.length < min) lengthIssues.push(label + ' is too short (' + value.length + ' chars, minimum ' + min + ')')\n  if (value.length > max) lengthIssues.push(label + ' is too long (' + value.length + ' chars, maximum ' + max + ')')\n}\ncheckLen('Headline', draft.headline, 10, 80)\ncheckLen('Spotlight post', draft.post, 60, 500)\ncheckLen('Review reply', draft.reply, 40, 350)\n\nconst errors = [...savingsIssues, ...leakIssues, ...lengthIssues]\nif (errors.length) throw new Error('The draft failed marketing checks: ' + errors.join('; '))\n\nif (queueRows.length && !queueRows.some(row => 'date' in row)) {\n  throw new Error('The Posting queue has no date column')\n}\nconst taken = new Set()\nconst take = (value, where) => {\n  const d = text(value)\n  if (!d) return\n  if (!DATE.test(d)) throw new Error(where + ' has a date that is not YYYY-MM-DD: ' + d)\n  taken.add(d)\n}\nfor (const row of queueRows) take(row.date, 'The posting queue')\nfor (const row of postLog) take(row.slotDate ?? row.date, 'The post log')\n\nlet slotDate = addDays(state.job.installDate, 1)\nwhile ([0, 6].includes(utc(slotDate).getUTCDay()) || taken.has(slotDate)) slotDate = addDays(slotDate, 1)\n\nconst d = utc(slotDate)\nconst slotDay = DAYS[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MONTHS[d.getUTCMonth()] + ' ' + d.getUTCFullYear()\nconst checks = [\n  { label: 'No banned savings promises', ok: true },\n  { label: 'No homeowner surname or street address', ok: true },\n  { label: 'Copy fits character bounds', ok: true }\n]\nconst at = Math.round((Date.now() - state.startedAt) / 1000)\n\nreturn [{ json: {\n  ...state,\n  draft,\n  slotDate,\n  slotDay,\n  checks,\n  steps: [\n    ...state.steps,\n    { from: 'writer', to: 'reviews', status: 'done', at },\n    { from: 'reviews', to: 'scheduler', status: 'done', at },\n    { from: 'scheduler', to: 'owner', status: 'waiting', at, checks }\n  ]\n} }]"
+      }
+    },
+    {
+      "id": "a1b2c3d4-0001-4000-8000-000000000009",
+      "name": "Build Approval Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1792,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const state = $input.first().json\nconst safe = value => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')\nconst cut = (value, max) => (value.length > max ? value.slice(0, max - 3) + '...' : value)\nconst tags = state.draft.hashtags.join(' ')\nconst slackMessage = cut([\n  '*A spotlight post draft is ready for your approval*',\n  'Job: ' + safe(state.job.jobNumber) + ' (' + safe(state.job.firstName) + ', ' + safe(state.job.suburb) + ')',\n  'Platform: ' + safe(state.platform),\n  'Next free weekday slot: ' + state.slotDay,\n  'OK: No banned savings promises',\n  'OK: No homeowner surname or street address',\n  'OK: Copy fits character bounds',\n  'Headline: ' + safe(state.draft.headline),\n  'Post: ' + safe(state.draft.post),\n  ...(tags ? ['Tags: ' + safe(tags)] : []),\n  'Review reply: ' + safe(state.draft.reply)\n].join('\\n'), 2999)\n\nreturn [{ json: { ...state, slackMessage } }]"
+      }
+    },
+    {
+      "id": "a1b2c3d4-0001-4000-8000-000000000010",
+      "name": "Ask for Approval",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        2016,
+        0
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendAndWait",
+        "authentication": "accessToken",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_SLACK_CHANNEL_ID"
+        },
+        "message": "={{ $json.slackMessage }}",
+        "responseType": "customForm",
+        "defineForm": "fields",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Decision",
+              "fieldName": "Decision",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Approve"
+                  },
+                  {
+                    "option": "Reject"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Post copy",
+              "fieldName": "Post",
+              "fieldType": "textarea",
+              "defaultValue": "={{ $('Build Approval Message').first().json.draft.post }}",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Review reply",
+              "fieldName": "Reply",
+              "fieldType": "textarea",
+              "defaultValue": "={{ $('Build Approval Message').first().json.draft.reply }}",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "limitWaitTime": {
+            "values": {
+              "limitType": "afterTimeInterval",
+              "resumeAmount": 2,
+              "resumeUnit": "days"
+            }
+          },
+          "appendAttribution": false,
+          "messageButtonLabel": "Review the post",
+          "responseFormTitle": "Approve the post",
+          "responseFormDescription": "Read the post and review reply, edit if needed, then choose. Only Approve saves a draft row to the social queue. Nothing is published automatically."
+        }
+      }
+    },
+    {
+      "id": "a1b2c3d4-0001-4000-8000-000000000011",
+      "name": "Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2240,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.data?.Decision ?? '' }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "Approve"
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "a1b2c3d4-0001-4000-8000-000000000012",
+      "name": "Get Post Log Again",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2464,
+        -160
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Post log"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "a1b2c3d4-0001-4000-8000-000000000013",
+      "name": "Check Slot Still Free",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2688,
+        -160
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// The same logic as integrations/n8n/marketing/marketing-rules.mjs\nconst state = $('Build Approval Message').first().json\nconst log = $('Get Post Log Again').all().map(row => row.json)\nconst text = value => String(value ?? '').trim()\nconst jobNumber = state.job.jobNumber\nconst slotDate = state.slotDate\n\nconst existing = log.find(row => text(row.jobNumber).toUpperCase() === jobNumber.toUpperCase())\nif (existing) throw new Error(jobNumber + ' is already queued for ' + text(existing.slotDate ?? existing.date) + ', so nothing was written')\n\nconst dates = log.map(row => text(row.slotDate ?? row.date)).filter(Boolean)\nfor (const d of dates) {\n  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(d)) throw new Error('The post log has a date that is not YYYY-MM-DD: ' + d)\n}\nif (dates.includes(slotDate)) throw new Error(slotDate + ' was taken while the post waited for approval, so nothing was written')\n\nreturn [{ json: { jobNumber, slotDate } }]"
+      }
+    },
+    {
+      "id": "a1b2c3d4-0001-4000-8000-000000000014",
+      "name": "Add to Post Log",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2912,
+        -160
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Post log"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "jobNumber": "={{ $('Build Approval Message').first().json.job.jobNumber }}",
+            "firstName": "={{ $('Build Approval Message').first().json.job.firstName }}",
+            "slotDate": "={{ $('Build Approval Message').first().json.slotDate }}",
+            "platform": "={{ $('Build Approval Message').first().json.platform }}",
+            "headline": "={{ $('Build Approval Message').first().json.draft.headline }}",
+            "spotlightPost": "={{ $('Ask for Approval').first().json.data?.Post ?? $('Build Approval Message').first().json.draft.post }}",
+            "reviewReply": "={{ $('Ask for Approval').first().json.data?.Reply ?? $('Build Approval Message').first().json.draft.reply }}",
+            "status": "approved_draft"
+          },
+          "schema": [
+            {
+              "id": "jobNumber",
+              "displayName": "jobNumber",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "firstName",
+              "displayName": "firstName",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "slotDate",
+              "displayName": "slotDate",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "platform",
+              "displayName": "platform",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "headline",
+              "displayName": "headline",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "spotlightPost",
+              "displayName": "spotlightPost",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reviewReply",
+              "displayName": "reviewReply",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      }
+    },
+    {
+      "id": "a1b2c3d4-0001-4000-8000-000000000015",
+      "name": "Return Run",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3136,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const state = $('Build Approval Message').first().json\nconst saved = $('Add to Post Log').isExecuted\nconst edited = $('Ask for Approval').first().json.data ?? {}\nconst steps = saved ? [...state.steps, { from: 'owner', to: 'social', status: 'done' }] : state.steps\n\nreturn [{ json: {\n  jobNumber: state.job.jobNumber,\n  slotDate: state.slotDate,\n  platform: state.platform,\n  steps,\n  reply: {\n    subject: 'Spotlight post draft for ' + state.slotDay + ' (not published)',\n    body: saved ? (edited.Post ?? state.draft.post) : state.draft.post\n  }\n} }]"
+      }
+    },
+    {
+      "id": "a1b2c3d4-0001-4000-8000-000000000016",
+      "name": "Note Finished Job",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -48,
+        -360
+      ],
+      "parameters": {
+        "content": "## 1. Finished job\nForm, completed jobs, posting queue, and post log. Surname and street address are stripped before calling any AI agent.",
+        "width": 1080,
+        "height": 176
+      }
+    },
+    {
+      "id": "a1b2c3d4-0001-4000-8000-000000000017",
+      "name": "Note Drafts and Checks",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1064,
+        -360
+      ],
+      "parameters": {
+        "content": "## 2. Drafts and checks\nContent writer and Review replies draft the copy. Plain code checks banned savings promises, privacy leaks, lengths, and picks the next free weekday slot.",
+        "width": 896,
+        "height": 176
+      }
+    },
+    {
+      "id": "a1b2c3d4-0001-4000-8000-000000000018",
+      "name": "Note Approval",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1992,
+        -360
+      ],
+      "parameters": {
+        "content": "## 3. Approval\nSlack form, 2 days. Only Approve writes an approved draft row after re-checking the slot. Nothing is published automatically.",
+        "width": 1280,
+        "height": 176
+      }
+    }
+  ],
+  "connections": {
+    "Finished Job Form": {
+      "main": [
+        [
+          {
+            "node": "Get Completed Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Completed Jobs": {
+      "main": [
+        [
+          {
+            "node": "Get Posting Queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Posting Queue": {
+      "main": [
+        [
+          {
+            "node": "Get Post Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Post Log": {
+      "main": [
+        [
+          {
+            "node": "Find Completed Job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Completed Job": {
+      "main": [
+        [
+          {
+            "node": "Ask Content Writer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask Content Writer": {
+      "main": [
+        [
+          {
+            "node": "Ask Review Replies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask Review Replies": {
+      "main": [
+        [
+          {
+            "node": "Post Scheduler Checks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Scheduler Checks": {
+      "main": [
+        [
+          {
+            "node": "Build Approval Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Approval Message": {
+      "main": [
+        [
+          {
+            "node": "Ask for Approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask for Approval": {
+      "main": [
+        [
+          {
+            "node": "Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved?": {
+      "main": [
+        [
+          {
+            "node": "Get Post Log Again",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Post Log Again": {
+      "main": [
+        [
+          {
+            "node": "Check Slot Still Free",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Slot Still Free": {
+      "main": [
+        [
+          {
+            "node": "Add to Post Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add to Post Log": {
+      "main": [
+        [
+          {
+            "node": "Return Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

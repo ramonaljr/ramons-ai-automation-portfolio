@@ -1,0 +1,117 @@
+{
+  "slug": "marketing",
+  "department": "Marketing",
+  "title": "Finished job to approved post",
+  "icon": "megaphone",
+  "company": "Brightfold Solar",
+  "draft": true,
+  "ranOn": "2026-12-28",
+  "places": [
+    {
+      "id": "finished",
+      "name": "Finished job",
+      "does": "Dana gave five stars",
+      "kind": "source",
+      "icon": "sun"
+    },
+    {
+      "id": "writer",
+      "name": "Content writer",
+      "does": "Drafts spotlight post",
+      "kind": "ai",
+      "icon": "pen"
+    },
+    {
+      "id": "reviews",
+      "name": "Review replies",
+      "does": "Writes thank-you",
+      "kind": "ai",
+      "icon": "star"
+    },
+    {
+      "id": "scheduler",
+      "name": "Post scheduler",
+      "does": "Checks and picks slot",
+      "kind": "automation",
+      "icon": "schedule"
+    },
+    {
+      "id": "owner",
+      "name": "You",
+      "does": "Approve the post",
+      "kind": "person",
+      "icon": "approve"
+    },
+    {
+      "id": "social",
+      "name": "Social queue",
+      "does": "Holds the draft",
+      "kind": "app",
+      "icon": "send"
+    }
+  ],
+  "approve": "Approve the post",
+  "request": {
+    "name": "Dana Whitlock",
+    "message": "Placeholder: Five stars for our 6.6 kW solar system and 10 kWh battery install in Bayside."
+  },
+  "steps": [
+    {
+      "from": "finished",
+      "to": "writer",
+      "title": "Dana's finished job comes in",
+      "detail": "Placeholder: completed job summary and five-star review enter with surname and street address stripped.",
+      "status": "done",
+      "at": 0
+    },
+    {
+      "from": "writer",
+      "to": "reviews",
+      "title": "Content writer drafts the spotlight post",
+      "detail": "Placeholder: writes a short first-name spotlight post for the 6.6 kW solar and 10 kWh battery install.",
+      "status": "done",
+      "at": 7
+    },
+    {
+      "from": "reviews",
+      "to": "scheduler",
+      "title": "Review replies drafts a thank-you",
+      "detail": "Placeholder: writes a polite reply to Dana's five-star review using only facts she shared.",
+      "status": "done",
+      "at": 13
+    },
+    {
+      "from": "scheduler",
+      "to": "owner",
+      "title": "Your turn: approve the post",
+      "detail": "Placeholder: checks pass and Tuesday 19 January 2027 is picked as the next free weekday slot.",
+      "status": "waiting",
+      "at": 14,
+      "checks": [
+        {
+          "label": "No banned savings promises",
+          "ok": true
+        },
+        {
+          "label": "No homeowner surname or street address",
+          "ok": true
+        },
+        {
+          "label": "Copy fits character bounds",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "from": "owner",
+      "to": "social",
+      "title": "Draft saved to the social queue",
+      "detail": "Placeholder: one approved draft row is saved for the weekday slot. Nothing is published automatically.",
+      "status": "done"
+    }
+  ],
+  "reply": {
+    "subject": "Spotlight post draft for Tuesday 19 January 2027 (not published)",
+    "body": "Placeholder: Thanks to Dana in Bayside for welcoming our crew to install a 6.6 kW solar system and 10 kWh battery."
+  }
+}

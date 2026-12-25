@@ -59,7 +59,7 @@ export function KanbanView() {
     <motion.div {...enterProps}>
       <PageHeader
         title="Task Board"
-        description="Every Stage 1 task from queued to done. Click any card or Review button to open its n8n canvas."
+        description="Every Brightfold Solar task from queued to done across all 5 departments. Click any card or Review button to open its n8n canvas."
         actions={
           <div className="bfs-hd">
             <span className="bfs-tag">Sample data</span>

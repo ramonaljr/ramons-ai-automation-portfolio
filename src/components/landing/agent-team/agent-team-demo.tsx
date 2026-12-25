@@ -5,6 +5,7 @@ import { useState, type CSSProperties } from 'react'
 import {
   ArrowLeft,
   Bell,
+  BookOpen,
   Calculator,
   CalendarCheck,
   CalendarDays,
@@ -12,12 +13,19 @@ import {
   ClipboardList,
   FileCheck,
   Mail,
+  Megaphone,
+  MessageCircle,
   Package,
   PenLine,
+  Receipt,
   Search,
+  Send,
   ShieldCheck,
+  Star,
+  Sun,
   User,
   UserCheck,
+  Wallet,
   X,
   type LucideIcon
 } from 'lucide-react'
@@ -40,7 +48,15 @@ export const PLACE_ICONS: Record<IconName, LucideIcon> = {
   package: Package,
   bell: Bell,
   calendar: CalendarCheck,
-  schedule: CalendarDays
+  schedule: CalendarDays,
+  receipt: Receipt,
+  wallet: Wallet,
+  book: BookOpen,
+  sun: Sun,
+  star: Star,
+  send: Send,
+  message: MessageCircle,
+  megaphone: Megaphone
 }
 
 const KIND_LABELS: Partial<Record<Place['kind'], string>> = { ai: 'AI agent', automation: 'Automation' }

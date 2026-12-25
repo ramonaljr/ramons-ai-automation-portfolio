@@ -28,13 +28,13 @@ One made-up customer links them: Dana's quote is accepted, the job is booked, th
 
 ## The screen
 
-- **Homepage teaser (`/#work-agents`):** shows Brightfold Solar with the role count computed from `RUNS` (9 built roles in Stage 1: 5 AI agents, 4 automations), a clear sample-data label, a primary link to `/agent-demo`, and a direct link to `/agent-demo#task:sales-dana` to watch Dana's quote get checked and fixed.
-- **Full-screen standalone dashboard (`/agent-demo`):** 14 sidebar pages in a warm stone, ink, and lime look (`Dashboard`, `AI Agents`, `Conversations`, `Workflows`, `Task Board`, `Knowledge Base`, `Prompt Library`, `Integrations`, `Automations`, `Analytics`, `Team Members`, `Notifications`, `Audit Logs`, and `Settings`). API Keys and Billing are removed for Stage 1.
+- **Homepage teaser (`/#work-agents`):** shows Brightfold Solar under "Multi-AI Agentic Workflow System" with the role count computed from `RUNS` (20 built roles: 10 AI agents, 10 automations across all 5 departments), a clear sample-data label, a primary link to `/agent-demo`, and a direct link to `/agent-demo#task:sales-dana` to watch Dana's quote get checked and fixed.
+- **Full-screen standalone dashboard (`/agent-demo`):** 14 sidebar pages in a warm stone, ink, and lime look (`Dashboard`, `AI Agents`, `Conversations`, `Workflows`, `Task Board`, `Knowledge Base`, `Prompt Library`, `Integrations`, `Automations`, `Analytics`, `Team Members`, `Notifications`, `Audit Logs`, and `Settings`). API Keys and Billing are removed.
 - **Two-level Workflows:**
-  - **Level 1 (Department Agent Swarm):** switch between the built departments (Sales and Operations) to see the AI agent cluster, fixed n8n automations, owner approval gate, output app, and clickable task cards. Finance, Marketing, and Customer care are clearly listed as next, bringing the finished company to 20 roles (10 AI agents, 10 automations).
-  - **Level 2 (Per-Task n8n Canvas):** horizontal left-to-right canvas with sticky-note phase frames (`1. Agent Swarm`, `2. Fixed n8n Checks`, `3. Your Approval & Save`), AI agent sub-node connectors underneath, smooth bezier wires, coral send-back loop on `sales-dana`, zoom/pan/fit controls, minimap, and a right-hand node inspector. Phone screens (`<= 800px`) fall back to a clean vertical flow with zero horizontal overflow.
-- **Labels and honesty:** every role says AI agent or Automation, every screen labels sample data, and the built count comes strictly from `RUNS` (never "20 AI agents").
-- **Shared state:** approving a task in the canvas, Task Board, or Notifications updates the unread badge, board columns, conversation status, and audit log across the whole dashboard.
+  - **Level 1 (Department Agent Swarm):** switch between all 5 built departments (`Sales`, `Operations`, `Finance`, `Marketing`, and `Customer care`) to see the AI agent cluster, fixed n8n automations, owner approval gate, output app, and clickable task cards.
+  - **Level 2 (Per-Task n8n Canvas):** horizontal left-to-right canvas with sticky-note phase frames, AI agent sub-node connectors underneath, smooth bezier wires, coral send-back loop on `sales-dana`, zoom/pan/fit controls, minimap, and a right-hand node inspector. Phone screens (`<= 800px`) fall back to a clean vertical flow with zero horizontal overflow.
+- **Labels and honesty:** every role says AI agent or Automation, every screen labels sample data, all 5 run files keep `draft: true` until real runs are recorded, and the built count comes strictly from `RUNS` (never "20 AI agents" or "live agents").
+- **Shared state:** approvals, new requests, task queues, notes, team invites, automation runs, and settings persist in `localStorage` (`bfs-demo-v2`) with one-click Reset demo and live Audit Logs CSV export.
 
 ## What the page may claim
 

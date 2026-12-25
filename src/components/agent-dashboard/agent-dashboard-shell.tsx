@@ -343,8 +343,7 @@ function DashboardShellInner() {
               Sample data · {BUILT_ROLES_COUNT} roles
             </b>
             <span>
-              Stage 1: {BUILT_ROLES_COUNT} of {PLANNED_TOTAL_ROLES} planned roles built (Sales &amp; Operations).
-              Finance, Marketing, and Customer care are next.
+              All 5 departments ready: Sales, Operations, Finance, Marketing, and Customer care ({BUILT_ROLES_COUNT} of {PLANNED_TOTAL_ROLES} roles).
             </span>
             <div className="bfs-bar" aria-hidden="true">
               <i style={{ width: `${progressPct}%` }} />

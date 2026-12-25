@@ -1,0 +1,63 @@
+{
+  "company": "Brightfold Solar",
+  "marketingSheetId": "YOUR_GOOGLE_SHEET_ID",
+  "tabs": {
+    "completedJobs": "Completed jobs",
+    "postingQueue": "Posting queue",
+    "postLog": "Post log"
+  },
+  "postLogColumns": [
+    "jobNumber",
+    "firstName",
+    "slotDate",
+    "platform",
+    "headline",
+    "spotlightPost",
+    "reviewReply",
+    "status"
+  ],
+  "completedJobs": [
+    {
+      "jobNumber": "BF-1042",
+      "firstName": "Dana",
+      "surname": "Whitlock",
+      "streetAddress": "14 Harbour View Crescent",
+      "suburb": "Bayside",
+      "system": "6.6 kW solar system and 10 kWh battery",
+      "installDate": "2027-01-13",
+      "rating": 5,
+      "reviewText": "The Brightfold Solar crew turned up right on time, explained the inverter app clearly, and left the driveway spotless. Really happy with our new 6.6 kW solar system and 10 kWh battery.",
+      "permissionToShare": true
+    },
+    {
+      "jobNumber": "BF-1043",
+      "firstName": "Helen",
+      "surname": "Marsh",
+      "streetAddress": "82 Elm Street",
+      "suburb": "Oakridge",
+      "system": "6.6 kW solar system and EV charger",
+      "installDate": "2027-01-19",
+      "rating": 5,
+      "reviewText": "Quick, tidy install on our tile roof and the garage EV charger works brilliantly. Clear communication from start to finish.",
+      "permissionToShare": true
+    }
+  ],
+  "postingQueue": [
+    {
+      "date": "2027-01-14",
+      "platform": "Instagram",
+      "title": "Oakridge switchboard prep checklist"
+    },
+    {
+      "date": "2027-01-15",
+      "platform": "Google Business",
+      "title": "Battery placement tips for shade"
+    },
+    {
+      "date": "2027-01-18",
+      "platform": "Facebook",
+      "title": "How our crew wraps up an install day"
+    }
+  ],
+  "postLog": []
+}

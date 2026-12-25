@@ -55,7 +55,7 @@ export function KnowView() {
     <motion.div {...enterProps}>
       <PageHeader
         title="Knowledge Base"
-        description="The facts your Stage 1 roles may use. If it is not in here, they may not promise it."
+        description="The facts your Brightfold Solar roles may use. If it is not in here, they may not promise it."
         actions={
           <div className="bfs-hd">
             <span className="bfs-tag">Sample data</span>
@@ -80,7 +80,7 @@ export function KnowView() {
         <KpiCard
           title="Read today"
           value={41}
-          detail="By Stage 1 roles"
+          detail="By Brightfold Solar roles"
           visual={<Sparkline values={[3, 5, 4, 7, 6, 9, 7]} bars />}
         />
         <KpiCard

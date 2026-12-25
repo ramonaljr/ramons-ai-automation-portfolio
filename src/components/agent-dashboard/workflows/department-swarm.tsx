@@ -9,13 +9,9 @@ import { countRoles } from '@/lib/agent-run'
 
 import {
   BUILT_ROLES_COUNT,
-  PLANNED_AI_AGENTS,
-  PLANNED_AUTOMATIONS,
-  PLANNED_TOTAL_ROLES,
   ROLE_COUNTS,
   STAGE1_RUNS,
   SUB_NODES_BY_DEPT,
-  UPCOMING_DEPARTMENTS,
   getTasksByDept
 } from '../data'
 import { useDashboard } from '../store'
@@ -105,11 +101,11 @@ export function DepartmentSwarm() {
       />
 
       {/* Department Pill Switcher with sliding lime pill */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2.5">
         <div
           role="tablist"
           aria-label="Department swarm switcher"
-          className="inline-flex max-w-full items-center gap-1 rounded-full bg-[#e7e5de] p-1"
+          className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full bg-[#e7e5de] p-1 [scrollbar-width:none]"
         >
           {STAGE1_RUNS.map(run => {
             const active = run.slug === activeRun.slug
@@ -125,7 +121,7 @@ export function DepartmentSwarm() {
                   setSelectedRoleId(null)
                   openSwarm(run.slug)
                 }}
-                className="relative inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-full px-4 text-[0.92rem] font-medium text-[#252523] transition-colors"
+                className="relative inline-flex min-h-[38px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[0.88rem] font-medium text-[#252523] transition-colors"
               >
                 {active && (
                   <motion.span
@@ -142,18 +138,18 @@ export function DepartmentSwarm() {
                 <RunIcon name={run.icon} className="relative z-10 h-4 w-4 shrink-0" />
                 <span className="relative z-10 whitespace-nowrap">{run.department}</span>
                 <span
-                  className={`relative z-10 rounded-full px-2 py-0.5 text-[0.74rem] ${
+                  className={`relative z-10 rounded-full px-2 py-0.5 text-[0.72rem] ${
                     active ? 'bg-[#252523]/10 text-[#252523]' : 'bg-white/60 text-[#66645e]'
                   }`}
                 >
-                  {counts.ai + counts.automation} roles
+                  {counts.ai + counts.automation}
                 </span>
               </button>
             )
           })}
         </div>
 
-        <p className="text-[0.88rem] text-[#66645e]">
+        <p className="text-[0.86rem] text-[#66645e]">
           {activeRun.title}
         </p>
       </div>
@@ -577,30 +573,40 @@ export function DepartmentSwarm() {
         </div>
       </section>
 
-      {/* Honest Roadmap Note */}
-      <section className="bfs-card flex flex-col gap-3 bg-[#faf9f5] sm:flex-row sm:items-center sm:justify-between">
+      {/* Honest 5-Department Summary Note */}
+      <section className="bfs-card flex flex-col gap-3 bg-[#faf9f5] lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0">
-          <h2 className="text-[0.98rem]">What is built today and what comes next</h2>
+          <h2 className="text-[0.98rem]">All {STAGE1_RUNS.length} Brightfold Solar departments are built</h2>
           <p className="mt-1 max-w-3xl text-[0.88rem] text-[#66645e]">
-            Sales and Operations are built here as sample workflows ({BUILT_ROLES_COUNT} roles: {ROLE_COUNTS.ai} AI agents and{' '}
-            {ROLE_COUNTS.automation} automations).{' '}
-            {UPCOMING_DEPARTMENTS.map(dept => dept.name)
-              .join(', ')
-              .replace(/, ([^,]+)$/, ', and $1')}{' '}
-            are next, bringing the finished company to {PLANNED_TOTAL_ROLES} roles ({PLANNED_AI_AGENTS} AI agents and{' '}
-            {PLANNED_AUTOMATIONS} automations).
+            Every department below is modeled as a sample workflow ({BUILT_ROLES_COUNT} roles total:{' '}
+            {ROLE_COUNTS.ai} AI agents and {ROLE_COUNTS.automation} fixed n8n automations). Nothing runs live or sends
+            to a customer without your approval.
           </p>
         </div>
 
         <div className="flex shrink-0 flex-wrap gap-1.5">
-          {UPCOMING_DEPARTMENTS.map(dept => (
-            <span
-              key={dept.slug}
-              className="rounded-full border border-[#dedbd3] bg-white px-3 py-1 text-[0.78rem] font-medium text-[#66645e]"
-            >
-              {dept.name} (next)
-            </span>
-          ))}
+          {STAGE1_RUNS.map(run => {
+            const active = run.slug === activeRun.slug
+            const counts = countRoles([run])
+
+            return (
+              <button
+                key={run.slug}
+                type="button"
+                onClick={() => {
+                  setSelectedRoleId(null)
+                  openSwarm(run.slug)
+                }}
+                className={`rounded-full border px-3 py-1 text-[0.78rem] font-medium transition-colors ${
+                  active
+                    ? 'border-[#252523] bg-[#d0ee7e] text-[#252523]'
+                    : 'border-[#dedbd3] bg-white text-[#4c4a44] hover:bg-[#f1f0eb]'
+                }`}
+              >
+                {run.department} ({counts.ai + counts.automation})
+              </button>
+            )
+          })}
         </div>
       </section>
     </div>

@@ -17,7 +17,7 @@
     "test:mission-control:db": "bash integrations/hermes/mission-control/test-database.sh",
     "test:ideas": "node --test tests/ideas-*.test.mjs",
     "test:ideas:db": "bash scripts/idea-worker/test-database.sh",
-    "test:demos": "node --test tests/demos-*.test.mjs integrations/n8n/agent-team/*.test.mjs integrations/n8n/operations/*.test.mjs",
+    "test:demos": "node --test tests/demos-*.test.mjs integrations/n8n/agent-team/*.test.mjs integrations/n8n/operations/*.test.mjs integrations/n8n/finance/*.test.mjs integrations/n8n/marketing/*.test.mjs integrations/n8n/customer-care/*.test.mjs",
     "test:worker": "node --test scripts/idea-worker/*.test.mjs scripts/seal-dashboard.test.mjs",
     "secret-scan": "node scripts/secret-scan.mjs",
     "test:e2e": "playwright test"

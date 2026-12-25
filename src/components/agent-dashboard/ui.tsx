@@ -19,6 +19,7 @@ import {
   FileText,
   LayoutDashboard,
   Mail,
+  Megaphone,
   MessageCircle,
   MessagesSquare,
   Package,
@@ -31,10 +32,12 @@ import {
   Settings,
   ShieldCheck,
   SquareKanban,
+  Star,
   Sun,
   User,
   UserCheck,
   Users,
+  Wallet,
   Workflow,
   X,
   Zap,
@@ -60,7 +63,15 @@ const RUN_ICON_MAP: Record<IconName, LucideIcon> = {
   package: Package,
   bell: Bell,
   calendar: CalendarCheck,
-  schedule: CalendarDays
+  schedule: CalendarDays,
+  receipt: Receipt,
+  wallet: Wallet,
+  book: BookOpen,
+  sun: Sun,
+  star: Star,
+  send: Send,
+  message: MessageCircle,
+  megaphone: Megaphone
 }
 
 const UI_ICON_MAP: Record<string, LucideIcon> = {
@@ -80,6 +91,7 @@ const UI_ICON_MAP: Record<string, LucideIcon> = {
   FileText,
   LayoutDashboard,
   Mail,
+  Megaphone,
   MessageCircle,
   MessagesSquare,
   Package,
@@ -92,10 +104,12 @@ const UI_ICON_MAP: Record<string, LucideIcon> = {
   Settings,
   ShieldCheck,
   SquareKanban,
+  Star,
   Sun,
   User,
   UserCheck,
   Users,
+  Wallet,
   Workflow,
   Zap
 }
@@ -148,6 +162,22 @@ export function RunIcon({ name, className }: { name: IconName; className?: strin
       return <CalendarCheck className={className} aria-hidden="true" />
     case 'schedule':
       return <CalendarDays className={className} aria-hidden="true" />
+    case 'receipt':
+      return <Receipt className={className} aria-hidden="true" />
+    case 'wallet':
+      return <Wallet className={className} aria-hidden="true" />
+    case 'book':
+      return <BookOpen className={className} aria-hidden="true" />
+    case 'sun':
+      return <Sun className={className} aria-hidden="true" />
+    case 'star':
+      return <Star className={className} aria-hidden="true" />
+    case 'send':
+      return <Send className={className} aria-hidden="true" />
+    case 'message':
+      return <MessageCircle className={className} aria-hidden="true" />
+    case 'megaphone':
+      return <Megaphone className={className} aria-hidden="true" />
     default:
       return <ClipboardList className={className} aria-hidden="true" />
   }
@@ -187,6 +217,8 @@ export function UiIcon({ name, className }: { name: string; className?: string }
       return <LayoutDashboard className={className} aria-hidden="true" />
     case 'Mail':
       return <Mail className={className} aria-hidden="true" />
+    case 'Megaphone':
+      return <Megaphone className={className} aria-hidden="true" />
     case 'MessageCircle':
       return <MessageCircle className={className} aria-hidden="true" />
     case 'MessagesSquare':
@@ -211,6 +243,8 @@ export function UiIcon({ name, className }: { name: string; className?: string }
       return <ShieldCheck className={className} aria-hidden="true" />
     case 'SquareKanban':
       return <SquareKanban className={className} aria-hidden="true" />
+    case 'Star':
+      return <Star className={className} aria-hidden="true" />
     case 'Sun':
       return <Sun className={className} aria-hidden="true" />
     case 'User':
@@ -219,6 +253,8 @@ export function UiIcon({ name, className }: { name: string; className?: string }
       return <UserCheck className={className} aria-hidden="true" />
     case 'Users':
       return <Users className={className} aria-hidden="true" />
+    case 'Wallet':
+      return <Wallet className={className} aria-hidden="true" />
     case 'Workflow':
       return <Workflow className={className} aria-hidden="true" />
     case 'Zap':

@@ -32,7 +32,25 @@ import type {
   TeamMember
 } from './types'
 
-const STORAGE_KEY = 'bfs-demo-v1'
+const STORAGE_KEY = 'bfs-demo-v2'
+
+const DEPT_DEFAULT_HANDLER: Record<string, string> = {
+  sales: 'Lead',
+  operations: 'Crew notes',
+  finance: 'Deposit invoice',
+  marketing: 'Content writer',
+  'customer-care': 'Support replies'
+}
+
+function deptDisplayName(slug: string): string {
+  return STAGE1_RUNS.find(run => run.slug === slug)?.department ?? 'Sales'
+}
+
+function normalizeDeptSlug(slug: string): string {
+  if (slug === 'care') return 'customer-care'
+
+  return STAGE1_RUNS.some(run => run.slug === slug) ? slug : 'sales'
+}
 
 const DashboardContext = createContext<DashboardStoreValue | null>(null)
 
@@ -416,7 +434,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
         actorIcon: 'approve',
         title: `Approved: ${task?.title ?? resolved}`,
         deptSlug: task?.deptSlug ?? 'sales',
-        deptName: task?.deptSlug === 'operations' ? 'Operations' : 'Sales',
+        deptName: deptDisplayName(task?.deptSlug ?? 'sales'),
         resultLabel: 'Done',
         resultTone: 'g'
       })
@@ -466,8 +484,9 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       if (!cleanTitle) return
       eventCounter.current += 1
       const id = `k-new-${Date.now()}-${eventCounter.current}`
-      const canvasId = deptSlug === 'operations' ? 'ops-dana' : 'sales-dana'
-      const deptName = deptSlug === 'operations' ? 'Operations' : 'Sales'
+      const normalizedDept = normalizeDeptSlug(deptSlug)
+      const canvasId = resolveTaskId(normalizedDept)
+      const deptName = deptDisplayName(normalizedDept)
 
       setQueuedTasks(prev => [
         {
@@ -475,7 +494,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
           column: 'q',
           title: cleanTitle,
           roleName,
-          deptSlug,
+          deptSlug: normalizedDept,
           canvasId,
           meta: 'Starts next'
         },
@@ -487,7 +506,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
         actorKind: 'person',
         actorIcon: 'approve',
         title: `Queued task: ${cleanTitle}`,
-        deptSlug,
+        deptSlug: normalizedDept,
         deptName,
         resultLabel: 'Done',
         resultTone: 'g'
@@ -507,13 +526,12 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
 
       eventCounter.current += 1
       const stamp = `${Date.now()}-${eventCounter.current}`
-      const isOps = deptSlug === 'operations'
-      const normalizedDept = isOps ? 'operations' : 'sales'
-      const deptName = isOps ? 'Operations' : 'Sales'
-      const canvasId = isOps ? 'ops-dana' : 'sales-dana'
-      const handler = isOps ? 'Crew notes' : 'Lead'
+      const normalizedDept = normalizeDeptSlug(deptSlug)
+      const deptName = deptDisplayName(normalizedDept)
+      const canvasId = resolveTaskId(normalizedDept)
+      const handler = DEPT_DEFAULT_HANDLER[normalizedDept] ?? 'Lead'
       const avatarColor = AVATAR_COLORS[eventCounter.current % AVATAR_COLORS.length]
-      const title = isOps ? `Site visit request: ${cleanCustomer}` : `Quote request: ${cleanCustomer}`
+      const title = `${deptName} request: ${cleanCustomer}`
 
       const newChat: ChatThread = {
         id: `chat-${stamp}`,
@@ -607,7 +625,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
         actorIcon: 'approve',
         title: `Added note on ${target?.customer ?? 'conversation'}`,
         deptSlug: target?.deptSlug ?? 'sales',
-        deptName: target?.deptSlug === 'operations' ? 'Operations' : 'Sales',
+        deptName: deptDisplayName(target?.deptSlug ?? 'sales'),
         resultLabel: 'Done',
         resultTone: 'g'
       })
@@ -640,7 +658,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
           ? `Returned ${target?.customer ?? 'thread'} to agent`
           : `Took over ${target?.customer ?? 'thread'} personally`,
         deptSlug: target?.deptSlug ?? 'sales',
-        deptName: target?.deptSlug === 'operations' ? 'Operations' : 'Sales',
+        deptName: deptDisplayName(target?.deptSlug ?? 'sales'),
         resultLabel: 'Done',
         resultTone: 'g'
       })

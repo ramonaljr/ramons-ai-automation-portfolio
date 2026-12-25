@@ -10,14 +10,13 @@ A public portfolio demo of a small company, "Brightfold Solar", run by one owner
 
 | Part | State |
 |---|---|
-| Dashboard preview, 16 pages | Done. Ramon has seen it and has **not said yes to the design yet** |
-| Real dashboard in the site | Not started |
-| Sales and Operations workflows in n8n | Built, unpublished, tested with pinned sample data only |
-| Sales and Operations screen in the homepage's third tab and on `/agent-demo` | Built. The run data can be reused; the dashboard replaces the panel |
-| Finance, Marketing, Customer care | Designed in the preview, not built |
-| Real AI runs | None. Both run files say `draft: true` |
+| Full-screen 14-page dashboard (`/agent-demo`) | Built and live on `main` (Settings kept, API Keys & Billing dropped). Expanded to all 5 departments / 20 roles (`10 AI agents`, `10 automations`) in Phase 4. |
+| Sales and Operations workflows in n8n | Built, unpublished, tested with pinned sample data only. |
+| Finance, Marketing, and Customer care | Phase 4 rules, unit tests, role files, `src/content/agent-runs/*.json`, and sanitized n8n workflow JSONs (`active: false`) are all built and wired into `RUNS`. Import into live n8n (unpublished) pointing at `Ask an Agent` (`aBZjR0lVzNn8UeOP`) when n8n MCP access is available. |
+| Homepage teaser (`/#work-agents`) & Raijuu showcase | Live on `main` in both repos under "Multi-AI Agentic Workflow System", updated for all 5 departments / 20 roles. |
+| Real AI runs | None yet. All 5 run files intentionally keep `draft: true` until real runs are recorded. |
 
-Everything is on the local branch `agent-team-demo`, in the worktree `.claude/worktrees/agent-team-demo`. It has not been pushed, merged or deployed.
+Everything on Phase 4 is in the worktree `.claude/worktrees/agent-team-demo` on branch `agent-team-demo`.
 
 ## The preview
 
@@ -38,11 +37,10 @@ All numbers are made up. Hand-off totals come from one sample week (`WEEK`, 288 
 
 ## Next steps
 
-1. Get Ramon's yes on the preview. If it feels too busy, the suggestion made to them was to drop API Keys, Billing and Settings first.
-2. Update "The screen" in the plan. It still says "No charts, sidebars or activity feeds", which Ramon's dashboard request replaced.
-3. Search UI Stacks before writing UI (see `AGENTS.md`). Do not install its `badge`: it would overwrite ours.
-4. Build the real dashboard with Sales and Operations: its own full-screen page without the portfolio header, open to anyone, with a button in the homepage's third tab (`#work-agents`). It says **9 roles** at this stage. Reuse `src/content/agent-runs/` and `src/lib/agent-run.ts`.
-5. Show Ramon. Finance, Marketing and Customer care come next, then the free AI, then publishing. This order was agreed with Ramon, who wants to see each stage first.
+1. Import the three unpublished Phase 4 workflow JSONs (`integrations/n8n/{finance,marketing,customer-care}/*.json`) into live n8n pointing at `Ask an Agent` (`aBZjR0lVzNn8UeOP`), keeping `active: false`.
+2. Confirm all 10 `mc-demo-*` Hermes profiles are provisioned on `root@189.31.32.41` (no gateway restart, `default` and `nash` untouched).
+3. Run Phase 5 free-AI trials across separate days (20 requests/day budget, shared with Mission Control) and record one real run per department before removing `draft: true`.
+4. Only remove `draft: true` and switch from sample data after real runs pass `runProblems()` cleanly.
 
 ## What needs Ramon
 

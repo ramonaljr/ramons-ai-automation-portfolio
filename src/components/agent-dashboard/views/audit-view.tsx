@@ -88,7 +88,7 @@ export function AuditView() {
     <div className="space-y-3.5">
       <PageHeader
         title="Audit Logs"
-        description="Every step from Dana's Sales and Operations runs plus live actions taken in this sample session. Newest first."
+        description="Every step from Dana's 5 department runs plus live actions taken in this sample session. Newest first."
         actions={
           <div className="bfs-hd">
             <span className="bfs-tag">Sample data</span>
