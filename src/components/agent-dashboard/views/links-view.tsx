@@ -11,11 +11,7 @@ import { BadgePill, EmptyNotice, Modal, PageHeader, PillTabs, SearchField, UiIco
 
 type LinkFilter = 'all' | 'on' | 'msg' | 'data' | 'run'
 
-const UPCOMING_CONNECTORS = [
-  { name: 'Buffer', scope: 'Finished solar install posts (Marketing)', status: 'Ready in sample' },
-  { name: 'QuickBooks', scope: 'Solar deposit & balance invoices (Finance)', status: 'Ready in sample' },
-  { name: 'WhatsApp', scope: 'Homeowner battery & warranty questions (Customer care)', status: 'Ready in sample' }
-]
+const OPTIONAL_CONNECTORS = INTEGRATIONS.filter(item => !item.defaultConnected)
 
 export function IntegrationsView() {
   const { connectedIntegrations, connectIntegration, showToast } = useDashboard()
@@ -126,7 +122,7 @@ export function IntegrationsView() {
         open={addOpen}
         onClose={() => setAddOpen(false)}
         title="Add a connector"
-        description="In a live Brightfold Solar build, credentials live safely inside n8n and Hermes. In this sample dashboard, you can test connecting the optional channels below."
+        description="These tools are connected in Ramon's n8n stack and available for live client builds. In this sample solar company, external writes stay safely on Google Sheets and Gmail drafts until you connect a client workspace."
         footer={
           <button
             type="button"
@@ -140,13 +136,13 @@ export function IntegrationsView() {
           </button>
         }
       >
-        <div className="space-y-2.5">
-          {UPCOMING_CONNECTORS.map(connector => {
-            const alreadyConnected = connectedIntegrations.has(connector.name)
+        <div className="max-h-[52vh] space-y-2.5 overflow-y-auto pr-1">
+          {OPTIONAL_CONNECTORS.map(connector => {
+            const alreadyConnected = connectedIntegrations.has(connector.id)
 
             return (
               <div
-                key={connector.name}
+                key={connector.id}
                 className="flex items-center justify-between gap-3 rounded-2xl bg-[var(--bfs-bg)] px-4 py-3"
               >
                 <div className="flex min-w-0 items-center gap-3">
@@ -155,7 +151,7 @@ export function IntegrationsView() {
                   </span>
                   <div className="min-w-0">
                     <b className="block text-sm text-[var(--bfs-ink)]">{connector.name}</b>
-                    <span className="block text-xs text-[var(--bfs-text)]">{connector.scope}</span>
+                    <span className="block text-xs text-[var(--bfs-text)]">{connector.summary}</span>
                   </div>
                 </div>
                 {alreadyConnected ? (
@@ -164,7 +160,7 @@ export function IntegrationsView() {
                   <button
                     type="button"
                     className="bfs-sm"
-                    onClick={() => connectIntegration(connector.name)}
+                    onClick={() => connectIntegration(connector.id)}
                   >
                     Connect
                   </button>

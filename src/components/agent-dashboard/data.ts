@@ -1580,31 +1580,130 @@ export const INTEGRATIONS: IntegrationItem[] = [
     tint: '#dcdcf5'
   },
   {
-    id: 'Buffer',
-    name: 'Buffer',
-    summary: 'Optional queue for approved solar install posts',
-    group: 'msg',
-    defaultConnected: false,
-    icon: 'Send',
-    tint: '#d3e5f7'
-  },
-  {
-    id: 'QuickBooks',
-    name: 'QuickBooks',
-    summary: 'Optional ledger for solar deposit invoices',
+    id: 'QuickBooks Online',
+    name: 'QuickBooks Online',
+    summary: 'Solar deposit and balance invoices (sample stops at Google Sheets so no real invoice is issued)',
     group: 'data',
     defaultConnected: false,
     icon: 'Receipt',
     tint: '#d7ecd9'
   },
   {
+    id: 'Bill.com',
+    name: 'Bill.com',
+    summary: 'Solar supplier bills and vendor payables (sample stops at Expense log)',
+    group: 'data',
+    defaultConnected: false,
+    icon: 'Wallet',
+    tint: '#e6e9fa'
+  },
+  {
+    id: 'HubSpot',
+    name: 'HubSpot',
+    summary: 'Homeowner solar CRM pipeline and quote stage tracking',
+    group: 'data',
+    defaultConnected: false,
+    icon: 'Users',
+    tint: '#fbd9cf'
+  },
+  {
+    id: 'Pipedrive',
+    name: 'Pipedrive',
+    summary: 'Residential solar deal stages and follow-up pipeline',
+    group: 'data',
+    defaultConnected: false,
+    icon: 'SquareKanban',
+    tint: '#d7ecd9'
+  },
+  {
+    id: 'Apollo',
+    name: 'Apollo',
+    summary: 'Commercial solar prospect lookup and enrichment',
+    group: 'data',
+    defaultConnected: false,
+    icon: 'Search',
+    tint: '#dcdcf5'
+  },
+  {
+    id: 'ClickUp',
+    name: 'ClickUp',
+    summary: 'Solar install crew checklists, permit tasks, and job boards',
+    group: 'data',
+    defaultConnected: false,
+    icon: 'ClipboardList',
+    tint: '#e9d8f2'
+  },
+  {
+    id: 'Airtable',
+    name: 'Airtable',
+    summary: 'Structured solar parts inventory, install schedule, and warranty base',
+    group: 'data',
+    defaultConnected: false,
+    icon: 'FileSpreadsheet',
+    tint: '#d3e5f7'
+  },
+  {
+    id: 'Google Calendar',
+    name: 'Google Calendar',
+    summary: 'Crew site visit slots (sample uses the Schedule sheet so made-up jobs never block real clients)',
+    group: 'data',
+    defaultConnected: false,
+    icon: 'CalendarCheck',
+    tint: '#d3e5f7'
+  },
+  {
+    id: 'Google Drive',
+    name: 'Google Drive',
+    summary: 'Roof photos, solar layout PDFs, and permit files',
+    group: 'data',
+    defaultConnected: false,
+    icon: 'FileText',
+    tint: '#eef7d6'
+  },
+  {
+    id: 'Supabase',
+    name: 'Supabase',
+    summary: 'PostgreSQL store for solar quotes, jobs, and audit history',
+    group: 'data',
+    defaultConnected: false,
+    icon: 'BookOpen',
+    tint: '#d7f0dc'
+  },
+  {
     id: 'WhatsApp',
     name: 'WhatsApp',
-    summary: 'Optional intake for homeowner battery questions',
+    summary: 'Homeowner battery and warranty support messages',
     group: 'msg',
     defaultConnected: false,
     icon: 'MessageCircle',
     tint: '#d7f0dc'
+  },
+  {
+    id: 'Buffer',
+    name: 'Buffer',
+    summary: 'Queues approved finished solar panel install posts',
+    group: 'msg',
+    defaultConnected: false,
+    icon: 'Send',
+    tint: '#d3e5f7'
+  },
+  {
+    id: 'OpenAI',
+    name: 'OpenAI',
+    summary: 'Optional paid AI fallback if free models hit daily limits',
+    group: 'run',
+    defaultConnected: false,
+    icon: 'Cpu',
+    tint: '#efeee9'
+  },
+  {
+    id: 'Groq',
+    name: 'Groq',
+    summary: 'Optional high-speed inference fallback for solar drafting',
+    group: 'run',
+    defaultConnected: false,
+    icon: 'Zap',
+    tint: '#fbd9cf'
   }
 ]
 

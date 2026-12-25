@@ -10,11 +10,16 @@ A public portfolio demo of a small company, "Brightfold Solar", run by one owner
 
 | Part | State |
 |---|---|
-| Full-screen 14-page dashboard (`/agent-demo`) | Built and live on `main` (Settings kept, API Keys & Billing dropped). Expanded to all 5 departments / 20 roles (`10 AI agents`, `10 automations`) in Phase 4. |
-| Sales and Operations workflows in n8n | Built, unpublished, tested with pinned sample data only. |
-| Finance, Marketing, and Customer care | Phase 4 rules, unit tests, role files, `src/content/agent-runs/*.json`, and sanitized n8n workflow JSONs (`active: false`) are all built and wired into `RUNS`. Import into live n8n (unpublished) pointing at `Ask an Agent` (`aBZjR0lVzNn8UeOP`) when n8n MCP access is available. |
+| Full-screen 14-page dashboard (`/agent-demo`) | Built and live on `main` (Settings kept, API Keys & Billing dropped). All 5 departments / 20 roles (`10 AI agents`, `10 automations`), plus Integrations page showing all 6 live workflow apps and 14 additional tools from Ramon's connected n8n stack. |
+| Hermes server (`srv2153036`) | All 10/10 tool-free `mc-demo-*` profiles provisioned on `openrouter/free` with `api_server: []` and `plugins.enabled: []`; `mc-demo-sales` updated with `replyMustAnswer`. `default` and `nash` untouched, no gateway restarts. |
+| n8n credential & 6 workflows | `Hermes demo agents` (`uUfDry6XX471cMjo`, `httpHeaderAuth`) imported server-side and wired to `Start Run` and `Get Run` in `Ask an Agent` (`aBZjR0lVzNn8UeOP`). Auth verified `HTTP 200` from inside n8n container. All 6 demo workflows live and wired: `Ask an Agent` (`aBZjR0lVzNn8UeOP`), `Solar Quote Team` (`DBChvdivS4mh4PIU`), `Operations` (`3MQtAlaKVE91QJIS`), `Finance` (`bfsDemoFin000001`), `Marketing` (`bfsDemoMkt000001`), `Customer Care` (`bfsDemoCare00001`). |
+| Google Sheets | All 5 Brightfold Solar workbooks created and seeded: `Price List` (`1KKsr4UCtZ4KL4IgFP5PSIb6LO75Xxqz9aqY9i_oVcFE`), `Operations` (`1IavuVMaMLh9-T9aVxw5XhH6Uknlt9akTu3blx0ikO1s`), `Finance` (`1bSMOERkhr7y3HXSN9gepSd3yI_0OQTB6mG2fSlJ9w3I`), `Marketing` (`1Rogl5gInQI8qElckMP9Lznj_EerfQueN4ocAbqfeAvY`), `Customer Care` (`1RF2Uq3YAmlAi8dsE6Qq5jRF9PFB8bSPYdUplxl2SpXw`). |
 | Homepage teaser (`/#work-agents`) & Raijuu showcase | Live on `main` in both repos under "Multi-AI Agentic Workflow System", updated for all 5 departments / 20 roles. |
-| Real AI runs | None yet. All 5 run files intentionally keep `draft: true` until real runs are recorded. |
+| Real AI runs | Phase 5 live Sales trial in progress. All 5 run files keep `draft: true` until real approved runs are recorded. |
+
+## Next industry planned
+
+After Brightfold Solar finishes Phase 5, the **next separate industry demo** will likely be an **Accounting firm** covering **Taxation** and **Financial Statements (FS)**, leveraging connected tools such as QuickBooks Online and Bill.com. Keep Brightfold Solar 100% solar-specific.
 
 Everything on Phase 4 is in the worktree `.claude/worktrees/agent-team-demo` on branch `agent-team-demo`.
 
