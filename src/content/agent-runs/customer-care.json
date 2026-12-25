@@ -4,8 +4,7 @@
   "title": "Customer question to approved answer",
   "icon": "message",
   "company": "Brightfold Solar",
-  "draft": true,
-  "ranOn": "2026-12-28",
+  "ranOn": "2026-12-25",
   "places": [
     {
       "id": "customer",
@@ -60,14 +59,14 @@
   "approve": "Approve the answer",
   "request": {
     "name": "Dana Whitlock",
-    "message": "Placeholder: Quick question about my 10 kWh solar battery warranty. How long is it covered?"
+    "message": "Hi Brightfold Solar, quick question about my 10 kWh solar battery warranty. Can you confirm how long my battery is covered, and also remind me about the coverage for the hybrid inverter and solar panels?"
   },
   "steps": [
     {
       "from": "customer",
       "to": "support",
       "title": "Dana asks about her battery warranty",
-      "detail": "Placeholder: Dana's question for quote BF-1042 arrives with her install record and warranty guide.",
+      "detail": "Question for install BF-1042 arrives with Dana's equipment record and the Brightfold Solar warranty guide.",
       "status": "done",
       "at": 0
     },
@@ -75,9 +74,9 @@
       "from": "support",
       "to": "checkin",
       "title": "The support replies agent drafts the answer",
-      "detail": "Placeholder: drafts the warranty answer strictly from the Brightfold Solar warranty guide.",
+      "detail": "Cites exact warranty guide terms: 10 years for the 10 kWh battery, 5 years for the hybrid inverter, and 25 years for solar panels.",
       "status": "done",
-      "at": 7,
+      "at": 44,
       "checks": [
         {
           "label": "The reply cites only warranty guide coverage years",
@@ -89,25 +88,25 @@
       "from": "checkin",
       "to": "warranty",
       "title": "Follow-up check-in date is scheduled",
-      "detail": "Placeholder: sets the 14-day post-install check-in for Wednesday 27 January 2027, skipping weekends.",
+      "detail": "Sets the 14-day post-install check-in for Wednesday 27 January 2027, skipping weekends.",
       "status": "done",
-      "at": 8
+      "at": 44
     },
     {
       "from": "warranty",
       "to": "feedback",
       "title": "Warranty reminder dates are calculated",
-      "detail": "Placeholder: computes 5-year inverter, 10-year battery, and 25-year panel reminder dates from fixed rules.",
+      "detail": "Calculates fixed reminder dates from 2027-01-13: inverter (2032-01-13), 10 kWh battery (2037-01-13), and solar panels (2052-01-13).",
       "status": "done",
-      "at": 9
+      "at": 44
     },
     {
       "from": "feedback",
       "to": "owner",
       "title": "Your turn: approve the answer",
-      "detail": "Placeholder: summarizes repeat homeowner questions and waits for your approval. Nothing is sent.",
+      "detail": "Groups 6 logged homeowner questions (Battery warranty length: 3, Inverter warranty coverage: 2, Panel cleaning: 1) and waits for your approval.",
       "status": "waiting",
-      "at": 15,
+      "at": 60,
       "checks": [
         {
           "label": "Topic counts match the question log",
@@ -119,12 +118,12 @@
       "from": "owner",
       "to": "gmail",
       "title": "The draft reply is saved in Gmail",
-      "detail": "Placeholder: holds the approved reply for dana.whitlock@example.com in Gmail drafts. Nothing is sent automatically.",
+      "detail": "Saves the approved reply as a Gmail draft for dana.whitlock@example.com and appends a row to the Care log. Nothing is sent automatically.",
       "status": "done"
     }
   ],
   "reply": {
-    "subject": "Your Brightfold Solar warranty coverage (shown here, not sent)",
-    "body": "Placeholder: Hi Dana, your 10 kWh battery is covered for 10 years, your hybrid inverter for 5 years, and your solar panels for 25 years."
+    "subject": "Warranty Coverage Confirmation",
+    "body": "Hi Dana, thank you for reaching out. Based on your installation record, your 10 kWh battery is covered for 10 years, your hybrid inverter for 5 years, and your solar panels for 25 years under standard residential conditions. Please let us know if you need anything else.\n\nScheduled 14-day check-in: Wednesday 27 January 2027\nWarranty reminder dates (quote BF-1042):\n- Hybrid inverter: 5 years (2032-01-13)\n- 10 kWh battery: 10 years (2037-01-13)\n- Solar panels: 25 years (2052-01-13)\n\nIf anything else comes up for Dana Whitlock, just reply to this email.\n\nBrightfold Solar"
   }
 }

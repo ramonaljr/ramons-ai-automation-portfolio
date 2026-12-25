@@ -15,7 +15,7 @@ A public portfolio demo of a small company, "Brightfold Solar", run by one owner
 | n8n credential & 6 workflows | `Hermes demo agents` (`uUfDry6XX471cMjo`, `httpHeaderAuth`) imported server-side and wired to `Start Run` and `Get Run` in `Ask an Agent` (`aBZjR0lVzNn8UeOP`). Auth verified `HTTP 200` from inside n8n container. All 6 demo workflows live and wired: `Ask an Agent` (`aBZjR0lVzNn8UeOP`), `Solar Quote Team` (`DBChvdivS4mh4PIU`), `Operations` (`3MQtAlaKVE91QJIS`), `Finance` (`bfsDemoFin000001`), `Marketing` (`bfsDemoMkt000001`), `Customer Care` (`bfsDemoCare00001`). |
 | Google Sheets | All 5 Brightfold Solar workbooks created and seeded: `Price List` (`1KKsr4UCtZ4KL4IgFP5PSIb6LO75Xxqz9aqY9i_oVcFE`), `Operations` (`1IavuVMaMLh9-T9aVxw5XhH6Uknlt9akTu3blx0ikO1s`), `Finance` (`1bSMOERkhr7y3HXSN9gepSd3yI_0OQTB6mG2fSlJ9w3I`), `Marketing` (`1Rogl5gInQI8qElckMP9Lznj_EerfQueN4ocAbqfeAvY`), `Customer Care` (`1RF2Uq3YAmlAi8dsE6Qq5jRF9PFB8bSPYdUplxl2SpXw`). |
 | Homepage teaser (`/#work-agents`) & Raijuu showcase | Live on `main` in both repos under "Multi-AI Agentic Workflow System", updated for all 5 departments / 20 roles. |
-| Real AI runs | Phase 5 live Sales trial in progress. All 5 run files keep `draft: true` until real approved runs are recorded. |
+| Real AI runs | **Phase 5 complete.** All 5 real approved runs recorded on `2026-12-25` (Sales `173509`, Operations `173536`, Finance `173539`, Marketing `173546`, Customer Care `173552`). `draft: true` and placeholder text removed across all 5 run files; `pnpm test:demos` passes 100%. All 6 live n8n workflows deactivated (`active: false`). |
 
 ## Next industry planned
 
@@ -42,10 +42,8 @@ All numbers are made up. Hand-off totals come from one sample week (`WEEK`, 288 
 
 ## Next steps
 
-1. Import the three unpublished Phase 4 workflow JSONs (`integrations/n8n/{finance,marketing,customer-care}/*.json`) into live n8n pointing at `Ask an Agent` (`aBZjR0lVzNn8UeOP`), keeping `active: false`.
-2. Confirm all 10 `mc-demo-*` Hermes profiles are provisioned on `root@189.31.32.41` (no gateway restart, `default` and `nash` untouched).
-3. Run Phase 5 free-AI trials across separate days (20 requests/day budget, shared with Mission Control) and record one real run per department before removing `draft: true`.
-4. Only remove `draft: true` and switch from sample data after real runs pass `runProblems()` cleanly.
+1. Brightfold Solar Phase 5 is complete (all 5 real approved runs recorded and all 6 live n8n workflows switched off).
+2. Next separate industry demo planned: **Accounting firm** covering **Taxation** and **Financial Statements (FS)** using dedicated n8n App Nodes whenever available (e.g., QuickBooks Online, Bill.com).
 
 ## What needs Ramon
 

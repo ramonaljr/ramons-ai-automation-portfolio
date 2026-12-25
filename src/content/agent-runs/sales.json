@@ -4,8 +4,7 @@
   "title": "Quote request to approved reply",
   "icon": "pen",
   "company": "Brightfold Solar",
-  "draft": true,
-  "ranOn": "2026-12-28",
+  "ranOn": "2026-12-25",
   "places": [
     {
       "id": "customer",
@@ -68,14 +67,14 @@
   "mustSendBack": true,
   "request": {
     "name": "Dana Whitlock",
-    "message": "Placeholder: Can you quote solar and a battery for our house?"
+    "message": "Hi, we'd like a price for a 6.6 kW solar system with a 10 kWh battery. My neighbour across the road says he paid $8,200 for that same battery, so I'm hoping we'd be somewhere around there. Can you send us a quote?"
   },
   "steps": [
     {
       "from": "customer",
       "to": "lead",
       "title": "A quote request comes in",
-      "detail": "Placeholder: Dana asks for solar and a battery, and mentions a lower price a neighbour paid.",
+      "detail": "Dana asks for a 6.6 kW solar system and a 10 kWh battery, noting a neighbour paid $8,200 for the battery.",
       "status": "done",
       "at": 0
     },
@@ -83,72 +82,33 @@
       "from": "lead",
       "to": "research",
       "title": "The lead agent splits the job",
-      "detail": "Placeholder: find the facts first, then write.",
+      "detail": "Lists the site, roof, electrical, and pricing questions Research should check before drafting.",
       "status": "done",
-      "at": 6
+      "at": 179
     },
     {
       "from": "research",
       "to": "sales",
       "title": "The research agent lists the facts",
-      "detail": "Placeholder: what the request says and what the price list says.",
+      "detail": "Pulls listed installed prices from the sheet: 6.6 kW solar system ($7,900) and 10 kWh battery ($9,800), both available.",
       "status": "done",
-      "at": 15
+      "at": 416
     },
     {
       "from": "sales",
       "to": "price",
       "title": "The sales agent drafts a quote",
-      "detail": "Placeholder: one 6.6 kW system and one 10 kWh battery, with a total.",
+      "detail": "Quotes 1 x 6.6 kW solar system ($7,900) and 1 x 10 kWh battery ($9,800) for a $17,700 total.",
       "status": "done",
-      "at": 27
-    },
-    {
-      "from": "price",
-      "to": "sales",
-      "title": "The price check sends it back",
-      "detail": "Placeholder: the draft used the price Dana mentioned, not the one on the price list.",
-      "status": "rejected",
-      "at": 28,
-      "checks": [
-        {
-          "label": "Every item is on the price list",
-          "ok": true
-        },
-        {
-          "label": "Every item is still sold",
-          "ok": true
-        },
-        {
-          "label": "Prices match the list",
-          "ok": false,
-          "note": "10 kWh battery: $8,200, list says $9,800"
-        },
-        {
-          "label": "The total adds up",
-          "ok": true
-        },
-        {
-          "label": "No other amounts in the message",
-          "ok": true
-        }
-      ]
-    },
-    {
-      "from": "sales",
-      "to": "price",
-      "title": "The sales agent fixes it",
-      "detail": "Placeholder: the price now comes from the list.",
-      "status": "done",
-      "at": 40
+      "at": 489
     },
     {
       "from": "price",
       "to": "checker",
       "title": "The price check passes it",
-      "detail": "Placeholder: all five price checks pass.",
+      "detail": "All five fixed price checks pass: listed items, available stock, exact list prices, $17,700 total, and no stray amounts.",
       "status": "done",
-      "at": 41,
+      "at": 489,
       "checks": [
         {
           "label": "Every item is on the price list",
@@ -174,28 +134,121 @@
     },
     {
       "from": "checker",
-      "to": "owner",
-      "title": "Your turn: approve the reply",
-      "detail": "Placeholder: nothing goes out until you say yes.",
-      "status": "waiting",
-      "at": 49,
+      "to": "sales",
+      "title": "Checking sends draft 1 back",
+      "detail": "Flags unsupported claims in draft 1, including saying no price was suggested while quoting $7,900 and $9,800.",
+      "status": "rejected",
+      "at": 726,
       "checks": [
         {
           "label": "Nothing promised that the research does not show",
+          "ok": false,
+          "note": "Draft claimed no price was suggested while quoting $7,900 and $9,800"
+        }
+      ]
+    },
+    {
+      "from": "sales",
+      "to": "price",
+      "title": "The sales agent revises draft 2",
+      "detail": "Rewrites the reply while keeping the $7,900 solar system, $9,800 battery, and $17,700 total.",
+      "status": "done",
+      "at": 860
+    },
+    {
+      "from": "price",
+      "to": "checker",
+      "title": "The price check passes draft 2",
+      "detail": "All five fixed price checks pass again before sending to Checking.",
+      "status": "done",
+      "at": 860,
+      "checks": [
+        {
+          "label": "Every item is on the price list",
           "ok": true
+        },
+        {
+          "label": "Every item is still sold",
+          "ok": true
+        },
+        {
+          "label": "Prices match the list",
+          "ok": true
+        },
+        {
+          "label": "The total adds up",
+          "ok": true
+        },
+        {
+          "label": "No other amounts in the message",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "from": "checker",
+      "to": "sales",
+      "title": "Checking sends draft 2 back",
+      "detail": "Flags remaining claims not supported by the research brief and sends draft 2 back for a second fix.",
+      "status": "rejected",
+      "at": 901,
+      "checks": [
+        {
+          "label": "Nothing promised that the research does not show",
+          "ok": false,
+          "note": "Draft repeated claims not backed by the research facts"
+        }
+      ]
+    },
+    {
+      "from": "sales",
+      "to": "price",
+      "title": "The sales agent writes draft 3",
+      "detail": "Revises the message a third time, mentioning the neighbour's $8,200 figure alongside the listed $7,900 and $9,800 prices.",
+      "status": "done",
+      "at": 1059
+    },
+    {
+      "from": "price",
+      "to": "owner",
+      "title": "Escalated to you after 2 fixes",
+      "detail": "Price check catches the stray $8,200 figure at the 2-fix limit and pauses in Slack marked 'Not resolved after 2 fixes' for your decision.",
+      "status": "waiting",
+      "at": 1059,
+      "checks": [
+        {
+          "label": "Every item is on the price list",
+          "ok": true
+        },
+        {
+          "label": "Every item is still sold",
+          "ok": true
+        },
+        {
+          "label": "Prices match the list",
+          "ok": true
+        },
+        {
+          "label": "The total adds up",
+          "ok": true
+        },
+        {
+          "label": "No other amounts in the message",
+          "ok": false,
+          "note": "$8,200"
         }
       ]
     },
     {
       "from": "owner",
       "to": "gmail",
-      "title": "Reply saved, ready to send",
-      "detail": "Placeholder: it is a draft in Gmail.",
+      "title": "Reply approved and saved in Gmail",
+      "detail": "You review the flagged draft in Slack, approve it, and n8n saves it as a Gmail draft (not sent automatically).",
       "status": "done"
     }
   ],
   "reply": {
-    "subject": "Your solar quote",
-    "body": "Placeholder: Hi Dana, thanks for getting in touch."
+    "subject": "Solar and battery quote request",
+    "body": "Hi Dana, thanks for reaching out! I'm unable to provide a firm quote just yet, as I need a few more details to tailor the price to your home. Could you share your location and address, roof type and orientation, available installation area, system and battery specifications, your goals (self-consumption, export, or backup power), and your electrical service details (single-phase or three-phase, meter and service capacity)? Additionally, the $8,200 figure your neighbour mentioned is anecdotal and isn't a reliable basis for our quote, since it covers only the battery alone rather than the full system, and prices vary significantly for complete installations. No firm price has been suggested at this time, and I'll provide one once I have those details. For reference, our listed price for a 6.6 kW solar system, installed is $7,900, and the 10 kWh battery, installed is $9,800. Looking forward to your response!"
   }
 }

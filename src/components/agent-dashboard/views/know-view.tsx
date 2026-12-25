@@ -202,14 +202,15 @@ export function KnowView() {
         <section className="bfs-card min-w-0">
           <h2>Why this matters</h2>
           <p className="mt-2 mb-4">
-            Dana mentioned $8,200 for the 10 kWh battery. The price list says $9,800, so the quote was sent back and
-            fixed before you saw it.
+            Dana mentioned $8,200 for the 10 kWh battery while our price list says $9,800. Checking sent back
+            unsupported claims twice, and Price check flagged the stray $8,200 figure before you reviewed the draft in
+            Slack.
           </p>
           <dl>
             <dt>Checked against</dt>
             <dd>Price list</dd>
             <dt>Caught by</dt>
-            <dd>Price check</dd>
+            <dd>Checking &amp; Price check</dd>
             <dt>Reached Dana</dt>
             <dd>No</dd>
           </dl>

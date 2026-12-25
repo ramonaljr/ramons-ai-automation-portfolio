@@ -35,78 +35,15 @@ export function stripPlaceholder(text: string): string {
   return cleaned
 }
 
-function enrichSalesDanaRun(source: AgentRun): AgentRun {
-  const detailsByIndex: Record<number, string> = {
-    0: 'Dana asks for a 6.6 kW solar system and a 10 kWh battery, mentioning a friend paid $8,200 for the battery.',
-    1: 'Splits the job into two clear steps: check the solar price list facts first, then write the draft quote.',
-    2: 'Pulls current items from the price list: 6.6 kW solar system ($7,900) and 10 kWh battery ($9,800).',
-    3: 'Drafts the quote reply with a 6.6 kW system, a 10 kWh battery, and an installation total.',
-    4: 'The draft reused the $8,200 battery figure Dana mentioned. Price check rejects it against the $9,800 price list row.',
-    5: 'Rewrites the quote using the listed $9,800 battery price and recalculates the total to $17,700.',
-    6: 'All five fixed price checks pass with exact list prices and matching totals.',
-    7: 'Claims checked against research. Nothing is saved or sent until you approve the reply.',
-    8: 'Approved reply is saved as a Gmail draft (sample only, no email is sent).'
-  }
-
-  return {
-    ...source,
-    request: {
-      name: source.request.name,
-      message:
-        'Sample request: Can you quote a 6.6 kW solar system and a 10 kWh battery for our house? A friend paid $8,200 for the battery.'
-    },
-    steps: source.steps.map((step, index) => ({
-      ...step,
-      detail: detailsByIndex[index] ?? stripPlaceholder(step.detail)
-    })),
-    reply: {
-      subject: 'Your 6.6 kW solar and 10 kWh battery quote',
-      body: 'Hi Dana, thanks for reaching out. Based on our current price list: 6.6 kW solar system ($7,900) + 10 kWh battery ($9,800) = $17,700 total, installed. Sample draft only, not sent.'
-    }
-  }
-}
-
-function enrichOpsDanaRun(source: AgentRun): AgentRun {
-  const detailsByIndex: Record<number, string> = {
-    0: 'The approved quote BF-1042 ($17,700) and Dana Whitlock confirmation enter Operations.',
-    1: 'Turns the quote into a plain crew sheet: roof mounting check, main switchboard photo, and 10 kWh battery wall clearance.',
-    2: 'Compares required items against the Parts list. Flags 1 short 10 kWh battery module arriving January 6 (nothing ordered).',
-    3: 'Sets electrical and grid permit reminder due dates from fixed company rules (no external filing).',
-    4: 'Proposes January 13 as the first free weekday after parts arrive and permits are due. Waits for your yes.',
-    5: 'Adds one sample row for January 13 to the job log. The visit message to Dana is shown here, not sent.'
-  }
-
-  return {
-    ...source,
-    request: {
-      name: source.request.name,
-      message: 'Sample reply: Yes, please go ahead with the 6.6 kW solar and 10 kWh battery quote.'
-    },
-    steps: source.steps.map((step, index) => ({
-      ...step,
-      detail: detailsByIndex[index] ?? stripPlaceholder(step.detail)
-    })),
-    reply: {
-      subject: 'Site visit plan for January 13 (sample draft, not sent)',
-      body: 'Hi Dana, your battery module arrives January 6, so we are holding January 13 for your site visit. Crew sheet and permit dates are ready in the job log.'
-    }
-  }
-}
-
-function enrichGenericRun(source: AgentRun): AgentRun {
-  return {
-    ...source,
-    request: { ...source.request, message: `Sample: ${stripPlaceholder(source.request.message)}` },
-    steps: source.steps.map(step => ({ ...step, detail: stripPlaceholder(step.detail) })),
-    reply: { ...source.reply, body: stripPlaceholder(source.reply.body) }
-  }
-}
-
 export function sanitizeRunForDisplay(run: AgentRun): AgentRun {
-  if (run.slug === 'sales') return enrichSalesDanaRun(run)
-  if (run.slug === 'operations') return enrichOpsDanaRun(run)
+  if (!run.draft) return run
 
-  return enrichGenericRun(run)
+  return {
+    ...run,
+    request: { ...run.request, message: stripPlaceholder(run.request.message) },
+    steps: run.steps.map(step => ({ ...step, detail: stripPlaceholder(step.detail) })),
+    reply: { ...run.reply, body: stripPlaceholder(run.reply.body) }
+  }
 }
 
 export const STAGE1_RUNS: AgentRun[] = RUNS.map(sanitizeRunForDisplay)

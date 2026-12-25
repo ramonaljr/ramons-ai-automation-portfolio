@@ -4,8 +4,7 @@
   "title": "Booked job to paid invoice",
   "icon": "receipt",
   "company": "Brightfold Solar",
-  "draft": true,
-  "ranOn": "2026-12-28",
+  "ranOn": "2026-12-25",
   "places": [
     {
       "id": "booked",
@@ -60,48 +59,48 @@
   "approve": "Approve the invoice",
   "request": {
     "name": "Dana Whitlock",
-    "message": "Placeholder: Quote BF-1042 booked for 6.6 kW solar system and 10 kWh battery ($17,700 total)."
+    "message": "Quote BF-1042 booked for 1 x 6.6 kW solar system, installed and 1 x 10 kWh battery, installed."
   },
   "steps": [
     {
       "from": "booked",
       "to": "deposit",
-      "title": "Booked job enters finance",
-      "detail": "Placeholder: BF-1042 is matched to the price list ($7,900 solar plus $9,800 battery = $17,700).",
+      "title": "Booked job BF-1042 enters finance",
+      "detail": "Matches quote BF-1042 against the price list: $7,900 solar system plus $9,800 battery = $17,700 total.",
       "status": "done",
       "at": 0
     },
     {
       "from": "deposit",
       "to": "followup",
-      "title": "30% deposit invoice prepared",
-      "detail": "Placeholder: INV-2044 sets a $5,310 deposit due in 7 days and confirms no duplicate exists.",
+      "title": "30% deposit invoice INV-2044 prepared",
+      "detail": "Calculates a $5,310 deposit due Friday 1 January 2027 ($12,390 balance after install) and confirms no duplicate exists.",
       "status": "done",
-      "at": 1
+      "at": 4
     },
     {
       "from": "followup",
       "to": "expenses",
       "title": "Overdue balances checked",
-      "detail": "Placeholder: flags INV-2043 for Helen Marsh ($2,790 overdue by 11 days) and ignores paid invoices.",
+      "detail": "Flags INV-2043 for Helen Marsh ($2,790 deposit, 8 days overdue) and ignores paid invoice INV-2041 ($1,770).",
       "status": "done",
-      "at": 2
+      "at": 4
     },
     {
       "from": "expenses",
       "to": "summary",
       "title": "Job costs and margin totalled",
-      "detail": "Placeholder: matches panels, inverter, battery, permits and labour ($13,280 cost, $4,420 gross margin, 25%).",
+      "detail": "Sums parts ($11,400), permits ($530), and labour ($1,350) for $13,280 total cost, $4,420 gross margin, and 25% margin.",
       "status": "done",
-      "at": 3
+      "at": 4
     },
     {
       "from": "summary",
       "to": "owner",
       "title": "Your turn: approve the invoice",
-      "detail": "Placeholder: the monthly summary agent wrote the recap and code checked every dollar amount. Nothing is sent or logged yet.",
+      "detail": "Monthly summary agent wrote the plain-English recap and code verified every dollar figure and percentage. Nothing is written yet.",
       "status": "waiting",
-      "at": 11,
+      "at": 177,
       "checks": [
         {
           "label": "Every dollar amount matches the finance records",
@@ -112,13 +111,13 @@
     {
       "from": "owner",
       "to": "accounts",
-      "title": "Invoice logged in Accounts",
-      "detail": "Placeholder: one row is added to the Accounts log after re-checking for duplicates. No email is sent.",
+      "title": "Invoice INV-2044 logged in Accounts",
+      "detail": "Re-checks Accounts for duplicates and appends INV-2044 for quote BF-1042. No email is sent to the customer.",
       "status": "done"
     }
   ],
   "reply": {
-    "subject": "Deposit invoice INV-2044 for Dana Whitlock (shown here, not sent)",
-    "body": "Placeholder: Hi Dana Whitlock, here is your 30% deposit invoice ($5,310) for quote BF-1042 ($17,700 total)."
+    "subject": "Deposit invoice INV-2044 for quote BF-1042",
+    "body": "Hi Dana Whitlock,\n\nThank you for booking your Brightfold Solar install (quote BF-1042).\nHere is your 30% deposit invoice:\n- 1 x 6.6 kW solar system, installed: $7,900\n- 1 x 10 kWh battery, installed: $9,800\n\nJob total: $17,700\nDeposit due (30%): $5,310\nRemaining balance after install: $12,390\nInvoice number: INV-2044\nDue date: Friday 1 January 2027\n\nPlease reply if you have any questions before paying.\n\nBrightfold Solar"
   }
 }

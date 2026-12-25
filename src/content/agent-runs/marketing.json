@@ -4,8 +4,7 @@
   "title": "Finished job to approved post",
   "icon": "megaphone",
   "company": "Brightfold Solar",
-  "draft": true,
-  "ranOn": "2026-12-28",
+  "ranOn": "2026-12-25",
   "places": [
     {
       "id": "finished",
@@ -53,14 +52,14 @@
   "approve": "Approve the post",
   "request": {
     "name": "Dana Whitlock",
-    "message": "Placeholder: Five stars for our 6.6 kW solar system and 10 kWh battery install in Bayside."
+    "message": "The Brightfold Solar crew turned up right on time, explained the inverter app clearly, and left the driveway spotless. Really happy with our new 6.6 kW solar system and 10 kWh battery."
   },
   "steps": [
     {
       "from": "finished",
       "to": "writer",
       "title": "Dana's finished job comes in",
-      "detail": "Placeholder: completed job summary and five-star review enter with surname and street address stripped.",
+      "detail": "Completed job BF-1042 (Bayside, 5-star review) enters with surname and street address stripped before AI sees it.",
       "status": "done",
       "at": 0
     },
@@ -68,25 +67,25 @@
       "from": "writer",
       "to": "reviews",
       "title": "Content writer drafts the spotlight post",
-      "detail": "Placeholder: writes a short first-name spotlight post for the 6.6 kW solar and 10 kWh battery install.",
+      "detail": "Writes headline 'Dana from Bayside loves new 6.6 kW solar + battery' and a short post using first name and suburb only.",
       "status": "done",
-      "at": 7
+      "at": 68
     },
     {
       "from": "reviews",
       "to": "scheduler",
       "title": "Review replies drafts a thank-you",
-      "detail": "Placeholder: writes a polite reply to Dana's five-star review using only facts she shared.",
+      "detail": "Drafts a warm reply thanking Dana for mentioning the crew timing, inverter app walkthrough, and tidy driveway.",
       "status": "done",
-      "at": 13
+      "at": 68
     },
     {
       "from": "scheduler",
       "to": "owner",
       "title": "Your turn: approve the post",
-      "detail": "Placeholder: checks pass and Tuesday 19 January 2027 is picked as the next free weekday slot.",
+      "detail": "All three safety checks pass and Tuesday 19 January 2027 is picked as the next free Instagram weekday slot.",
       "status": "waiting",
-      "at": 14,
+      "at": 68,
       "checks": [
         {
           "label": "No banned savings promises",
@@ -106,12 +105,12 @@
       "from": "owner",
       "to": "social",
       "title": "Draft saved to the social queue",
-      "detail": "Placeholder: one approved draft row is saved for the weekday slot. Nothing is published automatically.",
+      "detail": "Re-checks the queue for conflicts and saves one approved draft row for Tuesday 19 January 2027. Nothing is published automatically.",
       "status": "done"
     }
   ],
   "reply": {
     "subject": "Spotlight post draft for Tuesday 19 January 2027 (not published)",
-    "body": "Placeholder: Thanks to Dana in Bayside for welcoming our crew to install a 6.6 kW solar system and 10 kWh battery."
+    "body": "Dana from Bayside says the Brightfold Solar crew arrived on time, clearly explained the inverter app, and left the driveway spotless. Thrilled with the new 6.6 kW solar system and 10 kWh battery.\n\nReview reply draft:\nHello Dana, thanks for your wonderful review! We're glad the crew arrived on time, explained the inverter app, and left the driveway spotless. Enjoy your 6.6 kW solar system and 10 kWh battery!"
   }
 }

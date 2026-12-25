@@ -111,9 +111,9 @@ test('a send-back is optional unless the run asks for it', () => {
 
 test('work that was sent back must be handed on again', () => {
   refuses('Work was sent back and never handed on again', next => {
-    const sentBack = next.steps.findIndex(step => step.status === 'rejected')
+    const sentBack = next.steps.findLastIndex(step => step.status === 'rejected')
 
-    next.steps.splice(sentBack + 1, 2)
+    next.steps.splice(sentBack + 1, 1)
   })
 })
 
@@ -125,8 +125,16 @@ test('a send-back with no failed check is refused', () => {
 
 test('a failed check on a step that went through is refused', () => {
   refuses('A step with a failed check is not marked as sent back', next => {
-    next.steps.find(step => step.status === 'waiting').checks[0].ok = false
+    next.steps.find(step => step.status === 'done' && step.checks?.length).checks[0].ok = false
   })
+  assert.ok(
+    runProblems({
+      ...readRun('operations.json'),
+      steps: readRun('operations.json').steps.map(step =>
+        step.status === 'waiting' ? { ...step, checks: [{ label: 'Check failed early', ok: false }] } : step
+      )
+    }).includes('A step with a failed check is not marked as sent back')
+  )
 })
 
 test('times that go backwards are refused', () => {
@@ -144,8 +152,8 @@ test('the map marks who has the work now, and everything as done at the end', ()
   const sentBack = run.steps.findIndex(step => step.status === 'rejected')
 
   assert.equal(placeStates(run, 0).lead, 'active')
-  assert.equal(placeStates(run, sentBack).price, 'done')
-  assert.equal(placeStates(run, sentBack).sales, 'rejected')
+  assert.equal(placeStates(run, sentBack)[run.steps[sentBack].from], 'done')
+  assert.equal(placeStates(run, sentBack)[run.steps[sentBack].to], 'rejected')
   assert.equal(placeStates(run, run.steps.length - 2).owner, 'waiting')
   assert.ok(Object.values(placeStates(run, run.steps.length - 1)).every(state => state === 'done'))
 })

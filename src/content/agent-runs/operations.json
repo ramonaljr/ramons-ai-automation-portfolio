@@ -4,8 +4,7 @@
   "title": "Accepted quote to booked job",
   "icon": "calendar",
   "company": "Brightfold Solar",
-  "draft": true,
-  "ranOn": "2026-12-28",
+  "ranOn": "2026-12-25",
   "places": [
     {
       "id": "quote",
@@ -60,14 +59,14 @@
   "approve": "Approve the plan",
   "request": {
     "name": "Dana Whitlock",
-    "message": "Placeholder: Yes, please go ahead with the quote."
+    "message": "Hi, yes please, we'd like to go ahead. The meter box is on the side of the house and we have a dog in the back yard. Could you come on a weekday morning?"
   },
   "steps": [
     {
       "from": "quote",
       "to": "crew",
-      "title": "Dana accepts the quote",
-      "detail": "Placeholder: the approved quote and Dana’s yes come in.",
+      "title": "Dana accepts quote BF-1042",
+      "detail": "Accepted quote BF-1042 (6.6 kW solar system and 10 kWh battery) arrives with Dana's weekday morning note.",
       "status": "done",
       "at": 0
     },
@@ -75,9 +74,9 @@
       "from": "crew",
       "to": "parts",
       "title": "The crew notes agent writes a job sheet",
-      "detail": "Placeholder: what to install, what to check on site and what is still open.",
+      "detail": "Lists the 6.6 kW solar system and 10 kWh battery, flags the side meter box and dog in the backyard, and notes two open questions.",
       "status": "done",
-      "at": 8,
+      "at": 24,
       "checks": [
         {
           "label": "The job sheet matches the quote",
@@ -88,37 +87,37 @@
     {
       "from": "parts",
       "to": "permits",
-      "title": "Parts are compared with the list",
-      "detail": "Placeholder: lists what is short and when it arrives. Nothing is ordered.",
+      "title": "Parts are compared with the stock list",
+      "detail": "Checks all 5 parts against stock: 1 short Battery module, 5 kWh (need 2, in stock 1), arriving 2027-01-06. Nothing is ordered.",
       "status": "done",
-      "at": 9
+      "at": 24
     },
     {
       "from": "permits",
       "to": "booking",
-      "title": "Permit tasks get due dates",
-      "detail": "Placeholder: sets the due dates from fixed rules. Nothing is sent.",
+      "title": "Permit reminders get due dates",
+      "detail": "Sets fixed-rule due dates: Battery installation notice (2026-12-30), Building permit (2027-01-04), and Grid connection approval (2027-01-09).",
       "status": "done",
-      "at": 10
+      "at": 24
     },
     {
       "from": "booking",
       "to": "owner",
-      "title": "Your turn: approve the plan",
-      "detail": "Placeholder: a visit day is proposed. Nothing is written until you say yes.",
+      "title": "Your turn: approve the visit plan",
+      "detail": "Skips booked days 11 and 12 January and proposes Wednesday 13 January 2027. Nothing is written until you approve.",
       "status": "waiting",
-      "at": 11
+      "at": 24
     },
     {
       "from": "owner",
       "to": "schedule",
-      "title": "The job is on the schedule",
-      "detail": "Placeholder: one row is added to the job log. The message to Dana is not sent.",
+      "title": "The job is booked on the schedule",
+      "detail": "Re-checks the job log for conflicts and adds BF-1042 for Wednesday 13 January 2027. The message to Dana is shown here, not sent.",
       "status": "done"
     }
   ],
   "reply": {
-    "subject": "Visit message to Dana (shown here, not sent)",
-    "body": "Placeholder: Hi Dana, we have a day in mind for your site visit."
+    "subject": "Your visit on Wednesday 13 January 2027",
+    "body": "Hi Dana Whitlock,\n\nThank you for accepting quote BF-1042. We can visit on Wednesday 13 January 2027 for:\n- 1 x 6.6 kW solar system, installed\n- 1 x 10 kWh battery, installed\n\nPlease reply to confirm that the date suits you.\n\nBrightfold Solar"
   }
 }

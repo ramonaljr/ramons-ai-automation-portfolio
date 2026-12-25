@@ -76,9 +76,9 @@ const SHOWCASE_TABS: readonly ShowcaseTab[] = [
     hash: 'task:sales-dana',
     image: '/images/agent-dashboard/canvas.webp',
     alt: 'Brightfold Solar per-task n8n workflow canvas paused at Step 5 where Price check catches the $8,200 vs $9,800 battery price mismatch',
-    title: 'The $8,200 vs $9,800 battery price catch',
+    title: 'Real send-backs & $8,200 catch',
     caption:
-      'Replay Dana Whitlock’s solar quote step by step. When Sales drafts an $8,200 battery instead of the $9,800 list price, Price check sends it back before you ever see the email.',
+      'Replay Dana Whitlock’s real Sales quote run step by step. Checking sends back unsupported claims twice, and Price check flags the stray $8,200 figure at the 2-fix limit before you review the draft.',
     icon: Play
   },
   {

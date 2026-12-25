@@ -118,6 +118,24 @@ function roundedPolylinePath(points: Point[], radius = 14): string {
 }
 
 function forwardWirePath(from: NodePos, to: NodePos): string {
+  if (to.index - from.index > 1) {
+    const archY = Math.max(FRAME_TOP + 38, NODE_Y - 24)
+    const sx = from.cx
+    const sy = from.y
+    const tx = to.cx
+    const ty = to.y
+
+    return roundedPolylinePath(
+      [
+        { x: sx, y: sy },
+        { x: sx, y: archY },
+        { x: tx, y: archY },
+        { x: tx, y: ty }
+      ],
+      12
+    )
+  }
+
   const sx = from.x + NODE_W
   const sy = from.cy
   const tx = to.x
@@ -345,27 +363,47 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
   }, [posById, run.steps])
 
   const rejectedEdges = useMemo(() => {
-    return run.steps
-      .map((step, idx) => ({ step, idx }))
-      .filter(({ step }) => step.status === 'rejected')
-      .map(({ step, idx }) => {
-        const failed = step.checks?.find(check => !check.ok)
-        const pricePair = failed?.note?.match(/(\$[\d,]+).*?(\$[\d,]+)/)
+    const byPair = new Map<string, { key: string; from: string; to: string; idx: number; count: number; note: string }>()
 
-        const note = pricePair
-          ? `Sent back: ${pricePair[1]} vs ${pricePair[2]}`
-          : failed?.note
-            ? `Sent back: ${failed.note}`
-            : 'Sent back to fix'
+    run.steps.forEach((step, idx) => {
+      if (step.status !== 'rejected') return
+      const pairKey = `${step.from}->${step.to}`
+      const existing = byPair.get(pairKey)
 
-        return {
-          key: `back-${step.from}-${step.to}-${idx}`,
-          from: step.from,
-          to: step.to,
-          idx,
-          note
-        }
+      if (existing) {
+        existing.count += 1
+        existing.idx = idx
+
+        return
+      }
+
+      const failed = step.checks?.find(check => !check.ok)
+      const pricePair = failed?.note?.match(/(\$[\d,]+).*?(\$[\d,]+)/)
+      const rawNote = pricePair ? `${pricePair[1]} vs ${pricePair[2]}` : (failed?.note ?? 'fix requested')
+
+      byPair.set(pairKey, {
+        key: `back-${step.from}-${step.to}-${idx}`,
+        from: step.from,
+        to: step.to,
+        idx,
+        count: 1,
+        note: rawNote
       })
+    })
+
+    return [...byPair.values()].map(edge => {
+      const prefix = edge.count > 1 ? `Sent back (${edge.count}x): ` : 'Sent back: '
+      const maxNoteLen = Math.max(12, 38 - prefix.length)
+      const shortNote = edge.note.length > maxNoteLen ? `${edge.note.slice(0, maxNoteLen - 3)}...` : edge.note
+
+      return {
+        key: edge.key,
+        from: edge.from,
+        to: edge.to,
+        idx: edge.idx,
+        note: `${prefix}${shortNote}`
+      }
+    })
   }, [run.steps])
 
   // Clamp pan cleanly so the canvas stays easy to find

@@ -134,7 +134,14 @@ export function runProblems(run: AgentRun): string[] {
 
   for (const [i, step] of steps.entries()) {
     if (step.status !== 'rejected') {
-      if (step.checks?.some(check => !check.ok)) problems.push('A step with a failed check is not marked as sent back')
+      const escalatedAfterTwoFixes =
+        step.status === 'waiting' &&
+        byId.get(step.to)?.kind === 'person' &&
+        steps.slice(0, i).filter(earlier => earlier.status === 'rejected').length >= 2
+
+      if (!escalatedAfterTwoFixes && step.checks?.some(check => !check.ok)) {
+        problems.push('A step with a failed check is not marked as sent back')
+      }
 
       continue
     }
