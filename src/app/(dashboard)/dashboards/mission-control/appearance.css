@@ -807,3 +807,22 @@
 .mc.mc-v2[data-wallpaper='obsidian'] .mc-v2-btn.is-primary {
   color: var(--mc-accent-ink);
 }
+
+.mc.mc-v2:not([data-wallpaper='paper'])
+  :is(
+    .mc-approval-card,
+    .mc-live-assignment,
+    .mc-triage-card,
+    .mc-eval-card,
+    .mc-goal-card,
+    .mc-run-card,
+    .mc-memory-rail,
+    .mc-missions-list-panel,
+    .mc-mission-detail,
+    .mc-appr
+  ) {
+  border-color: var(--mc-glass-border, var(--mc-hair));
+  background: var(--mc-glass);
+  backdrop-filter: blur(calc(var(--mc-gblur, 24px) * 0.78)) saturate(1.22);
+  box-shadow: var(--mc-glass-shadow);
+}

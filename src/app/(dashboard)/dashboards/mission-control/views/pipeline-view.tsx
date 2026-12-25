@@ -33,6 +33,7 @@ import {
   type DeskAlwaysOn
 } from '../../pipeline/client-always-on'
 import { deskClients, missionHref } from '../../pipeline/desk-always-on'
+import { publishPipelineSnapshot } from '../components/use-pipeline'
 import './pipeline.css'
 
 export type PipelineSubTab = 'leads' | 'outreach' | 'pipeline' | 'clients' | 'scorecard' | 'upwork'
@@ -148,7 +149,10 @@ export function PipelineView({ initialTab = 'leads', onOpenWorkflow, onTabChange
     loadedAt.current = Date.now()
 
     try {
-      setSnapshot(await request<DeskSnapshot>('/api/client-desk'))
+      const next = await request<DeskSnapshot>('/api/client-desk')
+
+      setSnapshot(next)
+      publishPipelineSnapshot(next)
       setError('')
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : 'Pipeline data is unavailable right now.')
@@ -169,6 +173,7 @@ export function PipelineView({ initialTab = 'leads', onOpenWorkflow, onTabChange
 
         if (!alive) return
         setSnapshot(next)
+        publishPipelineSnapshot(next)
         setError('')
       } catch (problem) {
         if (!alive) return
@@ -199,6 +204,7 @@ export function PipelineView({ initialTab = 'leads', onOpenWorkflow, onTabChange
       const next = await request<DeskSnapshot>('/api/client-desk', command)
 
       setSnapshot(next)
+      publishPipelineSnapshot(next)
       setError('')
 
       return next

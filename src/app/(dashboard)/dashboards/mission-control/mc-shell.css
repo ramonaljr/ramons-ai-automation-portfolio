@@ -16,6 +16,7 @@
   --mc-accent-wash: #fdf1ec;
   --mc-ok: #166534;
   --mc-ok-soft: #e2f5ea;
+  --mc-good: var(--mc-ok);
   --mc-warn: #854d0e;
   --mc-warn-soft: #fef0cd;
   --mc-bad: #9f2d20;
@@ -28,6 +29,10 @@
   --mc-shadow: 0 1px 2px rgb(28 36 48 / 5%), 0 12px 28px -18px rgb(28 36 48 / 14%);
   --mc-shadow-soft: 0 1px 2px rgb(28 36 48 / 4%);
   --mc-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --mc-spring: var(--mc-ease);
+  --mc-wall-dim: 0;
+  --mc-frost: 0.78;
+  --mc-gblur: 14px;
   --mc-display: var(--font-mc-display), Georgia, serif;
   --mc-body: var(--font-mc-body), var(--font-satoshi), system-ui, -apple-system, sans-serif;
   --mc-mono: var(--font-mc-mono), ui-monospace, SFMono-Regular, Menlo, monospace;

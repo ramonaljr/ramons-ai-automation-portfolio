@@ -1402,14 +1402,6 @@ export function LiveMissions({ view = 'missions' }: { view?: 'missions' }) {
   const [searchQuery, setSearchQuery] = useState('')
   const [engagementFilter, setEngagementFilter] = useState('')
 
-  useEffect(() => {
-    const openCreate = () => setCreateOpen(true)
-
-    window.addEventListener('mc-open-create-mission', openCreate)
-
-    return () => window.removeEventListener('mc-open-create-mission', openCreate)
-  }, [])
-
   const mission = data?.missions.find(item => item.id === selected)
 
   const filteredMissions = useMemo(() => {

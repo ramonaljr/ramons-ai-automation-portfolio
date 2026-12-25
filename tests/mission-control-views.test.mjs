@@ -497,3 +497,90 @@ test('Tokari shell, Workflows n8n Canvas, Pipeline transfer, and Wallpaper prese
   assert.equal(traceWaterfall.includes('attempt?.startedAt'), true)
   assert.match(ideasPage, /redirect\('\/dashboard#ideas'\)/)
 })
+
+test('Mission Control v2 has zero unstyled custom classes, zero undefined CSS vars, static /dashboard links, and single create-mission listener', async () => {
+  const { readdirSync, readFileSync, existsSync, statSync } = await import('node:fs')
+  const { resolve, dirname, join, relative } = await import('node:path')
+  const { fileURLToPath } = await import('node:url')
+
+  const root = resolve(fileURLToPath(new URL('../src/app/(dashboard)/dashboards/mission-control', import.meta.url)))
+
+  function walk(dir) {
+    const out = []
+
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name)
+
+      if (entry.isDirectory()) out.push(...walk(full))
+      else if (/\.(ts|tsx|css)$/.test(full)) out.push(full)
+    }
+
+    return out
+  }
+
+  const allFiles = walk(root)
+  const visited = new Set()
+  const queue = [join(root, 'page.tsx')]
+
+  while (queue.length > 0) {
+    const cur = queue.shift()
+
+    if (visited.has(cur)) continue
+    visited.add(cur)
+    const text = readFileSync(cur, 'utf8')
+
+    for (const match of text.matchAll(/(?:from\s+|import\s+)["'](\.[^"']+)["']/g)) {
+      const base = resolve(dirname(cur), match[1])
+
+      for (const cand of [base, `${base}.ts`, `${base}.tsx`, `${base}.css`, join(base, 'index.ts'), join(base, 'index.tsx')]) {
+        if (existsSync(cand) && statSync(cand).isFile()) {
+          queue.push(cand)
+          break
+        }
+      }
+    }
+  }
+
+  const cssFiles = allFiles.filter(f => visited.has(f) && f.endsWith('.css'))
+  const cssText = cssFiles.map(f => readFileSync(f, 'utf8')).join('\n')
+  const definedClasses = new Set([...cssText.matchAll(/\.([a-zA-Z_-][a-zA-Z0-9_-]*)/g)].map(m => m[1]))
+  const definedVars = new Set([...cssText.matchAll(/(--[a-zA-Z0-9_-]+)\s*:/g)].map(m => m[1]))
+
+  const undefinedVars = []
+
+  for (const file of cssFiles) {
+    const text = readFileSync(file, 'utf8')
+
+    for (const match of text.matchAll(/var\(\s*(--[a-zA-Z0-9_-]+)/g)) {
+      if (!definedVars.has(match[1]) && !match[1].startsWith('--font-')) {
+        undefinedVars.push(`${relative(root, file)}:${match[1]}`)
+      }
+    }
+  }
+
+  assert.deepEqual([...new Set(undefinedVars)], [], 'Undefined CSS variables found')
+
+  const unstyled = []
+  const dashboardLinks = []
+  const createListeners = []
+
+  for (const file of allFiles.filter(f => visited.has(f) && f.endsWith('.tsx'))) {
+    const rel = relative(root, file)
+    const text = readFileSync(file, 'utf8')
+
+    for (const match of text.matchAll(/className=(?:["']([^"']+)["']|\{[`"']([^`"']+)[`"']\})/g)) {
+      for (const cls of (match[1] || match[2] || '').split(/\s+/).filter(Boolean)) {
+        if (/^(mc|aos|agent|cdp|bfs)-/.test(cls) && !definedClasses.has(cls)) {
+          unstyled.push(`${rel}:.${cls}`)
+        }
+      }
+    }
+
+    if (/<Link\b[^>]*href=['"]\/dashboard['"]/.test(text)) dashboardLinks.push(rel)
+    if (text.includes("addEventListener('mc-open-create-mission'")) createListeners.push(rel)
+  }
+
+  assert.deepEqual([...new Set(unstyled)], [], 'Unstyled custom classes found')
+  assert.deepEqual(dashboardLinks, [], 'Static /dashboard must use <a>, not <Link>')
+  assert.equal(createListeners.length, 1, `Expected 1 mc-open-create-mission listener, got: ${createListeners.join(', ')}`)
+})

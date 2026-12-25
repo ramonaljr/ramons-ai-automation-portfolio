@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ExternalLink, LayoutGrid, LogOut } from 'lucide-react'
 
+import { rememberDashboard } from '@/lib/dashboard-home'
 import { getSupabase } from '@/lib/supabase'
 
 import { AppearanceControls } from '../appearance'
@@ -58,10 +59,10 @@ export function SettingsView({ appearance, reducedMotion }: McViewProps) {
         </div>
 
         <div className='mc-ts-workspace-links'>
-          <Link href='/dashboard' className='mc-v2-btn'>
+          <a href='/dashboard' className='mc-v2-btn' onClick={() => rememberDashboard('client-desk')}>
             <ExternalLink size={14} aria-hidden='true' />
             Open Client Desk
-          </Link>
+          </a>
           <Link href='/dashboards' className='mc-v2-btn'>
             <LayoutGrid size={14} aria-hidden='true' />
             All dashboards

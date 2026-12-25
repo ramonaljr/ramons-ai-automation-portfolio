@@ -69,6 +69,7 @@ export type TasksViewProps = {
   sampleTasks?: AgentBoardTask[]
   liveTasks?: AgentBoardTask[]
   onOpenTask?: (task: AgentBoardTask) => void
+  createMissionSignal?: number
 } & Partial<McViewProps>
 
 export function TasksView({
@@ -76,13 +77,20 @@ export function TasksView({
   sampleTasks = [],
   liveTasks = [],
   onOpenTask,
-  onOpenWorkflow
+  onOpenWorkflow,
+  createMissionSignal = 0
 }: TasksViewProps) {
   const { missionsData, actionsInbox, roster, runtime, pulse, liveUpdates, submitMissionCommand, busy } =
     useMissionControl()
 
   const [subView, setSubView] = useState<TasksSubView>('kanban')
   const [dialogOpen, setDialogOpen] = useState(false)
+  const [lastSignal, setLastSignal] = useState(0)
+
+  if (createMissionSignal > 0 && createMissionSignal !== lastSignal) {
+    setLastSignal(createMissionSignal)
+    setDialogOpen(true)
+  }
 
   const [title, setTitle] = useState('')
   const [template, setTemplate] = useState<MissionTemplate>('custom_mission')

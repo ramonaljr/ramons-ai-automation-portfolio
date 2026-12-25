@@ -61,6 +61,7 @@ import { type AgentBoardTask } from './agent-board'
 import { AppearanceSettings, useMissionAppearance } from './appearance'
 import { CommandPalette } from './components/command-palette'
 import { ConfirmCodeHost } from './components/confirm-code'
+import { usePipelineSnapshot } from './components/use-pipeline'
 import { useMergedWaitingItems } from './components/waiting-on-you'
 import type { McNavigateOptions, McViewProps } from './mc-view-types'
 import { MissionControlProvider, useMissionControl } from './mission-control-context'
@@ -150,6 +151,7 @@ function MissionShellInner({
   view,
   pipelineTab,
   workflowMissionId,
+  createMissionSignal,
   onNavigate,
   onPipelineTabChange,
   onOpenWorkflow,
@@ -168,6 +170,7 @@ function MissionShellInner({
   view: View
   pipelineTab: PipelineSubTab
   workflowMissionId: string | null
+  createMissionSignal: number
   onNavigate: (view: View, opts?: McNavigateOptions) => void
   onPipelineTabChange: (tab: PipelineSubTab) => void
   onOpenWorkflow: (missionId: string) => void
@@ -185,6 +188,8 @@ function MissionShellInner({
 }) {
   const { missionsData, runtime, runtimeUnavailable, roster, busy, refreshAll, selectMission, pulse } =
     useMissionControl()
+
+  const pipeline = usePipelineSnapshot()
 
   const sidebarMin = useSyncExternalStore(subscribeSidebarMin, readInitialSidebarMin, () => false)
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -290,7 +295,7 @@ function MissionShellInner({
   const trimmed = search.trim().toLowerCase()
 
   const searchResults = useMemo(() => {
-    if (!trimmed) return { pages: [], missions: [], agents: [] }
+    if (!trimmed) return { pages: [], missions: [], leads: [], agents: [] }
 
     const pages = NAV_ITEMS.filter(item => item.label.toLowerCase().includes(trimmed)).slice(0, 4)
 
@@ -305,6 +310,15 @@ function MissionShellInner({
       )
       .slice(0, 5)
 
+    const leads = (pipeline.snapshot?.leads ?? [])
+      .filter(
+        lead =>
+          lead.name.toLowerCase().includes(trimmed) ||
+          (lead.company ?? '').toLowerCase().includes(trimmed) ||
+          (lead.email ?? '').toLowerCase().includes(trimmed)
+      )
+      .slice(0, 4)
+
     const agents = roster
       .filter(
         entry =>
@@ -314,11 +328,14 @@ function MissionShellInner({
       )
       .slice(0, 4)
 
-    return { pages, missions, agents }
-  }, [trimmed, missionsData, roster])
+    return { pages, missions, leads, agents }
+  }, [trimmed, missionsData, pipeline.snapshot, roster])
 
   const hasSearchHits =
-    searchResults.pages.length > 0 || searchResults.missions.length > 0 || searchResults.agents.length > 0
+    searchResults.pages.length > 0 ||
+    searchResults.missions.length > 0 ||
+    searchResults.leads.length > 0 ||
+    searchResults.agents.length > 0
 
   const viewProps: McViewProps = {
     onNavigate,
@@ -513,7 +530,7 @@ function MissionShellInner({
                 <input
                   type='search'
                   className='mc-v2-search'
-                  placeholder='Search missions, agents, and pages'
+                  placeholder='Search missions, leads, agents, or pages'
                   value={search}
                   onFocus={() => setSearchOpen(true)}
                   onBlur={() => setTimeout(() => setSearchOpen(false), 160)}
@@ -521,7 +538,7 @@ function MissionShellInner({
                     setSearch(event.target.value)
                     setSearchOpen(true)
                   }}
-                  aria-label='Search missions, agents, and pages'
+                  aria-label='Search missions, leads, agents, or pages'
                 />
 
                 {searchOpen && trimmed && (
@@ -567,6 +584,28 @@ function MissionShellInner({
                           >
                             <span>{mission.title}</span>
                             <small>{mission.status.replaceAll('_', ' ')}</small>
+                          </button>
+                        ))}
+                      </>
+                    )}
+
+                    {searchResults.leads.length > 0 && (
+                      <>
+                        <span className='mc-v2-search-group-label'>Leads</span>
+                        {searchResults.leads.map(lead => (
+                          <button
+                            key={`lead:${lead.id}`}
+                            type='button'
+                            className='mc-v2-search-hit'
+                            onMouseDown={event => event.preventDefault()}
+                            onClick={() => {
+                              onNavigate('pipeline', { pipelineTab: 'leads' })
+                              setSearch('')
+                              setSearchOpen(false)
+                            }}
+                          >
+                            <span>{lead.name}</span>
+                            <small>{lead.company || lead.status}</small>
                           </button>
                         ))}
                       </>
@@ -673,6 +712,7 @@ function MissionShellInner({
                   onOpenTask={openTask}
                   onOpenWorkflow={onOpenWorkflow}
                   onNavigate={onNavigate}
+                  createMissionSignal={createMissionSignal}
                 />
               )}
               {view === 'knowledge' && <KnowledgeView {...viewProps} />}
@@ -778,6 +818,7 @@ function MissionControlStateHost() {
   const [view, setView] = useState<View>('home')
   const [pipelineTab, setPipelineTab] = useState<PipelineSubTab>('leads')
   const [workflowMissionId, setWorkflowMissionId] = useState<string | null>(null)
+  const [createMissionSignal, setCreateMissionSignal] = useState(0)
   const [locationVersion, setLocationVersion] = useState(0)
   const [selectedTask, setSelectedTask] = useState<Task | null>(null)
   const [connection, setConnection] = useState('Checking connection')
@@ -857,8 +898,8 @@ function MissionControlStateHost() {
   )
 
   const onOpenNewMission = useCallback(() => {
+    setCreateMissionSignal(value => value + 1)
     onNavigate('tasks')
-    window.setTimeout(() => window.dispatchEvent(new Event('mc-open-create-mission')), 60)
   }, [onNavigate])
 
   useEffect(() => {
@@ -1015,6 +1056,7 @@ function MissionControlStateHost() {
       view={view}
       pipelineTab={pipelineTab}
       workflowMissionId={workflowMissionId}
+      createMissionSignal={createMissionSignal}
       onNavigate={onNavigate}
       onPipelineTabChange={onPipelineTabChange}
       onOpenWorkflow={onOpenWorkflow}

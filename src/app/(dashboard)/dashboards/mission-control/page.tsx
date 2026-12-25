@@ -5,6 +5,7 @@ import { DashboardAccess } from '@/components/dashboard/dashboard-access'
 
 import { MissionControl } from './mission-control'
 import './mc-shell.css'
+import './mc-components.css'
 import './appearance.css'
 import './uistacks-bridge.css'
 

@@ -51,6 +51,12 @@ function emit(patch: Partial<PipelineStoreState>) {
   listeners.forEach(listener => listener())
 }
 
+/** Publishes a fresh Client Desk snapshot so Home, Analytics, Notifications, and topbar Search stay in sync. */
+export function publishPipelineSnapshot(snapshot: ClientDeskSnapshot) {
+  started = true
+  emit({ snapshot, error: '', loading: false, busy: false })
+}
+
 function subscribe(listener: () => void) {
   listeners.add(listener)
 
