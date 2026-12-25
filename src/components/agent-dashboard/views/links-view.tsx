@@ -12,9 +12,9 @@ import { BadgePill, EmptyNotice, Modal, PageHeader, PillTabs, SearchField, UiIco
 type LinkFilter = 'all' | 'on' | 'msg' | 'data' | 'run'
 
 const UPCOMING_CONNECTORS = [
-  { name: 'Buffer', scope: 'Finished solar install posts (Stage 2)', status: 'Ready in sample' },
-  { name: 'QuickBooks', scope: 'Solar deposit & balance invoices (Stage 2)', status: 'Ready in sample' },
-  { name: 'WhatsApp', scope: 'Homeowner battery & warranty questions (Stage 2)', status: 'Ready in sample' }
+  { name: 'Buffer', scope: 'Finished solar install posts (Marketing)', status: 'Ready in sample' },
+  { name: 'QuickBooks', scope: 'Solar deposit & balance invoices (Finance)', status: 'Ready in sample' },
+  { name: 'WhatsApp', scope: 'Homeowner battery & warranty questions (Customer care)', status: 'Ready in sample' }
 ]
 
 export function IntegrationsView() {
@@ -57,7 +57,7 @@ export function IntegrationsView() {
     <div className="space-y-3.5">
       <PageHeader
         title="Integrations"
-        description="The tools Brightfold Solar uses for Stage 1 and the ones planned for later departments."
+        description="The tools Brightfold Solar uses across Sales, Operations, Finance, Marketing, and Customer care."
         actions={
           <div className="bfs-hd">
             <span className="bfs-tag">Sample data</span>
@@ -126,7 +126,7 @@ export function IntegrationsView() {
         open={addOpen}
         onClose={() => setAddOpen(false)}
         title="Add a connector"
-        description="In a live Brightfold Solar build, credentials live safely inside n8n and Hermes. In this sample dashboard, you can test connecting the planned Stage 2 tools below."
+        description="In a live Brightfold Solar build, credentials live safely inside n8n and Hermes. In this sample dashboard, you can test connecting the optional channels below."
         footer={
           <button
             type="button"

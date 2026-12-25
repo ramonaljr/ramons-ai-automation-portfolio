@@ -29,7 +29,7 @@ import { motion, useReducedMotion } from 'motion/react'
 
 import { placeStates, type HandOff, type Place, type PlaceState } from '@/lib/agent-run'
 
-import { TASK_RUNS, getTaskById, stripPlaceholder } from '../data'
+import { STAGE1_RUNS, TASK_RUNS, getTaskById, getTasksByDept, stripPlaceholder } from '../data'
 import { useDashboard } from '../store'
 import type { TaskRun, TaskStartMode } from '../types'
 import { BadgePill, RunIcon, SubNodeIcon } from '../ui'
@@ -749,36 +749,62 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
           </div>
         </div>
 
-        {/* Quick Task Switcher Pills */}
-        <div className="mt-3 flex flex-wrap items-center gap-1.5" aria-label="Switch task workflow">
-          <span className="mr-1 text-[0.76rem] font-medium text-[#66645e]">Tasks:</span>
-          {TASK_RUNS.map(item => {
-            const active = item.id === task.id
-            const itemApproved = isApproved(item.id)
-            const needsYou = !itemApproved && item.status === 'waiting'
+        {/* Quick Task Switcher Pills (Current department + jump across all 5 departments) */}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2" aria-label="Switch task workflow">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-0.5 text-[0.76rem] font-medium text-[#66645e]">{run.department}:</span>
+            {getTasksByDept(task.deptSlug).map(item => {
+              const active = item.id === task.id
+              const itemApproved = isApproved(item.id)
+              const needsYou = !itemApproved && item.status === 'waiting'
 
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => openTaskCanvas(item.id, 'play')}
-                className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-full border px-3 text-[0.78rem] font-medium transition-colors ${
-                  active
-                    ? 'border-[#252523] bg-[#d0ee7e] text-[#252523]'
-                    : 'border-[#e2dfd7] bg-[#faf9f6] text-[#4c4a44] hover:bg-[#f1f0eb]'
-                }`}
-              >
-                <span
-                  className={`h-2 w-2 rounded-full ${
-                    needsYou ? 'bg-[#e0a63a]' : 'bg-[#2c6b39]'
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => openTaskCanvas(item.id, 'play')}
+                  className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-full border px-3 text-[0.78rem] font-medium transition-colors ${
+                    active
+                      ? 'border-[#252523] bg-[#d0ee7e] text-[#252523]'
+                      : 'border-[#e2dfd7] bg-[#faf9f6] text-[#4c4a44] hover:bg-[#f1f0eb]'
                   }`}
-                  aria-hidden="true"
-                />
-                <span>{item.customer}</span>
-                <span className="text-[0.7rem] opacity-70">{item.run.department}</span>
-              </button>
-            )
-          })}
+                >
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      needsYou ? 'bg-[#e0a63a]' : 'bg-[#2c6b39]'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span>{item.customer}</span>
+                </button>
+              )
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="mr-0.5 text-[0.74rem] text-[#66645e]">Departments:</span>
+            {STAGE1_RUNS.map(deptRun => {
+              const deptPrimary = getTasksByDept(deptRun.slug).find(item => item.isPrimary) ?? getTasksByDept(deptRun.slug)[0]
+              const isCurrentDept = deptRun.slug === task.deptSlug
+
+              if (!deptPrimary) return null
+
+              return (
+                <button
+                  key={deptRun.slug}
+                  type="button"
+                  onClick={() => openTaskCanvas(deptPrimary.id, 'play')}
+                  className={`min-h-[28px] rounded-full border px-2.5 text-[0.74rem] font-medium transition-colors ${
+                    isCurrentDept
+                      ? 'border-[#252523] bg-[#252523] text-white'
+                      : 'border-[#e2dfd7] bg-white text-[#66645e] hover:bg-[#f1f0eb] hover:text-[#252523]'
+                  }`}
+                >
+                  {deptRun.department}
+                </button>
+              )
+            })}
+          </div>
         </div>
       </section>
 
@@ -1453,7 +1479,7 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
 
                   {rejectedHere && (
                     <p className="rounded-[12px] bg-[#fde2d8] px-2.5 py-1.5 text-[0.78rem] font-medium text-[#a3341c]">
-                      Loop back to Sales: {rejectedHere.note}
+                      Loop back to {posById.get(rejectedHere.to)?.place.name ?? 'previous step'}: {rejectedHere.note}
                     </p>
                   )}
                 </button>

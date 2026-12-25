@@ -17,7 +17,15 @@ export const ICON_NAMES = [
   'package',
   'bell',
   'calendar',
-  'schedule'
+  'schedule',
+  'receipt',
+  'wallet',
+  'book',
+  'sun',
+  'star',
+  'send',
+  'message',
+  'megaphone'
 ] as const
 
 export type IconName = (typeof ICON_NAMES)[number]

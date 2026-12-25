@@ -1,0 +1,124 @@
+{
+  "slug": "finance",
+  "department": "Finance",
+  "title": "Booked job to paid invoice",
+  "icon": "receipt",
+  "company": "Brightfold Solar",
+  "draft": true,
+  "ranOn": "2026-12-28",
+  "places": [
+    {
+      "id": "booked",
+      "name": "Booked job",
+      "does": "Dana's confirmed install",
+      "kind": "source",
+      "icon": "calendar"
+    },
+    {
+      "id": "deposit",
+      "name": "Deposit invoice",
+      "does": "Sets the 30% deposit",
+      "kind": "automation",
+      "icon": "receipt"
+    },
+    {
+      "id": "followup",
+      "name": "Payment follow-up",
+      "does": "Checks overdue balances",
+      "kind": "automation",
+      "icon": "bell"
+    },
+    {
+      "id": "expenses",
+      "name": "Expense log",
+      "does": "Totals job costs and margin",
+      "kind": "automation",
+      "icon": "wallet"
+    },
+    {
+      "id": "summary",
+      "name": "Monthly summary",
+      "does": "Writes plain-English recap",
+      "kind": "ai",
+      "icon": "file"
+    },
+    {
+      "id": "owner",
+      "name": "You",
+      "does": "Approve the invoice",
+      "kind": "person",
+      "icon": "approve"
+    },
+    {
+      "id": "accounts",
+      "name": "Accounts",
+      "does": "Holds the invoice record",
+      "kind": "app",
+      "icon": "book"
+    }
+  ],
+  "approve": "Approve the invoice",
+  "request": {
+    "name": "Dana Whitlock",
+    "message": "Placeholder: Quote BF-1042 booked for 6.6 kW solar system and 10 kWh battery ($17,700 total)."
+  },
+  "steps": [
+    {
+      "from": "booked",
+      "to": "deposit",
+      "title": "Booked job enters finance",
+      "detail": "Placeholder: BF-1042 is matched to the price list ($7,900 solar plus $9,800 battery = $17,700).",
+      "status": "done",
+      "at": 0
+    },
+    {
+      "from": "deposit",
+      "to": "followup",
+      "title": "30% deposit invoice prepared",
+      "detail": "Placeholder: INV-2044 sets a $5,310 deposit due in 7 days and confirms no duplicate exists.",
+      "status": "done",
+      "at": 1
+    },
+    {
+      "from": "followup",
+      "to": "expenses",
+      "title": "Overdue balances checked",
+      "detail": "Placeholder: flags INV-2043 for Helen Marsh ($2,790 overdue by 11 days) and ignores paid invoices.",
+      "status": "done",
+      "at": 2
+    },
+    {
+      "from": "expenses",
+      "to": "summary",
+      "title": "Job costs and margin totalled",
+      "detail": "Placeholder: matches panels, inverter, battery, permits and labour ($13,280 cost, $4,420 gross margin, 25%).",
+      "status": "done",
+      "at": 3
+    },
+    {
+      "from": "summary",
+      "to": "owner",
+      "title": "Your turn: approve the invoice",
+      "detail": "Placeholder: the monthly summary agent wrote the recap and code checked every dollar amount. Nothing is sent or logged yet.",
+      "status": "waiting",
+      "at": 11,
+      "checks": [
+        {
+          "label": "Every dollar amount matches the finance records",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "from": "owner",
+      "to": "accounts",
+      "title": "Invoice logged in Accounts",
+      "detail": "Placeholder: one row is added to the Accounts log after re-checking for duplicates. No email is sent.",
+      "status": "done"
+    }
+  ],
+  "reply": {
+    "subject": "Deposit invoice INV-2044 for Dana Whitlock (shown here, not sent)",
+    "body": "Placeholder: Hi Dana Whitlock, here is your 30% deposit invoice ($5,310) for quote BF-1042 ($17,700 total)."
+  }
+}

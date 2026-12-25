@@ -1,0 +1,130 @@
+{
+  "slug": "customer-care",
+  "department": "Customer care",
+  "title": "Customer question to approved answer",
+  "icon": "message",
+  "company": "Brightfold Solar",
+  "draft": true,
+  "ranOn": "2026-12-28",
+  "places": [
+    {
+      "id": "customer",
+      "name": "Customer",
+      "does": "Dana asks a question",
+      "kind": "source",
+      "icon": "user"
+    },
+    {
+      "id": "support",
+      "name": "Support replies",
+      "does": "Drafts the answer",
+      "kind": "ai",
+      "icon": "message"
+    },
+    {
+      "id": "checkin",
+      "name": "Follow-up messages",
+      "does": "Books 14-day check-in",
+      "kind": "automation",
+      "icon": "send"
+    },
+    {
+      "id": "warranty",
+      "name": "Warranty reminders",
+      "does": "Sets coverage dates",
+      "kind": "automation",
+      "icon": "shield"
+    },
+    {
+      "id": "feedback",
+      "name": "Feedback summary",
+      "does": "Groups repeat questions",
+      "kind": "ai",
+      "icon": "file"
+    },
+    {
+      "id": "owner",
+      "name": "You",
+      "does": "Approve the answer",
+      "kind": "person",
+      "icon": "approve"
+    },
+    {
+      "id": "gmail",
+      "name": "Gmail",
+      "does": "Holds the draft",
+      "kind": "app",
+      "icon": "mail"
+    }
+  ],
+  "approve": "Approve the answer",
+  "request": {
+    "name": "Dana Whitlock",
+    "message": "Placeholder: Quick question about my 10 kWh solar battery warranty. How long is it covered?"
+  },
+  "steps": [
+    {
+      "from": "customer",
+      "to": "support",
+      "title": "Dana asks about her battery warranty",
+      "detail": "Placeholder: Dana's question for quote BF-1042 arrives with her install record and warranty guide.",
+      "status": "done",
+      "at": 0
+    },
+    {
+      "from": "support",
+      "to": "checkin",
+      "title": "The support replies agent drafts the answer",
+      "detail": "Placeholder: drafts the warranty answer strictly from the Brightfold Solar warranty guide.",
+      "status": "done",
+      "at": 7,
+      "checks": [
+        {
+          "label": "The reply cites only warranty guide coverage years",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "from": "checkin",
+      "to": "warranty",
+      "title": "Follow-up check-in date is scheduled",
+      "detail": "Placeholder: sets the 14-day post-install check-in for Wednesday 27 January 2027, skipping weekends.",
+      "status": "done",
+      "at": 8
+    },
+    {
+      "from": "warranty",
+      "to": "feedback",
+      "title": "Warranty reminder dates are calculated",
+      "detail": "Placeholder: computes 5-year inverter, 10-year battery, and 25-year panel reminder dates from fixed rules.",
+      "status": "done",
+      "at": 9
+    },
+    {
+      "from": "feedback",
+      "to": "owner",
+      "title": "Your turn: approve the answer",
+      "detail": "Placeholder: summarizes repeat homeowner questions and waits for your approval. Nothing is sent.",
+      "status": "waiting",
+      "at": 15,
+      "checks": [
+        {
+          "label": "Topic counts match the question log",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "from": "owner",
+      "to": "gmail",
+      "title": "The draft reply is saved in Gmail",
+      "detail": "Placeholder: holds the approved reply for dana.whitlock@example.com in Gmail drafts. Nothing is sent automatically.",
+      "status": "done"
+    }
+  ],
+  "reply": {
+    "subject": "Your Brightfold Solar warranty coverage (shown here, not sent)",
+    "body": "Placeholder: Hi Dana, your 10 kWh battery is covered for 10 years, your hybrid inverter for 5 years, and your solar panels for 25 years."
+  }
+}

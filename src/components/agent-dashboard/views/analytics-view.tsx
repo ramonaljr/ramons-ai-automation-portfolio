@@ -23,8 +23,6 @@ import { KpiCard, PageHeader, PillTabs, Ring, RoleDot, Sparkline } from '../ui'
 
 type Timeframe = '7d' | '14d'
 
-const MAX_AREA_Y = 72
-
 function areaLinePath(values: number[], maxVal: number): string {
   return values
     .map((val, idx) => {
@@ -65,7 +63,10 @@ export function AnalyticsView() {
     [compareTotal, currentTotal]
   )
 
-  const areaMax = timeframe === '7d' ? 36 : MAX_AREA_Y
+  const areaMax = useMemo(
+    () => Math.max(Math.ceil(Math.max(...currentSeries, ...compareSeries, 1) * 1.15), 10),
+    [compareSeries, currentSeries]
+  )
 
   const deptShares = useMemo(() => {
     const multiplier = timeframe === '7d' ? 1 : 1.85
@@ -105,9 +106,9 @@ export function AnalyticsView() {
 
   const stepTimes = useMemo(
     () =>
-      AVG_STEP_TIMES.map(item => ({
+      AVG_STEP_TIMES.map((item, idx) => ({
         ...item,
-        seconds: timeframe === '7d' ? item.seconds : item.seconds === 8 ? 8 : 5
+        seconds: timeframe === '7d' ? item.seconds : item.seconds + (idx % 2 === 0 ? 0 : 1)
       })),
     [timeframe]
   )
@@ -131,7 +132,7 @@ export function AnalyticsView() {
     <div className="space-y-3.5">
       <PageHeader
         title="Analytics"
-        description={`Sample metrics across the ${BUILT_ROLES_COUNT} built Stage 1 roles (${ROLE_COUNTS.ai} AI agents and ${ROLE_COUNTS.automation} automations in Sales and Operations).`}
+        description={`Sample metrics across all ${BUILT_ROLES_COUNT} Brightfold Solar roles (${ROLE_COUNTS.ai} AI agents and ${ROLE_COUNTS.automation} automations across 5 departments).`}
         actions={
           <div className="bfs-hd">
             <PillTabs
@@ -284,7 +285,7 @@ export function AnalyticsView() {
                     animate={{ scaleY: 1, opacity: hoverDeptBar && !hovered ? 0.55 : 1 }}
                     transition={{ duration: 0.45, delay: reduced ? 0 : idx * 0.06, ease: [0.2, 0.8, 0.2, 1] }}
                   />
-                  <span>{item.label}</span>
+                  <span className="truncate">{item.label === 'Customer care' ? 'Care' : item.label}</span>
                 </div>
               )
             })}
@@ -301,7 +302,7 @@ export function AnalyticsView() {
         <section className="bfs-card">
           <h2>Work by department</h2>
           <p className="text-[0.88rem] text-[var(--bfs-text)]">
-            Sales and Operations are built now. Finance, Marketing, and Customer care are next.
+            Share of hand-offs across Sales, Operations, Finance, Marketing, and Customer care.
           </p>
           <div className="bfs-donut">
             <motion.svg

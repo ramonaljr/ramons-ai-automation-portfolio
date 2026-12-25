@@ -1,0 +1,183 @@
+{
+  "company": "Brightfold Solar",
+  "financeSheetId": "YOUR_GOOGLE_SHEET_ID",
+  "depositRate": 0.3,
+  "paymentTermsDays": 7,
+  "tabs": {
+    "bookedJobs": "Booked jobs",
+    "priceList": "Price list",
+    "invoices": "Invoices",
+    "jobCosts": "Job costs",
+    "accountsLog": "Accounts log"
+  },
+  "accountsLogColumns": [
+    "invoiceNumber",
+    "quoteNumber",
+    "name",
+    "invoiceDate",
+    "dueDate",
+    "totalAmount",
+    "depositAmount",
+    "balanceDue",
+    "jobCost",
+    "grossMargin",
+    "marginPercent",
+    "status"
+  ],
+  "priceList": [
+    { "item": "4.4 kW solar system, installed", "unitPrice": 5900, "available": true },
+    { "item": "6.6 kW solar system, installed", "unitPrice": 7900, "available": true },
+    { "item": "9.9 kW solar system, installed", "unitPrice": 11200, "available": true },
+    { "item": "5 kWh battery, installed", "unitPrice": 5200, "available": false },
+    { "item": "10 kWh battery, installed", "unitPrice": 9800, "available": true },
+    { "item": "EV charger, installed", "unitPrice": 1400, "available": true },
+    { "item": "Electrical switchboard upgrade", "unitPrice": 1200, "available": true },
+    { "item": "Critter guard mesh around panels", "unitPrice": 450, "available": true }
+  ],
+  "bookedJobs": [
+    {
+      "quoteNumber": "BF-1042",
+      "name": "Dana Whitlock",
+      "email": "dana@example.com",
+      "item": "6.6 kW solar system, installed",
+      "qty": 1,
+      "visitDate": "2027-01-13"
+    },
+    {
+      "quoteNumber": "BF-1042",
+      "name": "Dana Whitlock",
+      "email": "dana@example.com",
+      "item": "10 kWh battery, installed",
+      "qty": 1,
+      "visitDate": "2027-01-13"
+    },
+    {
+      "quoteNumber": "BF-1043",
+      "name": "Helen Marsh",
+      "email": "helen@example.com",
+      "item": "6.6 kW solar system, installed",
+      "qty": 1,
+      "visitDate": "2027-01-14"
+    },
+    {
+      "quoteNumber": "BF-1043",
+      "name": "Helen Marsh",
+      "email": "helen@example.com",
+      "item": "EV charger, installed",
+      "qty": 1,
+      "visitDate": "2027-01-14"
+    }
+  ],
+  "invoices": [
+    {
+      "invoiceNumber": "INV-2041",
+      "quoteNumber": "BF-1041",
+      "name": "Harbour Road Solar",
+      "email": "harbour@example.com",
+      "invoiceDate": "2026-12-01",
+      "dueDate": "2026-12-08",
+      "totalAmount": 5900,
+      "depositAmount": 1770,
+      "amountPaid": 1770,
+      "status": "paid"
+    },
+    {
+      "invoiceNumber": "INV-2043",
+      "quoteNumber": "BF-1043",
+      "name": "Helen Marsh",
+      "email": "helen@example.com",
+      "invoiceDate": "2026-12-10",
+      "dueDate": "2026-12-17",
+      "totalAmount": 9300,
+      "depositAmount": 2790,
+      "amountPaid": 0,
+      "status": "sent"
+    }
+  ],
+  "jobCosts": [
+    {
+      "quoteNumber": "BF-1042",
+      "item": "Solar panel, 440 W (15 panels)",
+      "category": "parts",
+      "amount": 3150
+    },
+    {
+      "quoteNumber": "BF-1042",
+      "item": "Hybrid inverter, 5 kW",
+      "category": "parts",
+      "amount": 1450
+    },
+    {
+      "quoteNumber": "BF-1042",
+      "item": "Roof mounting kit",
+      "category": "parts",
+      "amount": 520
+    },
+    {
+      "quoteNumber": "BF-1042",
+      "item": "Battery module, 5 kWh (2 modules)",
+      "category": "parts",
+      "amount": 5600
+    },
+    {
+      "quoteNumber": "BF-1042",
+      "item": "Battery cabinet and isolator",
+      "category": "parts",
+      "amount": 680
+    },
+    {
+      "quoteNumber": "BF-1042",
+      "item": "Grid connection approval and building permit",
+      "category": "permits",
+      "amount": 420
+    },
+    {
+      "quoteNumber": "BF-1042",
+      "item": "Battery installation notice",
+      "category": "permits",
+      "amount": 110
+    },
+    {
+      "quoteNumber": "BF-1042",
+      "item": "Install crew labour",
+      "category": "labour",
+      "amount": 1350
+    },
+    {
+      "quoteNumber": "BF-1043",
+      "item": "Solar panel, 440 W (15 panels)",
+      "category": "parts",
+      "amount": 3150
+    },
+    {
+      "quoteNumber": "BF-1043",
+      "item": "Hybrid inverter, 5 kW",
+      "category": "parts",
+      "amount": 1450
+    },
+    {
+      "quoteNumber": "BF-1043",
+      "item": "Roof mounting kit",
+      "category": "parts",
+      "amount": 520
+    },
+    {
+      "quoteNumber": "BF-1043",
+      "item": "EV charger unit, 7 kW and circuit kit",
+      "category": "parts",
+      "amount": 780
+    },
+    {
+      "quoteNumber": "BF-1043",
+      "item": "Grid connection approval and building permit",
+      "category": "permits",
+      "amount": 420
+    },
+    {
+      "quoteNumber": "BF-1043",
+      "item": "Install crew labour",
+      "category": "labour",
+      "amount": 980
+    }
+  ]
+}

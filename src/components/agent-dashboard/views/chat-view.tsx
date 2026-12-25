@@ -109,7 +109,7 @@ export function ChatView() {
     <motion.div {...enterProps}>
       <PageHeader
         title="Conversations"
-        description="Sample customer messages, and which Stage 1 role picked each one up."
+        description="Sample customer messages across all 5 solar departments, and which role picked each one up."
       />
 
       <div className="bfs-tools">

@@ -112,7 +112,7 @@ export function AutosView() {
     <div className="space-y-3.5">
       <PageHeader
         title="Automations"
-        description={`${AUTOMATIONS.length} plain rules built for Stage 1 (dates, stock, permits, and price sums). No AI inside these steps, so the same input gives the same answer.`}
+        description={`${AUTOMATIONS.length} plain rules across all 5 departments (dates, stock, permits, invoices, schedules, and price sums). No AI inside these steps, so the same input gives the same answer.`}
         actions={
           <div className="bfs-hd">
             <span className="bfs-tag">Sample data</span>
@@ -133,7 +133,7 @@ export function AutosView() {
               <small>/{AUTOMATIONS.length}</small>
             </>
           }
-          detail={`${PLANNED_AUTOMATIONS} planned across 5 departments`}
+          detail={`${PLANNED_AUTOMATIONS} total across 5 departments`}
         />
         <KpiCard
           title="Hand-offs this week"

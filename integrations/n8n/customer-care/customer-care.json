@@ -1,0 +1,803 @@
+{
+  "name": "Agent Team Demo - Customer Care",
+  "active": false,
+  "nodes": [
+    {
+      "id": "c1a01001-4a01-4001-8001-000000000001",
+      "name": "Care Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "formTitle": "Brightfold Solar - Customer care question",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Quote number",
+              "fieldName": "quoteNumber",
+              "fieldType": "text",
+              "placeholder": "BF-1042",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "What did the homeowner ask?",
+              "fieldName": "question",
+              "fieldType": "textarea",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "path": "brightfold-customer-care",
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "c1a01002-4a01-4001-8001-000000000002",
+      "name": "Get Installs",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Installs"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "c1a01003-4a01-4001-8001-000000000003",
+      "name": "Get Warranty Guide",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Warranty guide"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "c1a01004-4a01-4001-8001-000000000004",
+      "name": "Get Question Log",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Question log"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "c1a01005-4a01-4001-8001-000000000005",
+      "name": "Find Install",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// The same logic as integrations/n8n/customer-care/care-rules.mjs\nconst DATE = /^\\d{4}-\\d{2}-\\d{2}$/\nconst text = value => String(value ?? '').trim()\nconst validDate = (value, where) => {\n  const day = text(value)\n  if (!DATE.test(day)) throw new Error(where + ' has a date that is not YYYY-MM-DD: ' + day)\n  const parsed = new Date(day + 'T00:00:00Z')\n  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== day) throw new Error(where + ' has an invalid calendar date: ' + day)\n  return day\n}\n\nconst form = $('Care Form').first().json\nconst rows = $('Get Installs').all().map(row => row.json)\nconst warrantyGuide = $('Get Warranty Guide').all().map(row => row.json)\nconst today = validDate(text(form.submittedAt).slice(0, 10), 'The form arrival date')\n\nconst wanted = text(form.quoteNumber).toUpperCase()\nconst found = rows.filter(row => wanted && text(row.quoteNumber).toUpperCase() === wanted)\nif (!found.length) throw new Error('No installed job has the quote number ' + text(form.quoteNumber))\nif (found.length > 1) throw new Error('Quote ' + wanted + ' has more than one install row')\n\nconst row = found[0]\nconst name = text(row.name)\nconst email = text(row.email)\nif (!name) throw new Error('Install ' + wanted + ' has no customer name')\nif (!email) throw new Error('Install ' + wanted + ' has no customer email')\nconst installDate = validDate(row.installDate, 'Install ' + wanted)\nconst equipment = Array.isArray(row.equipment) ? row.equipment.map(text).filter(Boolean) : text(row.equipment).split(';').map(text).filter(Boolean)\nif (!equipment.length) throw new Error('Install ' + wanted + ' lists no equipment')\n\nconst question = text(form.question)\nif (!question) throw new Error('Write what the homeowner asked')\n\nreturn [{ json: {\n  request: { name, message: question },\n  install: { quoteNumber: text(row.quoteNumber), name, email, installDate, equipment },\n  warrantyGuide,\n  today,\n  startedAt: Date.parse(form.submittedAt) || Date.now(),\n  steps: [{ from: 'customer', to: 'support', status: 'done', at: 0 }]\n} }]"
+      }
+    },
+    {
+      "id": "c1a01006-4a01-4001-8001-000000000006",
+      "name": "Ask Support",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "ASK_AN_AGENT_WORKFLOW_ID"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "agent": "support",
+            "input": "={{ JSON.stringify({ install: $json.install, warrantyGuide: $json.warrantyGuide, question: $json.request.message }) }}",
+            "sessionId": "=care-{{ $execution.id }}-support",
+            "expects": "={{ JSON.parse('{\"subject\":\"filledText\",\"body\":\"filledText\",\"citedCoverage\":[{\"equipment\":\"filledText\",\"years\":\"number\"}],\"openQuestions\":\"textList\"}') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "agent",
+              "displayName": "agent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "input",
+              "displayName": "input",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "sessionId",
+              "displayName": "sessionId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "expects",
+              "displayName": "expects",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c1a01007-4a01-4001-8001-000000000007",
+      "name": "Check Support Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// The same logic as integrations/n8n/customer-care/care-rules.mjs\nconst state = $('Find Install').first().json\nconst answer = $input.first().json.answer\nif (!answer) throw new Error('No answer from the support agent')\n\nconst text = value => String(value ?? '').trim()\nconst guide = new Map()\nfor (const row of state.warrantyGuide) {\n  const equipment = text(row.equipment)\n  const years = Number(row.years)\n  if (!equipment || !Number.isInteger(years) || years < 1) continue\n  guide.set(equipment.toLowerCase(), { equipment, years })\n}\nconst allowedYears = new Set([...guide.values()].map(entry => entry.years))\nconst banned = [\n  { pattern: /\\blifetime\\s+(?:warranty|guarantee|coverage)\\b/i, label: 'lifetime warranty claim' },\n  { pattern: /\\bguaranteed\\s+for\\s+life\\b/i, label: 'lifetime guarantee claim' },\n  { pattern: /\\bfull\\s+refund\\b/i, label: 'full refund claim' },\n  { pattern: /\\bmoney[- ]back\\b/i, label: 'money-back claim' },\n  { pattern: /\\bcash\\s+refund\\b/i, label: 'cash refund claim' },\n  { pattern: /\\bfree\\s+replacement\\s+for\\s+life\\b/i, label: 'lifetime free replacement claim' }\n]\n\nconst problems = []\nconst subject = text(answer.subject)\nconst body = text(answer.body)\nif (!subject) problems.push('The support reply has no subject')\nif (!body) problems.push('The support reply has no body')\nconst cited = Array.isArray(answer.citedCoverage) ? answer.citedCoverage : []\nif (!cited.length) problems.push('The support reply cites no coverage from the warranty guide')\nfor (const item of cited) {\n  const equipment = text(item?.equipment)\n  const years = Number(item?.years)\n  const entry = guide.get(equipment.toLowerCase())\n  if (!entry) { problems.push('Unknown equipment cited: ' + (equipment || '(blank)')); continue }\n  if (!Number.isInteger(years) || years !== entry.years) problems.push(entry.equipment + ': guide says ' + entry.years + ' years, reply cited ' + item?.years)\n}\nconst combined = subject + '\\n' + body\nfor (const rule of banned) {\n  if (rule.pattern.test(combined)) problems.push('Banned claim found: ' + rule.label)\n}\nfor (const match of combined.matchAll(/\\b(\\d+)[- ]year(?:s)?\\b/gi)) {\n  const years = Number(match[1])\n  if (!allowedYears.has(years)) problems.push('Unverified warranty term mentioned: ' + years + ' years')\n}\n\nif (problems.length) throw new Error('Support reply failed warranty check: ' + problems.join('; '))\n\nconst at = Math.round((Date.now() - state.startedAt) / 1000)\nconst checks = [{ label: 'The reply cites only warranty guide coverage years', ok: true }]\nreturn [{ json: { ...state, supportReply: answer, steps: [...state.steps, { from: 'support', to: 'checkin', status: 'done', at, checks }] } }]"
+      }
+    },
+    {
+      "id": "c1a01008-4a01-4001-8001-000000000008",
+      "name": "Follow-up Check-in",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// The same logic as integrations/n8n/customer-care/care-rules.mjs\nconst state = $('Check Support Reply').first().json\nconst utc = date => new Date(date + 'T00:00:00Z')\nconst addDays = (date, days) => {\n  const next = utc(date)\n  next.setUTCDate(next.getUTCDate() + days)\n  return next.toISOString().slice(0, 10)\n}\n\nlet checkIn = addDays(state.install.installDate, 14)\nwhile ([0, 6].includes(utc(checkIn).getUTCDay())) checkIn = addDays(checkIn, 1)\n\nconst at = Math.round((Date.now() - state.startedAt) / 1000)\nreturn [{ json: { ...state, checkIn, steps: [...state.steps, { from: 'checkin', to: 'warranty', status: 'done', at }] } }]"
+      }
+    },
+    {
+      "id": "c1a01009-4a01-4001-8001-000000000009",
+      "name": "Warranty Reminders",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1792,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// The same logic as integrations/n8n/customer-care/care-rules.mjs\nconst state = $('Follow-up Check-in').first().json\nconst text = value => String(value ?? '').trim()\nconst addYears = (date, years) => {\n  const [y, m, d] = date.split('-').map(Number)\n  const targetYear = y + years\n  const lastDay = new Date(Date.UTC(targetYear, m, 0)).getUTCDate()\n  return String(targetYear).padStart(4, '0') + '-' + String(m).padStart(2, '0') + '-' + String(Math.min(d, lastDay)).padStart(2, '0')\n}\n\nconst guide = new Map()\nfor (const row of state.warrantyGuide) {\n  const equipment = text(row.equipment)\n  const years = Number(row.years)\n  if (!equipment || !Number.isInteger(years) || years < 1) continue\n  guide.set(equipment.toLowerCase(), { equipment, years })\n}\n\nconst seen = new Set()\nconst reminders = []\nfor (const raw of state.install.equipment) {\n  const key = raw.toLowerCase()\n  if (seen.has(key)) continue\n  seen.add(key)\n  const entry = guide.get(key)\n  if (!entry) throw new Error('No warranty guide entry for ' + raw)\n  reminders.push({ equipment: entry.equipment, years: entry.years, reminderDate: addYears(state.install.installDate, entry.years) })\n}\nreminders.sort((a, b) => a.reminderDate.localeCompare(b.reminderDate) || a.equipment.localeCompare(b.equipment))\n\nconst questionLog = $('Get Question Log').all().map(row => row.json)\nconst at = Math.round((Date.now() - state.startedAt) / 1000)\nreturn [{ json: { ...state, reminders, questionLog, steps: [...state.steps, { from: 'warranty', to: 'feedback', status: 'done', at }] } }]"
+      }
+    },
+    {
+      "id": "c1a01010-4a01-4001-8001-000000000010",
+      "name": "Ask Feedback",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        2016,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "ASK_AN_AGENT_WORKFLOW_ID"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "agent": "feedback",
+            "input": "={{ JSON.stringify({ questionLog: $json.questionLog }) }}",
+            "sessionId": "=care-{{ $execution.id }}-feedback",
+            "expects": "={{ JSON.parse('{\"summary\":\"filledText\",\"topics\":[{\"topic\":\"filledText\",\"count\":\"number\"}],\"suggestedUpdates\":\"textList\"}') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "agent",
+              "displayName": "agent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "input",
+              "displayName": "input",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "sessionId",
+              "displayName": "sessionId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "expects",
+              "displayName": "expects",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c1a01011-4a01-4001-8001-000000000011",
+      "name": "Check Feedback Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2240,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// The same logic as integrations/n8n/customer-care/care-rules.mjs\nconst state = $('Warranty Reminders').first().json\nconst answer = $input.first().json.answer\nif (!answer) throw new Error('No answer from the feedback agent')\n\nconst text = value => String(value ?? '').trim()\nconst expected = new Map()\nfor (const row of state.questionLog) {\n  const topic = text(row.topic)\n  if (!topic) continue\n  const key = topic.toLowerCase()\n  const current = expected.get(key) ?? { topic, count: 0 }\n  current.count += 1\n  expected.set(key, current)\n}\n\nconst problems = []\nif (!text(answer.summary)) problems.push('The feedback summary text is empty')\nconst topics = Array.isArray(answer.topics) ? answer.topics : []\nif (!topics.length) problems.push('The feedback summary lists no topics')\nconst actual = new Map()\nfor (const item of topics) {\n  const topic = text(item?.topic)\n  if (!topic) { problems.push('A topic in the feedback summary is blank'); continue }\n  const key = topic.toLowerCase()\n  const count = Number(item?.count)\n  if (!Number.isInteger(count) || count < 1) { problems.push(topic + ': count ' + item?.count + ' is not a whole number of 1 or more'); continue }\n  if (actual.has(key)) { problems.push(topic + ': listed more than once in the feedback summary'); continue }\n  actual.set(key, { topic, count })\n}\nfor (const [key, exp] of expected) {\n  const act = actual.get(key)\n  if (!act) problems.push(exp.topic + ': log has ' + exp.count + ', summary has 0')\n  else if (act.count !== exp.count) problems.push(exp.topic + ': log has ' + exp.count + ', summary has ' + act.count)\n}\nfor (const [key, act] of actual) {\n  if (!expected.has(key)) problems.push(act.topic + ': log has 0, summary has ' + act.count)\n}\nif (problems.length) throw new Error('Feedback summary failed count check: ' + problems.join('; '))\n\nconst at = Math.round((Date.now() - state.startedAt) / 1000)\nconst checks = [{ label: 'Topic counts match the question log', ok: true }]\nreturn [{ json: { ...state, feedbackSummary: answer, steps: [...state.steps, { from: 'feedback', to: 'owner', status: 'waiting', at, checks }] } }]"
+      }
+    },
+    {
+      "id": "c1a01012-4a01-4001-8001-000000000012",
+      "name": "Build Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2464,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const state = $input.first().json\nconst DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']\nconst MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']\nconst longDate = date => {\n  const day = new Date(date + 'T00:00:00Z')\n  return DAYS[day.getUTCDay()] + ' ' + day.getUTCDate() + ' ' + MONTHS[day.getUTCMonth()] + ' ' + day.getUTCFullYear()\n}\nconst safe = text => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')\nconst cut = (text, max) => (text.length > max ? text.slice(0, max - 3) + '...' : text)\n\nconst draft = {\n  to: state.install.email,\n  subject: state.supportReply.subject,\n  body: [\n    state.supportReply.body,\n    '',\n    'Scheduled 14-day check-in: ' + longDate(state.checkIn),\n    'Warranty reminder dates (quote ' + state.install.quoteNumber + '):',\n    ...state.reminders.map(item => '- ' + item.equipment + ': ' + item.years + ' years (' + item.reminderDate + ')'),\n    '',\n    'If anything else comes up for ' + state.install.name + ', just reply to this email.',\n    '',\n    'Brightfold Solar'\n  ].join('\\n')\n}\n\nconst request = safe(cut(String(state.request.message), 800))\n  .split(/\\r\\n|[\\r\\n\\u2028\\u2029]/)\n  .map(line => '> ' + line)\n  .join('\\n')\nconst slackMessage = cut([\n  '*A customer care reply is ready for your approval*',\n  'Quote: ' + safe(state.install.quoteNumber),\n  'Customer: ' + safe(state.install.name),\n  'Check-in: ' + longDate(state.checkIn),\n  'OK: Reply cites only warranty guide coverage years',\n  'OK: Topic counts match the question log',\n  'Warranty reminders: ' + state.reminders.map(item => item.equipment + ' ' + item.years + 'y (' + item.reminderDate + ')').join('; '),\n  'Feedback summary: ' + safe(cut(state.feedbackSummary.summary, 400)),\n  'Customer asked:',\n  request\n].join('\\n'), 2999)\n\nreturn [{ json: { ...state, draft, slackMessage } }]"
+      }
+    },
+    {
+      "id": "c1a01013-4a01-4001-8001-000000000013",
+      "name": "Ask for Approval",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        2688,
+        0
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendAndWait",
+        "authentication": "accessToken",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_SLACK_CHANNEL_ID"
+        },
+        "message": "={{ $json.slackMessage }}",
+        "responseType": "customForm",
+        "defineForm": "fields",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Decision",
+              "fieldName": "Decision",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Approve"
+                  },
+                  {
+                    "option": "Reject"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Message",
+              "fieldName": "Message",
+              "fieldType": "textarea",
+              "defaultValue": "={{ $('Build Message').first().json.draft.body }}",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "limitWaitTime": {
+            "values": {
+              "limitType": "afterTimeInterval",
+              "resumeAmount": 2,
+              "resumeUnit": "days"
+            }
+          },
+          "appendAttribution": false,
+          "messageButtonLabel": "Review the answer",
+          "responseFormTitle": "Approve the answer",
+          "responseFormDescription": "Read the warranty reply, edit it if needed, then choose. Only Approve creates a Gmail draft; nothing is sent automatically."
+        }
+      }
+    },
+    {
+      "id": "c1a01014-4a01-4001-8001-000000000014",
+      "name": "Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2912,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.data?.Decision ?? '' }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "Approve"
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "c1a01015-4a01-4001-8001-000000000015",
+      "name": "Create Gmail Draft",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        3136,
+        -160
+      ],
+      "parameters": {
+        "resource": "draft",
+        "operation": "create",
+        "subject": "={{ $('Build Message').first().json.draft.subject }}",
+        "emailType": "text",
+        "message": "={{ $('Ask for Approval').first().json.data?.Message ?? $('Build Message').first().json.draft.body }}",
+        "options": {
+          "sendTo": "={{ $('Build Message').first().json.draft.to }}"
+        }
+      }
+    },
+    {
+      "id": "c1a01016-4a01-4001-8001-000000000016",
+      "name": "Add to Care Log",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3360,
+        -160
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Care log"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "quoteNumber": "={{ $('Build Message').first().json.install.quoteNumber }}",
+            "name": "={{ $('Build Message').first().json.install.name }}",
+            "email": "={{ $('Build Message').first().json.install.email }}",
+            "question": "={{ $('Build Message').first().json.request.message }}",
+            "checkInDate": "={{ $('Build Message').first().json.checkIn }}",
+            "warrantyReminders": "={{ $('Build Message').first().json.reminders.map(item => item.equipment + ': ' + item.years + 'y (' + item.reminderDate + ')').join('; ') }}",
+            "feedbackSummary": "={{ $('Build Message').first().json.feedbackSummary.summary }}"
+          },
+          "schema": [
+            {
+              "id": "quoteNumber",
+              "displayName": "quoteNumber",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "question",
+              "displayName": "question",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "checkInDate",
+              "displayName": "checkInDate",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "warrantyReminders",
+              "displayName": "warrantyReminders",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "feedbackSummary",
+              "displayName": "feedbackSummary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      }
+    },
+    {
+      "id": "c1a01017-4a01-4001-8001-000000000017",
+      "name": "Return Run",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3584,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const state = $('Build Message').first().json\nconst saved = $('Create Gmail Draft').isExecuted\nconst edited = $('Ask for Approval').first().json.data?.Message\nconst steps = saved ? [...state.steps, { from: 'owner', to: 'gmail', status: 'done' }] : state.steps\n\nreturn [{ json: {\n  request: state.request,\n  steps,\n  reply: { subject: state.draft.subject, body: saved ? edited : state.draft.body },\n  checkIn: state.checkIn,\n  reminders: state.reminders,\n  feedbackSummary: state.feedbackSummary\n} }]"
+      }
+    },
+    {
+      "id": "c1a01018-4a01-4001-8001-000000000018",
+      "name": "Note Question",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -48,
+        -400
+      ],
+      "parameters": {
+        "content": "## 1. Customer question\nForm, installs, warranty guide, and question log. The support agent drafts the reply; code blocks invented lifetime/refund claims and wrong years.",
+        "width": 1568,
+        "height": 176
+      }
+    },
+    {
+      "id": "c1a01019-4a01-4001-8001-000000000019",
+      "name": "Note Care Plan",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1552,
+        -400
+      ],
+      "parameters": {
+        "content": "## 2. Follow-up, reminders, and feedback\nPlain code calculates the 14-day weekday check-in and 5y/10y/25y warranty reminder dates. The feedback agent groups repeat questions; code verifies every count.",
+        "width": 896,
+        "height": 176
+      }
+    },
+    {
+      "id": "c1a01020-4a01-4001-8001-000000000020",
+      "name": "Note Approval",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2480,
+        -400
+      ],
+      "parameters": {
+        "content": "## 3. Approval and Gmail draft\nSlack form, 2 days. Only Approve creates a Gmail draft and logs the care run. Nothing is sent automatically.",
+        "width": 1280,
+        "height": 176
+      }
+    }
+  ],
+  "connections": {
+    "Care Form": {
+      "main": [
+        [
+          {
+            "node": "Get Installs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Installs": {
+      "main": [
+        [
+          {
+            "node": "Get Warranty Guide",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Warranty Guide": {
+      "main": [
+        [
+          {
+            "node": "Get Question Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Question Log": {
+      "main": [
+        [
+          {
+            "node": "Find Install",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Install": {
+      "main": [
+        [
+          {
+            "node": "Ask Support",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask Support": {
+      "main": [
+        [
+          {
+            "node": "Check Support Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Support Reply": {
+      "main": [
+        [
+          {
+            "node": "Follow-up Check-in",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Follow-up Check-in": {
+      "main": [
+        [
+          {
+            "node": "Warranty Reminders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Warranty Reminders": {
+      "main": [
+        [
+          {
+            "node": "Ask Feedback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask Feedback": {
+      "main": [
+        [
+          {
+            "node": "Check Feedback Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Feedback Summary": {
+      "main": [
+        [
+          {
+            "node": "Build Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Message": {
+      "main": [
+        [
+          {
+            "node": "Ask for Approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask for Approval": {
+      "main": [
+        [
+          {
+            "node": "Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved?": {
+      "main": [
+        [
+          {
+            "node": "Create Gmail Draft",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Gmail Draft": {
+      "main": [
+        [
+          {
+            "node": "Add to Care Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add to Care Log": {
+      "main": [
+        [
+          {
+            "node": "Return Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

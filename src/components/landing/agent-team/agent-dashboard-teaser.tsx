@@ -2,19 +2,57 @@
 
 import Link from 'next/link'
 
-import { ArrowRight, Bot, CalendarCheck, PenLine, Play, ShieldCheck, UserCheck, Workflow } from 'lucide-react'
+import {
+  ArrowRight,
+  Bot,
+  CalendarCheck,
+  Megaphone,
+  MessageCircle,
+  PenLine,
+  Play,
+  Receipt,
+  ShieldCheck,
+  UserCheck,
+  Workflow
+} from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 
 import { countRoles, type AgentRun } from '@/lib/agent-run'
 
-const PLANNED_NEXT = ['Finance', 'Marketing', 'Customer care']
+const DEPT_STYLE: Record<string, { bg: string; color: string }> = {
+  sales: { bg: '#d0ee7e', color: '#252523' },
+  operations: { bg: '#252523', color: '#d0ee7e' },
+  finance: { bg: '#fde2d8', color: '#a3341c' },
+  marketing: { bg: '#fde7bd', color: '#7a4d06' },
+  'customer-care': { bg: '#e4f3e5', color: '#2c6b39' }
+}
+
+function DeptGlyph({ slug }: { slug: string }) {
+  switch (slug) {
+    case 'operations':
+      return <CalendarCheck className="h-4 w-4" aria-hidden="true" />
+    case 'finance':
+      return <Receipt className="h-4 w-4" aria-hidden="true" />
+    case 'marketing':
+      return <Megaphone className="h-4 w-4" aria-hidden="true" />
+    case 'customer-care':
+      return <MessageCircle className="h-4 w-4" aria-hidden="true" />
+    default:
+      return <PenLine className="h-4 w-4" aria-hidden="true" />
+  }
+}
 
 export function AgentDashboardTeaser({ runs }: { runs: AgentRun[] }) {
   const { ai, automation } = countRoles(runs)
   const totalBuilt = ai + automation
   const reduced = useReducedMotion()
 
-  const deptNames = runs.map(run => run.department).join(' & ')
+  const deptList = runs.map(run => run.department)
+
+  const deptNames =
+    deptList.length > 2
+      ? `${deptList.slice(0, -1).join(', ')}, and ${deptList[deptList.length - 1]}`
+      : deptList.join(' & ')
 
   return (
     <motion.div
@@ -35,7 +73,7 @@ export function AgentDashboardTeaser({ runs }: { runs: AgentRun[] }) {
               Sample data
             </span>
             <span className="inline-flex items-center rounded-full bg-[#e4f3e5] px-3 py-1 text-xs font-medium text-[#2c6b39]">
-              Stage 1 built
+              All {runs.length} departments built
             </span>
           </div>
 
@@ -48,8 +86,8 @@ export function AgentDashboardTeaser({ runs }: { runs: AgentRun[] }) {
             </h3>
             <p className="max-w-[54ch] text-[0.96rem] leading-relaxed text-[#66645e]">
               Explore how {ai} AI agents and {automation} plain automations handle {deptNames} step by step,
-              with every quote and visit plan pausing for your approval. Built by an AI Automation Specialist as
-              a sample setup.
+              with every quote, job plan, invoice, post, and reply pausing for your approval. Built by an AI
+              Automation Specialist as a sample setup.
             </p>
           </div>
 
@@ -105,25 +143,18 @@ export function AgentDashboardTeaser({ runs }: { runs: AgentRun[] }) {
           <div className="mt-4 space-y-2 border-t border-[#e9e7e1] pt-3.5">
             {runs.map(run => {
               const roleCount = countRoles([run])
-              const isOps = run.slug === 'operations'
+              const style = DEPT_STYLE[run.slug] ?? DEPT_STYLE.sales
 
               return (
                 <div
                   key={run.slug}
-                  className="flex items-center gap-3 rounded-2xl bg-[#faf9f6] px-3 py-2.5"
+                  className="flex items-center gap-3 rounded-2xl bg-[#faf9f6] px-3 py-2"
                 >
                   <span
                     className="grid h-8 w-8 shrink-0 place-items-center rounded-full"
-                    style={{
-                      background: isOps ? '#252523' : '#d0ee7e',
-                      color: isOps ? '#d0ee7e' : '#252523'
-                    }}
+                    style={{ background: style.bg, color: style.color }}
                   >
-                    {isOps ? (
-                      <CalendarCheck className="h-4 w-4" aria-hidden="true" />
-                    ) : (
-                      <PenLine className="h-4 w-4" aria-hidden="true" />
-                    )}
+                    <DeptGlyph slug={run.slug} />
                   </span>
                   <div className="min-w-0 flex-1">
                     <b className="block truncate text-sm font-medium text-[#252523]">
@@ -140,17 +171,17 @@ export function AgentDashboardTeaser({ runs }: { runs: AgentRun[] }) {
           </div>
 
           <div className="mt-3.5 flex items-center justify-between gap-2 text-xs text-[#66645e]">
-            <span>{deptNames} built</span>
-            <span>Next: {PLANNED_NEXT.join(', ')}</span>
+            <span>{runs.length} departments built</span>
+            <span>{totalBuilt} of 20 roles</span>
           </div>
           <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#e9e7e1]">
             <div
               className="h-full rounded-full bg-[#93a955]"
-              style={{ width: `${Math.round((totalBuilt / 20) * 100)}%` }}
+              style={{ width: `${Math.min(100, Math.round((totalBuilt / 20) * 100))}%` }}
             />
           </div>
           <p className="mt-1.5 text-[11px] text-[#66645e]">
-            Stage 1 of 20 planned roles ({totalBuilt} built, 10 AI agents and 10 automations when complete).
+            Full sample company: {ai} AI agents and {automation} automations across {runs.length} departments.
           </p>
         </div>
       </div>

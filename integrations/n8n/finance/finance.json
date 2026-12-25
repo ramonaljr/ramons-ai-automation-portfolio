@@ -1,0 +1,752 @@
+{
+  "name": "Agent Team Demo - Finance",
+  "nodes": [
+    {
+      "id": "b62b99d0-1b21-4e7a-a8e1-2a3d91b5c001",
+      "name": "Finance Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "formTitle": "Brightfold Solar - Invoice a booked job",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Quote number",
+              "fieldName": "quoteNumber",
+              "fieldType": "text",
+              "placeholder": "BF-1042",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "path": "brightfold-finance-invoice",
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "b62b99d0-1b21-4e7a-a8e1-2a3d91b5c002",
+      "name": "Get Booked Jobs",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Booked jobs"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "b62b99d0-1b21-4e7a-a8e1-2a3d91b5c003",
+      "name": "Get Price List",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Price list"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "b62b99d0-1b21-4e7a-a8e1-2a3d91b5c004",
+      "name": "Get Invoices",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Invoices"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "b62b99d0-1b21-4e7a-a8e1-2a3d91b5c005",
+      "name": "Get Job Costs",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Job costs"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "b62b99d0-1b21-4e7a-a8e1-2a3d91b5c006",
+      "name": "Get Accounts Log",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Accounts log"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "b62b99d0-1b21-4e7a-a8e1-2a3d91b5c007",
+      "name": "Build Deposit Invoice",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// The same logic as integrations/n8n/finance/finance-rules.mjs\nconst DATE = /^\\d{4}-\\d{2}-\\d{2}$/\nconst INVOICE_NUM = /^INV-(\\d+)$/i\nconst DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']\nconst MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']\nconst DEPOSIT_RATE = 0.3\nconst PAYMENT_TERMS_DAYS = 7\nconst text = value => String(value ?? '').trim()\nconst roundMoney = value => Math.round((Number(value) + Number.EPSILON) * 100) / 100\nconst utc = date => new Date(date + 'T00:00:00Z')\nconst addDays = (date, days) => {\n  const next = utc(date)\n  next.setUTCDate(next.getUTCDate() + days)\n  return next.toISOString().slice(0, 10)\n}\nconst longDate = date => {\n  const day = utc(date)\n  return DAYS[day.getUTCDay()] + ' ' + day.getUTCDate() + ' ' + MONTHS[day.getUTCMonth()] + ' ' + day.getUTCFullYear()\n}\nconst moneyText = value => {\n  const r = roundMoney(value)\n  const c = !Number.isInteger(r)\n  return '$' + r.toLocaleString('en-US', { minimumFractionDigits: c ? 2 : 0, maximumFractionDigits: c ? 2 : 0 })\n}\n\nconst form = $('Finance Form').first().json\nconst today = text(form.submittedAt).slice(0, 10)\nif (!DATE.test(today)) throw new Error('The date the form arrived is missing')\n\nconst wanted = text(form.quoteNumber).toUpperCase()\nconst bookedRows = $('Get Booked Jobs').all().map(row => row.json)\nconst priceList = $('Get Price List').all().map(row => row.json)\nconst existingInvoices = [\n  ...$('Get Invoices').all().map(row => row.json),\n  ...$('Get Accounts Log').all().map(row => row.json)\n].filter(row => text(row.quoteNumber) || text(row.invoiceNumber))\n\nconst found = bookedRows.filter(row => wanted && text(row.quoteNumber).toUpperCase() === wanted)\nif (!found.length) throw new Error('No booked job has the quote number ' + text(form.quoteNumber))\nif (new Set(found.map(row => text(row.name))).size > 1) throw new Error('Quote ' + wanted + ' has more than one customer name')\n\nconst already = existingInvoices.find(row => text(row.quoteNumber).toUpperCase() === wanted)\nif (already) throw new Error(wanted + ' already has invoice ' + text(already.invoiceNumber) + ', so no duplicate invoice was created')\n\nconst prices = new Map()\nfor (const row of priceList) {\n  const item = text(row.item)\n  if (!item) continue\n  const amount = Number(row.unitPrice)\n  if (!Number.isFinite(amount) || amount < 0) throw new Error('The price of ' + item + ' is not a valid non-negative amount')\n  prices.set(item, roundMoney(amount))\n}\n\nconst grouped = new Map()\nfor (const row of found) {\n  const item = text(row.item)\n  const qty = Number(row.qty)\n  if (!Number.isInteger(qty) || qty < 1) throw new Error('The quantity of ' + item + ' in quote ' + wanted + ' is not a whole number of 1 or more')\n  if (!prices.has(item)) throw new Error('No price is listed for ' + item)\n  const unitPrice = prices.get(item)\n  const current = grouped.get(item) ?? { item, qty: 0, unitPrice, lineTotal: 0 }\n  current.qty += qty\n  current.lineTotal = roundMoney(current.qty * unitPrice)\n  grouped.set(item, current)\n}\n\nconst items = [...grouped.values()]\nconst totalAmount = roundMoney(items.reduce((sum, line) => sum + line.lineTotal, 0))\nconst depositAmount = roundMoney(totalAmount * DEPOSIT_RATE)\nconst balanceAfterDeposit = roundMoney(totalAmount - depositAmount)\nconst dueDate = addDays(today, PAYMENT_TERMS_DAYS)\n\nlet maxNumber = 2040\nfor (const row of existingInvoices) {\n  const match = text(row.invoiceNumber).match(INVOICE_NUM)\n  if (match) maxNumber = Math.max(maxNumber, Number(match[1]))\n}\nconst invoiceNumber = 'INV-' + String(maxNumber + 1)\n\nconst job = {\n  quoteNumber: text(found[0].quoteNumber),\n  name: text(found[0].name),\n  email: text(found[0].email) || '',\n  items,\n  totalAmount\n}\n\nconst draftEmail = {\n  subject: 'Deposit invoice ' + invoiceNumber + ' for quote ' + job.quoteNumber,\n  body: [\n    'Hi ' + job.name + ',',\n    '',\n    'Thank you for booking your Brightfold Solar install (quote ' + job.quoteNumber + ').',\n    'Here is your 30% deposit invoice:',\n    ...items.map(line => '- ' + line.qty + ' x ' + line.item + ': ' + moneyText(line.lineTotal)),\n    '',\n    'Job total: ' + moneyText(totalAmount),\n    'Deposit due (30%): ' + moneyText(depositAmount),\n    'Remaining balance after install: ' + moneyText(balanceAfterDeposit),\n    'Invoice number: ' + invoiceNumber,\n    'Due date: ' + longDate(dueDate),\n    '',\n    'Please reply if you have any questions before paying.',\n    '',\n    'Brightfold Solar'\n  ].join('\\n')\n}\n\nconst depositInvoice = {\n  invoiceNumber,\n  quoteNumber: job.quoteNumber,\n  name: job.name,\n  email: job.email,\n  invoiceDate: today,\n  dueDate,\n  depositRate: DEPOSIT_RATE,\n  totalAmount,\n  depositAmount,\n  balanceAfterDeposit,\n  status: 'draft',\n  draftEmail\n}\n\nreturn [{ json: {\n  request: { name: job.name, message: 'Quote ' + job.quoteNumber + ' booked for ' + items.map(line => line.qty + ' x ' + line.item).join(' and ') + '.' },\n  job,\n  today,\n  depositInvoice,\n  startedAt: Date.parse(form.submittedAt) || Date.now(),\n  steps: [{ from: 'booked', to: 'deposit', status: 'done', at: 0 }]\n} }]"
+      }
+    },
+    {
+      "id": "b62b99d0-1b21-4e7a-a8e1-2a3d91b5c008",
+      "name": "Payment Follow-up",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// The same logic as integrations/n8n/finance/finance-rules.mjs\nconst state = $('Build Deposit Invoice').first().json\nconst invoices = $('Get Invoices').all().map(row => row.json)\nconst DATE = /^\\d{4}-\\d{2}-\\d{2}$/\nconst DAY_MS = 86400000\nconst text = value => String(value ?? '').trim()\nconst roundMoney = value => Math.round((Number(value) + Number.EPSILON) * 100) / 100\nconst utc = date => new Date(date + 'T00:00:00Z')\n\nconst overdue = []\nconst dueToday = []\nconst upcoming = []\n\nfor (const row of invoices) {\n  const invoiceNumber = text(row.invoiceNumber)\n  if (!invoiceNumber) continue\n  const depositAmount = roundMoney(Number(row.depositAmount))\n  const amountPaid = roundMoney(Number(row.amountPaid ?? 0))\n  if (!Number.isFinite(depositAmount) || depositAmount < 0 || !Number.isFinite(amountPaid) || amountPaid < 0) {\n    throw new Error('Invoice ' + invoiceNumber + ' has an invalid amount')\n  }\n  const balanceDue = roundMoney(Math.max(0, depositAmount - amountPaid))\n  if (text(row.status).toLowerCase() === 'paid' || balanceDue <= 0) continue\n  const dueDate = text(row.dueDate)\n  if (!DATE.test(dueDate)) throw new Error('Invoice ' + invoiceNumber + ' has a date that is not YYYY-MM-DD: ' + dueDate)\n  const daysOverdue = Math.round((utc(state.today).getTime() - utc(dueDate).getTime()) / DAY_MS)\n  const entry = { invoiceNumber, quoteNumber: text(row.quoteNumber), name: text(row.name), dueDate, depositAmount, amountPaid, balanceDue, daysOverdue }\n  if (daysOverdue > 0) overdue.push({ ...entry, state: 'overdue', reminder: 'overdue_follow_up', severity: daysOverdue >= 8 ? 'firm' : 'gentle' })\n  else if (daysOverdue === 0) dueToday.push({ ...entry, state: 'due_today', reminder: 'due_today_reminder', severity: 'gentle' })\n  else upcoming.push({ ...entry, state: 'upcoming', reminder: Math.abs(daysOverdue) <= 2 ? 'due_soon' : 'none', severity: 'none' })\n}\n\noverdue.sort((a, b) => b.daysOverdue - a.daysOverdue || a.invoiceNumber.localeCompare(b.invoiceNumber))\nconst overdueTotal = roundMoney(overdue.reduce((sum, item) => sum + item.balanceDue, 0))\nconst at = Math.round((Date.now() - state.startedAt) / 1000)\n\nreturn [{ json: { ...state, paymentStatus: { overdue, dueToday, upcoming, overdueTotal }, steps: [...state.steps, { from: 'deposit', to: 'followup', status: 'done', at }] } }]"
+      }
+    },
+    {
+      "id": "b62b99d0-1b21-4e7a-a8e1-2a3d91b5c009",
+      "name": "Expense Log",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1792,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// The same logic as integrations/n8n/finance/finance-rules.mjs\nconst state = $('Payment Follow-up').first().json\nconst costRows = $('Get Job Costs').all().map(row => row.json)\nconst existingInvoices = $('Get Invoices').all().map(row => row.json).filter(row => String(row.invoiceNumber ?? '').trim())\nconst text = value => String(value ?? '').trim()\nconst roundMoney = value => Math.round((Number(value) + Number.EPSILON) * 100) / 100\nconst roundPercent = value => Math.round((Number(value) + Number.EPSILON) * 10) / 10\n\nconst wanted = state.job.quoteNumber.toUpperCase()\nconst matched = costRows.filter(row => wanted && text(row.quoteNumber).toUpperCase() === wanted)\nif (!matched.length) throw new Error('No job costs are recorded for ' + wanted)\n\nconst byCategory = {}\nconst lines = []\nlet totalCost = 0\nfor (const row of matched) {\n  const item = text(row.item)\n  const category = text(row.category).toLowerCase()\n  const amount = Number(row.amount)\n  if (!item) throw new Error('A job cost row for ' + wanted + ' has no item name')\n  if (!category) throw new Error('The job cost \"' + item + '\" has no category')\n  if (!Number.isFinite(amount) || amount < 0) throw new Error('The cost of ' + item + ' is not a valid non-negative amount')\n  const cleanAmount = roundMoney(amount)\n  lines.push({ item, category, amount: cleanAmount })\n  byCategory[category] = roundMoney((byCategory[category] ?? 0) + cleanAmount)\n  totalCost = roundMoney(totalCost + cleanAmount)\n}\n\nconst totalRevenue = state.job.totalAmount\nconst grossMargin = roundMoney(totalRevenue - totalCost)\nconst marginPercent = roundPercent((grossMargin / totalRevenue) * 100)\nconst expenses = { quoteNumber: state.job.quoteNumber, lines, byCategory, totalRevenue, totalCost, grossMargin, marginPercent }\n\nconst paidDeposits = roundMoney(existingInvoices.filter(row => text(row.status).toLowerCase() === 'paid').reduce((sum, row) => sum + Number(row.amountPaid ?? 0), 0))\nconst totalInvoicedDeposits = roundMoney(existingInvoices.reduce((sum, row) => sum + Number(row.depositAmount ?? 0), 0) + state.depositInvoice.depositAmount)\n\nconst facts = {\n  company: 'Brightfold Solar',\n  quoteNumber: state.job.quoteNumber,\n  customerName: state.job.name,\n  invoiceNumber: state.depositInvoice.invoiceNumber,\n  dueDate: state.depositInvoice.dueDate,\n  jobTotal: state.depositInvoice.totalAmount,\n  depositRatePercent: roundPercent(state.depositInvoice.depositRate * 100),\n  depositAmount: state.depositInvoice.depositAmount,\n  balanceAfterDeposit: state.depositInvoice.balanceAfterDeposit,\n  jobCost: expenses.totalCost,\n  partsCost: roundMoney(byCategory.parts ?? 0),\n  permitsCost: roundMoney(byCategory.permits ?? 0),\n  labourCost: roundMoney(byCategory.labour ?? 0),\n  grossMargin: expenses.grossMargin,\n  marginPercent: expenses.marginPercent,\n  paidDeposits,\n  overdueCount: state.paymentStatus.overdue.length,\n  overdueTotal: state.paymentStatus.overdueTotal,\n  overdueInvoices: state.paymentStatus.overdue.map(inv => ({ invoiceNumber: inv.invoiceNumber, name: inv.name, balanceDue: inv.balanceDue, daysOverdue: inv.daysOverdue })),\n  totalInvoicedDeposits\n}\n\nconst allowedDollars = [...new Set([\n  ...state.job.items.map(line => roundMoney(line.lineTotal)),\n  ...lines.map(line => roundMoney(line.amount)),\n  facts.jobTotal, facts.depositAmount, facts.balanceAfterDeposit,\n  facts.jobCost, facts.partsCost, facts.permitsCost, facts.labourCost,\n  facts.grossMargin, facts.paidDeposits, facts.overdueTotal, facts.totalInvoicedDeposits,\n  ...state.paymentStatus.overdue.map(inv => roundMoney(inv.balanceDue))\n])]\nconst allowedPercents = [...new Set([facts.depositRatePercent, facts.marginPercent])]\nconst at = Math.round((Date.now() - state.startedAt) / 1000)\n\nreturn [{ json: { ...state, expenses, facts, allowedDollars, allowedPercents, steps: [...state.steps, { from: 'followup', to: 'expenses', status: 'done', at }, { from: 'expenses', to: 'summary', status: 'done', at }] } }]"
+      }
+    },
+    {
+      "id": "b62b99d0-1b21-4e7a-a8e1-2a3d91b5c010",
+      "name": "Ask Finance Summary",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        2016,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "ASK_AN_AGENT_WORKFLOW_ID"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "agent": "finance-summary",
+            "input": "={{ JSON.stringify({ facts: $json.facts }) }}",
+            "sessionId": "=fin-{{ $execution.id }}-summary",
+            "expects": "={{ JSON.parse('{\"headline\":\"filledText\",\"summary\":\"filledText\",\"highlights\":\"textList\",\"watchItems\":\"textList\"}') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "agent",
+              "displayName": "agent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "input",
+              "displayName": "input",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "sessionId",
+              "displayName": "sessionId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "expects",
+              "displayName": "expects",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "b62b99d0-1b21-4e7a-a8e1-2a3d91b5c011",
+      "name": "Verify Summary Numbers",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2240,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// The same logic as integrations/n8n/finance/finance-rules.mjs\nconst state = $('Expense Log').first().json\nconst answer = $input.first().json.answer\nif (!answer) throw new Error('No answer from the finance summary agent')\n\nconst DOLLAR = /-?\\$\\s*(\\d[\\d,]*(?:\\.\\d{1,2})?)/g\nconst PERCENT = /-?(\\d+(?:\\.\\d+)?)\\s*%/g\nconst fields = [\n  answer.headline ?? '',\n  answer.summary ?? '',\n  ...(Array.isArray(answer.highlights) ? answer.highlights : []),\n  ...(Array.isArray(answer.watchItems) ? answer.watchItems : [])\n]\nconst combined = fields.map(v => String(v ?? '')).join('\\n')\nconst problems = []\n\nfor (const match of combined.matchAll(DOLLAR)) {\n  const amount = Number(match[1].replace(/,/g, ''))\n  if (!state.allowedDollars.some(allowed => Math.abs(Math.abs(allowed) - amount) <= 0.01)) {\n    problems.push('Unverified dollar amount ' + match[0].trim() + ' is not in the finance records')\n  }\n}\nfor (const match of combined.matchAll(PERCENT)) {\n  const pct = Number(match[1])\n  if (!state.allowedPercents.some(allowed => Math.abs(Math.abs(allowed) - pct) <= 0.1)) {\n    problems.push('Unverified percentage ' + match[0].trim() + ' is not in the finance records')\n  }\n}\nif (problems.length) throw new Error('The monthly summary failed number checks: ' + problems.join('; '))\n\nconst at = Math.round((Date.now() - state.startedAt) / 1000)\nconst checks = [{ label: 'Every dollar amount matches the finance records', ok: true }]\n\nreturn [{ json: { ...state, summary: answer, steps: [...state.steps, { from: 'summary', to: 'owner', status: 'waiting', at, checks }] } }]"
+      }
+    },
+    {
+      "id": "b62b99d0-1b21-4e7a-a8e1-2a3d91b5c012",
+      "name": "Build Approval Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2464,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const state = $input.first().json\nconst safe = text => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')\nconst cut = (text, max) => (text.length > max ? text.slice(0, max - 3) + '...' : text)\nconst oneLine = text => safe(String(text).replace(/\\s+/g, ' '))\nconst money = value => '$' + Number(value).toLocaleString('en-US')\n\nconst slackMessage = cut([\n  '*A deposit invoice is ready for your approval*',\n  'Quote: ' + oneLine(state.job.quoteNumber),\n  'Invoice: ' + oneLine(state.depositInvoice.invoiceNumber),\n  'Customer: ' + oneLine(state.job.name),\n  'Deposit due (30%): ' + money(state.depositInvoice.depositAmount) + ' (due ' + state.depositInvoice.dueDate + ')',\n  'Job total: ' + money(state.depositInvoice.totalAmount) + ' | Cost: ' + money(state.expenses.totalCost) + ' | Margin: ' + money(state.expenses.grossMargin) + ' (' + state.expenses.marginPercent + '%)',\n  'Overdue deposits: ' + state.paymentStatus.overdue.length + ' (' + money(state.paymentStatus.overdueTotal) + ')',\n  'OK: Every dollar amount matches the finance records',\n  'Summary: ' + cut(oneLine(state.summary.headline), 300),\n  cut(oneLine(state.summary.summary), 900)\n].join('\\n'), 2999)\n\nreturn [{ json: { ...state, slackMessage } }]"
+      }
+    },
+    {
+      "id": "b62b99d0-1b21-4e7a-a8e1-2a3d91b5c013",
+      "name": "Ask for Approval",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        2688,
+        0
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendAndWait",
+        "authentication": "accessToken",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_SLACK_CHANNEL_ID"
+        },
+        "message": "={{ $json.slackMessage }}",
+        "responseType": "customForm",
+        "defineForm": "fields",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Decision",
+              "fieldName": "Decision",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Approve"
+                  },
+                  {
+                    "option": "Reject"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Message",
+              "fieldName": "Message",
+              "fieldType": "textarea",
+              "defaultValue": "={{ $('Build Approval Message').first().json.depositInvoice.draftEmail.body }}",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "limitWaitTime": {
+            "values": {
+              "limitType": "afterTimeInterval",
+              "resumeAmount": 2,
+              "resumeUnit": "days"
+            }
+          },
+          "appendAttribution": false,
+          "messageButtonLabel": "Review the invoice",
+          "responseFormTitle": "Approve the invoice",
+          "responseFormDescription": "Read the deposit invoice draft and monthly summary, then choose. Only Approve writes to Accounts."
+        }
+      }
+    },
+    {
+      "id": "b62b99d0-1b21-4e7a-a8e1-2a3d91b5c014",
+      "name": "Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2912,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.data?.Decision ?? '' }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "Approve"
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "b62b99d0-1b21-4e7a-a8e1-2a3d91b5c015",
+      "name": "Get Accounts Log Again",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3136,
+        -160
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Accounts log"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "b62b99d0-1b21-4e7a-a8e1-2a3d91b5c016",
+      "name": "Check Still Uninvoiced",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3360,
+        -160
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// The same logic as integrations/n8n/finance/finance-rules.mjs\nconst state = $('Build Approval Message').first().json\nconst log = $('Get Accounts Log Again').all().map(row => row.json)\nconst text = value => String(value ?? '').trim()\nconst existing = log.find(row => text(row.quoteNumber).toUpperCase() === state.job.quoteNumber.toUpperCase())\nif (existing) throw new Error(state.job.quoteNumber + ' already has invoice ' + text(existing.invoiceNumber) + ' in Accounts, so nothing was written')\nreturn [{ json: { quoteNumber: state.job.quoteNumber, invoiceNumber: state.depositInvoice.invoiceNumber } }]"
+      }
+    },
+    {
+      "id": "b62b99d0-1b21-4e7a-a8e1-2a3d91b5c017",
+      "name": "Add to Accounts Log",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3584,
+        -160
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Accounts log"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "invoiceNumber": "={{ $('Build Approval Message').first().json.depositInvoice.invoiceNumber }}",
+            "quoteNumber": "={{ $('Build Approval Message').first().json.job.quoteNumber }}",
+            "name": "={{ $('Build Approval Message').first().json.job.name }}",
+            "invoiceDate": "={{ $('Build Approval Message').first().json.depositInvoice.invoiceDate }}",
+            "dueDate": "={{ $('Build Approval Message').first().json.depositInvoice.dueDate }}",
+            "totalAmount": "={{ $('Build Approval Message').first().json.depositInvoice.totalAmount }}",
+            "depositAmount": "={{ $('Build Approval Message').first().json.depositInvoice.depositAmount }}",
+            "balanceDue": "={{ $('Build Approval Message').first().json.depositInvoice.depositAmount }}",
+            "jobCost": "={{ $('Build Approval Message').first().json.expenses.totalCost }}",
+            "grossMargin": "={{ $('Build Approval Message').first().json.expenses.grossMargin }}",
+            "marginPercent": "={{ $('Build Approval Message').first().json.expenses.marginPercent }}",
+            "status": "approved"
+          },
+          "schema": [
+            { "id": "invoiceNumber", "displayName": "invoiceNumber", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "quoteNumber", "displayName": "quoteNumber", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "name", "displayName": "name", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "invoiceDate", "displayName": "invoiceDate", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "dueDate", "displayName": "dueDate", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true },
+            { "id": "totalAmount", "displayName": "totalAmount", "required": false, "defaultMatch": false, "display": true, "type": "number", "canBeUsedToMatch": true },
+            { "id": "depositAmount", "displayName": "depositAmount", "required": false, "defaultMatch": false, "display": true, "type": "number", "canBeUsedToMatch": true },
+            { "id": "balanceDue", "displayName": "balanceDue", "required": false, "defaultMatch": false, "display": true, "type": "number", "canBeUsedToMatch": true },
+            { "id": "jobCost", "displayName": "jobCost", "required": false, "defaultMatch": false, "display": true, "type": "number", "canBeUsedToMatch": true },
+            { "id": "grossMargin", "displayName": "grossMargin", "required": false, "defaultMatch": false, "display": true, "type": "number", "canBeUsedToMatch": true },
+            { "id": "marginPercent", "displayName": "marginPercent", "required": false, "defaultMatch": false, "display": true, "type": "number", "canBeUsedToMatch": true },
+            { "id": "status", "displayName": "status", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true }
+          ]
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      }
+    },
+    {
+      "id": "b62b99d0-1b21-4e7a-a8e1-2a3d91b5c018",
+      "name": "Return Run",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3808,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const state = $('Build Approval Message').first().json\nconst saved = $('Add to Accounts Log').isExecuted\nconst edited = $('Ask for Approval').first().json.data?.Message\nconst steps = saved ? [...state.steps, { from: 'owner', to: 'accounts', status: 'done' }] : state.steps\n\nreturn [{ json: {\n  request: state.request,\n  steps,\n  reply: { subject: state.depositInvoice.draftEmail.subject, body: saved ? edited : state.depositInvoice.draftEmail.body },\n  invoice: state.depositInvoice,\n  paymentStatus: state.paymentStatus,\n  expenses: state.expenses,\n  summary: state.summary\n} }]"
+      }
+    },
+    {
+      "id": "b62b99d0-1b21-4e7a-a8e1-2a3d91b5c019",
+      "name": "Note Finance Automations",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -48,
+        -400
+      ],
+      "parameters": {
+        "content": "## 1. Booked job and fixed checks\nReads booked jobs, price list, invoices, job costs and Accounts log. Computes 30% deposit, overdue checks and gross margin in plain code.",
+        "width": 1960,
+        "height": 176
+      }
+    },
+    {
+      "id": "b62b99d0-1b21-4e7a-a8e1-2a3d91b5c020",
+      "name": "Note Finance Summary",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1968,
+        -400
+      ],
+      "parameters": {
+        "content": "## 2. Monthly summary\nCalls finance-summary agent, then verifies every dollar amount and percentage in code.",
+        "width": 640,
+        "height": 176
+      }
+    },
+    {
+      "id": "b62b99d0-1b21-4e7a-a8e1-2a3d91b5c021",
+      "name": "Note Approval",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2656,
+        -400
+      ],
+      "parameters": {
+        "content": "## 3. Approval\nSlack form, 2 days. Only Approve writes to Accounts log after re-checking for duplicates. No email is sent.",
+        "width": 1280,
+        "height": 176
+      }
+    }
+  ],
+  "connections": {
+    "Finance Form": {
+      "main": [
+        [
+          {
+            "node": "Get Booked Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Booked Jobs": {
+      "main": [
+        [
+          {
+            "node": "Get Price List",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Price List": {
+      "main": [
+        [
+          {
+            "node": "Get Invoices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Invoices": {
+      "main": [
+        [
+          {
+            "node": "Get Job Costs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Job Costs": {
+      "main": [
+        [
+          {
+            "node": "Get Accounts Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Accounts Log": {
+      "main": [
+        [
+          {
+            "node": "Build Deposit Invoice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Deposit Invoice": {
+      "main": [
+        [
+          {
+            "node": "Payment Follow-up",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Payment Follow-up": {
+      "main": [
+        [
+          {
+            "node": "Expense Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Expense Log": {
+      "main": [
+        [
+          {
+            "node": "Ask Finance Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask Finance Summary": {
+      "main": [
+        [
+          {
+            "node": "Verify Summary Numbers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Summary Numbers": {
+      "main": [
+        [
+          {
+            "node": "Build Approval Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Approval Message": {
+      "main": [
+        [
+          {
+            "node": "Ask for Approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask for Approval": {
+      "main": [
+        [
+          {
+            "node": "Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved?": {
+      "main": [
+        [
+          {
+            "node": "Get Accounts Log Again",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Accounts Log Again": {
+      "main": [
+        [
+          {
+            "node": "Check Still Uninvoiced",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Still Uninvoiced": {
+      "main": [
+        [
+          {
+            "node": "Add to Accounts Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add to Accounts Log": {
+      "main": [
+        [
+          {
+            "node": "Return Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

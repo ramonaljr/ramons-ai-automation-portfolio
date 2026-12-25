@@ -230,10 +230,16 @@ test('every hand-off in every run has exactly one line', () => {
 test('roles are the AI and automation boxes of every department shown', () => {
   const sales = readRun('sales.json')
   const operations = readRun('operations.json')
+  const finance = readRun('finance.json')
+  const marketing = readRun('marketing.json')
+  const customerCare = readRun('customer-care.json')
 
   assert.deepEqual(countRoles([sales]), { ai: 4, automation: 1 })
   assert.deepEqual(countRoles([operations]), { ai: 1, automation: 3 })
-  assert.deepEqual(countRoles([sales, operations]), { ai: 5, automation: 4 })
+  assert.deepEqual(countRoles([finance]), { ai: 1, automation: 3 })
+  assert.deepEqual(countRoles([marketing]), { ai: 2, automation: 1 })
+  assert.deepEqual(countRoles([customerCare]), { ai: 2, automation: 2 })
+  assert.deepEqual(countRoles([sales, operations, finance, marketing, customerCare]), { ai: 10, automation: 10 })
 })
 
 test('a department card is read out as one sentence', () => {

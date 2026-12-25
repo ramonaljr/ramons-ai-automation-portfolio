@@ -24,7 +24,7 @@ import { BadgePill, FaceAvatar, KpiCard, Modal, PageHeader, Ring, gradeForScore 
 
 const CHART_W = 700
 const CHART_H = 210
-const CHART_MAX = 40
+const CHART_MAX = Math.ceil(Math.max(...PER_DAY, 10) * 1.12)
 
 function pointX(index: number) {
   return (index * CHART_W) / (DAYS.length - 1)
@@ -178,7 +178,7 @@ export function HomeView() {
     <motion.div {...enterProps}>
       <PageHeader
         title="Welcome back"
-        description="Here is how Brightfold Solar's Stage 1 week is going. Sales and Operations are built; Finance, Marketing, and Customer care are next."
+        description={`Here is how Brightfold Solar's week is going across all ${STAGE1_RUNS.length} departments (${BUILT_ROLES_COUNT} sample roles: ${ROLE_COUNTS.ai} AI agents, ${ROLE_COUNTS.automation} automations).`}
         actions={
           <div className="bfs-hd">
             <span className="bfs-tag">Sample data</span>
@@ -248,7 +248,7 @@ export function HomeView() {
               }
               detail={
                 <>
-                  <em>{pendingApprovalCount === 0 ? 'All done' : `${pendingApprovalCount} waiting`}</em> Stage 1 gates
+                  <em>{pendingApprovalCount === 0 ? 'All done' : `${pendingApprovalCount} waiting`}</em> department gates
                 </>
               }
               visual={
@@ -268,7 +268,7 @@ export function HomeView() {
               <div>
                 <h2>Work this week</h2>
                 <p>
-                  <b>{chartTotal}</b> hand-offs between Stage 1 roles
+                  <b>{chartTotal}</b> hand-offs between roles
                 </p>
               </div>
               <label className="bfs-sel">
@@ -465,7 +465,7 @@ export function HomeView() {
               ))}
             </ul>
             <p className="mt-3 text-xs text-[var(--bfs-text)]">
-              Finance, Marketing, and Customer care are planned next.
+              Sample week across all {STAGE1_RUNS.length} Brightfold Solar departments.
             </p>
             <button
               type="button"

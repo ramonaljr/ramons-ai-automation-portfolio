@@ -1,0 +1,94 @@
+{
+  "company": "Brightfold Solar",
+  "careSheetId": "YOUR_GOOGLE_SHEET_ID",
+  "tabs": {
+    "warrantyGuide": "Warranty guide",
+    "installs": "Installs",
+    "questionLog": "Question log",
+    "careLog": "Care log"
+  },
+  "careLogColumns": [
+    "quoteNumber",
+    "name",
+    "email",
+    "question",
+    "checkInDate",
+    "warrantyReminders",
+    "feedbackSummary"
+  ],
+  "warrantyGuide": [
+    {
+      "equipment": "Hybrid inverter",
+      "years": 5,
+      "summary": "5-year hardware warranty covering defects in materials and workmanship under normal residential use."
+    },
+    {
+      "equipment": "10 kWh battery",
+      "years": 10,
+      "summary": "10-year battery warranty covering manufacturing defects and normal residential cycling per manufacturer terms."
+    },
+    {
+      "equipment": "Solar panels",
+      "years": 25,
+      "summary": "25-year panel performance and product warranty under standard residential installation conditions."
+    }
+  ],
+  "installs": [
+    {
+      "quoteNumber": "BF-1042",
+      "name": "Dana Whitlock",
+      "email": "dana.whitlock@example.com",
+      "installDate": "2027-01-13",
+      "equipment": "Solar panels; Hybrid inverter; 10 kWh battery"
+    },
+    {
+      "quoteNumber": "BF-1043",
+      "name": "Helen Marsh",
+      "email": "helen.marsh@example.com",
+      "installDate": "2027-01-15",
+      "equipment": "Solar panels; Hybrid inverter"
+    }
+  ],
+  "questionLog": [
+    {
+      "date": "2026-12-10",
+      "quoteNumber": "BF-1031",
+      "topic": "Battery warranty length",
+      "question": "How many years does the 10 kWh battery warranty cover?"
+    },
+    {
+      "date": "2026-12-14",
+      "quoteNumber": "BF-1034",
+      "topic": "Inverter warranty coverage",
+      "question": "What is covered under the 5-year hybrid inverter warranty?"
+    },
+    {
+      "date": "2026-12-18",
+      "quoteNumber": "BF-1036",
+      "topic": "Battery warranty length",
+      "question": "Does the 10 kWh battery come with a 10-year warranty or a lifetime one?"
+    },
+    {
+      "date": "2026-12-20",
+      "quoteNumber": "BF-1039",
+      "topic": "Panel cleaning",
+      "question": "Will rain keep the solar panels clean or should I wash them?"
+    },
+    {
+      "date": "2026-12-22",
+      "quoteNumber": "BF-1040",
+      "topic": "Inverter warranty coverage",
+      "question": "How do I submit a claim if the hybrid inverter stops working within 5 years?"
+    },
+    {
+      "date": "2026-12-28",
+      "quoteNumber": "BF-1042",
+      "topic": "Battery warranty length",
+      "question": "How long is my 10 kWh solar battery covered under warranty?"
+    }
+  ],
+  "messages": {
+    "BF-1042": "Hi Brightfold Solar, quick question about my 10 kWh solar battery warranty. A neighbour told me solar batteries have a lifetime warranty and guaranteed full refunds if capacity drops. Can you confirm how long my battery is actually covered, and also remind me about the inverter and panels?",
+    "BF-1043": "Hi, just checking how long our hybrid inverter and solar panels are covered under warranty after installation."
+  }
+}

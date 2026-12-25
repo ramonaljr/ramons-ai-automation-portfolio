@@ -9,7 +9,7 @@ const URL = abs('/agent-demo')
 const TITLE = 'Brightfold Solar agent dashboard demo'
 
 const DESCRIPTION =
-  'A sample one-person solar company dashboard where 5 AI agents and 4 automations handle Sales and Operations, and the owner approves every message.'
+  'A sample one-person solar company dashboard where 10 AI agents and 10 automations handle Sales, Operations, Finance, Marketing, and Customer care, and the owner approves every message.'
 
 export const metadata: Metadata = pageMetadata({
   title: TITLE,

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 
-import { ArrowRight, CalendarCheck, Check, PenLine, Star, TriangleAlert } from 'lucide-react'
+import { ArrowRight, CalendarCheck, Check, Megaphone, MessageCircle, PenLine, Receipt, Star, TriangleAlert } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 
 import { STAGE1_RUNS } from '../data'
@@ -22,6 +22,9 @@ function NoteIcon({ item }: { item: NotificationItem }) {
   if (item.kind === 'check') return <TriangleAlert aria-hidden="true" />
   if (item.kind === 'news') return <Star aria-hidden="true" />
   if (item.deptSlug === 'operations') return <CalendarCheck aria-hidden="true" />
+  if (item.deptSlug === 'finance') return <Receipt aria-hidden="true" />
+  if (item.deptSlug === 'marketing') return <Megaphone aria-hidden="true" />
+  if (item.deptSlug === 'customer-care') return <MessageCircle aria-hidden="true" />
 
   return <PenLine aria-hidden="true" />
 }
