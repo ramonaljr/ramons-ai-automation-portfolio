@@ -136,7 +136,13 @@ export function HomeView() {
   const activeValue = Math.round(renderedSeries[activeDay] ?? 0)
   const knobLeftPct = (activeDay / (DAYS.length - 1)) * 100
   const knobTopPct = (pointY(renderedSeries[activeDay] ?? 0) / CHART_H) * 100
-  const tipLeftPct = Math.max(8, Math.min(92, knobLeftPct))
+
+  const tipTransform =
+    activeDay === 0
+      ? 'translate(0, calc(-100% - 16px))'
+      : activeDay === DAYS.length - 1
+        ? 'translate(-100%, calc(-100% - 16px))'
+        : 'translate(-50%, calc(-100% - 16px))'
 
   const maxDayTotal = Math.max(...PER_DAY, 1)
   const todayDelta = PER_DAY[6] - PER_DAY[5]
@@ -175,7 +181,7 @@ export function HomeView() {
   }
 
   return (
-    <motion.div {...enterProps}>
+    <motion.div className="bfs-view" {...enterProps}>
       <PageHeader
         title="Welcome back"
         description={`Here is how Brightfold Solar's week is going across all ${STAGE1_RUNS.length} departments (${BUILT_ROLES_COUNT} sample roles: ${ROLE_COUNTS.ai} AI agents, ${ROLE_COUNTS.automation} automations).`}
@@ -248,7 +254,7 @@ export function HomeView() {
               }
               detail={
                 <>
-                  <em>{pendingApprovalCount === 0 ? 'All done' : `${pendingApprovalCount} waiting`}</em> department gates
+                  <em>{pendingApprovalCount === 0 ? 'All done' : `${pendingApprovalCount} waiting`}</em> in 5 depts
                 </>
               }
               visual={
@@ -305,7 +311,10 @@ export function HomeView() {
                 style={{ left: `${knobLeftPct}%`, top: `${knobTopPct}%` }}
                 aria-hidden="true"
               />
-              <output className="bfs-tip" style={{ left: `${tipLeftPct}%`, top: `${knobTopPct}%` }}>
+              <output
+                className="bfs-tip"
+                style={{ left: `${knobLeftPct}%`, top: `${knobTopPct}%`, transform: tipTransform }}
+              >
                 <small>{DAYS[activeDay]}</small>
                 {activeValue}
               </output>

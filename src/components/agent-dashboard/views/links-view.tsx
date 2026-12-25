@@ -50,7 +50,7 @@ export function IntegrationsView() {
   ]
 
   return (
-    <div className="space-y-3.5">
+    <div className="bfs-view">
       <PageHeader
         title="Integrations"
         description="The tools Brightfold Solar uses across Sales, Operations, Finance, Marketing, and Customer care."

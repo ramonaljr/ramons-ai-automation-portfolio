@@ -109,7 +109,7 @@ export function AutosView() {
   }
 
   return (
-    <div className="space-y-3.5">
+    <div className="bfs-view">
       <PageHeader
         title="Automations"
         description={`${AUTOMATIONS.length} plain rules across all 5 departments (dates, stock, permits, invoices, schedules, and price sums). No AI inside these steps, so the same input gives the same answer.`}

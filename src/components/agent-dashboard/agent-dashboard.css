@@ -213,7 +213,7 @@
   }
 
   .bfs-nav small {
-    padding: 10px 12px 3px;
+    padding: 7px 12px 2px;
     font-size: 0.76rem;
     color: var(--bfs-text);
     letter-spacing: 0.01em;
@@ -230,7 +230,7 @@
     align-items: center;
     gap: 0.72rem;
     width: 100%;
-    min-height: 36px;
+    min-height: 34px;
     padding: 0 12px;
     border-radius: 99px;
     text-align: left;
@@ -310,7 +310,7 @@
     border-radius: 18px;
     background: var(--bfs-ink);
     color: #c9c7c0;
-    padding: 14px;
+    padding: 12px 13px;
     font-size: 0.82rem;
     line-height: 1.4;
   }
@@ -521,7 +521,14 @@
   .bfs-main {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  .bfs-view {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
     min-width: 0;
   }
 
@@ -532,7 +539,7 @@
     align-items: flex-start;
     gap: 14px 24px;
     flex-wrap: wrap;
-    padding: 8px 4px 6px;
+    padding: 8px 4px 2px;
   }
 
   .bfs-top p {
@@ -1037,7 +1044,7 @@
     border-radius: 50%;
     background: var(--bfs-lime);
     border: 4px solid var(--bfs-ink);
-    transition: left 0.3s var(--bfs-ease), top 0.3s var(--bfs-ease);
+    transition: left 0.2s var(--bfs-ease);
     pointer-events: none;
   }
 
@@ -1052,7 +1059,7 @@
     font-size: 1rem;
     line-height: 1.25;
     text-align: center;
-    transition: left 0.3s var(--bfs-ease), top 0.3s var(--bfs-ease);
+    transition: left 0.2s var(--bfs-ease);
     pointer-events: none;
     font-variant-numeric: tabular-nums;
   }
@@ -1453,6 +1460,9 @@
   }
 
   .bfs-cl {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
     padding: 12px 18px;
     border-right: 1px solid var(--bfs-hair);
   }
@@ -1473,6 +1483,7 @@
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
+    flex-wrap: wrap;
     gap: 12px;
     margin-bottom: 16px;
   }
@@ -1712,10 +1723,11 @@
   .bfs-kt p {
     display: flex;
     align-items: center;
-    gap: 0.45rem;
-    font-size: 0.8rem;
+    justify-content: space-between;
+    gap: 0.35rem;
+    font-size: 0.78rem;
     margin-top: 6px;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
   }
 
   .bfs-kt small {
@@ -1776,6 +1788,10 @@
   .bfs-pv h3 {
     margin: 16px 0 6px;
     font-size: 0.92rem;
+  }
+
+  .bfs-pv .bfs-sm {
+    margin-top: 14px;
   }
 
   .bfs-app :where(blockquote) {
@@ -2639,12 +2655,16 @@
   }
 
   /* Knowledge source interactive row & preview table */
+  .bfs-tbl-interactive .bfs-th {
+    padding: 0 10px 10px;
+  }
+
   .bfs-source-row {
     cursor: pointer;
     border-radius: 14px;
     padding: 12px 10px;
-    margin: 0 -10px;
-    width: calc(100% + 20px);
+    margin: 0;
+    width: 100%;
     text-align: left;
     transition: background 0.2s;
   }
@@ -2656,9 +2676,7 @@
   }
 
   .bfs-preview-panel {
-    margin-top: 14px;
-    border-top: 1px solid var(--bfs-hair);
-    padding-top: 14px;
+    min-width: 0;
   }
 
   .bfs-preview-table {
@@ -2690,6 +2708,7 @@
   /* Analytics interactive tooltips */
   .bfs-chart-wrap {
     position: relative;
+    margin-top: 18px;
   }
 
   .bfs-chart-tip {

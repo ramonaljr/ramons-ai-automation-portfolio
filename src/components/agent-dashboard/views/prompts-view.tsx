@@ -91,7 +91,7 @@ export function PromptsView() {
       }
 
   return (
-    <motion.div {...enterProps}>
+    <motion.div className="bfs-view" {...enterProps}>
       <PageHeader
         title="Prompt Library"
         description={`The written instructions behind the ${PROMPTS.length} Brightfold Solar AI agents across all ${STAGE1_RUNS.length} departments.`}

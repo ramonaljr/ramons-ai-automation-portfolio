@@ -123,13 +123,20 @@ export function AnalyticsView() {
   const activeDayIdx = hoverDay ?? DAYS.length - 1
   const activeDayVal = currentSeries[activeDayIdx] ?? 0
   const activeDayPrev = compareSeries[activeDayIdx] ?? 0
-  const activeDayLeftPct = Math.max(8, Math.min(92, (activeDayIdx / (DAYS.length - 1)) * 100))
-  const activeDayTopPct = Math.max(10, Math.min(84, ((190 - (activeDayVal / areaMax) * 168) / 200) * 100))
+  const activeDayLeftPct = (activeDayIdx / (DAYS.length - 1)) * 100
+  const activeDayTopPct = Math.max(24, Math.min(82, ((190 - (activeDayVal / areaMax) * 168) / 200) * 100))
+
+  const activeTipTransform =
+    activeDayIdx === 0
+      ? 'translate(0, calc(-100% - 10px))'
+      : activeDayIdx === DAYS.length - 1
+        ? 'translate(-100%, calc(-100% - 10px))'
+        : 'translate(-50%, calc(-100% - 10px))'
 
   const activeSlice = deptShares.find(item => item.slug === hoverSlice) ?? null
 
   return (
-    <div className="space-y-3.5">
+    <div className="bfs-view">
       <PageHeader
         title="Analytics"
         description={`Sample metrics across all ${BUILT_ROLES_COUNT} Brightfold Solar roles (${ROLE_COUNTS.ai} AI agents and ${ROLE_COUNTS.automation} automations across 5 departments).`}
@@ -236,7 +243,11 @@ export function AnalyticsView() {
             </motion.svg>
             <div
               className="bfs-chart-tip"
-              style={{ left: `${activeDayLeftPct}%`, top: `${activeDayTopPct}%` }}
+              style={{
+                left: `${activeDayLeftPct}%`,
+                top: `${activeDayTopPct}%`,
+                transform: activeTipTransform
+              }}
               aria-live="polite"
             >
               <small>{DAYS[activeDayIdx]}</small>

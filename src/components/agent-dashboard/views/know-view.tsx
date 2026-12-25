@@ -52,7 +52,7 @@ export function KnowView() {
       }
 
   return (
-    <motion.div {...enterProps}>
+    <motion.div className="bfs-view" {...enterProps}>
       <PageHeader
         title="Knowledge Base"
         description="The facts your Brightfold Solar roles may use. If it is not in here, they may not promise it."
@@ -113,11 +113,11 @@ export function KnowView() {
       </div>
 
       <div className="bfs-side2">
-        <div className="grid gap-[14px] min-w-0">
+        <div className="grid gap-4 min-w-0">
           <section className="bfs-card min-w-0">
             {filteredSources.length > 0 ? (
               <div
-                className="bfs-tbl"
+                className="bfs-tbl bfs-tbl-interactive"
                 style={{ '--c': '2.4fr 1.2fr 1fr auto' } as React.CSSProperties}
               >
                 <div className="bfs-tr bfs-th">
@@ -133,7 +133,7 @@ export function KnowView() {
                     <button
                       key={source.id}
                       type="button"
-                      className="bfs-tr bfs-source-row w-full text-left"
+                      className="bfs-tr bfs-source-row text-left"
                       aria-pressed={isSelected}
                       onClick={() => setSelectedSourceId(source.id)}
                     >

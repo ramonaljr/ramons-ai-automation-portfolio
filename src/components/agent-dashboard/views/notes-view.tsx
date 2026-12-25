@@ -106,7 +106,7 @@ export function NotesView() {
   const selectedApproved = selected?.approvalId ? approvedIds.has(selected.approvalId) : false
 
   return (
-    <div className="space-y-3.5">
+    <div className="bfs-view">
       <PageHeader
         title="Notifications"
         description="What needs your yes, and what the checks caught along the way."

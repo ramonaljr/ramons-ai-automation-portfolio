@@ -69,7 +69,7 @@ export function AgentsView() {
       }
 
   return (
-    <motion.div {...enterProps}>
+    <motion.div className="bfs-view" {...enterProps}>
       <PageHeader
         title="AI Agents"
         description={`${AI_AGENTS.length} sample agents that read, write, and check across all ${STAGE1_RUNS.length} Brightfold Solar departments (plus ${ROLE_COUNTS.automation} automations for ${BUILT_ROLES_COUNT} total roles).`}

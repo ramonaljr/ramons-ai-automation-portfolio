@@ -106,7 +106,7 @@ export function ChatView() {
   const handledCount = chatThreads.length - needsYouCount
 
   return (
-    <motion.div {...enterProps}>
+    <motion.div className="bfs-view" {...enterProps}>
       <PageHeader
         title="Conversations"
         description="Sample customer messages across all 5 solar departments, and which role picked each one up."

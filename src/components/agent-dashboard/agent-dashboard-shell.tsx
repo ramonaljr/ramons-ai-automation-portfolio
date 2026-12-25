@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 
 import Link from 'next/link'
 
@@ -84,6 +84,18 @@ function renderView(view: DashboardView): ReactNode {
   }
 }
 
+const subscribeNoop = () => () => {}
+
+const getIsEmbedded = () => {
+  try {
+    return window.self !== window.top
+  } catch {
+    return true
+  }
+}
+
+const getServerIsEmbedded = () => false
+
 function DashboardShellInner() {
   const {
     view,
@@ -100,6 +112,7 @@ function DashboardShellInner() {
   } = useDashboard()
 
   const [collapsed, setCollapsed] = useState(false)
+  const embedded = useSyncExternalStore(subscribeNoop, getIsEmbedded, getServerIsEmbedded)
   const [query, setQuery] = useState('')
   const [openHits, setOpenHits] = useState(false)
   const [activeHit, setActiveHit] = useState(0)
@@ -349,10 +362,12 @@ function DashboardShellInner() {
               <i style={{ width: `${progressPct}%` }} />
             </div>
             <div className="bfs-foot-actions">
-              <Link href="/#work-agents" className="bfs-foot-link">
-                <ArrowLeft aria-hidden="true" />
-                Back to portfolio
-              </Link>
+              {!embedded && (
+                <Link href="/#work-agents" className="bfs-foot-link">
+                  <ArrowLeft aria-hidden="true" />
+                  Back to portfolio
+                </Link>
+              )}
               <button type="button" className="bfs-foot-reset" onClick={resetDemo}>
                 <RotateCcw aria-hidden="true" />
                 Reset demo
@@ -363,10 +378,12 @@ function DashboardShellInner() {
 
         <div className="bfs-col">
           <div className="bfs-mobile-actions">
-            <Link href="/#work-agents" className="bfs-mobile-back">
-              <ArrowLeft aria-hidden="true" />
-              Back to portfolio
-            </Link>
+            {!embedded && (
+              <Link href="/#work-agents" className="bfs-mobile-back">
+                <ArrowLeft aria-hidden="true" />
+                Back to portfolio
+              </Link>
+            )}
             <button type="button" className="bfs-mobile-back" onClick={resetDemo}>
               <RotateCcw aria-hidden="true" />
               Reset demo
