@@ -625,7 +625,7 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
       aria-label="Workflow task canvas"
       tabIndex={0}
       onKeyDown={handleCanvasKeyDown}
-      className="flex min-w-0 flex-col gap-3 rounded-[24px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#252523]/40 focus-visible:ring-offset-2"
+      className="flex min-w-0 flex-col gap-4 rounded-[24px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#252523]/40 focus-visible:ring-offset-2"
     >
       {/* Header + Breadcrumb + Quick Switcher + Replay Toolbar */}
       <section className="bfs-card min-w-0 p-4 sm:p-5">

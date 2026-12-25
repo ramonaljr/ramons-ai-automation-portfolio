@@ -56,7 +56,7 @@ export function KanbanView() {
       }
 
   return (
-    <motion.div {...enterProps}>
+    <motion.div className="bfs-view" {...enterProps}>
       <PageHeader
         title="Task Board"
         description="Every Brightfold Solar task from queued to done across all 5 departments. Click any card or Review button to open its n8n canvas."
@@ -112,7 +112,7 @@ export function KanbanView() {
         </div>
       </section>
 
-      <section className="bfs-card mt-[14px]">
+      <section className="bfs-card">
         <header>
           <div>
             <h2>Task pipeline</h2>
@@ -151,10 +151,12 @@ export function KanbanView() {
                         onClick={() => openTaskCanvas(task.canvasId, openMode)}
                       >
                         <b className="block text-[0.92rem] leading-[1.35]">{task.title}</b>
-                        <p className="mt-[6px] flex flex-wrap items-center gap-[0.45rem] text-[0.8rem]">
-                          <i className="bfs-hue" style={{ background: deptColor }} aria-hidden="true" />
-                          <span>{task.roleName}</span>
-                          <small className="ml-auto flex items-center gap-[0.25rem] text-[0.78rem]">
+                        <p className="mt-[6px] flex flex-nowrap items-center justify-between gap-[0.35rem] text-[0.78rem]">
+                          <span className="inline-flex min-w-0 items-center gap-[0.4rem]">
+                            <i className="bfs-hue shrink-0" style={{ background: deptColor }} aria-hidden="true" />
+                            <span className="truncate">{task.roleName}</span>
+                          </span>
+                          <small className="shrink-0 flex items-center gap-[0.25rem] whitespace-nowrap text-[0.76rem]">
                             {task.column === 'd' && <Check className="h-3.5 w-3.5 text-[var(--bfs-good)]" aria-hidden="true" />}
                             {task.column === 'w' && typeof task.progress === 'number' ? `${task.progress}%` : task.meta}
                           </small>

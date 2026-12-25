@@ -84,7 +84,7 @@ export function TeamView() {
   }
 
   return (
-    <div className="space-y-3.5">
+    <div className="bfs-view">
       <PageHeader
         title="Team Members"
         description="One owner runs Brightfold Solar. Outside helpers can view their area, and only you can approve what goes out."

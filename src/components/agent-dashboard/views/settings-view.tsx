@@ -23,7 +23,7 @@ export function SettingsView() {
   const lockedToast = () => showToast('This safety rule always stays on.')
 
   return (
-    <div className="space-y-3.5">
+    <div className="bfs-view">
       <PageHeader
         title="Settings"
         description="How Brightfold Solar runs, saved in your browser for this sample session, with locked safety rules."

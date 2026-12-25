@@ -85,7 +85,7 @@ export function AuditView() {
   }
 
   return (
-    <div className="space-y-3.5">
+    <div className="bfs-view">
       <PageHeader
         title="Audit Logs"
         description="Every step from Dana's 5 department runs plus live actions taken in this sample session. Newest first."

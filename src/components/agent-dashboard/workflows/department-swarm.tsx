@@ -84,7 +84,7 @@ export function DepartmentSwarm() {
     : { duration: 1.8, repeat: Number.POSITIVE_INFINITY, ease: 'easeInOut' as const }
 
   return (
-    <div className="flex min-w-0 flex-col gap-3.5">
+    <div className="flex min-w-0 flex-col gap-4">
       <PageHeader
         title={`${activeRun.department} Swarm`}
         description="Level 1 overview: see which AI agents work together, which fixed n8n checks guard the output, and open any task to replay its full horizontal workflow."
