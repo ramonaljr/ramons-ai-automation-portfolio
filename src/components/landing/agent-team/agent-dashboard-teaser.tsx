@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 
 import Link from 'next/link'
 
@@ -13,6 +13,7 @@ import {
   ExternalLink,
   Kanban,
   LayoutDashboard,
+  Loader2,
   Megaphone,
   MessageCircle,
   MessagesSquare,
@@ -25,7 +26,7 @@ import {
   Workflow,
   type LucideIcon
 } from 'lucide-react'
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { motion, useReducedMotion } from 'motion/react'
 
 import { countRoles, type AgentRun } from '@/lib/agent-run'
 
@@ -141,12 +142,75 @@ function DeptGlyph({ slug }: { slug: string }) {
   }
 }
 
+let previewImagesWarmed = false
+
+/** Warms all six dashboard preview WebPs so switching tabs never flashes blank. */
+export function warmDashboardPreviewImages() {
+  if (previewImagesWarmed || typeof window === 'undefined') return
+  previewImagesWarmed = true
+
+  for (const tab of SHOWCASE_TABS) {
+    const img = new window.Image()
+
+    img.decoding = 'async'
+    img.src = tab.image
+  }
+}
+
 const LOGICAL_W = 1440
 const LOGICAL_H = 900
 
-function ScaledDashboardFrame({ src, title }: { src: string; title: string }) {
+function DashboardSkeletonUnderlay() {
+  return (
+    <div
+      aria-hidden="true"
+      className="absolute inset-0 z-0 grid grid-cols-[18%_1fr] gap-3 bg-[#f1f0eb] p-3 sm:gap-4 sm:p-4"
+    >
+      <div className="flex flex-col gap-2 rounded-xl bg-[#e7e5de] p-2.5 sm:p-3">
+        <div className="h-4 w-3/4 rounded bg-[#d9d6ce]" />
+        <div className="mt-2 h-2.5 w-full rounded bg-[#dfdcd5]" />
+        <div className="h-2.5 w-5/6 rounded bg-[#dfdcd5]" />
+        <div className="h-2.5 w-4/5 rounded bg-[#dfdcd5]" />
+        <div className="h-2.5 w-2/3 rounded bg-[#dfdcd5]" />
+      </div>
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-3">
+          <div className="h-5 w-1/3 rounded bg-[#e2dfd7]" />
+          <div className="h-5 w-1/5 rounded-full bg-[#e2dfd7]" />
+        </div>
+        <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+          <div className="h-16 rounded-xl bg-[#e9e7e1] sm:h-20" />
+          <div className="h-16 rounded-xl bg-[#e9e7e1] sm:h-20" />
+          <div className="h-16 rounded-xl bg-[#e9e7e1] sm:h-20" />
+        </div>
+        <div className="min-h-0 flex-1 rounded-xl bg-[#e9e7e1]" />
+      </div>
+    </div>
+  )
+}
+
+function ScaledDashboardFrame({
+  basePath,
+  hash,
+  title
+}: {
+  basePath: string
+  hash: string
+  title: string
+}) {
   const hostRef = useRef<HTMLDivElement>(null)
+  const iframeRef = useRef<HTMLIFrameElement>(null)
+  const bridgeReadyRef = useRef(false)
+  const latestHashRef = useRef(hash)
+  const [initialSrc] = useState(() => `${basePath}#${hash}`)
+  const [iframeSrc, setIframeSrc] = useState(initialSrc)
   const [scale, setScale] = useState(1)
+  const [measured, setMeasured] = useState(false)
+  const [frameReady, setFrameReady] = useState(false)
+
+  useEffect(() => {
+    latestHashRef.current = hash
+  }, [hash])
 
   useEffect(() => {
     const el = hostRef.current
@@ -156,7 +220,10 @@ function ScaledDashboardFrame({ src, title }: { src: string; title: string }) {
     const update = () => {
       const width = el.clientWidth
 
-      if (width > 0) setScale(width / LOGICAL_W)
+      if (width > 0) {
+        setScale(width / LOGICAL_W)
+        setMeasured(true)
+      }
     }
 
     update()
@@ -167,20 +234,82 @@ function ScaledDashboardFrame({ src, title }: { src: string; title: string }) {
     return () => observer.disconnect()
   }, [])
 
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin) return
+      if (event.source !== iframeRef.current?.contentWindow) return
+
+      const data = event.data
+
+      if (typeof data === 'object' && data !== null && (data as { type?: unknown }).type === 'bfs:ready') {
+        bridgeReadyRef.current = true
+        setFrameReady(true)
+        iframeRef.current?.contentWindow?.postMessage(
+          { type: 'bfs:navigate', hash: latestHashRef.current },
+          window.location.origin
+        )
+      }
+    }
+
+    window.addEventListener('message', onMessage)
+
+    return () => window.removeEventListener('message', onMessage)
+  }, [])
+
+  useEffect(() => {
+    if (bridgeReadyRef.current) {
+      iframeRef.current?.contentWindow?.postMessage(
+        { type: 'bfs:navigate', hash },
+        window.location.origin
+      )
+
+      return
+    }
+
+    if (frameReady) {
+      Promise.resolve().then(() => {
+        setIframeSrc(`${basePath}#${hash}`)
+      })
+    }
+  }, [basePath, frameReady, hash])
+
+  const handleLoad = () => {
+    setFrameReady(true)
+
+    if (bridgeReadyRef.current) {
+      iframeRef.current?.contentWindow?.postMessage(
+        { type: 'bfs:navigate', hash: latestHashRef.current },
+        window.location.origin
+      )
+    }
+  }
+
+  const visible = frameReady && measured
+
   return (
-    <div ref={hostRef} className="relative h-full w-full overflow-hidden bg-[#f1f0eb]">
+    <div ref={hostRef} className="pointer-events-auto absolute inset-0 z-20 overflow-hidden">
       <iframe
-        src={src}
+        ref={iframeRef}
+        src={iframeSrc}
         title={title}
-        className="border-0 bg-[#f1f0eb]"
+        onLoad={handleLoad}
+        className={`border-0 bg-[#f1f0eb] transition-opacity duration-200 ${
+          visible ? 'opacity-100' : 'opacity-0'
+        }`}
         style={{
           width: `${LOGICAL_W}px`,
           height: `${LOGICAL_H}px`,
           transform: `scale(${scale})`,
           transformOrigin: 'top left'
         }}
-        loading="lazy"
       />
+
+      {!visible && (
+        <div className="pointer-events-none absolute right-3 bottom-3 inline-flex items-center gap-2 rounded-full bg-[#252523]/92 px-3.5 py-2 text-xs font-medium text-white shadow-[0_12px_26px_-12px_rgba(0,0,0,0.5)] backdrop-blur-sm sm:right-4 sm:bottom-4">
+          <Loader2 className="h-3.5 w-3.5 animate-spin text-[#d0ee7e]" aria-hidden="true" />
+          Loading live dashboard...
+        </div>
+      )}
     </div>
   )
 }
@@ -193,9 +322,75 @@ export function AgentDashboardTeaser({ runs }: { runs: AgentRun[] }) {
 
   const [activeTabId, setActiveTabId] = useState<ShowcaseTabId>('overview')
   const [liveMode, setLiveMode] = useState(false)
+  const [loadedIds, setLoadedIds] = useState<Partial<Record<ShowcaseTabId, boolean>>>({})
+  const [lastLoadedId, setLastLoadedId] = useState<ShowcaseTabId | null>(null)
+  const [underlayId, setUnderlayId] = useState<ShowcaseTabId | null>(null)
+
+  const imgRefs = useRef<Partial<Record<ShowcaseTabId, HTMLImageElement | null>>>({})
+  const activeTabIdRef = useRef<ShowcaseTabId>('overview')
+
+  useEffect(() => {
+    activeTabIdRef.current = activeTabId
+  }, [activeTabId])
+
+  const markLoaded = useCallback((id: ShowcaseTabId) => {
+    setLoadedIds(prev => (prev[id] ? prev : { ...prev, [id]: true }))
+
+    if (id === activeTabIdRef.current) {
+      setLastLoadedId(prev => (prev === id ? prev : id))
+    }
+  }, [])
+
+  useEffect(() => {
+    warmDashboardPreviewImages()
+
+    const alreadyComplete: ShowcaseTabId[] = []
+
+    for (const tab of SHOWCASE_TABS) {
+      const el = imgRefs.current[tab.id]
+
+      if (el && el.complete && el.naturalWidth > 0) {
+        alreadyComplete.push(tab.id)
+      }
+    }
+
+    if (alreadyComplete.length === 0) return
+
+    let cancelled = false
+
+    Promise.resolve().then(() => {
+      if (cancelled) return
+
+      for (const id of alreadyComplete) {
+        markLoaded(id)
+      }
+    })
+
+    return () => {
+      cancelled = true
+    }
+  }, [markLoaded])
+
+  const handleSelectTab = (id: ShowcaseTabId) => {
+    if (id === activeTabId) return
+
+    if (loadedIds[activeTabId]) {
+      setUnderlayId(activeTabId)
+    } else if (lastLoadedId) {
+      setUnderlayId(lastLoadedId)
+    }
+
+    activeTabIdRef.current = id
+    setActiveTabId(id)
+
+    if (loadedIds[id]) {
+      setLastLoadedId(id)
+    }
+  }
 
   const activeTab = SHOWCASE_TABS.find(item => item.id === activeTabId) ?? SHOWCASE_TABS[0]
   const activeHref = `/agent-demo#${activeTab.hash}`
+  const activeLoaded = Boolean(loadedIds[activeTab.id])
 
   const stats = [
     { value: String(totalBuilt), label: 'Built roles', note: `All ${runs.length} solar departments` },
@@ -206,10 +401,9 @@ export function AgentDashboardTeaser({ runs }: { runs: AgentRun[] }) {
 
   return (
     <motion.div
-      initial={reduced ? false : { opacity: 0, y: 18 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.15 }}
-      transition={{ duration: 0.5, ease: [0.2, 0.8, 0.2, 1] }}
+      initial={reduced ? false : { opacity: 0.01, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: reduced ? 0 : 0.24, ease: [0.2, 0.8, 0.2, 1] }}
       className="mx-auto w-full max-w-6xl space-y-5 rounded-[28px] border border-[#e5e2d9] bg-[#f1f0eb] p-4 text-[#252523] shadow-[0_18px_48px_-30px_rgba(37,37,35,0.28)] sm:p-7"
     >
       {/* Header */}
@@ -295,7 +489,7 @@ export function AgentDashboardTeaser({ runs }: { runs: AgentRun[] }) {
                 role="tab"
                 id={`${tabListId}-${item.id}`}
                 aria-selected={selected}
-                onClick={() => setActiveTabId(item.id)}
+                onClick={() => handleSelectTab(item.id)}
                 className={`relative inline-flex min-h-[38px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[0.84rem] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#252523] ${
                   selected ? 'text-[#252523]' : 'text-[#5c5a54] hover:text-[#252523]'
                 }`}
@@ -391,33 +585,55 @@ export function AgentDashboardTeaser({ runs }: { runs: AgentRun[] }) {
           aria-labelledby={`${tabListId}-${activeTab.id}`}
           className="relative aspect-[16/10] w-full overflow-hidden bg-[#f1f0eb]"
         >
+          {lastLoadedId === null && !activeLoaded && <DashboardSkeletonUnderlay />}
+
+          {SHOWCASE_TABS.map(item => {
+            const isActive = item.id === activeTab.id
+            const isHoldover = !isActive && (item.id === underlayId || (!activeLoaded && item.id === lastLoadedId))
+            const isVisible = isActive ? activeLoaded || lastLoadedId === null : isHoldover
+            const zClass = isActive ? 'z-10' : isHoldover ? 'z-[5]' : 'z-0 pointer-events-none'
+
+            return (
+              <img
+                key={item.id}
+                ref={el => {
+                  imgRefs.current[item.id] = el
+                }}
+                src={item.image}
+                alt={isActive ? item.alt : ''}
+                aria-hidden={!isActive || undefined}
+                width={1600}
+                height={1000}
+                loading="eager"
+                decoding="async"
+                fetchPriority={isActive ? 'high' : 'low'}
+                onLoad={() => markLoaded(item.id)}
+                className={`absolute inset-0 h-full w-full object-cover object-top ${
+                  isActive && !reduced ? 'transition-opacity duration-200 ease-out' : ''
+                } ${zClass} ${isVisible ? 'opacity-100' : 'opacity-0'}`}
+              />
+            )
+          })}
+
           {liveMode ? (
             <ScaledDashboardFrame
-              key={activeTab.hash}
-              src={activeHref}
+              basePath="/agent-demo"
+              hash={activeTab.hash}
               title={`Interactive Brightfold Solar Agent Dashboard: ${activeTab.label}`}
             />
           ) : (
             <>
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.img
-                  key={activeTab.id}
-                  src={activeTab.image}
-                  alt={activeTab.alt}
-                  width={1600}
-                  height={1000}
-                  initial={reduced ? false : { opacity: 0.25, scale: 1.008 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={reduced ? { opacity: 0 } : { opacity: 0.2 }}
-                  transition={{ duration: reduced ? 0 : 0.24, ease: [0.2, 0.8, 0.2, 1] }}
-                  className="h-full w-full object-cover object-top"
-                />
-              </AnimatePresence>
+              {!activeLoaded && lastLoadedId !== null && (
+                <div className="pointer-events-none absolute top-3 right-3 z-20 inline-flex items-center gap-1.5 rounded-full bg-[#252523]/90 px-3 py-1.5 text-[11px] font-medium text-white shadow-sm backdrop-blur-sm sm:top-4 sm:right-4">
+                  <Loader2 className="h-3 w-3 animate-spin text-[#d0ee7e]" aria-hidden="true" />
+                  Loading {activeTab.shortLabel}...
+                </div>
+              )}
 
               <button
                 type="button"
                 onClick={() => setLiveMode(true)}
-                className="hidden cursor-pointer items-center gap-2 rounded-full bg-[#252523] px-4 py-2 text-xs font-medium text-white shadow-[0_14px_30px_-14px_rgba(0,0,0,0.65)] transition-transform hover:scale-[1.02] hover:bg-[#3a3936] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#252523] sm:absolute sm:right-4 sm:bottom-4 sm:inline-flex"
+                className="z-20 hidden cursor-pointer items-center gap-2 rounded-full bg-[#252523] px-4 py-2 text-xs font-medium text-white shadow-[0_14px_30px_-14px_rgba(0,0,0,0.65)] transition-transform hover:scale-[1.02] hover:bg-[#3a3936] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#252523] sm:absolute sm:right-4 sm:bottom-4 sm:inline-flex"
               >
                 <Play className="h-3.5 w-3.5 text-[#d0ee7e]" aria-hidden="true" />
                 Try live inside frame

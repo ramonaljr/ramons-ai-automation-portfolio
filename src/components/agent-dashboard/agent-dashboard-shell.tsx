@@ -467,22 +467,19 @@ function DashboardShellInner() {
           </div>
 
           <main className="bfs-main" id="bfs-main-content">
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={view}
-                initial={reduced ? false : { opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={reduced ? { opacity: 0 } : { opacity: 0, y: -6 }}
-                transition={
-                  reduced
-                    ? { duration: 0 }
-                    : { duration: 0.24, ease: [0.2, 0.8, 0.2, 1] }
-                }
-                className="min-w-0"
-              >
-                {renderView(view)}
-              </motion.div>
-            </AnimatePresence>
+            <motion.div
+              key={view}
+              initial={reduced ? false : { opacity: 0.01, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={
+                reduced
+                  ? { duration: 0 }
+                  : { duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }
+              }
+              className="min-w-0"
+            >
+              {renderView(view)}
+            </motion.div>
           </main>
         </div>
       </div>

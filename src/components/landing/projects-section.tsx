@@ -39,27 +39,30 @@ import { toolNamed } from '@/lib/portfolio'
 import { formatRunDate, RUN_LOGS } from '@/lib/run-logs'
 import { SAMPLE_DEMOS } from '@/lib/sample-demos'
 
+import { AgentDashboardTeaser, warmDashboardPreviewImages } from '@/components/landing/agent-team/agent-dashboard-teaser'
+import { RUNS } from '@/content/agent-runs'
+
 const loadWebsites = () => import('@/components/landing/work-websites').then(m => m.WorkWebsites)
 
 const WorkWebsites = dynamic(loadWebsites, {
   ssr: false,
-  loading: () => <div className='min-h-[60vh]' aria-hidden='true' />
-})
-
-const loadAgents = async () => {
-  const [{ AgentDashboardTeaser }, { RUNS }] = await Promise.all([
-    import('@/components/landing/agent-team/agent-dashboard-teaser'),
-    import('@/content/agent-runs')
-  ])
-
-  return function SolarCompany() {
-    return <AgentDashboardTeaser runs={RUNS} />
-  }
-}
-
-const WorkAgents = dynamic(loadAgents, {
-  ssr: false,
-  loading: () => <div className='min-h-[60vh]' aria-hidden='true' />
+  loading: () => (
+    <div className='mt-8 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3 lg:gap-7' aria-hidden='true'>
+      {[0, 1, 2].map(card => (
+        <div
+          key={card}
+          className='border-rule bg-surface-raised flex flex-col overflow-hidden rounded-2xl border'
+        >
+          <div className='bg-surface aspect-[16/10] w-full animate-pulse' />
+          <div className='space-y-3 p-6'>
+            <div className='bg-surface h-3 w-24 animate-pulse rounded' />
+            <div className='bg-surface h-6 w-2/3 animate-pulse rounded' />
+            <div className='bg-surface h-4 w-full animate-pulse rounded' />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
 })
 
 type WorkTab = 'automation' | 'websites' | 'agents'
@@ -451,13 +454,24 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
   const [selected, setSelected] = useState<CaseStudyMetadata | null>(null)
   const [tab, setTab] = useState<WorkTab>('automation')
 
+  const [visitedTabs, setVisitedTabs] = useState<{ websites: boolean; agents: boolean }>({
+    websites: false,
+    agents: false
+  })
+
   // A link to a tab opens it. Clicks are read as well as the address, because
   // following the same link twice does not change the address.
   useEffect(() => {
     const show = (hash: string) => {
       const next = WORK_HASHES[hash]
 
-      if (next) setTab(next)
+      if (next) {
+        setTab(next)
+
+        if (next === 'websites' || next === 'agents') {
+          setVisitedTabs(prev => (prev[next] ? prev : { ...prev, [next]: true }))
+        }
+      }
     }
 
     const onHash = () => show(window.location.hash)
@@ -623,9 +637,12 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
 
   const allLabs = visible.length > 0 && visible.every(cs => cs.sample)
 
-  // Fetch the dialog's code as the work arrives, so the first open is instant.
+  // Fetch the dialog's code and sibling tab chunk as the work arrives, so the first open is instant.
   useEffect(() => {
-    if (useRail) preloadCaseStudyModal()
+    if (useRail) {
+      preloadCaseStudyModal()
+      void loadWebsites()
+    }
   }, [useRail])
 
   // The rail's scroll track is several screens tall and the grid is not, so a
@@ -777,8 +794,8 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
         value='agents'
         id='work-agents'
         className='wk-tab'
-        onPointerEnter={() => void loadAgents()}
-        onFocus={() => void loadAgents()}
+        onPointerEnter={() => warmDashboardPreviewImages()}
+        onFocus={() => warmDashboardPreviewImages()}
       >
         Multi-AI Agentic Workflow System <b>1</b>
       </Tabs.Tab>
@@ -787,11 +804,11 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
 
   const otherPanels = (
     <>
-      <Tabs.Panel value='websites' className='wk-panel'>
-        <WorkWebsites />
+      <Tabs.Panel value='websites' keepMounted className='wk-panel'>
+        {(tab === 'websites' || visitedTabs.websites) && <WorkWebsites />}
       </Tabs.Panel>
-      <Tabs.Panel value='agents' className='wk-panel'>
-        <WorkAgents />
+      <Tabs.Panel value='agents' keepMounted className='wk-panel'>
+        {(tab === 'agents' || visitedTabs.agents) && <AgentDashboardTeaser runs={RUNS} />}
       </Tabs.Panel>
     </>
   )
@@ -799,7 +816,15 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
   return (
     <Tabs.Root
       value={tab}
-      onValueChange={value => setTab(value as WorkTab)}
+      onValueChange={value => {
+        const next = value as WorkTab
+
+        setTab(next)
+
+        if (next === 'websites' || next === 'agents') {
+          setVisitedTabs(prev => (prev[next] ? prev : { ...prev, [next]: true }))
+        }
+      }}
       render={<section />}
       id='portfolio'
       className={`${wantRail ? 'work-story-section wk-pan-section' : `${SECTION_ANCHOR} work-story-section`}`}

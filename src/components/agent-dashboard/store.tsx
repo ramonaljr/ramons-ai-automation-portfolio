@@ -296,6 +296,10 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       if (parsed) {
         applyParsedHash(parsed)
       }
+
+      if (window.self !== window.top) {
+        window.parent.postMessage({ type: 'bfs:ready', protocol: 1 }, '*')
+      }
     }
 
     const syncHashOnly = () => {
@@ -306,13 +310,34 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       }
     }
 
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data
+
+      if (
+        typeof data === 'object' &&
+        data !== null &&
+        (data as { type?: unknown }).type === 'bfs:navigate' &&
+        typeof (data as { hash?: unknown }).hash === 'string'
+      ) {
+        const rawHash = (data as { hash: string }).hash
+        const parsed = parseHash(rawHash)
+
+        if (parsed) {
+          applyParsedHash(parsed)
+          writeHash(rawHash.replace(/^#/, ''))
+        }
+      }
+    }
+
     const id = window.requestAnimationFrame(hydrate)
 
     window.addEventListener('hashchange', syncHashOnly)
+    window.addEventListener('message', onMessage)
 
     return () => {
       window.cancelAnimationFrame(id)
       window.removeEventListener('hashchange', syncHashOnly)
+      window.removeEventListener('message', onMessage)
     }
   }, [applyParsedHash])
 
