@@ -1,0 +1,252 @@
+'use client'
+
+import { useMemo, useState } from 'react'
+
+import { Copy, Plus } from 'lucide-react'
+import { motion, useReducedMotion } from 'motion/react'
+
+import { PROMPTS, STAGE1_RUNS } from '../data'
+import { useDashboard } from '../store'
+import { BadgePill, EmptyNotice, Modal, PageHeader, PillTabs, RunIcon, SearchField } from '../ui'
+
+export function PromptsView() {
+  const reducedMotion = Boolean(useReducedMotion())
+  const { showToast } = useDashboard()
+
+  const [deptFilter, setDeptFilter] = useState<string>('all')
+  const [query, setQuery] = useState<string>('')
+  const [selectedId, setSelectedId] = useState<string>(PROMPTS[4]?.id ?? PROMPTS[0]?.id ?? '')
+  const [draftOpen, setDraftOpen] = useState(false)
+  const [draftRole, setDraftRole] = useState('Solar follow-up drafter')
+  const [draftDept, setDraftDept] = useState('sales')
+  const [draftText, setDraftText] = useState('You write a short solar follow-up check-in two days after a panel and battery quote draft is approved.')
+
+  const tabs = useMemo(() => {
+    return [
+      { id: 'all', label: `All ${PROMPTS.length}` },
+      ...STAGE1_RUNS.map(run => ({
+        id: run.slug,
+        label: `${run.department} ${PROMPTS.filter(prompt => prompt.deptSlug === run.slug).length}`
+      }))
+    ]
+  }, [])
+
+  const filteredPrompts = useMemo(() => {
+    const q = query.trim().toLowerCase()
+
+    return PROMPTS.filter(prompt => {
+      if (deptFilter !== 'all' && prompt.deptSlug !== deptFilter) return false
+      if (!q) return true
+
+      return `${prompt.roleName} ${prompt.instructions} ${prompt.inputs.join(' ')} ${prompt.guardrail}`
+        .toLowerCase()
+        .includes(q)
+    })
+  }, [deptFilter, query])
+
+  const activePrompt = useMemo(() => {
+    return (
+      filteredPrompts.find(prompt => prompt.id === selectedId) ??
+      filteredPrompts[0] ??
+      PROMPTS.find(prompt => prompt.id === selectedId) ??
+      PROMPTS[0]
+    )
+  }, [filteredPrompts, selectedId])
+
+  const activeDeptName = STAGE1_RUNS.find(run => run.slug === activePrompt?.deptSlug)?.department ?? activePrompt?.deptSlug
+
+  const handleCopy = async () => {
+    if (!activePrompt) return
+
+    const text = activePrompt.instructions
+
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text)
+      } else {
+        const helper = document.createElement('textarea')
+
+        helper.value = text
+        helper.setAttribute('readonly', '')
+        helper.style.position = 'fixed'
+        helper.style.opacity = '0'
+        document.body.appendChild(helper)
+        helper.select()
+        document.execCommand('copy')
+        document.body.removeChild(helper)
+      }
+    } catch {
+      // Fallback silently in restricted contexts; still confirm action for sample UX.
+    }
+
+    showToast('Instructions copied.')
+  }
+
+  const enterProps = reducedMotion
+    ? {}
+    : {
+        initial: { opacity: 0, y: 14 },
+        animate: { opacity: 1, y: 0 },
+        transition: { duration: 0.4, ease: [0.2, 0.8, 0.2, 1] as const }
+      }
+
+  return (
+    <motion.div {...enterProps}>
+      <PageHeader
+        title="Prompt Library"
+        description="The written instructions behind the 5 built Stage 1 AI agents."
+        actions={
+          <div className="bfs-hd">
+            <span className="bfs-tag">Sample data</span>
+            <button
+              type="button"
+              className="bfs-btn"
+              onClick={() => setDraftOpen(true)}
+            >
+              <Plus aria-hidden="true" />
+              New prompt
+            </button>
+          </div>
+        }
+      />
+
+      <div className="bfs-tools">
+        <PillTabs
+          options={tabs}
+          value={deptFilter}
+          onChange={setDeptFilter}
+          layoutId="prompts-filter-pill"
+          ariaLabel="Filter prompts by department"
+        />
+        <SearchField
+          value={query}
+          onChange={setQuery}
+          placeholder="Search prompts"
+          ariaLabel="Search prompts"
+        />
+      </div>
+
+      <div className="bfs-side2">
+        <div className="bfs-cards bfs-two2">
+          {filteredPrompts.length > 0 ? (
+            filteredPrompts.map(prompt => {
+              const active = activePrompt?.id === prompt.id
+
+              return (
+                <motion.button
+                  key={prompt.id}
+                  type="button"
+                  layout={!reducedMotion}
+                  className="bfs-card bfs-pr"
+                  aria-pressed={active}
+                  onClick={() => setSelectedId(prompt.id)}
+                >
+                  <span className="bfs-ic">
+                    <RunIcon name={prompt.icon} />
+                  </span>
+                  <b>{prompt.roleName}</b>
+                  <span>{prompt.instructions}</span>
+                  <span className="bfs-tags">
+                    {prompt.inputs.map(input => (
+                      <BadgePill key={input} tone="n">
+                        {input}
+                      </BadgePill>
+                    ))}
+                  </span>
+                </motion.button>
+              )
+            })
+          ) : (
+            <EmptyNotice text="Nothing matches that search." />
+          )}
+        </div>
+
+        {activePrompt && (
+          <motion.section
+            key={activePrompt.id}
+            initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }}
+            className="bfs-card bfs-pv min-w-0"
+          >
+            <h2>{activePrompt.roleName}</h2>
+            <p>{activeDeptName}</p>
+            <h3>Instructions</h3>
+            <blockquote>{activePrompt.instructions}</blockquote>
+            <h3>What it is given</h3>
+            <div>
+              {activePrompt.inputs.map(input => (
+                <div key={input} className="bfs-inp">
+                  {input}
+                </div>
+              ))}
+            </div>
+            <h3>What it may never do</h3>
+            <p>{activePrompt.guardrail}</p>
+            <button type="button" className="bfs-sm" onClick={handleCopy}>
+              <Copy aria-hidden="true" />
+              Copy
+            </button>
+          </motion.section>
+        )}
+      </div>
+
+      <Modal
+        open={draftOpen}
+        onClose={() => setDraftOpen(false)}
+        title="Draft a prompt (sample preview)"
+        description="Preview how new agent instructions are structured with clear limits before they are versioned in Hermes."
+        footer={
+          <>
+            <button type="button" className="bfs-btn bfs-btn-ghost" onClick={() => setDraftOpen(false)}>
+              Close
+            </button>
+            <button
+              type="button"
+              className="bfs-btn"
+              onClick={() => {
+                setDraftOpen(false)
+                showToast('Sample preview only. Prompts are versioned in Hermes.')
+              }}
+            >
+              Save note
+            </button>
+          </>
+        }
+      >
+        <div className="bfs-modal-form">
+          <label className="bfs-fld">
+            <span>Role name</span>
+            <input
+              type="text"
+              value={draftRole}
+              onChange={event => setDraftRole(event.target.value)}
+            />
+          </label>
+          <label className="bfs-fld">
+            <span>Department</span>
+            <select value={draftDept} onChange={event => setDraftDept(event.target.value)}>
+              {STAGE1_RUNS.map(run => (
+                <option key={run.slug} value={run.slug}>
+                  {run.department}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="bfs-fld">
+            <span>Instructions</span>
+            <textarea
+              className="bfs-textarea"
+              rows={3}
+              value={draftText}
+              onChange={event => setDraftText(event.target.value)}
+            />
+          </label>
+          <div className="rounded-2xl border border-[var(--bfs-hair)] bg-[var(--bfs-bg)] p-3 text-xs text-[var(--bfs-text)]">
+            <b className="text-[var(--bfs-ink)]">Required guardrail:</b> Never send messages directly or promise solar or battery prices outside the Price list.
+          </div>
+        </div>
+      </Modal>
+    </motion.div>
+  )
+}

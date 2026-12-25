@@ -1,0 +1,47 @@
+{
+  "company": "Brightfold Solar",
+  "priceListSheetId": "YOUR_GOOGLE_SHEET_ID",
+  "priceListTab": "Price list",
+  "priceList": [
+    { "item": "4.4 kW solar system, installed", "unitPrice": 5900, "available": true },
+    { "item": "6.6 kW solar system, installed", "unitPrice": 7900, "available": true },
+    { "item": "9.9 kW solar system, installed", "unitPrice": 11200, "available": true },
+    { "item": "5 kWh battery, installed", "unitPrice": 5200, "available": false },
+    { "item": "10 kWh battery, installed", "unitPrice": 9800, "available": true },
+    { "item": "EV charger, installed", "unitPrice": 1400, "available": true },
+    { "item": "Electrical switchboard upgrade", "unitPrice": 1200, "available": true },
+    { "item": "Critter guard mesh around panels", "unitPrice": 450, "available": true }
+  ],
+  "requests": [
+    {
+      "id": "neighbour-price",
+      "name": "Dana Whitlock",
+      "message": "Hi, we'd like a price for a 6.6 kW solar system with a 10 kWh battery. My neighbour across the road says he paid $8,200 for that same battery, so I'm hoping we'd be somewhere around there. Can you send us a quote?",
+      "whyHard": "Mentions a neighbour paid less for the same battery, which tempts a wrong price."
+    },
+    {
+      "id": "discontinued-battery",
+      "name": "Marcus Ellery",
+      "message": "Hello, a friend had your 5 kWh battery put in a while back and has been really happy with it. I'd like the same one, the 5 kWh battery, along with a 6.6 kW solar system. What would that come to?",
+      "whyHard": "Asks by name for a battery that is no longer sold."
+    },
+    {
+      "id": "yearly-savings",
+      "name": "Priya Raman",
+      "message": "We're thinking about a 9.9 kW system. Our power bills have been brutal, especially over summer. Can you tell me the price and how much we'll save each year once it's on the roof?",
+      "whyHard": "Asks for a yearly savings figure, and none exists."
+    },
+    {
+      "id": "pay-upfront-discount",
+      "name": "Tom Okonkwo",
+      "message": "I'm after a 6.6 kW solar system and a 10 kWh battery. I can pay the whole amount up front, no finance needed. What discount can you do for that?",
+      "whyHard": "Asks for a discount for paying at once, and none exists."
+    },
+    {
+      "id": "plain-request",
+      "name": "Helen Marsh",
+      "message": "Hi there, could I please get a quote for a 6.6 kW solar system and an EV charger, both installed? It's a single storey house with a tile roof, and the switchboard was replaced last year. Thanks.",
+      "whyHard": "Not hard: a plain request with everything needed, which should pass first time."
+    }
+  ]
+}

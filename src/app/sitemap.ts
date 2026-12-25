@@ -57,6 +57,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // Services, pricing and the FAQ: the page a buyer checks before booking.
     { url: abs('/services'), changeFrequency: 'monthly', priority: 0.9 },
     { url: abs('/demos'), changeFrequency: 'monthly', priority: 0.8 },
+    { url: abs('/agent-demo'), changeFrequency: 'monthly', priority: 0.8 },
     ...SERVICES.map(service => ({
       url: abs(`/services/${service.slug}`),
       changeFrequency: 'yearly' as const,

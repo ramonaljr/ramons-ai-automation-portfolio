@@ -52,7 +52,7 @@ export const NAV_ENTRIES: NavEntry[] = [
   {
     label: 'Portfolio',
     hash: '#portfolio',
-    owns: ['/case-study', '/demos'],
+    owns: ['/case-study', '/demos', '/agent-demo'],
     menu: {
       layout: 'work',
       items: [
@@ -74,8 +74,7 @@ export const NAV_ENTRIES: NavEntry[] = [
           title: 'Multi-AI Agentic and Workflow System',
           description: 'Several AI agents working together on one job.',
           href: '#work-agents',
-          icon: 'agents',
-          badge: 'Soon'
+          icon: 'agents'
         }
       ]
     }

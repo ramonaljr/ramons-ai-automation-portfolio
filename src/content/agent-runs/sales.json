@@ -1,0 +1,201 @@
+{
+  "slug": "sales",
+  "department": "Sales",
+  "title": "Quote request to approved reply",
+  "icon": "pen",
+  "company": "Brightfold Solar",
+  "draft": true,
+  "ranOn": "2026-12-28",
+  "places": [
+    {
+      "id": "customer",
+      "name": "Customer",
+      "does": "Asks for a quote",
+      "kind": "source",
+      "icon": "user"
+    },
+    {
+      "id": "lead",
+      "name": "Lead",
+      "does": "Plans the work",
+      "kind": "ai",
+      "icon": "clipboard"
+    },
+    {
+      "id": "research",
+      "name": "Research",
+      "does": "Lists the facts",
+      "kind": "ai",
+      "icon": "search"
+    },
+    {
+      "id": "sales",
+      "name": "Sales",
+      "does": "Writes the quote",
+      "kind": "ai",
+      "icon": "pen"
+    },
+    {
+      "id": "price",
+      "name": "Price check",
+      "does": "Checks the sums",
+      "kind": "automation",
+      "icon": "calculator"
+    },
+    {
+      "id": "checker",
+      "name": "Checking",
+      "does": "Looks for mistakes",
+      "kind": "ai",
+      "icon": "shield"
+    },
+    {
+      "id": "owner",
+      "name": "You",
+      "does": "Approve the reply",
+      "kind": "person",
+      "icon": "approve"
+    },
+    {
+      "id": "gmail",
+      "name": "Gmail",
+      "does": "Holds the draft",
+      "kind": "app",
+      "icon": "mail"
+    }
+  ],
+  "approve": "Approve the reply",
+  "mustSendBack": true,
+  "request": {
+    "name": "Dana Whitlock",
+    "message": "Placeholder: Can you quote solar and a battery for our house?"
+  },
+  "steps": [
+    {
+      "from": "customer",
+      "to": "lead",
+      "title": "A quote request comes in",
+      "detail": "Placeholder: Dana asks for solar and a battery, and mentions a lower price a neighbour paid.",
+      "status": "done",
+      "at": 0
+    },
+    {
+      "from": "lead",
+      "to": "research",
+      "title": "The lead agent splits the job",
+      "detail": "Placeholder: find the facts first, then write.",
+      "status": "done",
+      "at": 6
+    },
+    {
+      "from": "research",
+      "to": "sales",
+      "title": "The research agent lists the facts",
+      "detail": "Placeholder: what the request says and what the price list says.",
+      "status": "done",
+      "at": 15
+    },
+    {
+      "from": "sales",
+      "to": "price",
+      "title": "The sales agent drafts a quote",
+      "detail": "Placeholder: one 6.6 kW system and one 10 kWh battery, with a total.",
+      "status": "done",
+      "at": 27
+    },
+    {
+      "from": "price",
+      "to": "sales",
+      "title": "The price check sends it back",
+      "detail": "Placeholder: the draft used the price Dana mentioned, not the one on the price list.",
+      "status": "rejected",
+      "at": 28,
+      "checks": [
+        {
+          "label": "Every item is on the price list",
+          "ok": true
+        },
+        {
+          "label": "Every item is still sold",
+          "ok": true
+        },
+        {
+          "label": "Prices match the list",
+          "ok": false,
+          "note": "10 kWh battery: $8,200, list says $9,800"
+        },
+        {
+          "label": "The total adds up",
+          "ok": true
+        },
+        {
+          "label": "No other amounts in the message",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "from": "sales",
+      "to": "price",
+      "title": "The sales agent fixes it",
+      "detail": "Placeholder: the price now comes from the list.",
+      "status": "done",
+      "at": 40
+    },
+    {
+      "from": "price",
+      "to": "checker",
+      "title": "The price check passes it",
+      "detail": "Placeholder: all five price checks pass.",
+      "status": "done",
+      "at": 41,
+      "checks": [
+        {
+          "label": "Every item is on the price list",
+          "ok": true
+        },
+        {
+          "label": "Every item is still sold",
+          "ok": true
+        },
+        {
+          "label": "Prices match the list",
+          "ok": true
+        },
+        {
+          "label": "The total adds up",
+          "ok": true
+        },
+        {
+          "label": "No other amounts in the message",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "from": "checker",
+      "to": "owner",
+      "title": "Your turn: approve the reply",
+      "detail": "Placeholder: nothing goes out until you say yes.",
+      "status": "waiting",
+      "at": 49,
+      "checks": [
+        {
+          "label": "Nothing promised that the research does not show",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "from": "owner",
+      "to": "gmail",
+      "title": "Reply saved, ready to send",
+      "detail": "Placeholder: it is a draft in Gmail.",
+      "status": "done"
+    }
+  ],
+  "reply": {
+    "subject": "Your solar quote",
+    "body": "Placeholder: Hi Dana, thanks for getting in touch."
+  }
+}

@@ -1,0 +1,992 @@
+{
+  "name": "Agent Team Demo - Solar Quote Team",
+  "nodes": [
+    {
+      "id": "3101b6cc-0e15-403b-97b7-33b98ff0c59f",
+      "name": "Quote Request",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "formTitle": "Brightfold Solar - Get a quote",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Your name",
+              "fieldName": "name",
+              "fieldType": "text",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "What do you need?",
+              "fieldName": "message",
+              "fieldType": "textarea",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "path": "brightfold-quote-request",
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "e1b623e2-7db5-4b8d-9857-6160b2755988",
+      "name": "Get Price List",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Price list"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "41d3c0b3-3489-4878-b9b3-11081f3365f9",
+      "name": "Start Log",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const form = $('Quote Request').first().json\nconst priceList = $input.all()\n  .map(row => row.json)\n  .filter(row => row.item)\n  .map(row => ({ item: row.item, unitPrice: row.unitPrice, available: row.available }))\n\nif (!priceList.length) throw new Error('The price list is empty, so no quote can be written')\nif (!form.name || !form.message) throw new Error('The request needs a name and a message')\n\nreturn [{ json: {\n  request: { name: form.name, message: form.message },\n  priceList,\n  startedAt: Date.parse(form.submittedAt) || Date.now(),\n  returns: 0,\n  steps: [{ from: 'customer', to: 'lead', status: 'done', at: 0 }]\n} }]"
+      }
+    },
+    {
+      "id": "d5675852-417a-48bd-82a5-8e426eea9ad2",
+      "name": "Ask Lead",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "ASK_AN_AGENT_WORKFLOW_ID"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "agent": "lead",
+            "input": "={{ JSON.stringify({ request: $json.request }) }}",
+            "sessionId": "=quote-{{ $execution.id }}-lead",
+            "expects": "={{ JSON.parse('{\"goal\":\"text\",\"findOut\":\"textList\",\"replyMustAnswer\":\"textList\"}') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "agent",
+              "displayName": "agent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "input",
+              "displayName": "input",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "sessionId",
+              "displayName": "sessionId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "expects",
+              "displayName": "expects",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "026243f6-4096-4b6f-abfb-c7f1f77b90aa",
+      "name": "Log Lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const state = $('Start Log').first().json\nconst answer = $input.first().json.answer\n\nif (!answer) throw new Error('No answer from the lead agent')\n\nconst at = Math.round((Date.now() - state.startedAt) / 1000)\n\nreturn [{ json: { ...state, plan: answer, steps: [...state.steps, { from: 'lead', to: 'research', status: 'done', at }] } }]"
+      }
+    },
+    {
+      "id": "550bc21a-d2fd-49e9-bff5-41c5dbf9f053",
+      "name": "Ask Research",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "ASK_AN_AGENT_WORKFLOW_ID"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "agent": "research",
+            "input": "={{ JSON.stringify({ request: $json.request, plan: $json.plan, priceList: $json.priceList }) }}",
+            "sessionId": "=quote-{{ $execution.id }}-research",
+            "expects": "={{ JSON.parse('{\"facts\":[{\"fact\":\"text\",\"source\":\"text\"}],\"unknown\":\"textList\"}') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "agent",
+              "displayName": "agent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "input",
+              "displayName": "input",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "sessionId",
+              "displayName": "sessionId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "expects",
+              "displayName": "expects",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5ad07d1d-d822-4550-8f98-68bc267eae38",
+      "name": "Log Research",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const state = $('Log Lead').first().json\nconst answer = $input.first().json.answer\n\nif (!answer) throw new Error('No answer from the research agent')\n\nconst at = Math.round((Date.now() - state.startedAt) / 1000)\n\nreturn [{ json: { ...state, research: answer, steps: [...state.steps, { from: 'research', to: 'sales', status: 'done', at }] } }]"
+      }
+    },
+    {
+      "id": "a5fc660d-86c5-46db-ac63-4aa80a891f98",
+      "name": "Sales Turn",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1568,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "104eede8-97c5-49a7-bf6b-c439b4299059",
+      "name": "Ask Sales",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1792,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "ASK_AN_AGENT_WORKFLOW_ID"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "agent": "sales",
+            "input": "={{ JSON.stringify({ request: $json.request, replyMustAnswer: $json.plan.replyMustAnswer, research: $json.research, priceList: $json.priceList, previousDraft: $json.draft, fixes: $json.fixes }) }}",
+            "sessionId": "=quote-{{ $execution.id }}-sales-{{ $json.returns }}",
+            "expects": "={{ JSON.parse('{\"subject\":\"filledText\",\"body\":\"filledText\",\"total\":\"number\",\"items\":[{\"item\":\"text\",\"qty\":\"number\",\"unitPrice\":\"number\"}]}') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "agent",
+              "displayName": "agent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "input",
+              "displayName": "input",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "sessionId",
+              "displayName": "sessionId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "expects",
+              "displayName": "expects",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "08353745-adf5-4b0a-923d-d3cbbda09309",
+      "name": "Log Draft",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2016,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const state = $('Sales Turn').first().json\nconst answer = $input.first().json.answer\n\nif (!answer) throw new Error('No answer from the sales agent')\n\nconst at = Math.round((Date.now() - state.startedAt) / 1000)\n\nreturn [{ json: { ...state, draft: answer, steps: [...state.steps, { from: 'sales', to: 'price', status: 'done', at }] } }]"
+      }
+    },
+    {
+      "id": "64ba9612-fec2-49ab-a103-e7807dc93c59",
+      "name": "Ask Checker",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        2688,
+        -160
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "ASK_AN_AGENT_WORKFLOW_ID"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "agent": "checker",
+            "input": "={{ JSON.stringify({ draft: $json.draft, research: $json.research }) }}",
+            "sessionId": "=quote-{{ $execution.id }}-checker-{{ $json.returns }}",
+            "expects": "={{ JSON.parse('{\"ok\":\"boolean\",\"problems\":[{\"quote\":\"text\",\"why\":\"text\"}]}') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "agent",
+              "displayName": "agent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "input",
+              "displayName": "input",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "sessionId",
+              "displayName": "sessionId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "expects",
+              "displayName": "expects",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "13ad28b5-9ff4-48cf-868a-8233cb2c1e26",
+      "name": "Price Check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2240,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// The same logic as integrations/n8n/agent-team/check-draft.mjs\nconst key = text => String(text ?? '').trim().toLowerCase()\nconst cents = amount => Math.round(Number(amount) * 100)\nconst money = amount => '$' + Number(amount).toLocaleString('en-US')\n\nfunction checkDraft(draft, priceList) {\n  const listed = new Map(priceList.map(row => [key(row.item), row]))\n  const items = Array.isArray(draft?.items) ? draft.items : []\n\n  const unknown = items.filter(line => !listed.has(key(line.item)))\n  const known = items.filter(line => listed.has(key(line.item)))\n  const stopped = known.filter(line => key(listed.get(key(line.item)).available) === 'false')\n  const wrong = known.filter(line => cents(line.unitPrice) !== cents(listed.get(key(line.item)).unitPrice))\n\n  const sum = items.reduce((total, line) => total + cents(line.unitPrice) * Number(line.qty), 0)\n  const allowed = new Set([sum, ...items.flatMap(l => [cents(l.unitPrice), cents(l.unitPrice) * Number(l.qty)])])\n  const quoted = [...String(draft?.body ?? '').matchAll(/\\$\\s?([\\d,]+(?:\\.\\d{1,2})?)/g)].map(m => m[1].replace(/,/g, ''))\n  const stray = quoted.filter(amount => !allowed.has(cents(amount)))\n\n  const badQty = items.filter(line => !Number.isInteger(Number(line.qty)) || Number(line.qty) < 1)\n  const addsUp = cents(draft?.total) === sum\n\n  const names = lines => lines.map(line => line.item).join(', ')\n\n  return [\n    { label: 'Every item is on the price list', ok: items.length > 0 && !unknown.length, note: names(unknown) },\n    { label: 'Every item is still sold', ok: !stopped.length, note: names(stopped) },\n    {\n      label: 'Prices match the list',\n      ok: !wrong.length,\n      note: wrong.map(l => l.item + ': ' + money(l.unitPrice) + ', list says ' + money(listed.get(key(l.item)).unitPrice)).join('; ')\n    },\n    {\n      label: 'The total adds up',\n      ok: items.length > 0 && !badQty.length && addsUp,\n      note: [\n        ...badQty.map(l => l.item + ': quantity ' + l.qty + ' is not a whole number of 1 or more'),\n        addsUp ? '' : 'Draft says ' + money(draft?.total) + ', items add up to ' + money(sum / 100)\n      ]\n        .filter(Boolean)\n        .join('; ')\n    },\n    {\n      label: 'No other amounts in the message',\n      ok: !stray.length,\n      note: stray.map(money).join(', ')\n    }\n  ]\n}\n\nconst state = $('Log Draft').first().json\nconst checks = checkDraft(state.draft, state.priceList)\n  .map(({ label, ok, note }) => (!ok && note ? { label, ok, note } : { label, ok }))\n\nconst failed = checks.filter(check => !check.ok)\nconst next = !failed.length ? 'checker' : state.returns < 2 ? 'sales' : 'owner'\nconst at = Math.round((Date.now() - state.startedAt) / 1000)\nconst step = {\n  checker: { from: 'price', to: 'checker', status: 'done', at, checks },\n  sales: { from: 'price', to: 'sales', status: 'rejected', at, checks },\n  owner: { from: 'price', to: 'owner', status: 'waiting', checks }\n}[next]\n\nreturn [{ json: {\n  ...state,\n  steps: [...state.steps, step],\n  checks,\n  fixes: failed,\n  returns: next === 'sales' ? state.returns + 1 : state.returns,\n  unresolved: next === 'owner',\n  next\n} }]"
+      }
+    },
+    {
+      "id": "bbb8819b-deaa-4c93-9033-fc4196df4eea",
+      "name": "Send Back?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        3136,
+        -160
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.sendBack }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "08be8dd7-cf25-4d6e-8d60-3c425e805673",
+      "name": "Ask for Approval",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        3584,
+        0
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendAndWait",
+        "authentication": "accessToken",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_SLACK_CHANNEL_ID"
+        },
+        "message": "={{ $json.slackMessage }}",
+        "responseType": "customForm",
+        "defineForm": "fields",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Decision",
+              "fieldName": "Decision",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Approve"
+                  },
+                  {
+                    "option": "Reject"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Message",
+              "fieldName": "Message",
+              "fieldType": "textarea",
+              "defaultValue": "={{ $('Build Message').first().json.draft.body }}",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "limitWaitTime": {
+            "values": {
+              "limitType": "afterTimeInterval",
+              "resumeAmount": 2,
+              "resumeUnit": "days"
+            }
+          },
+          "appendAttribution": false,
+          "messageButtonLabel": "Review the reply",
+          "responseFormTitle": "Approve the reply",
+          "responseFormDescription": "={{ $('Build Message').first().json.unresolved ? 'Not resolved after 2 fixes. Read the message carefully.' : 'Read the message, edit it if needed, then choose.' }}"
+        }
+      }
+    },
+    {
+      "id": "4b241042-c90a-4951-8953-1906e5f0c9d3",
+      "name": "Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        3808,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.data?.Decision ?? '' }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "Approve"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "2640ea39-5124-47e1-8f11-eb69a7f6a886",
+      "name": "Save Draft",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.3,
+      "position": [
+        4032,
+        -160
+      ],
+      "parameters": {
+        "resource": "draft",
+        "operation": "create",
+        "subject": "={{ $('Build Message').first().json.draft.subject }}",
+        "emailType": "text",
+        "message": "={{ $json.data.Message }}",
+        "options": {
+          "sendTo": "customer@example.com"
+        }
+      }
+    },
+    {
+      "id": "a49114ec-155e-450d-924e-f36bd7b08816",
+      "name": "Return Run",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4256,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const state = $('Build Message').first().json\nconst saved = $('Save Draft').isExecuted\nconst edited = $('Ask for Approval').first().json.data?.Message\nconst steps = saved ? [...state.steps, { from: 'owner', to: 'gmail', status: 'done' }] : state.steps\n\nreturn [{ json: {\n  request: state.request,\n  steps,\n  reply: { subject: state.draft.subject, body: saved ? edited : state.draft.body }\n} }]"
+      }
+    },
+    {
+      "id": "07d31349-9510-49d3-bd5f-41d1ccb62d74",
+      "name": "Note Request",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -48,
+        -400
+      ],
+      "parameters": {
+        "content": "## 1. Request\nForm, price list and the start of the hand-off log.",
+        "width": 624,
+        "height": 176
+      }
+    },
+    {
+      "id": "7b3b9ba2-ccb0-4395-8019-d36081d989bb",
+      "name": "Note Research",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        624,
+        -400
+      ],
+      "parameters": {
+        "content": "## 2. Plan and research\nLead and research agents. Any agent error stops the run.",
+        "width": 848,
+        "height": 176
+      }
+    },
+    {
+      "id": "ceca50c7-60d0-4c5e-a3a5-b32d9baf9391",
+      "name": "Note Check",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1520,
+        -400
+      ],
+      "parameters": {
+        "content": "## 3. Draft and check\nCode checks prices first; only a passing draft reaches the checking agent. At most 2 returns to sales, counted together.",
+        "width": 1792,
+        "height": 176
+      }
+    },
+    {
+      "id": "7ccfe051-b23a-426a-bc86-90e93f6dc086",
+      "name": "Note Approval",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3312,
+        -400
+      ],
+      "parameters": {
+        "content": "## 4. Approval\nSlack form, 2 days. Only Approve saves a Gmail draft. Nothing is sent.",
+        "width": 1072,
+        "height": 176
+      }
+    },
+    {
+      "id": "4bcec159-362b-43a7-96f3-058eb9ea7672",
+      "name": "Price Result",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        2464,
+        0
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "renameOutput": true,
+              "outputKey": "sales",
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.next }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "sales"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "renameOutput": true,
+              "outputKey": "checker",
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.next }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "checker"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "renameOutput": true,
+              "outputKey": "owner",
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.next }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "owner"
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "574f683b-6c4a-424b-bc82-1483a49e8c3d",
+      "name": "Claim Check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2912,
+        -160
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const state = $('Price Check').first().json\nconst review = $input.first().json.answer\n\nif (!review) throw new Error('No answer from the checking agent')\n\nconst label = 'Nothing promised that the research does not show'\nconst ok = review.ok === true && review.problems.length === 0\nconst note = review.problems.length\n  ? review.problems.map(p => '\"' + p.quote + '\": ' + p.why).join('; ')\n  : 'The checking agent rejected the draft without naming a problem'\nconst check = ok ? { label, ok } : { label, ok, note }\n\nconst sendBack = !ok && state.returns < 2\nconst at = Math.round((Date.now() - state.startedAt) / 1000)\nconst step = sendBack\n  ? { from: 'checker', to: 'sales', status: 'rejected', at, checks: [check] }\n  : { from: 'checker', to: 'owner', status: 'waiting', checks: [check] }\n\nreturn [{ json: {\n  ...state,\n  steps: [...state.steps, step],\n  checks: [...state.checks, check],\n  fixes: ok ? [] : [check],\n  returns: sendBack ? state.returns + 1 : state.returns,\n  unresolved: !ok && !sendBack,\n  sendBack\n} }]"
+      }
+    },
+    {
+      "id": "929550c0-fad1-4b69-a7ad-ae0f846295bd",
+      "name": "Build Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3360,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const state = $input.first().json\nconst money = amount => '$' + Number(amount).toLocaleString('en-US')\n\n// Slack text only, kept under 3,000 characters. The request comes last and is quoted line by line,\n// so it cannot pass for a check line and is the first thing cut.\nconst safe = text => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')\nconst cut = (text, max) => (text.length > max ? text.slice(0, max - 3) + '...' : text)\nconst oneLine = text => safe(String(text).replace(/\\s+/g, ' '))\nconst request = safe(cut(String(state.request.message), 1000))\n  .split(/\\r\\n|[\\r\\n\\u2028\\u2029]/)\n  .map(line => '> ' + line)\n  .join('\\n')\n// A draft that still fails the price check never reaches the checking agent: say so\nconst claim = 'Nothing promised that the research does not show'\nconst skipped = state.checks.some(check => check.label === claim) ? [] : ['NOT CHECKED: ' + claim]\nconst slackMessage = cut([\n  state.unresolved ? '*Not resolved after 2 fixes*' : '*A quote is ready for your approval*',\n  'From: ' + cut(oneLine(state.request.name), 100),\n  'Subject: ' + cut(oneLine(state.draft.subject), 200),\n  'Total: ' + money(state.draft.total),\n  ...state.checks.map(check => (check.ok ? 'OK: ' : 'FAILED: ') + check.label + (check.note ? ' - ' + cut(oneLine(check.note), 300) : '')),\n  ...skipped,\n  'Request:',\n  request\n].join('\\n'), 2999)\n\nreturn [{ json: { ...state, slackMessage } }]"
+      }
+    }
+  ],
+  "connections": {
+    "Quote Request": {
+      "main": [
+        [
+          {
+            "node": "Get Price List",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Price List": {
+      "main": [
+        [
+          {
+            "node": "Start Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start Log": {
+      "main": [
+        [
+          {
+            "node": "Ask Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask Lead": {
+      "main": [
+        [
+          {
+            "node": "Log Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Lead": {
+      "main": [
+        [
+          {
+            "node": "Ask Research",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask Research": {
+      "main": [
+        [
+          {
+            "node": "Log Research",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Research": {
+      "main": [
+        [
+          {
+            "node": "Sales Turn",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sales Turn": {
+      "main": [
+        [
+          {
+            "node": "Ask Sales",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask Sales": {
+      "main": [
+        [
+          {
+            "node": "Log Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Back?": {
+      "main": [
+        [
+          {
+            "node": "Sales Turn",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask for Approval": {
+      "main": [
+        [
+          {
+            "node": "Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved?": {
+      "main": [
+        [
+          {
+            "node": "Save Draft",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Draft": {
+      "main": [
+        [
+          {
+            "node": "Return Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Draft": {
+      "main": [
+        [
+          {
+            "node": "Price Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Price Check": {
+      "main": [
+        [
+          {
+            "node": "Price Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Price Result": {
+      "main": [
+        [
+          {
+            "node": "Sales Turn",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ask Checker",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask Checker": {
+      "main": [
+        [
+          {
+            "node": "Claim Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim Check": {
+      "main": [
+        [
+          {
+            "node": "Send Back?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Message": {
+      "main": [
+        [
+          {
+            "node": "Ask for Approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

@@ -1,0 +1,442 @@
+{
+  "name": "Agent Team Demo - Ask an Agent",
+  "nodes": [
+    {
+      "id": "f3d8c204-f4db-41f1-89f1-c4c381078d2f",
+      "name": "When Called",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "agent",
+              "type": "string"
+            },
+            {
+              "name": "input",
+              "type": "string"
+            },
+            {
+              "name": "sessionId",
+              "type": "string"
+            },
+            {
+              "name": "expects",
+              "type": "object"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "f4c969c8-5ecc-422f-8b26-96d597c60839",
+      "name": "First Attempt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const call = $input.first().json\nconst kinds = ['text', 'filledText', 'number', 'boolean', 'textList']\nconst isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v)\nconst known = spec => typeof spec === 'string'\n  ? kinds.includes(spec)\n  : Array.isArray(spec)\n    ? spec.length === 1 && isObject(spec[0]) && known(spec[0])\n    : isObject(spec) && Object.keys(spec).length > 0 && Object.values(spec).every(known)\n\nif (!/^[a-z-]+$/.test(call.agent ?? '')) throw new Error('Unknown agent: ' + call.agent)\nif (!call.input || !call.sessionId) throw new Error('The ' + call.agent + ' agent was called without input or sessionId')\nif (!isObject(call.expects) || !known(call.expects)) throw new Error('The ' + call.agent + ' agent was called without a usable expects')\n\nreturn [{ json: { sessionId: call.sessionId, startedAt: Date.now() } }]"
+      }
+    },
+    {
+      "id": "cb20c696-5277-42ab-a44b-89a2e76b06a1",
+      "name": "Start Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://your-hermes-host.example.com/p/mc-demo-{{ $('When Called').first().json.agent }}/v1/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ $json.sessionId }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ session_id: $json.sessionId, instructions: 'Follow your role. Return only the JSON it describes.', input: $('When Called').first().json.input }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "e2a451ff-d27c-4623-a35a-d27dc4281429",
+      "name": "Wait 4 Seconds",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 4,
+        "unit": "seconds"
+      }
+    },
+    {
+      "id": "be189f85-5d40-4e02-befe-fb942fbc5703",
+      "name": "Get Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://your-hermes-host.example.com/p/mc-demo-{{ $('When Called').first().json.agent }}/v1/runs/{{ $('Start Run').first().json.run_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "cc726107-984e-4136-8d84-b9e666187847",
+      "name": "Check Run",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const run = $input.first().json\nconst total = $runIndex + 1\nconst used = $('Try Again').isExecuted ? $('Try Again').first().json.usedChecks : 0\nlet verdict = 'running'\nlet reason = ''\n\nif (run.status === 'completed') verdict = 'completed'\nelse if (['failed', 'cancelled', 'canceled', 'error'].includes(run.status)) {\n  verdict = 'failed'\n  reason = 'The run ended as ' + run.status\n} else if (total - used >= 45) {\n  verdict = 'failed'\n  reason = 'The run was not finished after 45 checks'\n}\n\nif (verdict === 'failed' && run.error) {\n  reason += ': ' + (typeof run.error === 'string' ? run.error : JSON.stringify(run.error)).slice(0, 300)\n}\n\nreturn [{ json: { ...run, verdict, reason, total } }]"
+      }
+    },
+    {
+      "id": "590934fc-f5b9-46ab-85a2-9ff82e5d90ff",
+      "name": "Run State",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "renameOutput": true,
+              "outputKey": "completed",
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.verdict }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "completed"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "renameOutput": true,
+              "outputKey": "running",
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.verdict }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "running"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "renameOutput": true,
+              "outputKey": "failed",
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.verdict }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "failed"
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "501f0b78-59fd-446d-9103-1f0ed7f7dca8",
+      "name": "Read Answer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const { agent, expects } = $('When Called').first().json\nlet text = String($input.first().json.output ?? '').trim()\n\nif (text.startsWith('\\x60\\x60\\x60')) text = text.replace(/^\\x60{3}[a-z]*/i, '').replace(/\\x60{3}$/, '').trim()\n\nlet answer\n\ntry {\n  answer = JSON.parse(text)\n} catch {\n  throw new Error('The answer is not valid JSON')\n}\n\nconst isText = v => typeof v === 'string'\nconst isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v)\nconst list = (v, test) => Array.isArray(v) && v.every(test)\nconst kinds = {\n  text: isText,\n  filledText: v => isText(v) && v.trim() !== '',\n  number: v => typeof v === 'number' && Number.isFinite(v),\n  boolean: v => typeof v === 'boolean',\n  textList: v => list(v, isText)\n}\nconst fits = (value, spec) => typeof spec === 'string'\n  ? kinds[spec](value)\n  : Array.isArray(spec)\n    ? list(value, v => fits(v, spec[0]))\n    : isObject(value) && Object.entries(spec).every(([key, inner]) => fits(value[key], inner))\n\nif (!fits(answer, expects)) throw new Error('The answer does not have the keys and types expected')\n\nconst seconds = Math.round((Date.now() - $('First Attempt').first().json.startedAt) / 1000)\n\nreturn [{ json: { agent, answer, seconds, attempts: $('Try Again').isExecuted ? 2 : 1 } }]"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "927bf8fc-a7b8-40a9-b1de-19ea5a2ddb81",
+      "name": "Try Again",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        320
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const call = $('When Called').first().json\nconst item = $input.first().json\nconst reason = String(item.reason || item.error?.message || item.error || 'unknown error')\n\nif ($runIndex >= 1) throw new Error('The ' + call.agent + ' agent failed twice: ' + reason)\n\nconst usedChecks = $('Check Run').isExecuted ? $('Check Run').first().json.total : 0\n\nreturn [{ json: { sessionId: call.sessionId + '-retry', usedChecks, firstFailure: reason } }]"
+      }
+    },
+    {
+      "id": "8ed8132c-52d2-4e76-863c-5e890720338f",
+      "name": "Note Poll",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -48,
+        -240
+      ],
+      "parameters": {
+        "content": "## 1. Start and poll\nStart the Hermes run, check every 4 seconds, at most 45 times.",
+        "width": 1328,
+        "height": 176
+      }
+    },
+    {
+      "id": "944ebdcf-78a3-45ba-bc5c-ab114acbbc1b",
+      "name": "Note Answer",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1312,
+        -240
+      ],
+      "parameters": {
+        "content": "## 2. Read or retry\nCheck the answer shape. One retry, then fail naming the agent.",
+        "width": 448,
+        "height": 176
+      }
+    },
+    {
+      "id": "6d39cecb-559b-4f69-9c25-f308d7469e89",
+      "name": "Wait 30 Seconds",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        320
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 30,
+        "unit": "seconds"
+      }
+    }
+  ],
+  "connections": {
+    "When Called": {
+      "main": [
+        [
+          {
+            "node": "First Attempt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "First Attempt": {
+      "main": [
+        [
+          {
+            "node": "Start Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start Run": {
+      "main": [
+        [
+          {
+            "node": "Wait 4 Seconds",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Try Again",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 4 Seconds": {
+      "main": [
+        [
+          {
+            "node": "Get Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Run": {
+      "main": [
+        [
+          {
+            "node": "Check Run",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Try Again",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Run": {
+      "main": [
+        [
+          {
+            "node": "Run State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run State": {
+      "main": [
+        [
+          {
+            "node": "Read Answer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait 4 Seconds",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Try Again",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Answer": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Try Again",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Try Again": {
+      "main": [
+        [
+          {
+            "node": "Wait 30 Seconds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 30 Seconds": {
+      "main": [
+        [
+          {
+            "node": "Start Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

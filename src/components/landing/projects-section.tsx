@@ -46,6 +46,22 @@ const WorkWebsites = dynamic(loadWebsites, {
   loading: () => <div className='min-h-[60vh]' aria-hidden='true' />
 })
 
+const loadAgents = async () => {
+  const [{ AgentDashboardTeaser }, { RUNS }] = await Promise.all([
+    import('@/components/landing/agent-team/agent-dashboard-teaser'),
+    import('@/content/agent-runs')
+  ])
+
+  return function SolarCompany() {
+    return <AgentDashboardTeaser runs={RUNS} />
+  }
+}
+
+const WorkAgents = dynamic(loadAgents, {
+  ssr: false,
+  loading: () => <div className='min-h-[60vh]' aria-hidden='true' />
+})
+
 type WorkTab = 'automation' | 'websites' | 'agents'
 
 /** Each tab's address on the page, used by the header's Portfolio menu. */
@@ -60,7 +76,7 @@ const WORK_BLURBS: Record<WorkTab, string> = {
     'Each one starts with what a team was doing by hand, and ends with what runs instead. Pick a project to see both.',
   websites:
     'Websites that turn visitors into enquiries, with a CRM behind them so every lead has a next step. Open one and click around.',
-  agents: 'Several AI agents working on one job, each with its own role, and a person approving the steps that matter.'
+  agents: 'AI agents and automations each doing one job, with a person approving what goes out.'
 }
 
 const WORK_LABELS: Record<string, string> = {
@@ -378,43 +394,6 @@ function WorkCard({ cs, index, dealt, reduced, allLabs, inRail, onOpen }: WorkCa
         </div>
       </div>
     </motion.li>
-  )
-}
-
-/** Said plainly as planned work: nothing here is presented as built until it is. */
-function AgentsSoon() {
-  return (
-    <div className='wk-soon'>
-      <div>
-        <p className='wk-soon-tag'>Coming soon</p>
-        <h3 style={{ fontFamily: DISPLAY_FONT }}>One team of AI agents, one shared job.</h3>
-        <p>
-          I have not built this one yet. The first project will appear here once it runs from start to finish, with the
-          same test runs and details as the automation projects.
-        </p>
-        <a href='#contact' className='work-filter'>
-          Talk about an idea like this
-        </a>
-      </div>
-      <ol aria-label='How the planned system will work'>
-        <li>
-          <b>Plan</b>
-          <span>A lead agent splits the job into smaller tasks.</span>
-        </li>
-        <li>
-          <b>Work</b>
-          <span>Specialist agents each take the task they are set up for.</span>
-        </li>
-        <li>
-          <b>Check</b>
-          <span>Another agent reviews the results before they move on.</span>
-        </li>
-        <li>
-          <b>Approve</b>
-          <span>A person signs off anything that costs money or reaches a customer.</span>
-        </li>
-      </ol>
-    </div>
   )
 }
 
@@ -794,8 +773,14 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
       >
         Custom Web Development + CRM <b>{SAMPLE_DEMOS.length}</b>
       </Tabs.Tab>
-      <Tabs.Tab value='agents' id='work-agents' className='wk-tab'>
-        Multi-AI Agentic and Workflow System <b>Soon</b>
+      <Tabs.Tab
+        value='agents'
+        id='work-agents'
+        className='wk-tab'
+        onPointerEnter={() => void loadAgents()}
+        onFocus={() => void loadAgents()}
+      >
+        Multi-AI Agentic Workflow System <b>1</b>
       </Tabs.Tab>
     </Tabs.List>
   )
@@ -806,7 +791,7 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
         <WorkWebsites />
       </Tabs.Panel>
       <Tabs.Panel value='agents' className='wk-panel'>
-        <AgentsSoon />
+        <WorkAgents />
       </Tabs.Panel>
     </>
   )

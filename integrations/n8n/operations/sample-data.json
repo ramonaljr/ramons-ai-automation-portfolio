@@ -1,0 +1,136 @@
+{
+  "company": "Brightfold Solar",
+  "operationsSheetId": "YOUR_GOOGLE_SHEET_ID",
+  "tabs": {
+    "acceptedQuotes": "Accepted quotes",
+    "parts": "Parts",
+    "permitRules": "Permit rules",
+    "schedule": "Schedule",
+    "jobLog": "Job log"
+  },
+  "jobLogColumns": [
+    "quoteNumber",
+    "name",
+    "visitDate",
+    "items",
+    "parts",
+    "permits"
+  ],
+  "acceptedQuotes": [
+    {
+      "quoteNumber": "BF-1042",
+      "name": "Dana Whitlock",
+      "item": "6.6 kW solar system, installed",
+      "qty": 1
+    },
+    {
+      "quoteNumber": "BF-1042",
+      "name": "Dana Whitlock",
+      "item": "10 kWh battery, installed",
+      "qty": 1
+    },
+    {
+      "quoteNumber": "BF-1043",
+      "name": "Helen Marsh",
+      "item": "6.6 kW solar system, installed",
+      "qty": 1
+    },
+    {
+      "quoteNumber": "BF-1043",
+      "name": "Helen Marsh",
+      "item": "EV charger, installed",
+      "qty": 1
+    }
+  ],
+  "parts": [
+    {
+      "item": "6.6 kW solar system, installed",
+      "part": "Solar panel, 440 W",
+      "qtyPerItem": 15,
+      "inStock": 40,
+      "daysToArrive": 10
+    },
+    {
+      "item": "6.6 kW solar system, installed",
+      "part": "Hybrid inverter, 5 kW",
+      "qtyPerItem": 1,
+      "inStock": 3,
+      "daysToArrive": 14
+    },
+    {
+      "item": "6.6 kW solar system, installed",
+      "part": "Roof mounting kit",
+      "qtyPerItem": 1,
+      "inStock": 5,
+      "daysToArrive": 7
+    },
+    {
+      "item": "10 kWh battery, installed",
+      "part": "Battery module, 5 kWh",
+      "qtyPerItem": 2,
+      "inStock": 1,
+      "daysToArrive": 12
+    },
+    {
+      "item": "10 kWh battery, installed",
+      "part": "Battery cabinet and isolator",
+      "qtyPerItem": 1,
+      "inStock": 2,
+      "daysToArrive": 5
+    },
+    {
+      "item": "EV charger, installed",
+      "part": "EV charger unit, 7 kW",
+      "qtyPerItem": 1,
+      "inStock": 4,
+      "daysToArrive": 10
+    },
+    {
+      "item": "EV charger, installed",
+      "part": "Dedicated charger circuit kit",
+      "qtyPerItem": 1,
+      "inStock": 6,
+      "daysToArrive": 3
+    }
+  ],
+  "permitRules": [
+    {
+      "item": "6.6 kW solar system, installed",
+      "task": "Grid connection approval",
+      "daysNeeded": 15
+    },
+    {
+      "item": "6.6 kW solar system, installed",
+      "task": "Building permit",
+      "daysNeeded": 10
+    },
+    {
+      "item": "10 kWh battery, installed",
+      "task": "Battery installation notice",
+      "daysNeeded": 5
+    },
+    {
+      "item": "10 kWh battery, installed",
+      "task": "Grid connection approval",
+      "daysNeeded": 15
+    }
+  ],
+  "schedule": [
+    {
+      "date": "2027-01-04",
+      "job": "Panel clean and check, Elm Street"
+    },
+    {
+      "date": "2027-01-11",
+      "job": "6.6 kW install, Harbour Road"
+    },
+    {
+      "date": "2027-01-12",
+      "job": "Battery install, Mill Lane"
+    }
+  ],
+  "messages": {
+    "BF-1042": "Hi, yes please, we'd like to go ahead. The meter box is on the side of the house and we have a dog in the back yard. Could you come on a weekday morning?",
+    "BF-1043": "Yes, go ahead. The charger should go in the garage."
+  }
+}

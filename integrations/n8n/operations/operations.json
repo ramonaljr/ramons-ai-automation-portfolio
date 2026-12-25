@@ -1,0 +1,819 @@
+{
+  "name": "Agent Team Demo - Operations",
+  "nodes": [
+    {
+      "id": "3ceed8f7-4443-4a5f-8c4b-95f717db3830",
+      "name": "Job Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "formTitle": "Brightfold Solar - Book an accepted quote",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Quote number",
+              "fieldName": "quoteNumber",
+              "fieldType": "text",
+              "placeholder": "BF-1042",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "What did the customer write?",
+              "fieldName": "message",
+              "fieldType": "textarea",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "path": "brightfold-accepted-quote",
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "2b179c99-d594-48eb-950b-15656c5d5193",
+      "name": "Get Accepted Quotes",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Accepted quotes"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "1b06d985-8b15-4b57-8dfb-a5dcab8bebad",
+      "name": "Get Parts",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Parts"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "f346c5d4-57ed-499b-80e8-e4d3dc7bdced",
+      "name": "Get Permit Rules",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Permit rules"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "4f497f1c-14f3-4fe8-a9cb-021fb42725ab",
+      "name": "Get Schedule",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Schedule"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "a0d6ffac-0e56-49d6-870a-d2a169725883",
+      "name": "Find Quote",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// The same logic as integrations/n8n/operations/plan-job.mjs\nconst DATE = /^\\d{4}-\\d{2}-\\d{2}$/\nconst text = value => String(value ?? '').trim()\n\nconst form = $('Job Form').first().json\nconst rows = $('Get Accepted Quotes').all().map(row => row.json)\n\nconst today = text(form.submittedAt).slice(0, 10)\nif (!DATE.test(today)) throw new Error('The date the form arrived is missing')\n\nconst wanted = text(form.quoteNumber).toUpperCase()\nconst found = rows.filter(row => wanted && text(row.quoteNumber).toUpperCase() === wanted)\nif (!found.length) throw new Error('No accepted quote has the number ' + text(form.quoteNumber))\nif (new Set(found.map(row => text(row.name))).size > 1) throw new Error('Quote ' + wanted + ' has more than one name')\n\nconst logged = $('Get Job Log').all().map(row => row.json).find(row => text(row.quoteNumber).toUpperCase() === wanted)\nif (logged) throw new Error(wanted + ' is already booked for ' + text(logged.visitDate))\n\nconst sum = new Map()\nfor (const row of found) {\n  const qty = Number(row.qty)\n  if (!Number.isInteger(qty) || qty < 1) throw new Error('The quantity of ' + row.item + ' in quote ' + wanted + ' is not a whole number of 1 or more')\n  sum.set(text(row.item), (sum.get(text(row.item)) ?? 0) + qty)\n}\n\nconst quote = {\n  quoteNumber: text(found[0].quoteNumber),\n  name: text(found[0].name),\n  items: [...sum].map(([item, qty]) => ({ item, qty }))\n}\n\nconst message = text(form.message)\nif (!message) throw new Error('Write what the customer wrote')\n\nreturn [{ json: {\n  request: { name: quote.name, message },\n  quote,\n  today,\n  startedAt: Date.parse(form.submittedAt) || Date.now(),\n  steps: [{ from: 'quote', to: 'crew', status: 'done', at: 0 }]\n} }]"
+      }
+    },
+    {
+      "id": "0953f8a5-68cb-4617-be79-9147e671d9e1",
+      "name": "Ask Crew",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1568,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "ASK_AN_AGENT_WORKFLOW_ID"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "agent": "crew",
+            "input": "={{ JSON.stringify({ quote: $json.quote, customerMessage: $json.request.message }) }}",
+            "sessionId": "=ops-{{ $execution.id }}-crew",
+            "expects": "={{ JSON.parse('{\"install\":[{\"item\":\"text\",\"qty\":\"number\"}],\"checkOnSite\":\"textList\",\"openQuestions\":\"textList\"}') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "agent",
+              "displayName": "agent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "input",
+              "displayName": "input",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "sessionId",
+              "displayName": "sessionId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "expects",
+              "displayName": "expects",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "044c50af-fab3-4051-8ec8-2cca2c4346e4",
+      "name": "Check Job Sheet",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1792,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// The same logic as integrations/n8n/operations/plan-job.mjs\nconst state = $('Find Quote').first().json\nconst answer = $input.first().json.answer\nif (!answer) throw new Error('No answer from the crew agent')\n\n// Sums alone would let +2 and -1 of one item pass\nconst bad = answer.install.filter(line => !Number.isInteger(Number(line.qty)) || Number(line.qty) < 1)\nif (bad.length) throw new Error('The job sheet does not match the quote, so nothing was planned. ' + bad.map(line => line.item + ': quantity ' + line.qty + ' is not a whole number of 1 or more').join('; '))\n\nconst totals = lines => {\n  const sum = new Map()\n  for (const line of lines) {\n    const item = String(line.item ?? '').trim()\n    sum.set(item, (sum.get(item) ?? 0) + Number(line.qty))\n  }\n  return sum\n}\nconst quoted = totals(state.quote.items)\nconst sheet = totals(answer.install)\nconst mismatch = [...new Set([...quoted.keys(), ...sheet.keys()])]\n  .filter(item => quoted.get(item) !== sheet.get(item))\n  .map(item => item + ': quote ' + (quoted.get(item) ?? 0) + ', job sheet ' + (sheet.get(item) ?? 0))\n  .join('; ')\n\nif (mismatch) throw new Error('The job sheet does not match the quote, so nothing was planned. ' + mismatch)\n\nconst at = Math.round((Date.now() - state.startedAt) / 1000)\nconst checks = [{ label: 'The job sheet matches the quote', ok: true }]\n\nreturn [{ json: { ...state, jobSheet: answer, steps: [...state.steps, { from: 'crew', to: 'parts', status: 'done', at, checks }] } }]"
+      }
+    },
+    {
+      "id": "e9b60423-50c0-429a-91ee-1abd4b8173aa",
+      "name": "Parts Ordering",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2016,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// The same logic as integrations/n8n/operations/plan-job.mjs\nconst state = $('Check Job Sheet').first().json\nconst parts = $('Get Parts').all().map(row => row.json)\nconst text = value => String(value ?? '').trim()\nconst whole = (value, min, what) => {\n  const number = Number(value)\n  if (text(value) === '' || !Number.isInteger(number) || number < min) throw new Error(what + ' is not a whole number of ' + min + ' or more')\n  return number\n}\nconst addDays = (date, days) => {\n  const next = new Date(date + 'T00:00:00Z')\n  next.setUTCDate(next.getUTCDate() + days)\n  return next.toISOString().slice(0, 10)\n}\n\nconst wanted = new Map()\nfor (const { item, qty } of state.quote.items) {\n  const rows = parts.filter(row => text(row.item) === item)\n  if (!rows.length) throw new Error('No parts are listed for ' + item)\n  for (const row of rows) {\n    const name = text(row.part)\n    if (!name) throw new Error('A part of ' + item + ' has no name')\n    const line = wanted.get(name) ?? { part: name, needed: 0, inStock: whole(row.inStock, 0, 'The stock of ' + name), days: 0 }\n    line.needed += qty * whole(row.qtyPerItem, 1, 'The quantity per item of ' + name)\n    line.days = Math.max(line.days, whole(row.daysToArrive, 0, 'The days to arrive of ' + name))\n    wanted.set(name, line)\n  }\n}\n\nconst all = [...wanted.values()].map(line => ({ ...line, short: Math.max(0, line.needed - line.inStock) }))\nconst waits = all.filter(line => line.short).map(line => line.days)\nconst lines = all.map(({ part, needed, inStock, short }) => ({ part, needed, inStock, short }))\nconst arrivalDate = waits.length ? addDays(state.today, Math.max(...waits)) : null\nconst at = Math.round((Date.now() - state.startedAt) / 1000)\n\nreturn [{ json: { ...state, plan: { parts: lines, arrivalDate }, steps: [...state.steps, { from: 'parts', to: 'permits', status: 'done', at }] } }]"
+      }
+    },
+    {
+      "id": "ec1adad2-df90-410a-9b32-3a67d505d3f5",
+      "name": "Permit Reminders",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2240,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// The same logic as integrations/n8n/operations/plan-job.mjs\nconst state = $('Parts Ordering').first().json\nconst rules = $('Get Permit Rules').all().map(row => row.json)\nconst text = value => String(value ?? '').trim()\nconst addDays = (date, days) => {\n  const next = new Date(date + 'T00:00:00Z')\n  next.setUTCDate(next.getUTCDate() + days)\n  return next.toISOString().slice(0, 10)\n}\n\n// One entry per task. A task that two items ask for keeps the longer time.\nif (!rules.some(rule => text(rule.item) && text(rule.task))) throw new Error('Permit rules has no row with both an item and a task')\n\nconst days = new Map()\nfor (const rule of rules) {\n  if (!state.quote.items.some(line => line.item === text(rule.item))) continue\n  const task = text(rule.task)\n  const needed = Number(rule.daysNeeded)\n  if (text(rule.daysNeeded) === '' || !Number.isInteger(needed) || needed < 0) throw new Error('The days needed for ' + task + ' is not a whole number of 0 or more')\n  days.set(task, Math.max(days.get(task) ?? 0, needed))\n}\nconst permits = [...days]\n  .map(([task, needed]) => ({ task, dueDate: addDays(state.today, needed) }))\n  .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.task.localeCompare(b.task))\n\nconst at = Math.round((Date.now() - state.startedAt) / 1000)\n\nreturn [{ json: { ...state, plan: { ...state.plan, permits }, steps: [...state.steps, { from: 'permits', to: 'booking', status: 'done', at }] } }]"
+      }
+    },
+    {
+      "id": "6526a355-7fe1-4317-af0e-cbbc63ad9638",
+      "name": "Site Visit Booking",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2464,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// The same logic as integrations/n8n/operations/plan-job.mjs\nconst state = $('Permit Reminders').first().json\nconst schedule = $('Get Schedule').all().map(row => row.json)\nconst DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']\nconst MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']\nconst utc = date => new Date(date + 'T00:00:00Z')\nconst addDays = (date, days) => {\n  const next = utc(date)\n  next.setUTCDate(next.getUTCDate() + days)\n  return next.toISOString().slice(0, 10)\n}\n\nconst rows = schedule.filter(row => Object.keys(row).length)\nif (rows.length && !rows.some(row => 'date' in row)) throw new Error('The Schedule has no date column')\n\nconst booked = new Set()\nconst book = (value, where) => {\n  const date = String(value ?? '').trim()\n  if (!date) return\n  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) throw new Error(where + ' has a date that is not YYYY-MM-DD: ' + date)\n  booked.add(date)\n}\nfor (const row of rows) book(row.date, 'The schedule')\nfor (const row of $('Get Job Log').all()) book(row.json.visitDate, 'The job log')\n\n// The first weekday after the parts have arrived and the permits are due that is not booked\nconst { arrivalDate, permits } = state.plan\nconst ready = [state.today, arrivalDate, ...permits.map(permit => permit.dueDate)].filter(Boolean).sort().at(-1)\nlet visitDate = addDays(ready, 1)\nwhile ([0, 6].includes(utc(visitDate).getUTCDay()) || booked.has(visitDate)) visitDate = addDays(visitDate, 1)\n\nconst day = utc(visitDate)\nconst long = DAYS[day.getUTCDay()] + ' ' + day.getUTCDate() + ' ' + MONTHS[day.getUTCMonth()] + ' ' + day.getUTCFullYear()\nconst { name, quoteNumber, items } = state.quote\nconst draft = {\n  subject: 'Your visit on ' + long,\n  body: [\n    'Hi ' + name + ',',\n    '',\n    'Thank you for accepting quote ' + quoteNumber + '. We can visit on ' + long + ' for:',\n    ...items.map(line => '- ' + line.qty + ' x ' + line.item),\n    '',\n    'Please reply to confirm that the date suits you.',\n    '',\n    'Brightfold Solar'\n  ].join('\\n')\n}\n\nreturn [{ json: { ...state, plan: { ...state.plan, visitDate }, visitDay: long, draft, steps: [...state.steps, { from: 'booking', to: 'owner', status: 'waiting' }] } }]"
+      }
+    },
+    {
+      "id": "96e01b06-7c04-4078-becf-0b74ad22f55c",
+      "name": "Build Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2688,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const state = $input.first().json\n\n// Slack text only, kept under 3,000 characters. The customer's words come last and are quoted line by line,\n// so they cannot pass for a check line and are the first thing cut.\nconst safe = text => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')\nconst cut = (text, max) => (text.length > max ? text.slice(0, max - 3) + '...' : text)\nconst oneLine = text => safe(String(text).replace(/\\s+/g, ' '))\nconst list = (values, max) => cut(values.length ? values.map(oneLine).join('; ') : 'none', max)\nconst request = safe(cut(String(state.request.message), 1000))\n  .split(/\\r\\n|[\\r\\n\\u2028\\u2029]/)\n  .map(line => '> ' + line)\n  .join('\\n')\nconst short = state.plan.parts.filter(line => line.short).map(line => line.part + ', ' + line.short + ' short')\nconst slackMessage = cut([\n  '*A job is ready for your approval*',\n  'Quote: ' + cut(oneLine(state.quote.quoteNumber), 50),\n  'Name: ' + cut(oneLine(state.request.name), 100),\n  'Visit: ' + state.visitDay,\n  'OK: The job sheet matches the quote',\n  'Parts to order: ' + list(short, 400) + (state.plan.arrivalDate ? ' (here by ' + state.plan.arrivalDate + ')' : ''),\n  'Permits: ' + list(state.plan.permits.map(permit => permit.task + ' by ' + permit.dueDate), 400),\n  'Check on site: ' + list(state.jobSheet.checkOnSite, 400),\n  'Open questions: ' + list(state.jobSheet.openQuestions, 400),\n  'Customer wrote:',\n  request\n].join('\\n'), 2999)\n\nreturn [{ json: { ...state, slackMessage } }]"
+      }
+    },
+    {
+      "id": "fc32e3fb-39e1-4675-8ae9-e5f269a698a3",
+      "name": "Ask for Approval",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        2912,
+        0
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendAndWait",
+        "authentication": "accessToken",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_SLACK_CHANNEL_ID"
+        },
+        "message": "={{ $json.slackMessage }}",
+        "responseType": "customForm",
+        "defineForm": "fields",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Decision",
+              "fieldName": "Decision",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Approve"
+                  },
+                  {
+                    "option": "Reject"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Message",
+              "fieldName": "Message",
+              "fieldType": "textarea",
+              "defaultValue": "={{ $('Build Message').first().json.draft.body }}",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "limitWaitTime": {
+            "values": {
+              "limitType": "afterTimeInterval",
+              "resumeAmount": 2,
+              "resumeUnit": "days"
+            }
+          },
+          "appendAttribution": false,
+          "messageButtonLabel": "Review the visit",
+          "responseFormTitle": "Approve the job",
+          "responseFormDescription": "Read the visit message, edit it if needed, then choose. Only Approve writes to the job log."
+        }
+      }
+    },
+    {
+      "id": "2192055b-f505-4e9a-8ce7-b46554a357f2",
+      "name": "Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        3136,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.data?.Decision ?? '' }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "Approve"
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "45a615b0-2a85-404a-8276-6d69262035e1",
+      "name": "Add to Job Log",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3808,
+        -160
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Job log"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "quoteNumber": "={{ $('Build Message').first().json.quote.quoteNumber }}",
+            "name": "={{ $('Build Message').first().json.quote.name }}",
+            "visitDate": "={{ $('Build Message').first().json.plan.visitDate }}",
+            "items": "={{ $('Build Message').first().json.quote.items.map(line => line.qty + ' x ' + line.item).join('; ') }}",
+            "parts": "={{ $('Build Message').first().json.plan.parts.map(line => line.part + ': need ' + line.needed + ', in stock ' + line.inStock + ', short ' + line.short).join('; ') }}",
+            "permits": "={{ $('Build Message').first().json.plan.permits.map(permit => permit.task + ' by ' + permit.dueDate).join('; ') }}"
+          },
+          "schema": [
+            {
+              "id": "quoteNumber",
+              "displayName": "quoteNumber",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "visitDate",
+              "displayName": "visitDate",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "items",
+              "displayName": "items",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "parts",
+              "displayName": "parts",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "permits",
+              "displayName": "permits",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      }
+    },
+    {
+      "id": "2da62176-b521-4d52-aa29-13640e0beda1",
+      "name": "Return Run",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4032,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const state = $('Build Message').first().json\nconst saved = $('Add to Job Log').isExecuted\nconst edited = $('Ask for Approval').first().json.data?.Message\nconst steps = saved ? [...state.steps, { from: 'owner', to: 'schedule', status: 'done' }] : state.steps\n\nreturn [{ json: {\n  request: state.request,\n  steps,\n  reply: { subject: state.draft.subject, body: saved ? edited : state.draft.body },\n  plan: state.plan\n} }]"
+      }
+    },
+    {
+      "id": "8213e915-ae1c-454c-b1da-bf12f6687850",
+      "name": "Note Quote",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -48,
+        -400
+      ],
+      "parameters": {
+        "content": "## 1. Accepted quote\nForm, sample data and job log. A booked quote stops. The crew agent writes the job sheet; code checks it.",
+        "width": 2000,
+        "height": 176
+      }
+    },
+    {
+      "id": "ef2edd11-2c11-4724-8aca-0c16d5d2d062",
+      "name": "Note Plan",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1968,
+        -400
+      ],
+      "parameters": {
+        "content": "## 2. Plan\nParts, permits and visit day. Plain code, no AI.",
+        "width": 896,
+        "height": 176
+      }
+    },
+    {
+      "id": "f0dab985-a406-4e42-a1d8-5ecd698aff9d",
+      "name": "Note Approval",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2880,
+        -400
+      ],
+      "parameters": {
+        "content": "## 3. Approval\nSlack form, 2 days. Only Approve writes, after reading the job log again. Nothing is sent to the customer.",
+        "width": 1280,
+        "height": 176
+      }
+    },
+    {
+      "id": "af3837f1-766c-419b-a662-6feff3f9e0ea",
+      "name": "Get Job Log",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Job log"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "57df3bb0-a0bb-41e0-9b21-d339ec16ff62",
+      "name": "Get Job Log Again",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3360,
+        -160
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Job log"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "e98838ff-63ac-46c5-85a7-12604e82d9cb",
+      "name": "Check Still Free",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3584,
+        -160
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// The same logic as integrations/n8n/operations/plan-job.mjs\n// The job log may have changed while the plan waited. Never move to another day: the owner approved this one.\nconst state = $('Build Message').first().json\nconst log = $('Get Job Log Again').all().map(row => row.json)\nconst text = value => String(value ?? '').trim()\nconst { quoteNumber } = state.quote\nconst date = state.plan.visitDate\n\nconst logged = log.find(row => text(row.quoteNumber).toUpperCase() === quoteNumber.toUpperCase())\nif (logged) throw new Error(quoteNumber + ' is already booked for ' + text(logged.visitDate) + ', so nothing was written')\n\nconst days = log.map(row => text(row.visitDate)).filter(Boolean)\nfor (const day of days) {\n  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(day)) throw new Error('The job log has a date that is not YYYY-MM-DD: ' + day)\n}\nif (days.includes(date)) throw new Error(date + ' was taken while the plan waited for approval, so nothing was written')\n\nreturn [{ json: { quoteNumber, visitDate: date } }]"
+      }
+    }
+  ],
+  "connections": {
+    "Job Form": {
+      "main": [
+        [
+          {
+            "node": "Get Accepted Quotes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Accepted Quotes": {
+      "main": [
+        [
+          {
+            "node": "Get Parts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Parts": {
+      "main": [
+        [
+          {
+            "node": "Get Permit Rules",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Permit Rules": {
+      "main": [
+        [
+          {
+            "node": "Get Schedule",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Quote": {
+      "main": [
+        [
+          {
+            "node": "Ask Crew",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask Crew": {
+      "main": [
+        [
+          {
+            "node": "Check Job Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Job Sheet": {
+      "main": [
+        [
+          {
+            "node": "Parts Ordering",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parts Ordering": {
+      "main": [
+        [
+          {
+            "node": "Permit Reminders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Permit Reminders": {
+      "main": [
+        [
+          {
+            "node": "Site Visit Booking",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Site Visit Booking": {
+      "main": [
+        [
+          {
+            "node": "Build Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Message": {
+      "main": [
+        [
+          {
+            "node": "Ask for Approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask for Approval": {
+      "main": [
+        [
+          {
+            "node": "Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved?": {
+      "main": [
+        [
+          {
+            "node": "Get Job Log Again",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add to Job Log": {
+      "main": [
+        [
+          {
+            "node": "Return Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Schedule": {
+      "main": [
+        [
+          {
+            "node": "Get Job Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Job Log": {
+      "main": [
+        [
+          {
+            "node": "Find Quote",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Job Log Again": {
+      "main": [
+        [
+          {
+            "node": "Check Still Free",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Still Free": {
+      "main": [
+        [
+          {
+            "node": "Add to Job Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

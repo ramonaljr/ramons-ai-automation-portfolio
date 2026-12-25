@@ -1,0 +1,222 @@
+'use client'
+
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+
+import { LoaderCircle, Play, Plus } from 'lucide-react'
+import { useReducedMotion } from 'motion/react'
+
+import {
+  AUTOMATIONS,
+  AUTOMATION_META,
+  PER_DAY,
+  PLANNED_AUTOMATIONS,
+  SAMPLE_NOTICE,
+  WEEK_TOTAL,
+  sum
+} from '../data'
+import { useDashboard } from '../store'
+import {
+  BadgePill,
+  EmptyNotice,
+  KpiCard,
+  PageHeader,
+  Ring,
+  RunIcon,
+  SearchField,
+  Sparkline,
+  ToggleSwitch
+} from '../ui'
+
+export function AutosView() {
+  const { pausedAutos, automationLastRun, toggleAutomation, recordAutomationRun, showToast } =
+    useDashboard()
+
+  const [query, setQuery] = useState('')
+  const [runningNames, setRunningNames] = useState<Set<string>>(() => new Set())
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([])
+  const reduced = useReducedMotion()
+
+  useEffect(() => {
+    const activeTimers = timers.current
+
+    return () => {
+      for (const timer of activeTimers) clearTimeout(timer)
+    }
+  }, [])
+
+  const activeCount = useMemo(
+    () => AUTOMATIONS.filter(auto => !pausedAutos.has(auto.name)).length,
+    [pausedAutos]
+  )
+
+  const weeklyAutoTotal = useMemo(() => sum(AUTOMATIONS.map(auto => auto.weeklyWork)), [])
+
+  const averageScore = useMemo(
+    () => Math.round(sum(AUTOMATIONS.map(auto => auto.score)) / Math.max(AUTOMATIONS.length, 1)),
+    []
+  )
+
+  const latestRun = useMemo(() => {
+    const justNow = AUTOMATIONS.find(auto => automationLastRun[auto.name] === 'Just now')
+
+    if (justNow) return { label: justNow.name, time: 'Just now' }
+
+    return {
+      label: 'Price check',
+      time: automationLastRun['Price check']?.replace(' ago', '') ?? '2 min'
+    }
+  }, [automationLastRun])
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase()
+
+    if (!q) return AUTOMATIONS
+
+    return AUTOMATIONS.filter(auto => {
+      const meta = AUTOMATION_META[auto.name]
+
+      return `${auto.name} ${auto.deptName} ${meta?.trigger ?? ''} ${meta?.does ?? ''}`
+        .toLowerCase()
+        .includes(q)
+    })
+  }, [query])
+
+  const handleSampleRun = (name: string) => {
+    if (runningNames.has(name)) return
+
+    setRunningNames(prev => {
+      const next = new Set(prev)
+
+      next.add(name)
+
+      return next
+    })
+
+    const delay = reduced ? 0 : 900
+
+    const timer = setTimeout(() => {
+      setRunningNames(prev => {
+        const next = new Set(prev)
+
+        next.delete(name)
+
+        return next
+      })
+      recordAutomationRun(name)
+    }, delay)
+
+    timers.current.push(timer)
+  }
+
+  return (
+    <div className="space-y-3.5">
+      <PageHeader
+        title="Automations"
+        description={`${AUTOMATIONS.length} plain rules built for Stage 1 (dates, stock, permits, and price sums). No AI inside these steps, so the same input gives the same answer.`}
+        actions={
+          <div className="bfs-hd">
+            <span className="bfs-tag">Sample data</span>
+            <button type="button" className="bfs-btn" onClick={() => showToast(SAMPLE_NOTICE)}>
+              <Plus aria-hidden="true" />
+              New automation
+            </button>
+          </div>
+        }
+      />
+
+      <div className="bfs-kpis bfs-kpis-4">
+        <KpiCard
+          title="Automations"
+          value={
+            <>
+              {activeCount}
+              <small>/{AUTOMATIONS.length}</small>
+            </>
+          }
+          detail={`${PLANNED_AUTOMATIONS} planned across 5 departments`}
+        />
+        <KpiCard
+          title="Hand-offs this week"
+          value={weeklyAutoTotal}
+          detail={`${WEEK_TOTAL} with AI agents`}
+          visual={<Sparkline values={PER_DAY} bars />}
+        />
+        <KpiCard
+          title="Right first time"
+          value={`${averageScore}%`}
+          detail={`Average of all ${AUTOMATIONS.length} built`}
+          visual={<Ring value={averageScore} label="right first time" color="#93a955" size={56} showPercent />}
+        />
+        <KpiCard title="Last run" value={latestRun.time} detail={latestRun.label} />
+      </div>
+
+      <div className="bfs-tools">
+        <SearchField value={query} onChange={setQuery} placeholder="Search automations" />
+      </div>
+
+      <section className="bfs-card overflow-hidden">
+        {filtered.length === 0 ? (
+          <EmptyNotice text="Nothing matches that." />
+        ) : (
+          <div className="bfs-tbl" style={{ '--c': '1.5fr 1.9fr .7fr .9fr auto' } as CSSProperties}>
+            <div className="bfs-tr bfs-th">
+              <span>When this happens</span>
+              <span>It does this</span>
+              <span>Status</span>
+              <span>Last run</span>
+              <span>On or off</span>
+            </div>
+            {filtered.map(auto => {
+              const meta = AUTOMATION_META[auto.name]
+              const paused = pausedAutos.has(auto.name)
+              const running = runningNames.has(auto.name)
+              const lastRunText = automationLastRun[auto.name] ?? meta?.lastRun ?? 'Today'
+
+              return (
+                <div key={auto.id} className="bfs-tr">
+                  <div className="bfs-who">
+                    <span className="bfs-ic bfs-ic-soft">
+                      <RunIcon name={auto.icon} />
+                    </span>
+                    <span className="bfs-mid">
+                      <b>{auto.name}</b>
+                      <span>{meta?.trigger ?? auto.does}</span>
+                    </span>
+                  </div>
+                  <span className="bfs-x">{meta?.does ?? auto.does}</span>
+                  <BadgePill tone={paused ? 'n' : 'g'}>{paused ? 'Paused' : 'Active'}</BadgePill>
+                  <span className="bfs-x bfs-tn">{lastRunText}</span>
+                  <span className="bfs-ctl">
+                    <ToggleSwitch
+                      label={`Toggle ${auto.name}`}
+                      checked={!paused}
+                      onToggle={() => toggleAutomation(auto.name)}
+                    />
+                    <button
+                      type="button"
+                      className={`bfs-sm ${running ? 'bfs-spin opacity-70' : ''}`}
+                      disabled={running}
+                      onClick={() => handleSampleRun(auto.name)}
+                    >
+                      {running ? (
+                        <>
+                          <LoaderCircle aria-hidden="true" />
+                          Running
+                        </>
+                      ) : (
+                        <>
+                          <Play aria-hidden="true" />
+                          Run
+                        </>
+                      )}
+                    </button>
+                  </span>
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </section>
+    </div>
+  )
+}
