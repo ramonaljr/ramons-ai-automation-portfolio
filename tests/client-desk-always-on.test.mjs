@@ -8,7 +8,7 @@ import ts from 'typescript'
 const require = createRequire(import.meta.url)
 
 const source = readFileSync(
-  new URL('../src/app/(dashboard)/dashboards/pipeline/desk-always-on.ts', import.meta.url),
+  new URL('../src/app/(dashboard)/dashboards/mission-control/components/desk-always-on.ts', import.meta.url),
   'utf8'
 )
 

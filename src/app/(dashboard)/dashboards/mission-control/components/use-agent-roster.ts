@@ -1,14 +1,7 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-
 import type { ProvisioningPack } from '@/lib/mission-control/agent-pack'
-import {
-  parseAgentRoster,
-  type AgentRosterEntry,
-  type AgentTransitionCommand,
-  type AgentOnboardingCommand
-} from '@/lib/mission-control/agents'
+import type { AgentTransitionCommand, AgentOnboardingCommand } from '@/lib/mission-control/agents'
 import { getSupabase } from '@/lib/supabase'
 
 async function accessToken() {
@@ -84,46 +77,4 @@ export function requestPack(agentId: string) {
     { agentId },
     'The pack could not be generated.'
   )
-}
-
-// The registry roster. It changes rarely, so it loads once per mount and again when reload() runs.
-// available is false until the registry exists, and callers then fall back to the built-in roster.
-export function useAgentRoster() {
-  const [loaded, setLoaded] = useState<{ agents: AgentRosterEntry[]; available: boolean } | null>(null)
-  const [reloadKey, setReloadKey] = useState(0)
-
-  useEffect(() => {
-    let active = true
-
-    async function load() {
-      try {
-        const token = await accessToken()
-
-        const response = await fetch('/api/mission-control/agents', {
-          cache: 'no-store',
-          headers: { Authorization: `Bearer ${token}` }
-        })
-
-        if (!response.ok) throw new Error('Roster unavailable')
-        const data = (await response.json()) as { agents?: unknown; available?: boolean }
-
-        if (active) setLoaded({ agents: parseAgentRoster(data.agents), available: data.available !== false })
-      } catch {
-        if (active) setLoaded({ agents: [], available: false })
-      }
-    }
-
-    void load()
-
-    return () => {
-      active = false
-    }
-  }, [reloadKey])
-
-  return {
-    agents: loaded?.agents ?? [],
-    available: loaded?.available ?? false,
-    loading: loaded === null,
-    reload: () => setReloadKey(key => key + 1)
-  }
 }
