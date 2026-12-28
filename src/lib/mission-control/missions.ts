@@ -148,7 +148,26 @@ export const missionCommandSchema = z.union([
 
 export type MissionTemplate = (typeof missionTemplates)[number]
 export type MissionPriority = z.infer<typeof prioritySchema>
-export type AssignmentStatus = 'waiting' | 'ready' | 'in_progress' | 'blocked' | 'submitted' | 'returned' | 'accepted'
+export type AssignmentStatus =
+  | 'waiting'
+  | 'ready'
+  | 'in_progress'
+  | 'waiting_owner'
+  | 'blocked'
+  | 'submitted'
+  | 'returned'
+  | 'accepted'
+
+export const ASSIGNMENT_STATUS_LABELS: Record<AssignmentStatus, string> = {
+  waiting: 'Waiting',
+  ready: 'Ready',
+  in_progress: 'In progress',
+  waiting_owner: 'Waiting on you',
+  blocked: 'Blocked',
+  submitted: 'Needs review',
+  returned: 'Returned',
+  accepted: 'Accepted'
+}
 export type MissionStatus = 'planned' | 'in_progress' | 'blocked' | 'needs_review' | 'completed' | 'paused' | 'canceled'
 
 /** Live work only: canceled, paused and completed missions keep their history but no longer need anyone. */
@@ -211,7 +230,33 @@ export function blockedOpenMissions(missions: Mission[]): Mission[] {
   )
 }
 
+const errorCodeLabels: Record<string, string> = {
+  rate_limited: 'Rate limited',
+  auth_error: 'Auth error',
+  provider_error: 'Provider error',
+  timeout: 'Timeout',
+  missing_evidence: 'Missing evidence',
+  admission: 'Admission',
+  reporting: 'Reporting',
+  output: 'Output',
+  execution: 'Execution'
+}
+
+export function formatErrorCode(code?: string | null): string | null {
+  if (!code) return null
+
+  return errorCodeLabels[code] || code.replaceAll('_', ' ')
+}
+
 const BLOCK_ACTIONS = ['block', 'hermes_blocked', 'hermes_expired', 'return']
+
+export function getLatestBlockReason(mission: Mission, assignmentId: string): string | null {
+  const event = mission.audit
+    .filter(e => e.assignmentId === assignmentId && BLOCK_ACTIONS.includes(e.action))
+    .at(-1)
+
+  return event?.note || null
+}
 
 /** Every blocked or returned step in an open mission, with the latest reason recorded for it. */
 export function blockedSteps(missions: Mission[]): { mission: Mission; assignment: MissionAssignment; reason: string | null }[] {
@@ -221,9 +266,7 @@ export function blockedSteps(missions: Mission[]): { mission: Mission; assignmen
       .map(assignment => ({
         mission,
         assignment,
-        reason:
-          mission.audit.filter(e => e.assignmentId === assignment.id && BLOCK_ACTIONS.includes(e.action)).at(-1)?.note ??
-          null
+        reason: getLatestBlockReason(mission, assignment.id)
       }))
   )
 }

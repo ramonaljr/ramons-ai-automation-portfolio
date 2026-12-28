@@ -49,7 +49,7 @@ export async function engineUsage(db: OwnerDb): Promise<{ state: EngineState; us
     else {
       const age = Date.now() - Date.parse(runtime.data.lastPollAt)
 
-      runtimeStatus = age >= 0 && age < 60_000 ? 'current' : 'stale'
+      runtimeStatus = age >= 0 && age < 120_000 ? 'current' : 'stale'
     }
   }
 

@@ -1,7 +1,40 @@
+import { z } from 'zod'
+
 import { getMissionOwner, privateJson } from '@/lib/mission-control/owner'
 import { actionConfiguration } from '@/lib/mission-control/actions'
 
 export const dynamic = 'force-dynamic'
+
+const MAX_BODY_BYTES = 16384
+
+const scheduleTemplates = [
+  'founder_brief',
+  'weekly_review',
+  'lead_review',
+  'milestone_billing',
+  'renewal_review',
+  'outbound_prospecting',
+  'content_campaign',
+  'ops_audit'
+] as const
+
+const operationSchema = z.discriminatedUnion('action', [
+  z
+    .object({
+      action: z.literal('destination'),
+      enabled: z.boolean()
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal('schedule'),
+      template: z.enum(scheduleTemplates),
+      days: z.union([z.literal(1), z.literal(7), z.literal(30)]),
+      nextAt: z.string().refine(value => Number.isFinite(Date.parse(value)), 'Invalid start time.'),
+      enabled: z.boolean()
+    })
+    .strict()
+])
 
 export async function GET(request: Request) {
   const ctx = await getMissionOwner(request)
@@ -31,24 +64,28 @@ export async function POST(request: Request) {
 
   if (ctx.response) return ctx.response
 
-  if (Number(request.headers.get('content-length') ?? 0) > 16384) {
+  if (Number(request.headers.get('content-length') ?? 0) > MAX_BODY_BYTES) {
     return privateJson({ error: 'Request too large.' }, 413)
   }
 
-  let input: Record<string, unknown> | null = null
+  let parsedBody: unknown
 
   try {
     const raw = await request.text()
 
-    if (Buffer.byteLength(raw, 'utf8') > 16384) return privateJson({ error: 'Request too large.' }, 413)
-    const parsed = JSON.parse(raw)
-
-    input = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null
+    if (Buffer.byteLength(raw, 'utf8') > MAX_BODY_BYTES) return privateJson({ error: 'Request too large.' }, 413)
+    parsedBody = JSON.parse(raw)
   } catch {
     return privateJson({ error: 'Invalid setting.' }, 400)
   }
 
-  if (typeof input?.enabled !== 'boolean') return privateJson({ error: 'Invalid setting.' }, 400)
+  const parsed = operationSchema.safeParse(parsedBody)
+
+  if (!parsed.success) {
+    return privateJson({ error: 'Choose a supported workflow, interval, and start time.' }, 400)
+  }
+
+  const input = parsed.data
 
   if (input.action === 'destination') {
     const config = actionConfiguration()
@@ -66,24 +103,6 @@ export async function POST(request: Request) {
       ? privateJson({ error: 'The destination could not be saved.' }, 503)
       : privateJson({ saved: true })
   }
-
-  if (
-    input.action !== 'schedule' ||
-    ![
-      'founder_brief',
-      'weekly_review',
-      'lead_review',
-      'milestone_billing',
-      'renewal_review',
-      'outbound_prospecting',
-      'content_campaign',
-      'ops_audit'
-    ].includes(String(input.template ?? '')) ||
-    ![1, 7, 30].includes(Number(input.days)) ||
-    typeof input.nextAt !== 'string' ||
-    !Number.isFinite(Date.parse(input.nextAt))
-  )
-    return privateJson({ error: 'Choose a supported workflow, interval, and start time.' }, 400)
 
   const result = await ctx.db.rpc('mc_schedule_save', {
     p_template: input.template,

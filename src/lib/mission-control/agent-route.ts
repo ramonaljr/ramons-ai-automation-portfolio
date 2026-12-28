@@ -12,7 +12,7 @@ export async function readBoundedJson(
 
   const input = await request.text()
 
-  if (new TextEncoder().encode(input).length > maxBytes)
+  if (Buffer.byteLength(input, 'utf8') > maxBytes)
     return { response: privateJson({ error: 'Request too large.' }, 413) }
 
   try {
@@ -28,8 +28,8 @@ export function agentRpcFailure(error: { code?: string; message?: string }, fall
   // MC409: a refusal with a plain-language reason (illegal move, no passing check, stale edit).
   if (error.code === 'MC409') return privateJson({ error: error.message ?? fallback }, 409)
 
-  // 22023: the database rejected a field; the message says which.
-  if (error.code === '22023') return privateJson({ error: error.message ?? fallback }, 400)
+  // 22023: the database rejected a field; return a static safe message.
+  if (error.code === '22023') return privateJson({ error: 'One or more fields are invalid.' }, 400)
   if (error.code === '42501') return privateJson({ error: 'Sign in to Mission Control.' }, 401)
 
   return privateJson({ error: fallback }, 503)

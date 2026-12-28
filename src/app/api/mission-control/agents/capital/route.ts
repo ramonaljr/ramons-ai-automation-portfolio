@@ -11,8 +11,9 @@ export async function GET(request: Request) {
 
   if (access.response) return access.response
 
-  const days = Number(new URL(request.url).searchParams.get('days') ?? 14)
-  const { data, error } = await access.db.rpc('mc_agent_capital', { p_days: Number.isInteger(days) ? days : 14 })
+  const rawDays = Number(new URL(request.url).searchParams.get('days') ?? 14)
+  const days = Number.isInteger(rawDays) ? Math.min(31, Math.max(1, rawDays)) : 14
+  const { data, error } = await access.db.rpc('mc_agent_capital', { p_days: days })
 
   if (error) return privateJson({ ...parseTokenCapital(null), available: false })
 

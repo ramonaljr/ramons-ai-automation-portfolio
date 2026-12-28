@@ -100,7 +100,7 @@ Set these in your deployment environment (`.env.local` or hosting provider):
 - `MISSION_CONTROL_BASE_URL` / owner site URL
 - `MISSION_CONTROL_MISSION_ACTIONS_ENABLED=true`
 - `MISSION_CONTROL_MULTI_APP_ACTIONS_ENABLED=true`
-- `N8N_WEBHOOK_BASE_URL` (base URL of your n8n `/webhook/` endpoint)
+- `N8N_BASE_URL` (base URL of your n8n instance, e.g. `https://n8n.ramonvallejera.com`, without trailing slash)
 - `N8N_WEBHOOK_KEY` (shared Header Auth secret for outbound Mission Control -> n8n calls)
 - `MISSION_CONTROL_KICKOFF_CONTROL_KEY` (64-char hex key for `/api/mission-control/actions/authorize`)
 - `MISSION_CONTROL_CLICKUP_LIST_ID` (numeric ClickUp destination list ID, when ClickUp kickoff is used)
@@ -122,7 +122,7 @@ Replace every `CONFIGURE_*` placeholder credential and ID before activating:
 
 | Integration | n8n Credential Type | Where to Bind |
 | :--- | :--- | :--- |
-| **Mission Control Outbound Webhook Auth** | Header Auth (`X-Mission-Control-Key` or configured header matching `N8N_WEBHOOK_KEY`) | All outbound `Mission action` webhook nodes (`kickoff-v3`, `gmail-draft-v1`, `qbo-stripe-invoice-v1`, `airtable-apollo-crm-v1`, `google-drive-sheets-v1`, `slack-executive-alerts-v1`, `pandadoc-esign-v1`) |
+| **Mission Control Outbound Webhook Auth** | Header Auth (`X-Portfolio-Key` matching `N8N_WEBHOOK_KEY`) | All outbound `Mission action` webhook nodes (`kickoff-v3`, `gmail-draft-v1`, `qbo-stripe-invoice-v1`, `airtable-apollo-crm-v1`, `google-drive-sheets-v1`, `slack-executive-alerts-v1`, `pandadoc-esign-v1`) |
 | **Mission Control Event Intake** | Bearer Auth (64-char hex event intake credential) | All `Emit *` / `Post *` HTTP Request nodes posting to `/api/mission-control/events` |
 | **Gmail** | Gmail OAuth2 | `gmail-draft-v1.json` |
 | **QuickBooks Online (QBO)** | QuickBooks OAuth2 | `qbo-stripe-invoice-v1.json` |
