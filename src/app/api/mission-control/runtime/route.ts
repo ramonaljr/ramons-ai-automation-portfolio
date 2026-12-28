@@ -60,7 +60,7 @@ export async function GET(request: Request) {
     : []
 
   return privateJson({
-    status: age >= 0 && age < 60_000 ? 'current' : 'stale',
+    status: age >= 0 && age < 120_000 ? 'current' : 'stale',
     lastPollAt: data.lastPollAt,
     dispatchPaused: data.dispatchPaused,
     maxConcurrent: data.maxConcurrent,

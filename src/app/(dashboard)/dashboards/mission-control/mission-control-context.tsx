@@ -4,11 +4,14 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 import type { ConnectorLightState, MissionAction } from '@/lib/mission-control/actions'
 import { parseAgentRoster, type AgentRosterEntry } from '@/lib/mission-control/agents'
+import { resolveRuntimeState, type RuntimeConnectionState } from '@/lib/mission-control/connection'
 import type { EmailDraftCheck } from '@/lib/mission-control/email-draft'
 import type { MissionsResponse } from '@/lib/mission-control/missions'
 import { buildPulse, type Pulse } from '@/lib/mission-control/pulse'
 import type { HermesAssignmentAttempt, HermesWorkerDiagnostics } from '@/lib/mission-control/types'
 import { getSupabase } from '@/lib/supabase'
+
+import { postWithConfirm } from './components/confirm-code'
 
 export type ExtendedAttempt = HermesAssignmentAttempt & {
   errorCode?: string | null
@@ -50,11 +53,75 @@ export type ActionsInbox = {
   connectors?: ConnectorStatus[]
 }
 
+export type ActionDecisionInput = {
+  command: 'propose' | 'approve' | 'edit' | 'reject' | 'revise' | 'expire' | 'reconcile'
+  missionId: string
+  actionId?: string
+  title?: string
+  checklist?: string[]
+  reason?: string
+  [key: string]: unknown
+}
+
+export type ActionDecisionResult = {
+  ok: boolean
+  error?: string
+  data?: Record<string, unknown>
+}
+
+/**
+ * Canonical owner action decision flow shared across Home, Conversations, Workflows and Notifications.
+ * Wraps confirm-code handling, POST /api/mission-control/actions, mc-actions-changed broadcast, and optional refresh.
+ */
+export async function runActionDecision(
+  input: ActionDecisionInput,
+  options?: { refresh?: () => Promise<void> }
+): Promise<ActionDecisionResult> {
+  try {
+    const token = (await getSupabase()?.auth.getSession())?.data.session?.access_token
+
+    const result = await postWithConfirm(extra =>
+      fetch('/api/mission-control/actions', {
+        method: 'POST',
+        cache: 'no-store',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({ ...input, ...extra })
+      })
+    )
+
+    if (!result.ok) {
+      return {
+        ok: false,
+        error: typeof result.data.error === 'string' ? result.data.error : 'The action did not go through.',
+        data: result.data
+      }
+    }
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('mc-actions-changed'))
+    }
+
+    await options?.refresh?.()
+
+    return { ok: true, data: result.data }
+  } catch {
+    return {
+      ok: false,
+      error: 'The approval service did not answer. Check your connection and try again.'
+    }
+  }
+}
+
 type MissionControlContextValue = {
   missionsData: MissionsResponse | null
   missionsError: string
   runtime: HermesWorkerDiagnostics | null
+  runtimeState: RuntimeConnectionState
   runtimeUnavailable: boolean
+  failingProfileCount: number
   actionsInbox: ActionsInbox | null
   pendingActionsCount: number | null
 
@@ -69,6 +136,9 @@ type MissionControlContextValue = {
 
   /** True while the server is pushing changes; false when the page falls back to checking every minute. */
   liveUpdates: boolean
+
+  /** Incremented on every SSE `change` event so views can react without running their own timers. */
+  liveTick: number
   selectedMissionId: string
   selectMission: (id: string) => void
   busy: boolean
@@ -110,9 +180,9 @@ export function MissionControlProvider({ children }: { children: ReactNode }) {
   const [pendingCommand, setPendingCommand] = useState<{ action: string; assignmentId?: string } | null>(null)
 
   const [liveUpdates, setLiveUpdates] = useState(false)
+  const [liveTick, setLiveTick] = useState(0)
   const busyRef = useRef(false)
   const requestSequence = useRef(0)
-  const pendingCreate = useRef<object | null>(null)
 
   const getToken = useCallback(async () => {
     const session = await getSupabase()?.auth.getSession()
@@ -198,7 +268,9 @@ export function MissionControlProvider({ children }: { children: ReactNode }) {
       const data = (await response.json()) as HermesWorkerDiagnostics
 
       setRuntime(data)
-      setRuntimeUnavailable(data.status === 'unavailable')
+      setRuntimeUnavailable(
+        data.status === 'unavailable' || data.status === 'stale' || data.status === 'not_configured'
+      )
     } catch {
       setRuntimeUnavailable(true)
     }
@@ -242,13 +314,17 @@ export function MissionControlProvider({ children }: { children: ReactNode }) {
     void refreshAll()
 
     // The server pushes a change event when anything on the dashboard changes. If the stream can't be
-    // reached, the page checks once a minute instead until the stream comes back.
-    const controller = new AbortController()
+    // reached, the page checks once a minute instead until the stream comes back. The stream pauses while
+    // the tab is hidden and stops retrying on HTTP 401 (expired session).
+    let unmounted = false
+    let sessionExpired = false
+    let streamController: AbortController | null = null
     let fallback: number | null = null
     let signature = ''
     let failures = 0
 
     const startFallback = () => {
+      if (unmounted || sessionExpired || document.visibilityState === 'hidden') return
       setLiveUpdates(false)
       fallback ??= window.setInterval(() => void refreshAll(), 60_000)
     }
@@ -258,70 +334,117 @@ export function MissionControlProvider({ children }: { children: ReactNode }) {
       fallback = null
     }
 
-    const listen = async () => {
-      while (!controller.signal.aborted) {
-        try {
-          const token = await getToken()
+    const stopStream = () => {
+      if (streamController) {
+        streamController.abort()
+        streamController = null
+      }
 
-          if (!token) throw new Error('Not signed in')
+      stopFallback()
+    }
 
-          const response = await fetch(`/api/mission-control/live${signature ? `?since=${signature}` : ''}`, {
-            cache: 'no-store',
-            headers: { Authorization: `Bearer ${token}`, Accept: 'text/event-stream' },
-            signal: controller.signal
-          })
+    const startStream = () => {
+      if (unmounted || sessionExpired || document.visibilityState === 'hidden') return
+      stopStream()
+      const controller = new AbortController()
 
-          if (!response.ok || !response.body) throw new Error('Live updates unavailable')
-          const reader = response.body.getReader()
-          const decoder = new TextDecoder()
-          let buffer = ''
+      streamController = controller
 
-          stopFallback()
-          setLiveUpdates(true)
-          failures = 0
+      const listen = async () => {
+        while (!controller.signal.aborted && !unmounted && !sessionExpired) {
+          try {
+            const token = await getToken()
 
-          for (;;) {
-            const { value, done } = await reader.read()
+            if (!token) throw new Error('Not signed in')
 
-            if (done) break
-            buffer += decoder.decode(value, { stream: true })
-            let split = buffer.indexOf('\n\n')
+            const response = await fetch(`/api/mission-control/live${signature ? `?since=${signature}` : ''}`, {
+              cache: 'no-store',
+              headers: { Authorization: `Bearer ${token}`, Accept: 'text/event-stream' },
+              signal: controller.signal
+            })
 
-            while (split !== -1) {
-              const block = buffer.slice(0, split)
+            if (response.status === 401) {
+              sessionExpired = true
+              stopFallback()
+              setLiveUpdates(false)
+              setMissionsError('Sign in to access live missions.')
 
-              buffer = buffer.slice(split + 2)
-              split = buffer.indexOf('\n\n')
-              const event = /^event: (.+)$/m.exec(block)?.[1]
-              const data = /^data: (.+)$/m.exec(block)?.[1]
-              const parsed = data ? (JSON.parse(data) as { signature?: string | null }) : {}
-
-              if (parsed.signature) signature = parsed.signature
-              if (event === 'change') void refreshAll()
-              if (event === 'error') throw new Error('Live updates unavailable')
+              return
             }
+
+            if (!response.ok || !response.body) throw new Error('Live updates unavailable')
+            const reader = response.body.getReader()
+            const decoder = new TextDecoder()
+            let buffer = ''
+
+            stopFallback()
+            setLiveUpdates(true)
+            failures = 0
+
+            for (;;) {
+              const { value, done } = await reader.read()
+
+              if (done) break
+              buffer += decoder.decode(value, { stream: true })
+              let split = buffer.indexOf('\n\n')
+
+              while (split !== -1) {
+                const block = buffer.slice(0, split)
+
+                buffer = buffer.slice(split + 2)
+                split = buffer.indexOf('\n\n')
+                const event = /^event: (.+)$/m.exec(block)?.[1]
+                const data = /^data: (.+)$/m.exec(block)?.[1]
+                const parsed = data ? (JSON.parse(data) as { signature?: string | null }) : {}
+
+                if (parsed.signature) signature = parsed.signature
+
+                if (event === 'change') {
+                  setLiveTick(tick => tick + 1)
+                  void refreshAll()
+                }
+
+                if (event === 'error') throw new Error('Live updates unavailable')
+              }
+            }
+          } catch {
+            if (controller.signal.aborted || unmounted || sessionExpired) return
+            failures += 1
+            startFallback()
+            await new Promise(resolve => window.setTimeout(resolve, Math.min(60_000, 5_000 * failures)))
           }
-        } catch {
-          if (controller.signal.aborted) return
-          failures += 1
-          startFallback()
-          await new Promise(resolve => window.setTimeout(resolve, Math.min(60_000, 5_000 * failures)))
         }
+      }
+
+      void listen()
+    }
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        stopStream()
+        setLiveUpdates(false)
+      } else if (!unmounted && !sessionExpired) {
+        void refreshAll()
+        startStream()
       }
     }
 
-    void listen()
+    if (document.visibilityState !== 'hidden') {
+      startStream()
+    }
 
     const onChanged = () => void refreshAll()
     const onSelected = (event: Event) => setSelectedMissionId(String((event as CustomEvent<unknown>).detail ?? ''))
 
+    document.addEventListener('visibilitychange', onVisibilityChange)
     window.addEventListener('mc-actions-changed', onChanged)
     window.addEventListener('mc-missions-changed', onChanged)
     window.addEventListener('mc-mission-selected', onSelected)
 
     return () => {
-      controller.abort()
-      stopFallback()
+      unmounted = true
+      stopStream()
+      document.removeEventListener('visibilitychange', onVisibilityChange)
       window.removeEventListener('mc-actions-changed', onChanged)
       window.removeEventListener('mc-missions-changed', onChanged)
       window.removeEventListener('mc-mission-selected', onSelected)
@@ -349,33 +472,15 @@ export function MissionControlProvider({ children }: { children: ReactNode }) {
       })
 
       try {
-        const creating = 'action' in body && body.action === 'create'
-        const command = creating ? (pendingCreate.current ||= body) : body
-        const data = await requestMissions(command)
+        const data = await requestMissions(body)
 
-        if (creating) {
-          pendingCreate.current = null
-        }
-
+        // Release busyRef before broadcasting so listeners calling refreshAll() are not dropped.
+        busyRef.current = false
         window.dispatchEvent(new Event('mc-missions-changed'))
 
         return { ok: true, data }
       } catch (e) {
-        if (
-          'action' in body &&
-          body.action === 'create' &&
-          e instanceof Error &&
-          'status' in e &&
-          typeof e.status === 'number' &&
-          e.status >= 400 &&
-          e.status < 500
-        ) {
-          pendingCreate.current = null
-        }
-
-        const msg =
-          (e instanceof Error ? e.message : 'Action failed.') +
-          (pendingCreate.current ? ' Retrying creation will use the original request and values.' : '')
+        const msg = e instanceof Error ? e.message : 'Action failed.'
 
         setMissionsError(msg)
 
@@ -414,6 +519,19 @@ export function MissionControlProvider({ children }: { children: ReactNode }) {
     [runtime]
   )
 
+  const runtimeState = useMemo(
+    () => resolveRuntimeState(runtime, runtimeUnavailable),
+    [runtime, runtimeUnavailable]
+  )
+
+  const failingProfileCount = useMemo(
+    () =>
+      (runtime?.profiles ?? []).filter(
+        profile => profile.lastCheck === 'unavailable' || profile.lastCheck === 'tools_enabled'
+      ).length,
+    [runtime]
+  )
+
   const pulse = useMemo(
     () => buildPulse(missionsData?.missions ?? [], actionsInbox?.actions ?? null),
     [missionsData, actionsInbox]
@@ -427,12 +545,15 @@ export function MissionControlProvider({ children }: { children: ReactNode }) {
         missionsData,
         missionsError,
         runtime,
+        runtimeState,
         runtimeUnavailable,
+        failingProfileCount,
         actionsInbox,
         pendingActionsCount,
         pendingDecisionsCount,
         pulse,
         liveUpdates,
+        liveTick,
         selectedMissionId,
         selectMission,
         busy,
@@ -456,4 +577,13 @@ export function useMissionControl() {
   if (!ctx) throw new Error('useMissionControl must be used inside MissionControlProvider')
 
   return ctx
+}
+
+export function useActionDecision() {
+  const { refreshAll } = useMissionControl()
+
+  return useCallback(
+    (input: ActionDecisionInput) => runActionDecision(input, { refresh: refreshAll }),
+    [refreshAll]
+  )
 }

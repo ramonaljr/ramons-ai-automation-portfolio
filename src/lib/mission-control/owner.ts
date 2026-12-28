@@ -28,6 +28,8 @@ export type MissionOwnerAccess =
   | { response: NextResponse; db?: undefined; owner?: undefined }
   | { response?: undefined; db: SupabaseClient; owner: string }
 
+const jwtShapePattern = /^eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/
+
 export async function getMissionOwner(request: Request): Promise<MissionOwnerAccess> {
   const token = /^Bearer\s+(.+)$/i.exec(request.headers.get('authorization') ?? '')?.[1]
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
@@ -46,6 +48,7 @@ export async function getMissionOwner(request: Request): Promise<MissionOwnerAcc
   }
 
   if (!token) return fail(privateJson({ error: 'Sign in to Mission Control.' }, 401))
+  if (!jwtShapePattern.test(token)) return fail(privateJson({ error: 'Your session could not be verified.' }, 401))
   if (!url || !key || !owner) return { response: privateJson({ error: 'Owner access is unavailable.' }, 503) }
 
   const db = createClient(url, key, {

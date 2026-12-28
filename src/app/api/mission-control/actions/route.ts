@@ -98,6 +98,36 @@ type ActionCommand = (typeof validCommands)[number]
 const isActionCommand = (value: unknown): value is ActionCommand =>
   typeof value === 'string' && (validCommands as readonly string[]).includes(value)
 
+const isAllowedOwnerHost = (hostname: string) => {
+  const host = hostname.toLowerCase()
+
+  return (
+    host === 'ramonvallejera.com' ||
+    host.endsWith('.ramonvallejera.com') ||
+    host === 'localhost' ||
+    host === '127.0.0.1'
+  )
+}
+
+function resolveOwnerBaseUrl(request: Request): string | null {
+  const isProd = process.env.NODE_ENV === 'production'
+  const configured = process.env.MISSION_CONTROL_BASE_URL?.trim()
+  const candidate = configured || new URL(request.url).origin
+
+  try {
+    const parsed = new URL(candidate)
+    const isLocal = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1'
+
+    if (parsed.username || parsed.password) return null
+    if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && isLocal)) return null
+    if (isProd && !isAllowedOwnerHost(parsed.hostname)) return null
+
+    return parsed.origin.replace(/\/+$/, '')
+  } catch {
+    return null
+  }
+}
+
 export async function POST(request: Request) {
   const ctx = await getMissionOwner(request)
 
@@ -183,7 +213,8 @@ export async function POST(request: Request) {
     }
 
     if (code === 'P0002') return privateJson({ error: 'The requested record is unavailable.' }, 404)
-    if (code === 'P0001' || code === '22023') return privateJson({ error: message }, 409)
+    if (code === '22023') return privateJson({ error: 'Invalid action parameters.' }, 400)
+    if (code === 'P0001') return privateJson({ error: message }, 409)
 
     return privateJson({ error: 'The action store could not record this decision.' }, 503)
   }
@@ -364,6 +395,12 @@ export async function POST(request: Request) {
     }
   }
 
+  const ownerBaseUrl = resolveOwnerBaseUrl(request)
+
+  if (!ownerBaseUrl) {
+    return privateJson({ error: 'Configure a valid MISSION_CONTROL_BASE_URL first.' }, 503)
+  }
+
   if (write) {
     if (actionType === 'clickup_kickoff' && action.list_id !== config.list)
       return privateJson({ error: 'The configured destination changed. Request a revised proposal.' }, 409)
@@ -383,11 +420,6 @@ export async function POST(request: Request) {
   let receiptPayload: Record<string, unknown> | undefined
 
   try {
-    const ownerBaseUrl = (process.env.MISSION_CONTROL_BASE_URL?.trim() || new URL(request.url).origin).replace(
-      /\/+$/,
-      ''
-    )
-
     const reply = await callN8n(connector.webhook, {
       method: 'POST',
       redirect: 'error',

@@ -2,31 +2,53 @@ import { createClient } from '@supabase/supabase-js'
 
 import { actionConfiguration, getConnectorStatuses, parseAuthorizePayload } from '@/lib/mission-control/actions'
 import { privateJson, tooMany } from '@/lib/mission-control/owner'
-import { consumeRateLimit, requestClientKey } from '@/lib/rate-limit'
+import { blockedFor, consumeRateLimit, requestClientKey } from '@/lib/rate-limit'
+
+const MAX_BODY_BYTES = 24_000
 
 export async function POST(request: Request) {
+  const client = requestClientKey(request)
+  const failureKey = `authorize-fail:${client}`
+  const wait = blockedFor(failureKey, 30)
+
+  if (wait) return tooMany(wait)
+  const used = consumeRateLimit(`authorize:${client}`, 120, 60_000)
+
+  if (!used.allowed) return tooMany(used.retryAfterSeconds)
+
+  const refuse = (status: number) => {
+    consumeRateLimit(failureKey, 30, 10 * 60_000)
+
+    return privateJson({ allowed: false }, status)
+  }
+
   try {
     const cfg = actionConfiguration()
     const owner = process.env.IDEA_OWNER_ID
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL
     const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-    const used = consumeRateLimit(`authorize:${requestClientKey(request)}`, 120, 60_000)
-
-    if (!used.allowed) return tooMany(used.retryAfterSeconds)
 
     if (!cfg?.enabled || !owner || !url || !key) return privateJson({ allowed: false }, 503)
+
+    if (Number(request.headers.get('content-length') ?? 0) > MAX_BODY_BYTES) {
+      return refuse(413)
+    }
+
     const text = await request.text()
+
+    if (Buffer.byteLength(text, 'utf8') > MAX_BODY_BYTES) return refuse(413)
+
     let input: unknown = null
 
     try {
-      input = text.length < 24000 ? JSON.parse(text) : null
+      input = JSON.parse(text)
     } catch {
-      return privateJson({ allowed: false }, 400)
+      return refuse(400)
     }
 
     const parsed = parseAuthorizePayload(input, cfg.list)
 
-    if (!parsed.ok) return privateJson({ allowed: false }, parsed.status)
+    if (!parsed.ok) return refuse(parsed.status)
 
     if (parsed.mode === 'clickup') {
       if (!cfg.clickupEnabled) return privateJson({ allowed: false }, 503)
@@ -57,10 +79,10 @@ export async function POST(request: Request) {
             p_action_type: parsed.actionType
           })
 
-    return privateJson(
-      { allowed: result.data === true && !result.error },
-      result.error ? 503 : result.data === true ? 200 : 403
-    )
+    if (result.error) return privateJson({ allowed: false }, 503)
+    if (result.data !== true) return refuse(403)
+
+    return privateJson({ allowed: true }, 200)
   } catch {
     return privateJson({ allowed: false }, 503)
   }
