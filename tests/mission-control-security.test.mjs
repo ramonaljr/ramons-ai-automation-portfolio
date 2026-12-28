@@ -227,3 +227,139 @@ test('the secret scan catches common keys and lets ordinary code through', async
   assert.equal(scan.blockedFile('certs/server.pem'), true)
   assert.equal(scan.blockedFile('src/env.ts'), false)
 })
+
+test('getMissionOwner rejects malformed bearer tokens before calling Supabase Auth', async () => {
+  const prevUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const prevKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  const prevOwner = process.env.IDEA_OWNER_ID
+
+  process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://example.supabase.co'
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'anon-test-key'
+  process.env.IDEA_OWNER_ID = '00000000-0000-4000-a000-000000000001'
+
+  let createClientCalls = 0
+  let getUserCalls = 0
+
+  const ownerMod = load('src/lib/mission-control/owner.ts', {
+    '@supabase/supabase-js': {
+      createClient: () => {
+        createClientCalls += 1
+
+        return {
+          auth: {
+            getUser: async () => {
+              getUserCalls += 1
+
+              return { data: { user: null }, error: { message: 'invalid' } }
+            }
+          }
+        }
+      }
+    },
+    'next/server': {
+      NextResponse: {
+        json: (body, init = {}) =>
+          new Response(JSON.stringify(body), {
+            status: init.status ?? 200,
+            headers: { 'content-type': 'application/json', ...(init.headers ?? {}) }
+          })
+      }
+    },
+    '@/lib/rate-limit': limits,
+    '@/lib/security': security
+  })
+
+  try {
+    const req = (auth, ip) =>
+      new Request('https://ramonvallejera.com/api/mission-control/overview', {
+        headers: {
+          ...(auth ? { authorization: auth } : {}),
+          'x-forwarded-for': ip
+        }
+      })
+
+    for (const [idx, bad] of ['', 'Bearer not-a-jwt', 'Bearer abc.def.ghi', 'Bearer eyJbad..sig', 'Basic dXNlcjpwYXNz'].entries()) {
+      const res = await ownerMod.getMissionOwner(req(bad, `198.51.100.${idx + 1}`))
+
+      assert.equal(res.response?.status, 401, `expected 401 for ${bad || '<empty>'}`)
+      assert.match(res.response?.headers.get('cache-control') ?? '', /private, no-store/)
+    }
+
+    assert.equal(createClientCalls, 0)
+    assert.equal(getUserCalls, 0)
+
+    const shapedJwt = join('eyJ', 'hbGciOiJIUzI1NiJ9', '.', 'eyJzdWIiOiIxMjM0NSJ9', '.', 'c2lnbmF0dXJlLXZhbHVl')
+    const checked = await ownerMod.getMissionOwner(req(`Bearer ${shapedJwt}`, '198.51.100.99'))
+
+    assert.equal(checked.response?.status, 401)
+    assert.equal(createClientCalls, 1)
+    assert.equal(getUserCalls, 1)
+  } finally {
+    if (prevUrl === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL
+    else process.env.NEXT_PUBLIC_SUPABASE_URL = prevUrl
+    if (prevKey === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+    else process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = prevKey
+    if (prevOwner === undefined) delete process.env.IDEA_OWNER_ID
+    else process.env.IDEA_OWNER_ID = prevOwner
+  }
+})
+
+test('safeHttpsUrl allows only clean https URLs without credentials or CSS-breaking characters', () => {
+  const source = readFileSync(
+    new URL('../src/app/(dashboard)/dashboards/mission-control/components/tokari-ui.tsx', import.meta.url),
+    'utf8'
+  )
+
+  const { outputText } = ts.transpileModule(source, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      jsx: ts.JsxEmit.ReactJSX,
+      target: ts.ScriptTarget.ES2022
+    }
+  })
+
+  const stub = new Proxy(() => null, { get: () => () => null })
+  const exports = {}
+
+  new Function('exports', 'require', outputText)(exports, () => stub)
+
+  assert.equal(exports.safeHttpsUrl('https://example.com/jobs/123?ref=mc'), 'https://example.com/jobs/123?ref=mc')
+  assert.equal(exports.safeHttpsUrl('  https://ramonvallejera.com/path  '), 'https://ramonvallejera.com/path')
+
+  for (const bad of [
+    null,
+    undefined,
+    '',
+    'http://example.com',
+    'javascript:alert(1)',
+    'data:text/html,<script>alert(1)</script>',
+    'https://user:pass@example.com/',
+    'https://example.com/a"b',
+    "https://example.com/a'b",
+    'https://example.com/a(b)',
+    'https://example.com/a<b',
+    'https://example.com/has space',
+    'https://example.com/a\\b'
+  ]) {
+    assert.equal(exports.safeHttpsUrl(bad), '', `expected empty string for ${String(bad)}`)
+  }
+})
+
+test('SSE endpoints send private no-store no-transform Cache-Control headers', () => {
+  for (const routePath of [
+    'src/app/api/mission-control/live/route.ts',
+    'src/app/api/mission-control/hub/stream/route.ts'
+  ]) {
+    const source = readFileSync(new URL(`../${routePath}`, import.meta.url), 'utf8')
+
+    assert.match(source, /'Cache-Control':\s*'private,\s*no-store,\s*no-transform'/, routePath)
+  }
+})
+
+test('/api/mission-control/actions/authorize enforces blockedFor lockout', () => {
+  const source = readFileSync(new URL('../src/app/api/mission-control/actions/authorize/route.ts', import.meta.url), 'utf8')
+
+  assert.match(source, /blockedFor\(failureKey,\s*30\)/)
+  assert.match(source, /if\s*\(wait\)\s*return tooMany\(wait\)/)
+  assert.match(source, /consumeRateLimit\(failureKey,\s*30,\s*10\s*\*\s*60_000\)/)
+})

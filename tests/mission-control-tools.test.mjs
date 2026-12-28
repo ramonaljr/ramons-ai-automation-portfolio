@@ -142,8 +142,12 @@ test('confirm codes match once, expire, and are tied to the action revision', ()
   assert.equal(confirm.checkConfirmCode(secret, parts, undefined, issued.expiresAt, now), false)
 })
 
-test('Agent tools count as connected only when a profile reports tools_enabled', () => {
+test('Agent tools count as connected only when a profile reports ready and tools policy passes', () => {
   assert.equal(tools.agentToolsConnected(undefined), false)
-  assert.equal(tools.agentToolsConnected([{ lastCheck: 'ready' }, { lastCheck: null }]), false)
-  assert.equal(tools.agentToolsConnected([{ lastCheck: 'ready' }, { lastCheck: 'tools_enabled' }]), true)
+  assert.equal(tools.agentToolsConnected([{ lastCheck: null }]), false)
+  assert.equal(tools.agentToolsConnected([{ lastCheck: 'tools_enabled' }]), false)
+  assert.equal(tools.agentToolsConnected([{ lastCheck: 'ready', toolsOk: false }]), false)
+  assert.equal(tools.agentToolsConnected([{ lastCheck: 'ready' }]), true)
+  assert.equal(tools.agentToolsConnected([{ lastCheck: 'ready', toolsOk: true }]), true)
+  assert.equal(tools.agentToolsConnected([{ lastCheck: 'tools_enabled' }, { lastCheck: 'ready', toolsOk: true }]), true)
 })
