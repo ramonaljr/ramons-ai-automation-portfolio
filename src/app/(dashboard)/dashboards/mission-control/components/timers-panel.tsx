@@ -24,8 +24,13 @@ export function TimersPanel({
   refreshKey: string
   onOpenMission?: (missionId: string) => void
 }) {
-  const { selectMission } = useMissionControl()
-  const { status, data, error, reload } = useAlwaysOnResource<TimersSnapshot>('/api/mission-control/timers', refreshKey)
+  const { selectMission, liveTick } = useMissionControl()
+
+  const { status, data, error, reload } = useAlwaysOnResource<TimersSnapshot>(
+    '/api/mission-control/timers',
+    `${refreshKey}:${liveTick}`
+  )
+
   const [canceling, setCanceling] = useState<string | null>(null)
   const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null)
   const [actionError, setActionError] = useState('')

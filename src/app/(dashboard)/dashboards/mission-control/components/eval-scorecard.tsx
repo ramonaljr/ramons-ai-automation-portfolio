@@ -58,8 +58,8 @@ export function EvalScorecard({
           <span className='aos-eyebrow'>Reliability</span>
           <h2>Mission Execution Quality</h2>
         </div>
-        <span className='mc-pill' data-tone={stats.regressed ? 'warn' : 'ok'}>
-          {stats.regressed ? 'Needs attention' : 'Healthy'}
+        <span className='mc-pill' data-tone={stats.evaluated === 0 ? undefined : stats.regressed ? 'warn' : 'ok'}>
+          {stats.evaluated === 0 ? 'No data' : stats.regressed ? 'Needs attention' : 'Healthy'}
         </span>
       </div>
 

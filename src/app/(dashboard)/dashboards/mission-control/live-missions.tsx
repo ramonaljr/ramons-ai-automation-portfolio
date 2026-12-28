@@ -1,34 +1,29 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import {
   AlertTriangle,
   Check,
-  CheckCircle2,
-  CircleDot,
   Clock,
   Compass,
   Cpu,
+  GitBranch,
   History,
   Layers,
   Loader2,
   Plus,
   RotateCcw,
   Search,
-  UserCheck,
-  X
+  UserCheck
 } from 'lucide-react'
 
-import { AlertBanner } from '@/components/ui/alert-banner'
-import { Progress } from '@/components/ui/progress'
 import {
+  formatErrorCode,
+  getLatestBlockReason,
   missionAssignees,
-  missionTemplates,
-  type AssignmentStatus,
   type Mission,
-  type MissionAssignment,
-  type MissionEngagement
+  type MissionAssignment
 } from '@/lib/mission-control/missions'
 
 import type { Consult } from '@/lib/mission-control/consults'
@@ -45,7 +40,6 @@ import { useMemories } from './components/use-memories'
 import { useMissionControl } from './mission-control-context'
 import { MissionApprovals } from './mission-approvals'
 import { PlanReview } from './plan-review'
-import { formatErrorCode, getLatestBlockReason } from './today-triage-card'
 import './agentos-uistacks.css'
 
 type ArtifactKind = 'note' | 'document' | 'record' | 'link'
@@ -54,17 +48,14 @@ type StatusFilter = 'all' | 'needs_review' | 'blocked' | 'in_progress' | 'comple
 const display = (value: string) => value.replaceAll('_', ' ')
 const formatDate = (value: string | null) => (value ? formatStamp(value) : 'Not set')
 
-const allTemplates = Array.from(
-  new Set([
-    ...missionTemplates,
-    'outbound_prospecting',
-    'pre_call_brief',
-    'post_call_proposal',
-    'support_triage',
-    'content_campaign',
-    'ops_audit'
-  ])
-)
+const AGENCY_TEMPLATES = new Set([
+  'outbound_prospecting',
+  'pre_call_brief',
+  'post_call_proposal',
+  'support_triage',
+  'content_campaign',
+  'ops_audit'
+])
 
 const statusFilters: { id: StatusFilter; label: string }[] = [
   { id: 'all', label: 'All' },
@@ -108,177 +99,8 @@ function formatCost(usage?: Record<string, number> | null): string | null {
   }).format(usage.cost_usd)
 }
 
-function CreateMissionModal({
-  open,
-  engagements,
-  onClose
-}: {
-  open: boolean
-  engagements: MissionEngagement[]
-  onClose: () => void
-}) {
-  const { busy, submitMissionCommand, selectMission } = useMissionControl()
-  const dialogRef = useRef<HTMLDialogElement>(null)
-  const requestIdRef = useRef<string | null>(null)
-
-  const [template, setTemplate] = useState('client_kickoff')
-  const [engagementId, setEngagementId] = useState('')
-  const [title, setTitle] = useState('')
-  const [objective, setObjective] = useState('')
-  const [definitionOfDone, setDefinitionOfDone] = useState('')
-  const [sourceContext, setSourceContext] = useState('')
-  const [due, setDue] = useState('')
-  const [priority, setPriority] = useState('normal')
-  const [localError, setLocalError] = useState('')
-
-  useEffect(() => {
-    const dialog = dialogRef.current
-
-    if (!dialog) return
-    if (open && !dialog.open) dialog.showModal()
-    else if (!open && dialog.open) dialog.close()
-  }, [open])
-
-  if (!open) return null
-
-  return (
-    <dialog
-      ref={dialogRef}
-      className='mc-modal mc-create-modal'
-      aria-labelledby='mc-create-mission-title'
-      onClose={onClose}
-      onClick={e => {
-        if (e.target === e.currentTarget) onClose()
-      }}
-    >
-      <div className='mc-modal-body'>
-        <button type='button' className='mc-modal-close' aria-label='Close create mission dialog' onClick={onClose}>
-          <X size={19} />
-        </button>
-        <span className='mc-eyebrow'>NEW MISSION</span>
-        <h2 id='mc-create-mission-title'>Start a mission</h2>
-        {localError && (
-          <p className='mc-live-alert' role='alert'>
-            {localError}
-          </p>
-        )}
-        <form
-          className='mc-live-form mc-create-form'
-          onSubmit={async e => {
-            e.preventDefault()
-            setLocalError('')
-
-            const res = await submitMissionCommand({
-              action: 'create',
-              requestId: requestIdRef.current || (requestIdRef.current = crypto.randomUUID()),
-              template,
-              ...(engagementId ? { engagementId } : {}),
-              ...(title.trim() ? { title: title.trim() } : {}),
-              ...(objective.trim() ? { objective: objective.trim() } : {}),
-              ...(definitionOfDone.trim() ? { definitionOfDone: definitionOfDone.trim() } : {}),
-              ...(sourceContext.trim() ? { sourceContext: sourceContext.trim() } : {}),
-              ...(due ? { dueAt: new Date(due).toISOString() } : {}),
-              priority
-            })
-
-            if (res.ok) {
-              requestIdRef.current = null
-              setTitle('')
-              setObjective('')
-              setDefinitionOfDone('')
-              setSourceContext('')
-              setDue('')
-              setPriority('normal')
-
-              if (res.data?.missions[0]?.id) {
-                selectMission(res.data.missions[0].id)
-              }
-
-              onClose()
-            } else if (res.error) {
-              setLocalError(res.error)
-            }
-          }}
-        >
-          <label>
-            Template
-            <select value={template} onChange={e => setTemplate(e.target.value)}>
-              {allTemplates.map(item => (
-                <option key={item} value={item}>
-                  {display(item)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Client / project
-            <select value={engagementId} onChange={e => setEngagementId(e.target.value)}>
-              <option value=''>None selected</option>
-              {engagements.map(eng => (
-                <option key={eng.id} value={eng.id}>
-                  {eng.client} · {eng.project}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Title (optional)
-            <input value={title} onChange={e => setTitle(e.target.value)} maxLength={200} />
-          </label>
-          <label>
-            Priority
-            <select value={priority} onChange={e => setPriority(e.target.value)}>
-              {['low', 'normal', 'high', 'urgent'].map(p => (
-                <option key={p} value={p}>
-                  {p}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className='mc-form-span-full'>
-            Objective {template === 'custom_mission' ? '(required)' : '(optional)'}
-            <textarea
-              required={template === 'custom_mission'}
-              value={objective}
-              onChange={e => setObjective(e.target.value)}
-              maxLength={3000}
-              rows={3}
-            />
-          </label>
-          <label className='mc-form-span-full'>
-            Definition of done (optional)
-            <textarea
-              value={definitionOfDone}
-              onChange={e => setDefinitionOfDone(e.target.value)}
-              maxLength={3000}
-              rows={2}
-            />
-          </label>
-          <label className='mc-form-span-full'>
-            Source context (optional)
-            <textarea
-              value={sourceContext}
-              onChange={e => setSourceContext(e.target.value)}
-              maxLength={3000}
-              rows={2}
-            />
-          </label>
-          <label>
-            Due (optional)
-            <input type='datetime-local' value={due} onChange={e => setDue(e.target.value)} />
-          </label>
-          <div className='mc-live-actions mc-form-span-full'>
-            <button disabled={busy} type='submit' className='mc-btn-primary'>
-              Create mission
-            </button>
-            <button type='button' className='mc-btn-ghost' onClick={onClose}>
-              Cancel
-            </button>
-          </div>
-        </form>
-      </div>
-    </dialog>
-  )
+function dispatchOpenCreateMission() {
+  window.dispatchEvent(new Event('mc-open-create-mission'))
 }
 
 function AssignmentRow({
@@ -743,343 +565,14 @@ function AssignmentRow({
   )
 }
 
-function WorkflowStatusIcon({ status }: { status: AssignmentStatus }) {
-  switch (status) {
-    case 'accepted':
-      return <CheckCircle2 size={14} aria-hidden='true' />
-    case 'in_progress':
-      return <Loader2 size={14} className='mc-spin' aria-hidden='true' />
-    case 'blocked':
-      return <AlertTriangle size={14} aria-hidden='true' />
-    case 'submitted':
-      return <CircleDot size={14} aria-hidden='true' />
-    case 'returned':
-      return <RotateCcw size={14} aria-hidden='true' />
-    case 'ready':
-    case 'waiting':
-    default:
-      return <Clock size={14} aria-hidden='true' />
-  }
-}
-
-const WF_NODE_W = 216
-const WF_NODE_H = 96
-const WF_COL_GAP = 56
-const WF_ROW_GAP = 16
-const WF_PAD_X = 16
-const WF_PAD_Y = 14
-
-function MissionWorkflowCanvas({
+function MissionDetail({
   mission,
-  consults,
-  activeAssignmentId,
-  onSelectAssignment
+  onOpenWorkflow
 }: {
   mission: Mission
-  consults: Consult[]
-  activeAssignmentId: string | null
-  onSelectAssignment: (assignmentId: string) => void
+  onOpenWorkflow?: (missionId: string) => void
 }) {
-  const assignments = mission.assignments
-
-  const layout = useMemo(() => {
-    const byId = new Map(assignments.map(a => [a.id, a]))
-    const byKey = new Map(assignments.map(a => [a.key, a]))
-    const resolveDep = (ref: string) => byId.get(ref) ?? byKey.get(ref)
-    const memo = new Map<string, number>()
-
-    // A consult step sits one stage after the step that asked, joined by a consult edge.
-    const consultParent = new Map(consults.map(c => [c.childAssignmentId, c]))
-
-    function getLayer(id: string, visiting = new Set<string>()): number {
-      if (memo.has(id)) return memo.get(id)!
-      if (visiting.has(id)) return 0
-
-      visiting.add(id)
-      const node = byId.get(id)
-
-      const asked = node ? consultParent.get(node.id) : undefined
-
-      if (!node || (!node.dependsOn.length && !asked)) {
-        memo.set(id, 0)
-
-        return 0
-      }
-
-      let maxParent = -1
-
-      for (const depRef of node.dependsOn) {
-        const parent = resolveDep(depRef)
-
-        if (parent && parent.id !== id) {
-          maxParent = Math.max(maxParent, getLayer(parent.id, visiting))
-        }
-      }
-
-      if (asked && byId.has(asked.parentAssignmentId)) {
-        maxParent = Math.max(maxParent, getLayer(asked.parentAssignmentId, visiting))
-      }
-
-      const layer = maxParent + 1
-
-      memo.set(id, layer)
-
-      return layer
-    }
-
-    const grouped = new Map<number, MissionAssignment[]>()
-
-    for (const a of assignments) {
-      const layer = getLayer(a.id)
-      const list = grouped.get(layer) ?? []
-
-      list.push(a)
-      grouped.set(layer, list)
-    }
-
-    const layers = Array.from(grouped.entries())
-      .sort(([a], [b]) => a - b)
-      .map(([, items]) => items)
-
-    const maxRows = Math.max(1, ...layers.map(col => col.length))
-    const stageW = WF_PAD_X * 2 + layers.length * WF_NODE_W + Math.max(0, layers.length - 1) * WF_COL_GAP
-    const stageH = WF_PAD_Y * 2 + maxRows * WF_NODE_H + Math.max(0, maxRows - 1) * WF_ROW_GAP
-
-    const positions = new Map<string, { x: number; y: number }>()
-    const hasOutgoing = new Set<string>()
-    const hasIncoming = new Set<string>()
-
-    layers.forEach((col, colIdx) => {
-      const colH = col.length * WF_NODE_H + Math.max(0, col.length - 1) * WF_ROW_GAP
-      const startY = (stageH - colH) / 2
-      const x = WF_PAD_X + colIdx * (WF_NODE_W + WF_COL_GAP)
-
-      col.forEach((item, rowIdx) => {
-        positions.set(item.id, { x, y: startY + rowIdx * (WF_NODE_H + WF_ROW_GAP) })
-      })
-    })
-
-    const edges: { id: string; d: string; state: 'accepted' | 'in_progress' | 'blocked' | 'idle' | 'consult' }[] = []
-
-    for (const child of assignments) {
-      const cPos = positions.get(child.id)
-
-      if (!cPos) continue
-
-      for (const depRef of child.dependsOn) {
-        const parent = resolveDep(depRef)
-
-        if (!parent || parent.id === child.id) continue
-        const pPos = positions.get(parent.id)
-
-        if (!pPos) continue
-
-        hasOutgoing.add(parent.id)
-        hasIncoming.add(child.id)
-
-        const x1 = pPos.x + WF_NODE_W
-        const y1 = pPos.y + WF_NODE_H / 2
-        const x2 = cPos.x
-        const y2 = cPos.y + WF_NODE_H / 2
-        const dx = Math.max(24, Math.abs(x2 - x1) * 0.55)
-        const d = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`
-
-        const state: 'accepted' | 'in_progress' | 'blocked' | 'idle' =
-          child.status === 'blocked' || child.status === 'returned' || parent.status === 'blocked'
-            ? 'blocked'
-            : child.status === 'in_progress' || parent.status === 'in_progress'
-              ? 'in_progress'
-              : parent.status === 'accepted' && child.status === 'accepted'
-                ? 'accepted'
-                : 'idle'
-
-        edges.push({ id: `${parent.id}->${child.id}`, d, state })
-      }
-    }
-
-    for (const consult of consults) {
-      const pPos = positions.get(consult.parentAssignmentId)
-      const cPos = positions.get(consult.childAssignmentId)
-
-      if (!pPos || !cPos) continue
-
-      hasOutgoing.add(consult.parentAssignmentId)
-      hasIncoming.add(consult.childAssignmentId)
-
-      const x1 = pPos.x + WF_NODE_W
-      const y1 = pPos.y + WF_NODE_H / 2
-      const x2 = cPos.x
-      const y2 = cPos.y + WF_NODE_H / 2
-      const dx = Math.max(24, Math.abs(x2 - x1) * 0.55)
-
-      edges.push({
-        id: `consult:${consult.id}`,
-        d: `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`,
-        state: 'consult'
-      })
-    }
-
-    return { layers, stageW, stageH, positions, edges, hasOutgoing, hasIncoming, consultParent }
-  }, [assignments, consults])
-
-  if (!assignments.length) return null
-
-  const totalSteps = assignments.length
-  const acceptedCount = assignments.filter(a => a.status === 'accepted').length
-  const blockedAssignments = assignments.filter(a => a.status === 'blocked' || a.status === 'returned')
-  const isCanceled = mission.lifecycle === 'canceled' || mission.status === 'canceled'
-  const isPaused = !isCanceled && (mission.lifecycle === 'paused' || mission.status === 'paused')
-  const isCompleted = !isCanceled && (mission.status === 'completed' || (totalSteps > 0 && acceptedCount === totalSteps))
-  const isBlocked = !isCanceled && !isCompleted && (mission.status === 'blocked' || blockedAssignments.length > 0)
-  const isNeedsReview = !isCanceled && !isCompleted && !isBlocked && !isPaused && mission.status === 'needs_review'
-
-  const isPlanned =
-    !isCanceled &&
-    !isCompleted &&
-    !isBlocked &&
-    !isPaused &&
-    !isNeedsReview &&
-    (mission.status === 'planned' ||
-      !assignments.some(a => a.status === 'in_progress' || a.status === 'submitted' || a.status === 'accepted'))
-
-  const footerLabel = isCanceled
-    ? 'Canceled'
-    : isPaused
-      ? 'Paused'
-      : isCompleted
-        ? 'Completed'
-        : isBlocked
-          ? 'Blocked'
-          : isNeedsReview
-            ? 'Needs review'
-            : isPlanned
-              ? 'Planned'
-              : 'Running'
-
-  const footerDotState = isCompleted
-    ? 'completed'
-    : isBlocked
-      ? 'blocked'
-      : isCanceled || isPaused || isPlanned
-        ? 'idle'
-        : 'running'
-
-  const progressTone = isCompleted ? 'success' : isBlocked ? 'danger' : 'accent'
-  const firstBlocker = blockedAssignments[0]
-  const firstBlockerReason = firstBlocker ? getLatestBlockReason(mission, firstBlocker.id) : null
-
-  const focusNode = (id: string) => {
-    onSelectAssignment(id)
-    document.getElementById(`assignment-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-  }
-
-  return (
-    <div className='mc-workflow-canvas' role='region' aria-label='Mission workflow canvas'>
-      <div className='mc-wf-head'>
-        <div className='mc-wf-head-title'>
-          <span className='mc-wf-eyebrow'>WORKFLOW CANVAS</span>
-          <strong>
-            {layout.layers.length} stage{layout.layers.length === 1 ? '' : 's'} · {totalSteps} step
-            {totalSteps === 1 ? '' : 's'}
-          </strong>
-        </div>
-        <span className='mc-pill' data-status={isCompleted ? 'completed' : mission.status}>
-          {footerLabel} · {acceptedCount} of {totalSteps} steps
-        </span>
-      </div>
-
-      {firstBlocker && (
-        <AlertBanner
-          variant={firstBlocker.status === 'blocked' ? 'danger' : 'warning'}
-          title={`${blockedAssignments.length} step${blockedAssignments.length === 1 ? '' : 's'} need attention: ${firstBlocker.title}`}
-          action={{ label: 'Jump to step', onClick: () => focusNode(firstBlocker.id) }}
-        >
-          {firstBlockerReason || `${firstBlocker.department} assignment is ${display(firstBlocker.status)}.`}
-        </AlertBanner>
-      )}
-
-      <div className='mc-wf-viewport'>
-        <div className='mc-wf-stage' style={{ width: layout.stageW, height: layout.stageH }}>
-          <svg
-            className='mc-wf-svg'
-            width={layout.stageW}
-            height={layout.stageH}
-            viewBox={`0 0 ${layout.stageW} ${layout.stageH}`}
-            aria-hidden='true'
-          >
-            {layout.edges.map(edge => (
-              <path key={edge.id} d={edge.d} className='mc-wf-edge' data-state={edge.state} />
-            ))}
-          </svg>
-
-          {assignments.map(a => {
-            const pos = layout.positions.get(a.id)
-
-            if (!pos) return null
-
-            return (
-              <button
-                key={a.id}
-                type='button'
-                className='mc-wf-node'
-                data-status={a.status}
-                data-active={activeAssignmentId === a.id ? 'true' : undefined}
-                style={{ left: pos.x, top: pos.y, width: WF_NODE_W, height: WF_NODE_H }}
-                onClick={() => focusNode(a.id)}
-                title={`${a.title} (${a.department}) · ${display(a.status)}`}
-              >
-                {layout.hasIncoming.has(a.id) && <span className='mc-wf-port mc-wf-port-in' aria-hidden='true' />}
-                {layout.hasOutgoing.has(a.id) && <span className='mc-wf-port mc-wf-port-out' aria-hidden='true' />}
-                <div className='mc-wf-node-head'>
-                  <span className='mc-wf-badge' data-status={a.status}>
-                    <WorkflowStatusIcon status={a.status} />
-                  </span>
-                  <span className='mc-wf-dept'>{a.department}</span>
-                </div>
-                <strong className='mc-wf-title'>{a.title}</strong>
-                <div className='mc-wf-meta'>
-                  <span>{display(a.status)}</span>
-                  <span>
-                    {layout.consultParent.has(a.id)
-                      ? `consult for ${layout.consultParent.get(a.id)?.askingProfile}`
-                      : a.assignee || 'unassigned'}
-                  </span>
-                </div>
-              </button>
-            )
-          })}
-        </div>
-      </div>
-
-      <div className='mc-wf-footer'>
-        <div className='mc-wf-footer-row'>
-          <span className='mc-wf-footer-status'>
-            <span className='mc-wf-footer-dot' data-state={footerDotState} aria-hidden='true' />
-            <span>
-              {footerLabel} · {acceptedCount} of {totalSteps} steps
-            </span>
-          </span>
-          {blockedAssignments.length > 0 && (
-            <span className='mc-pill mc-pill-subtle'>
-              {`${blockedAssignments.length} blocker${blockedAssignments.length === 1 ? '' : 's'}`}
-            </span>
-          )}
-        </div>
-        <Progress
-          value={acceptedCount}
-          max={Math.max(1, totalSteps)}
-          tone={progressTone}
-          size='sm'
-          label='Mission step completion'
-          valueText={`${acceptedCount} of ${totalSteps} steps`}
-        />
-      </div>
-    </div>
-  )
-}
-
-function MissionDetail({ mission }: { mission: Mission }) {
-  const { busy, submitMissionCommand, refreshAll } = useMissionControl()
+  const { busy, submitMissionCommand, refreshAll, selectMission } = useMissionControl()
   const { consults, reload: reloadConsults } = useConsults(mission.id, `${mission.version}:${mission.updatedAt}`)
   const { memories, reload: reloadMemories } = useMemories(`${mission.version}:${mission.updatedAt}`)
 
@@ -1087,10 +580,21 @@ function MissionDetail({ mission }: { mission: Mission }) {
   const [detailPriority, setDetailPriority] = useState<string>(mission.priority)
   const [lifecycleNote, setLifecycleNote] = useState('')
   const [detailTab, setDetailTab] = useState<'steps' | 'timeline'>('steps')
-  const [vizMode, setVizMode] = useState<'canvas' | 'trace' | 'goal'>('canvas')
+  const [vizMode, setVizMode] = useState<'trace' | 'goal'>('goal')
   const [highlightedId, setHighlightedId] = useState<string | null>(null)
 
   const events = mission.audit || []
+
+  function openInWorkflows() {
+    if (onOpenWorkflow) {
+      onOpenWorkflow(mission.id)
+
+      return
+    }
+
+    selectMission(mission.id)
+    window.dispatchEvent(new CustomEvent('mc-navigate', { detail: 'workflows' }))
+  }
 
   return (
     <section className='mc-panel mc-live-section mc-mission-detail'>
@@ -1099,11 +603,17 @@ function MissionDetail({ mission }: { mission: Mission }) {
           <h3>{mission.title}</h3>
         </div>
         <div className='mc-detail-badges'>
+          {AGENCY_TEMPLATES.has(mission.template) && (
+            <span className='mc-pill mc-pill-subtle'>{display(mission.template)}</span>
+          )}
           <span className='mc-pill' data-status={mission.status}>
             {display(mission.status)}
           </span>
           {mission.priority !== 'normal' && <span className='mc-pill mc-pill-subtle'>{mission.priority} priority</span>}
           {mission.lifecycle === 'paused' && <span className='mc-pill mc-pill-subtle'>Paused</span>}
+          <button type='button' className='mc-btn-ghost' onClick={openInWorkflows}>
+            <GitBranch size={14} aria-hidden='true' /> Open in Workflows
+          </button>
         </div>
       </div>
 
@@ -1204,44 +714,32 @@ function MissionDetail({ mission }: { mission: Mission }) {
         </div>
       )}
       <details className='mc-fold'>
-        <summary>Workflow, time and cost</summary>
-      <div className='mc-viz-switcher' role='tablist' aria-label='Mission execution visualizers'>
-        <button type='button' role='tab' aria-selected={vizMode === 'canvas'} onClick={() => setVizMode('canvas')}>
-          Workflow
-        </button>
-        <button type='button' role='tab' aria-selected={vizMode === 'trace'} onClick={() => setVizMode('trace')}>
-          Time and cost
-        </button>
-        <button type='button' role='tab' aria-selected={vizMode === 'goal'} onClick={() => setVizMode('goal')}>
-          Progress
-        </button>
-      </div>
+        <summary>Progress, time and cost</summary>
+        <div className='mc-viz-switcher' role='tablist' aria-label='Mission execution visualizers'>
+          <button type='button' role='tab' aria-selected={vizMode === 'goal'} onClick={() => setVizMode('goal')}>
+            Progress
+          </button>
+          <button type='button' role='tab' aria-selected={vizMode === 'trace'} onClick={() => setVizMode('trace')}>
+            Time and cost
+          </button>
+          <button type='button' className='mc-btn-ghost' onClick={openInWorkflows}>
+            <GitBranch size={13} aria-hidden='true' /> Open workflow canvas
+          </button>
+        </div>
 
-      <div className='mc-viz-stack'>
-        {vizMode === 'canvas' && (
-          <MissionWorkflowCanvas
-            mission={mission}
-            consults={consults}
-            activeAssignmentId={highlightedId}
-            onSelectAssignment={id => {
-              setDetailTab('steps')
-              setHighlightedId(id)
-              document.getElementById(`assignment-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-            }}
-          />
-        )}
-        {vizMode === 'goal' && (
-          <MissionGoalRunCard
-            mission={mission}
-            onSelectAssignment={id => {
-              setDetailTab('steps')
-              setHighlightedId(id)
-              document.getElementById(`assignment-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-            }}
-          />
-        )}
-        {vizMode === 'trace' && <MissionTraceWaterfall mission={mission} />}
-      </div>
+        <div className='mc-viz-stack'>
+          {vizMode === 'goal' && (
+            <MissionGoalRunCard
+              mission={mission}
+              onSelectAssignment={id => {
+                setDetailTab('steps')
+                setHighlightedId(id)
+                document.getElementById(`assignment-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+              }}
+            />
+          )}
+          {vizMode === 'trace' && <MissionTraceWaterfall mission={mission} />}
+        </div>
       </details>
 
       {/* Finished work has nothing left to schedule, pause or cancel. */}
@@ -1386,7 +884,13 @@ function MissionDetail({ mission }: { mission: Mission }) {
   )
 }
 
-export function LiveMissions({ view = 'missions' }: { view?: 'missions' }) {
+export function LiveMissions({
+  view = 'missions',
+  onOpenWorkflow
+}: {
+  view?: 'missions'
+  onOpenWorkflow?: (missionId: string) => void
+}) {
   void view
 
   const {
@@ -1397,7 +901,6 @@ export function LiveMissions({ view = 'missions' }: { view?: 'missions' }) {
     refreshAll
   } = useMissionControl()
 
-  const [createOpen, setCreateOpen] = useState(false)
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [searchQuery, setSearchQuery] = useState('')
   const [engagementFilter, setEngagementFilter] = useState('')
@@ -1436,11 +939,6 @@ export function LiveMissions({ view = 'missions' }: { view?: 'missions' }) {
       {!data && !error && <p className='mc-note'>Loading live missions…</p>}
       {data && (
         <>
-          <CreateMissionModal
-            open={createOpen}
-            engagements={data.engagements}
-            onClose={() => setCreateOpen(false)}
-          />
           <div className='mc-missions-split'>
             <section className='mc-panel mc-live-section mc-missions-list-panel'>
               <div className='mc-panel-heading'>
@@ -1451,7 +949,7 @@ export function LiveMissions({ view = 'missions' }: { view?: 'missions' }) {
                 <button
                   type='button'
                   className='mc-btn-primary'
-                  onClick={() => setCreateOpen(true)}
+                  onClick={dispatchOpenCreateMission}
                 >
                   <Plus size={15} aria-hidden='true' /> New mission
                 </button>
@@ -1544,7 +1042,7 @@ export function LiveMissions({ view = 'missions' }: { view?: 'missions' }) {
             </section>
 
             {mission ? (
-              <MissionDetail key={mission.id} mission={mission} />
+              <MissionDetail key={mission.id} mission={mission} onOpenWorkflow={onOpenWorkflow} />
             ) : (
               <section className='mc-panel mc-live-section mc-mission-empty'>
                 <div className='mc-panel-heading'>

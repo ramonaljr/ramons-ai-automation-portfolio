@@ -2,28 +2,24 @@
 
 import { useMemo, useState } from 'react'
 
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, LayoutGrid, Table2 } from 'lucide-react'
 
 import { computeAgentOsSummary, relativeTimeShort } from '@/lib/mission-control/agentos-metrics'
 import type { MissionControlOverview } from '@/lib/mission-control/types'
 import type { View } from '@/lib/mission-control/views'
 
+import { AgentAvatar } from '../components/agent-avatar'
 import { AgentRosterTable } from '../components/agent-roster-table'
 import { CapabilitiesSection } from '../components/capabilities-section'
 import { EvalScorecard } from '../components/eval-scorecard'
+import { GovernancePanel } from '../components/governance-panel'
+import { McPillTabs, McSearchField } from '../components/tokari-ui'
 import { WorkerAgentsSection } from '../components/worker-agents-section'
 import { useMissionControl } from '../mission-control-context'
 import '../agentos-uistacks.css'
 import './setup-views.css'
 
-type AgentsTab = 'roster' | 'health' | 'capabilities' | 'workers'
-
-const AGENT_TABS: { id: AgentsTab; label: string }[] = [
-  { id: 'roster', label: 'Roster' },
-  { id: 'health', label: 'Health' },
-  { id: 'capabilities', label: 'Capabilities' },
-  { id: 'workers', label: 'Workers' }
-]
+type AgentsTab = 'roster' | 'health' | 'governance' | 'capabilities' | 'workers'
 
 export function AgentsView({
   overview,
@@ -34,6 +30,9 @@ export function AgentsView({
 }) {
   const { missionsData, runtime, roster, rosterAvailable, reloadRoster, selectMission } = useMissionControl()
   const [tab, setTab] = useState<AgentsTab>('roster')
+  const [query, setQuery] = useState('')
+  const [deptFilter, setDeptFilter] = useState('all')
+  const [rosterView, setRosterView] = useState<'table' | 'cards'>('table')
 
   const latestMissionUpdate = useMemo(
     () => (missionsData?.missions ?? []).reduce((latest, m) => (m.updatedAt > latest ? m.updatedAt : latest), ''),
@@ -44,6 +43,27 @@ export function AgentsView({
     () => computeAgentOsSummary({ missionsData, runtime, overview, roster }),
     [missionsData, runtime, overview, roster]
   )
+
+  const departments = useMemo(
+    () => Array.from(new Set(roster.map(agent => agent.department).filter(Boolean))).sort((a, b) => a.localeCompare(b)),
+    [roster]
+  )
+
+  const filteredRoster = useMemo(() => {
+    const q = query.trim().toLowerCase()
+
+    return roster.filter(agent => {
+      const matchesDept = deptFilter === 'all' || agent.department === deptFilter
+
+      const matchesQuery =
+        !q ||
+        `${agent.displayName} ${agent.slug} ${agent.department} ${agent.hermesProfile} ${agent.status}`
+          .toLowerCase()
+          .includes(q)
+
+      return matchesDept && matchesQuery
+    })
+  }, [deptFilter, query, roster])
 
   const kpis = useMemo(() => {
     const total = roster.length
@@ -93,13 +113,25 @@ export function AgentsView({
     onNavigate('workflows')
   }
 
+  function openAgentSwarm(slug: string, department: string) {
+    const matching = (missionsData?.missions ?? []).find(mission =>
+      mission.assignments.some(step => step.assignee === slug || step.department === department)
+    )
+
+    if (matching) {
+      selectMission(matching.id)
+    }
+
+    onNavigate('workflows')
+  }
+
   return (
     <section className='mc-v2-page' aria-label='Agents workspace'>
       <header className='mc-v2-page-head'>
         <div className='mc-v2-page-title'>
           <span className='mc-v2-eyebrow'>Work</span>
           <h1>Agents</h1>
-          <p>Live registry, onboarding, health checks, capabilities, and persistent workers.</p>
+          <p>Live registry, onboarding, health checks, governance, token capital, capabilities, and persistent workers.</p>
         </div>
         <button type='button' className='mc-v2-btn' onClick={() => onNavigate('prompts')}>
           Inspect policies <ArrowRight size={14} aria-hidden='true' />
@@ -135,27 +167,133 @@ export function AgentsView({
         </article>
       </div>
 
-      <div className='mc-v2-tabs' role='tablist' aria-label='Agents sections'>
-        {AGENT_TABS.map(item => (
-          <button
-            key={item.id}
-            type='button'
-            role='tab'
-            className='mc-v2-tab'
-            aria-selected={tab === item.id}
-            onClick={() => setTab(item.id)}
-          >
-            {item.label}
-            {item.id === 'health' && healthStats.attentionCount > 0 ? ` (${healthStats.attentionCount})` : ''}
-          </button>
-        ))}
-      </div>
+      <McPillTabs<AgentsTab>
+        layoutId='mc-agents-tab'
+        ariaLabel='Agents sections'
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { id: 'roster', label: 'Roster', count: roster.length },
+          { id: 'health', label: 'Health', count: healthStats.attentionCount },
+          { id: 'governance', label: 'Governance & Capital' },
+          { id: 'capabilities', label: 'Capabilities' },
+          { id: 'workers', label: 'Workers' }
+        ]}
+      />
 
       {tab === 'roster' && (
         <div className='mc-v2-page'>
           {rosterAvailable ? (
             <div className='mc-v2-card'>
-              <AgentRosterTable agents={roster} onChanged={reloadRoster} />
+              <div className='mc-setup-toolbar' style={{ justifyContent: 'space-between' }}>
+                <div style={{ flex: '1 1 240px', maxWidth: 360 }}>
+                  <McSearchField
+                    value={query}
+                    onChange={setQuery}
+                    placeholder='Search agents, department, profile…'
+                  />
+                </div>
+                <div className='mc-setup-toolbar'>
+                  <button
+                    type='button'
+                    className={`mc-v2-btn is-sm${rosterView === 'table' ? ' is-primary' : ''}`}
+                    aria-pressed={rosterView === 'table'}
+                    onClick={() => setRosterView('table')}
+                  >
+                    <Table2 size={13} aria-hidden='true' /> Table
+                  </button>
+                  <button
+                    type='button'
+                    className={`mc-v2-btn is-sm${rosterView === 'cards' ? ' is-primary' : ''}`}
+                    aria-pressed={rosterView === 'cards'}
+                    onClick={() => setRosterView('cards')}
+                  >
+                    <LayoutGrid size={13} aria-hidden='true' /> Cards
+                  </button>
+                </div>
+              </div>
+
+              {departments.length > 0 && (
+                <div className='mc-setup-chips' role='group' aria-label='Filter by department'>
+                  <button
+                    type='button'
+                    className='mc-setup-chip'
+                    aria-pressed={deptFilter === 'all'}
+                    onClick={() => setDeptFilter('all')}
+                  >
+                    All departments
+                  </button>
+                  {departments.map(dept => (
+                    <button
+                      key={dept}
+                      type='button'
+                      className='mc-setup-chip'
+                      aria-pressed={deptFilter === dept}
+                      onClick={() => setDeptFilter(prev => (prev === dept ? 'all' : dept))}
+                    >
+                      {dept}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {rosterView === 'table' ? (
+                <AgentRosterTable agents={filteredRoster} onChanged={reloadRoster} />
+              ) : filteredRoster.length === 0 ? (
+                <p className='mc-v2-note'>No agents match the current filter.</p>
+              ) : (
+                <div className='mc-v2-grid-3'>
+                  {filteredRoster.map(agent => {
+                    const checkOk = Boolean(agent.checkResult?.passed && !agent.checkResult.stale)
+
+                    return (
+                      <article key={agent.id} className='mc-setup-conn-card'>
+                        <div className='mc-v2-card-head'>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                            <AgentAvatar id={agent.slug} size={32} />
+                            <div style={{ minWidth: 0 }}>
+                              <strong style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {agent.displayName}
+                              </strong>
+                              <span style={{ color: 'var(--mc-muted)', fontSize: '0.75rem' }}>{agent.department}</span>
+                            </div>
+                          </div>
+                          <span
+                            className='mc-v2-pill'
+                            data-tone={
+                              agent.status === 'active'
+                                ? 'good'
+                                : agent.status === 'retired'
+                                  ? 'bad'
+                                  : 'wait'
+                            }
+                          >
+                            {agent.status}
+                          </span>
+                        </div>
+
+                        <div className='mc-setup-row-meta' style={{ justifyContent: 'space-between' }}>
+                          <span className='mc-setup-code'>{agent.hermesProfile}</span>
+                          <span>{checkOk ? 'Check OK' : agent.checkResult?.stale ? 'Stale check' : 'Pending check'}</span>
+                        </div>
+
+                        <div className='mc-setup-toolbar' style={{ justifyContent: 'space-between' }}>
+                          <span style={{ color: 'var(--mc-muted)', fontSize: '0.75rem' }}>
+                            {agent.toolAllowlist.length} tools · {agent.modelTier}
+                          </span>
+                          <button
+                            type='button'
+                            className='mc-v2-btn is-sm is-ghost'
+                            onClick={() => openAgentSwarm(agent.slug, agent.department)}
+                          >
+                            Open swarm <ArrowRight size={12} aria-hidden='true' />
+                          </button>
+                        </div>
+                      </article>
+                    )
+                  })}
+                </div>
+              )}
             </div>
           ) : (
             <div className='mc-v2-card'>
@@ -261,6 +399,8 @@ export function AgentsView({
           </div>
         </div>
       )}
+
+      {tab === 'governance' && <GovernancePanel onChanged={reloadRoster} />}
 
       {tab === 'capabilities' && (
         <div className='mc-v2-card'>

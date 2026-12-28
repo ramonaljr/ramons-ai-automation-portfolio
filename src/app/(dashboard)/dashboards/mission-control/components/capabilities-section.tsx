@@ -47,7 +47,24 @@ export function CapabilitiesSection({ refreshKey }: { refreshKey: string }) {
   const [confirmingId, setConfirmingId] = useState<string | null>(null)
   const [draft, setDraft] = useState<Draft | null>(null)
 
-  if (!available || !overview) return null
+  if (!available || !overview) {
+    return (
+      <section className='aos-card aos-capabilities' aria-label='Capabilities and task agents'>
+        <header className='aos-card-head'>
+          <div>
+            <span className='aos-eyebrow'>On demand</span>
+            <h2>Capabilities &amp; task agents</h2>
+          </div>
+        </header>
+        <div className='mc-setup-alert' role='alert' style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+          <span>Capabilities are unavailable right now. Check your sign-in session or verify the capabilities migration is applied.</span>
+          <Button type='button' size='xs' variant='outline' onClick={() => reload()}>
+            Retry
+          </Button>
+        </div>
+      </section>
+    )
+  }
 
   const usage = poolUsage(overview)
 

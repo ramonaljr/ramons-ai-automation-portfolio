@@ -2,20 +2,30 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 
-import { CalendarClock, Pause, Pencil, Play, Plus, RefreshCw, X, Zap } from 'lucide-react'
+import { CalendarClock, Pencil, Plus, RefreshCw, X, Zap } from 'lucide-react'
 
 import { formatCountdown, relativeTimeShort } from '@/lib/mission-control/agentos-metrics'
+import type { AlwaysOnSettings } from '@/lib/mission-control/always-on-types'
 import type { MissionTemplate } from '@/lib/mission-control/missions'
 import { formatStamp } from '@/lib/mission-control/time'
 import { getSupabase } from '@/lib/supabase'
 
 import { AutomationFlowCards } from '../components/automation-flow-cards'
-import type { CronScheduleItem } from '../components/cron-timeline'
+import { emitMcToast, McSearchField, McToggleSwitch } from '../components/tokari-ui'
 import { TimersPanel } from '../components/timers-panel'
 import type { McViewProps } from '../mc-view-types'
 import { useMissionControl } from '../mission-control-context'
 
 import './track-system.css'
+
+export type CronScheduleItem = {
+  template: string
+  cadence_days: number
+  enabled: boolean
+  next_at: string
+  last_at: string | null
+  last_mission: string | null
+}
 
 type OperationsSettings = {
   schedules: CronScheduleItem[]
@@ -48,13 +58,15 @@ function toLocalDateTimeInput(iso?: string): string {
 }
 
 export function AutomationsView({ onNavigate, onOpenWorkflow }: McViewProps) {
-  const { missionsData, actionsInbox, submitMissionCommand, busy: missionBusy } = useMissionControl()
+  const { missionsData, actionsInbox, liveTick, submitMissionCommand, busy: missionBusy } = useMissionControl()
   const [settings, setSettings] = useState<OperationsSettings | null>(null)
+  const [timersEnabled, setTimersEnabled] = useState(false)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [runningTemplate, setRunningTemplate] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [query, setQuery] = useState('')
   const [nowMs, setNowMs] = useState(0)
 
   const [modalOpen, setModalOpen] = useState(false)
@@ -64,12 +76,13 @@ export function AutomationsView({ onNavigate, onOpenWorkflow }: McViewProps) {
   const [nextLocal, setNextLocal] = useState<string>('')
   const [enabledOnSave, setEnabledOnSave] = useState(true)
 
-  const requestOperations = useCallback(async (body?: object): Promise<OperationsSettings> => {
+  const requestOperations = useCallback(async (body?: object, signal?: AbortSignal): Promise<OperationsSettings> => {
     const token = (await getSupabase()?.auth.getSession())?.data.session?.access_token
 
     const response = await fetch('/api/mission-control/operations', {
       method: body ? 'POST' : 'GET',
       cache: 'no-store',
+      signal,
       headers: {
         Authorization: 'Bearer ' + (token ?? ''),
         'Content-Type': 'application/json'
@@ -86,26 +99,60 @@ export function AutomationsView({ onNavigate, onOpenWorkflow }: McViewProps) {
     return data as OperationsSettings
   }, [])
 
-  const loadSchedules = useCallback(async () => {
-    try {
-      const data = await requestOperations()
+  const loadSchedules = useCallback(
+    async (signal?: AbortSignal) => {
+      try {
+        const data = await requestOperations(undefined, signal)
 
-      setSettings(data)
-      setError('')
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not load schedules.')
-    } finally {
-      setLoading(false)
-    }
-  }, [requestOperations])
+        if (signal?.aborted) return
+        setSettings(data)
+        setError('')
+      } catch (cause) {
+        if (signal?.aborted) return
+        setError(cause instanceof Error ? cause.message : 'Could not load schedules.')
+      } finally {
+        if (!signal?.aborted) setLoading(false)
+      }
+    },
+    [requestOperations]
+  )
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads on mount; state updates after fetch resolves
-    void loadSchedules()
+    const controller = new AbortController()
+
+    void Promise.resolve().then(() => {
+      if (!controller.signal.aborted) void loadSchedules(controller.signal)
+    })
+
+    // Check whether always-on mc_timers is driving recurring ticks instead of legacy schedule ticks.
+    void (async () => {
+      try {
+        const token = (await getSupabase()?.auth.getSession())?.data.session?.access_token
+
+        if (!token) return
+
+        const response = await fetch('/api/mission-control/always-on', {
+          cache: 'no-store',
+          signal: controller.signal,
+          headers: { Authorization: `Bearer ${token}` }
+        })
+
+        if (!response.ok || controller.signal.aborted) return
+        const ao = (await response.json()) as Partial<AlwaysOnSettings>
+
+        if (!controller.signal.aborted && typeof ao.timersEnabled === 'boolean') {
+          setTimersEnabled(ao.timersEnabled)
+        }
+      } catch {
+        /* always-on status is optional */
+      }
+    })()
+
     const initial = window.setTimeout(() => setNowMs(Date.now()), 0)
     const timer = window.setInterval(() => setNowMs(Date.now()), 30_000)
 
     return () => {
+      controller.abort()
       window.clearTimeout(initial)
       window.clearInterval(timer)
     }
@@ -134,6 +181,7 @@ export function AutomationsView({ onNavigate, onOpenWorkflow }: McViewProps) {
 
       setSettings(fresh)
       setNotice(successMessage)
+      emitMcToast(successMessage, 'ok')
 
       return true
     } catch (cause) {
@@ -164,7 +212,10 @@ export function AutomationsView({ onNavigate, onOpenWorkflow }: McViewProps) {
       return
     }
 
-    setNotice(`Triggered ${humanizeWorkflow(schedule.template)} mission now.`)
+    const msg = `Triggered ${humanizeWorkflow(schedule.template)} mission now.`
+
+    setNotice(msg)
+    emitMcToast(msg, 'ok')
   }
 
   function openNewModal() {
@@ -216,6 +267,17 @@ export function AutomationsView({ onNavigate, onOpenWorkflow }: McViewProps) {
   }
 
   const schedules = useMemo(() => settings?.schedules ?? [], [settings?.schedules])
+
+  const filteredSchedules = useMemo(() => {
+    const q = query.trim().toLowerCase()
+
+    if (!q) return schedules
+
+    return schedules.filter(
+      s => s.template.toLowerCase().includes(q) || humanizeWorkflow(s.template).toLowerCase().includes(q)
+    )
+  }, [query, schedules])
+
   const connectors = actionsInbox?.connectors ?? []
   const liveConnectors = connectors.filter(c => c.enabled && c.n8nActive !== false).length
 
@@ -236,8 +298,8 @@ export function AutomationsView({ onNavigate, onOpenWorkflow }: McViewProps) {
     }
   }, [schedules])
 
-  const dailySchedules = useMemo(() => schedules.filter(s => s.cadence_days <= 1), [schedules])
-  const periodicSchedules = useMemo(() => schedules.filter(s => s.cadence_days > 1), [schedules])
+  const dailySchedules = useMemo(() => filteredSchedules.filter(s => s.cadence_days <= 1), [filteredSchedules])
+  const periodicSchedules = useMemo(() => filteredSchedules.filter(s => s.cadence_days > 1), [filteredSchedules])
 
   const historyByTemplate = useMemo(() => {
     const missions = missionsData?.missions ?? []
@@ -287,8 +349,8 @@ export function AutomationsView({ onNavigate, onOpenWorkflow }: McViewProps) {
   }, [missionsData, nowMs])
 
   const timersRefreshKey = useMemo(
-    () => missionsData?.missions.map(m => `${m.id}:${m.version}`).join(',') ?? '',
-    [missionsData]
+    () => `${liveTick}:${missionsData?.missions.map(m => `${m.id}:${m.version}`).join(',') ?? ''}`,
+    [liveTick, missionsData]
   )
 
   const nextCountdown = stats.nextRunIso && nowMs > 0 ? formatCountdown(stats.nextRunIso, nowMs) : 'None'
@@ -367,35 +429,23 @@ export function AutomationsView({ onNavigate, onOpenWorkflow }: McViewProps) {
               <Pencil size={13} aria-hidden='true' />
               Edit
             </button>
-            <button
-              type='button'
-              className={`mc-v2-btn is-sm ${schedule.enabled ? '' : 'is-primary'}`}
+            <McToggleSwitch
+              checked={schedule.enabled}
               disabled={busy}
-              onClick={() =>
+              label={schedule.enabled ? 'On' : 'Off'}
+              onChange={next =>
                 void saveSchedule(
                   {
                     action: 'schedule',
                     template: schedule.template,
                     days: schedule.cadence_days,
                     nextAt: schedule.next_at,
-                    enabled: !schedule.enabled
+                    enabled: next
                   },
-                  `${humanizeWorkflow(schedule.template)} ${schedule.enabled ? 'paused' : 'enabled'}.`
+                  `${humanizeWorkflow(schedule.template)} ${next ? 'enabled' : 'paused'}.`
                 )
               }
-            >
-              {schedule.enabled ? (
-                <>
-                  <Pause size={13} aria-hidden='true' />
-                  Pause
-                </>
-              ) : (
-                <>
-                  <Play size={13} aria-hidden='true' />
-                  Enable
-                </>
-              )}
-            </button>
+            />
           </div>
         </div>
       </article>
@@ -437,6 +487,14 @@ export function AutomationsView({ onNavigate, onOpenWorkflow }: McViewProps) {
           </button>
         </div>
       </header>
+
+      {timersEnabled && (
+        <div className='mc-ts-banner is-warn' role='status'>
+          <span>
+            <strong>Always-on timers are active:</strong> <code>mc_timers</code> now drives recurring schedule ticks. Editing legacy schedule rows below will not trigger runs until you manage or cancel the corresponding timer in the Timers panel.
+          </span>
+        </div>
+      )}
 
       {error && (
         <div className='mc-ts-banner is-error' role='alert'>
@@ -514,10 +572,19 @@ export function AutomationsView({ onNavigate, onOpenWorkflow }: McViewProps) {
             <h2>Recurring schedules</h2>
             <p className='mc-v2-note'>Missions that launch automatically on a daily, weekly, or monthly cadence.</p>
           </div>
-          <button type='button' className='mc-v2-btn is-sm' onClick={openNewModal}>
-            <Plus size={14} aria-hidden='true' />
-            New schedule
-          </button>
+          <div className='mc-ts-actions'>
+            <div style={{ minWidth: 220 }}>
+              <McSearchField
+                value={query}
+                onChange={setQuery}
+                placeholder='Search schedules…'
+              />
+            </div>
+            <button type='button' className='mc-v2-btn is-sm' onClick={openNewModal}>
+              <Plus size={14} aria-hidden='true' />
+              New schedule
+            </button>
+          </div>
         </div>
 
         {loading && schedules.length === 0 ? (
@@ -543,7 +610,7 @@ export function AutomationsView({ onNavigate, onOpenWorkflow }: McViewProps) {
                 <span className='mc-v2-pill'>{dailySchedules.length}</span>
               </div>
               {dailySchedules.length === 0 ? (
-                <p className='mc-v2-note'>No daily jobs configured.</p>
+                <p className='mc-v2-note'>No daily jobs match.</p>
               ) : (
                 dailySchedules.map(renderScheduleRow)
               )}
@@ -555,7 +622,7 @@ export function AutomationsView({ onNavigate, onOpenWorkflow }: McViewProps) {
                 <span className='mc-v2-pill'>{periodicSchedules.length}</span>
               </div>
               {periodicSchedules.length === 0 ? (
-                <p className='mc-v2-note'>No periodic jobs configured.</p>
+                <p className='mc-v2-note'>No periodic jobs match.</p>
               ) : (
                 periodicSchedules.map(renderScheduleRow)
               )}
@@ -658,14 +725,11 @@ export function AutomationsView({ onNavigate, onOpenWorkflow }: McViewProps) {
                 />
               </label>
 
-              <label className='mc-ts-check'>
-                <input
-                  type='checkbox'
-                  checked={enabledOnSave}
-                  onChange={event => setEnabledOnSave(event.target.checked)}
-                />
-                <span>Enable schedule immediately</span>
-              </label>
+              <McToggleSwitch
+                checked={enabledOnSave}
+                label='Enable schedule immediately'
+                onChange={setEnabledOnSave}
+              />
 
               <div className='mc-ts-modal-foot'>
                 <button type='button' className='mc-v2-btn' onClick={() => setModalOpen(false)}>

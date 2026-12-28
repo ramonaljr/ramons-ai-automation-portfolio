@@ -2,15 +2,43 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
-import { ArrowRight, Copy, KeyRound, RefreshCw } from 'lucide-react'
+import { ArrowRight, Copy, KeyRound, RefreshCw, Workflow } from 'lucide-react'
 
 import type { ConnectorLightState } from '@/lib/mission-control/actions'
+import { formatStamp } from '@/lib/mission-control/time'
 import { getSupabase } from '@/lib/supabase'
 
 import { IntakeKeysPanel } from '../components/intake-keys-panel'
+import { emitMcToast } from '../components/tokari-ui'
+import { ToolSwitchesPanel } from '../components/tool-switches-panel'
+import { usePipelineSnapshot } from '../components/use-pipeline'
 import type { McViewProps } from '../mc-view-types'
 import { useMissionControl } from '../mission-control-context'
 import './setup-views.css'
+
+type N8nWorkflow = {
+  id: string
+  name: string
+  active: boolean
+  updatedAt: string | null
+  webhookPaths: string[]
+}
+
+type N8nExecution = {
+  id: string
+  workflowId: string | null
+  status: string
+  startedAt: string | null
+  stoppedAt: string | null
+  error: string | null
+}
+
+type N8nSnapshot = {
+  configured: boolean
+  available?: boolean
+  workflows: N8nWorkflow[]
+  executions: N8nExecution[]
+}
 
 function lightInfo(state: ConnectorLightState | undefined, n8nActive: boolean | null | undefined, enabled: boolean): {
   label: string
@@ -25,39 +53,63 @@ function lightInfo(state: ConnectorLightState | undefined, n8nActive: boolean | 
 
 export function IntegrationsView({ onNavigate }: McViewProps) {
   const { actionsInbox, refreshAll } = useMissionControl()
+  const { snapshot: pipelineSnapshot, refresh: refreshPipeline } = usePipelineSnapshot()
   const connectors = useMemo(() => actionsInbox?.connectors ?? [], [actionsInbox])
 
-  const [ingestKeySet, setIngestKeySet] = useState<boolean | null>(null)
+  const ingestKeySet = pipelineSnapshot ? pipelineSnapshot.ingestKeySet : null
+  const [rotatedKeySet, setRotatedKeySet] = useState(false)
   const [freshDeskKey, setFreshDeskKey] = useState<string | null>(null)
   const [deskKeyBusy, setDeskKeyBusy] = useState(false)
   const [deskKeyError, setDeskKeyError] = useState('')
   const [deskKeyCopied, setDeskKeyCopied] = useState(false)
   const [confirmRotate, setConfirmRotate] = useState(false)
 
-  const loadDeskStatus = useCallback(async () => {
+  const [n8n, setN8n] = useState<N8nSnapshot | null>(null)
+  const [n8nLoading, setN8nLoading] = useState(true)
+  const [n8nError, setN8nError] = useState('')
+
+  const loadN8n = useCallback(async (signal?: AbortSignal) => {
     try {
       const token = (await getSupabase()?.auth.getSession())?.data.session?.access_token
 
-      if (!token) return
+      if (!token) {
+        setN8nError('Sign in to view live n8n status.')
 
-      const response = await fetch('/api/client-desk', {
+        return
+      }
+
+      const response = await fetch('/api/mission-control/n8n', {
         cache: 'no-store',
+        signal,
         headers: { Authorization: `Bearer ${token}` }
       })
 
-      if (!response.ok) return
-      const data = (await response.json()) as { ingestKeySet?: boolean }
+      const data = await response.json().catch(() => ({}))
 
-      if (typeof data.ingestKeySet === 'boolean') setIngestKeySet(data.ingestKeySet)
-    } catch {
-      /* Client Desk status is optional here */
+      if (!response.ok) throw new Error((data as { error?: string }).error || 'n8n status is unavailable.')
+
+      if (!signal?.aborted) {
+        setN8nError('')
+        setN8n(data as N8nSnapshot)
+      }
+    } catch (cause) {
+      if (!signal?.aborted) {
+        setN8nError(cause instanceof Error ? cause.message : 'n8n status is unavailable.')
+      }
+    } finally {
+      if (!signal?.aborted) setN8nLoading(false)
     }
   }, [])
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads on mount; state changes once request answers
-    void loadDeskStatus()
-  }, [loadDeskStatus])
+    const controller = new AbortController()
+
+    void Promise.resolve().then(() => {
+      if (!controller.signal.aborted) void loadN8n(controller.signal)
+    })
+
+    return () => controller.abort()
+  }, [loadN8n])
 
   async function generateDeskIngestKey() {
     if (deskKeyBusy) return
@@ -87,8 +139,10 @@ export function IntegrationsView({ onNavigate }: McViewProps) {
       }
 
       setFreshDeskKey(data.key)
-      setIngestKeySet(true)
+      setRotatedKeySet(true)
       setConfirmRotate(false)
+      emitMcToast('Generated new Client Desk ingest key.', 'ok')
+      void refreshPipeline()
     } catch (cause) {
       setDeskKeyError(cause instanceof Error ? cause.message : 'Could not make a new key.')
     } finally {
@@ -102,10 +156,13 @@ export function IntegrationsView({ onNavigate }: McViewProps) {
     try {
       await navigator.clipboard.writeText(freshDeskKey)
       setDeskKeyCopied(true)
+      emitMcToast('Copied Client Desk ingest key.', 'ok')
     } catch {
       setDeskKeyCopied(false)
     }
   }
+
+  const effectiveKeySet = rotatedKeySet ? true : ingestKeySet
 
   const stats = useMemo(() => {
     const total = connectors.length
@@ -116,6 +173,11 @@ export function IntegrationsView({ onNavigate }: McViewProps) {
     return { total, enabled, n8nActive, attention }
   }, [connectors])
 
+  const workflowNameById = useMemo(
+    () => new Map((n8n?.workflows ?? []).map(wf => [wf.id, wf.name])),
+    [n8n?.workflows]
+  )
+
   const deskEndpoint =
     typeof window === 'undefined' ? '/api/client-desk/leads' : `${window.location.origin}/api/client-desk/leads`
 
@@ -125,14 +187,15 @@ export function IntegrationsView({ onNavigate }: McViewProps) {
         <div className='mc-v2-page-title'>
           <span className='mc-v2-eyebrow'>Set up</span>
           <h1>Integrations</h1>
-          <p>Connected n8n webhooks, event intake keys, and Client Desk lead ingestion.</p>
+          <p>Connected n8n webhooks, 19 tool switches, live n8n executions, event intake keys, and Client Desk lead ingestion.</p>
         </div>
         <button
           type='button'
           className='mc-v2-btn'
           onClick={() => {
             void refreshAll()
-            void loadDeskStatus()
+            void refreshPipeline()
+            void loadN8n()
           }}
         >
           <RefreshCw size={14} aria-hidden='true' /> Refresh status
@@ -164,6 +227,7 @@ export function IntegrationsView({ onNavigate }: McViewProps) {
         </article>
       </div>
 
+      {/* n8n connector webhooks (flat cards to avoid double-glass nesting) */}
       <div className='mc-v2-card'>
         <div className='mc-v2-card-head'>
           <h2>n8n connector webhooks</h2>
@@ -183,11 +247,7 @@ export function IntegrationsView({ onNavigate }: McViewProps) {
               const light = lightInfo(connector.state, connector.n8nActive, connector.enabled)
 
               return (
-                <article
-                  key={connector.actionType}
-                  className='mc-v2-card'
-                  style={{ padding: 16, gap: 10 }}
-                >
+                <article key={connector.actionType} className='mc-setup-conn-card'>
                   <div className='mc-v2-card-head'>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
                       <span className='mc-setup-dot' data-tone={light.tone} aria-hidden='true' />
@@ -230,6 +290,109 @@ export function IntegrationsView({ onNavigate }: McViewProps) {
         )}
       </div>
 
+      {/* Live n8n Workflows & Recent Executions */}
+      <div className='mc-v2-card' aria-label='Live n8n workflows and executions'>
+        <div className='mc-v2-card-head'>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <Workflow size={18} aria-hidden='true' />
+            <div>
+              <h2>Live n8n workflows &amp; recent executions</h2>
+              <p className='mc-v2-note'>Sanitized read-only feed from your n8n instance (cached 60s).</p>
+            </div>
+          </div>
+          <button type='button' className='mc-v2-btn is-sm' onClick={() => void loadN8n()}>
+            <RefreshCw size={13} aria-hidden='true' /> Refresh
+          </button>
+        </div>
+
+        {n8nLoading ? (
+          <p className='mc-v2-note'>Loading live n8n status…</p>
+        ) : n8nError ? (
+          <p className='mc-setup-alert' role='alert'>
+            {n8nError}
+          </p>
+        ) : !n8n?.configured ? (
+          <div className='mc-v2-empty'>
+            <strong>n8n API key not configured</strong>
+            <p>
+              Add <code>N8N_API_KEY</code> (and optional <code>N8N_BASE_URL</code>) to the server environment to inspect live workflows and the last 20 executions here.
+            </p>
+          </div>
+        ) : n8n.available === false ? (
+          <p className='mc-setup-alert' role='alert'>
+            Could not reach n8n right now. Check the instance health or API key permissions.
+          </p>
+        ) : (
+          <div className='mc-v2-grid-2'>
+            <div>
+              <div className='mc-v2-card-head' style={{ marginBottom: 8 }}>
+                <h3>Workflows</h3>
+                <span className='mc-v2-pill'>{n8n.workflows.length}</span>
+              </div>
+              {n8n.workflows.length === 0 ? (
+                <p className='mc-v2-note'>No workflows returned.</p>
+              ) : (
+                <div className='mc-setup-list' style={{ maxHeight: 300 }}>
+                  {n8n.workflows.map(wf => (
+                    <div key={wf.id} className='mc-setup-row'>
+                      <div className='mc-setup-row-top'>
+                        <strong className='mc-setup-row-title'>{wf.name}</strong>
+                        <span className='mc-v2-pill' data-tone={wf.active ? 'good' : 'wait'}>
+                          {wf.active ? 'Active' : 'Inactive'}
+                        </span>
+                      </div>
+                      <div className='mc-setup-row-meta'>
+                        {wf.webhookPaths.length > 0 && (
+                          <span className='mc-setup-code'>{wf.webhookPaths[0]}</span>
+                        )}
+                        {wf.updatedAt && <span>Updated {formatStamp(wf.updatedAt)}</span>}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div>
+              <div className='mc-v2-card-head' style={{ marginBottom: 8 }}>
+                <h3>Recent executions</h3>
+                <span className='mc-v2-pill'>{n8n.executions.length}</span>
+              </div>
+              {n8n.executions.length === 0 ? (
+                <p className='mc-v2-note'>No recent executions returned.</p>
+              ) : (
+                <div className='mc-setup-list' style={{ maxHeight: 300 }}>
+                  {n8n.executions.map(ex => {
+                    const wfName = ex.workflowId ? workflowNameById.get(ex.workflowId) ?? `Workflow ${ex.workflowId}` : 'Unknown workflow'
+                    const ok = ex.status === 'success'
+                    const failed = ex.status === 'error' || ex.status === 'crashed'
+
+                    return (
+                      <div key={ex.id} className='mc-setup-row'>
+                        <div className='mc-setup-row-top'>
+                          <strong className='mc-setup-row-title'>{wfName}</strong>
+                          <span className='mc-v2-pill' data-tone={ok ? 'good' : failed ? 'bad' : 'wait'}>
+                            {ex.status}
+                          </span>
+                        </div>
+                        {ex.error && <p className='mc-v2-note' style={{ color: 'var(--mc-bad)' }}>{ex.error}</p>}
+                        <div className='mc-setup-row-meta'>
+                          <span className='mc-setup-mono'>#{ex.id}</span>
+                          {ex.startedAt && <span>{formatStamp(ex.startedAt)}</span>}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* 19 Tool Switches */}
+      <ToolSwitchesPanel />
+
       <div className='mc-v2-card'>
         <IntakeKeysPanel />
       </div>
@@ -246,9 +409,9 @@ export function IntegrationsView({ onNavigate }: McViewProps) {
               </p>
             </div>
           </div>
-          {ingestKeySet !== null && (
-            <span className='mc-v2-pill' data-tone={ingestKeySet ? 'good' : 'wait'}>
-              {ingestKeySet ? 'Key configured' : 'Not configured'}
+          {effectiveKeySet !== null && (
+            <span className='mc-v2-pill' data-tone={effectiveKeySet ? 'good' : 'wait'}>
+              {effectiveKeySet ? 'Key configured' : 'Not configured'}
             </span>
           )}
         </div>
@@ -275,7 +438,7 @@ export function IntegrationsView({ onNavigate }: McViewProps) {
         )}
 
         <div className='mc-setup-toolbar'>
-          {ingestKeySet && !confirmRotate ? (
+          {effectiveKeySet && !confirmRotate ? (
             <button type='button' className='mc-v2-btn is-sm' onClick={() => setConfirmRotate(true)}>
               Rotate ingest key
             </button>

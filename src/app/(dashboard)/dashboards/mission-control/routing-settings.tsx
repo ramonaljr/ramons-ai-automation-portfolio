@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react'
 
 import { getSupabase } from '@/lib/supabase'
 
+import { emitMcToast, McToggleSwitch } from './components/tokari-ui'
+
 async function requestRouting(body?: { autoAcceptRoutePlan: boolean }, signal?: AbortSignal) {
   const token = (await getSupabase()?.auth.getSession())?.data.session?.access_token
 
@@ -54,7 +56,13 @@ export function RoutingSettings() {
     setError('')
 
     try {
-      setAutoAccept(await requestRouting({ autoAcceptRoutePlan: next }))
+      const saved = await requestRouting({ autoAcceptRoutePlan: next })
+
+      setAutoAccept(saved)
+      emitMcToast(
+        saved ? 'Auto-accept enabled for validated Miku plans.' : 'Auto-accept disabled. Plans will wait for review.',
+        'ok'
+      )
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Routing settings could not be saved.')
     } finally {
@@ -69,17 +77,12 @@ export function RoutingSettings() {
       {autoAccept === null ? (
         busy && <p role='status'>Loading routing settings…</p>
       ) : (
-        <label className='mc-live-form'>
-          <span>
-            <input
-              type='checkbox'
-              checked={autoAccept}
-              disabled={busy}
-              onChange={event => void change(event.target.checked)}
-            />{' '}
-            Accept Miku’s plan automatically when it passes validation
-          </span>
-        </label>
+        <McToggleSwitch
+          checked={autoAccept}
+          disabled={busy}
+          label='Accept Miku’s plan automatically when it passes validation'
+          onChange={next => void change(next)}
+        />
       )}
       <p className='mc-note'>
         Nash, Chief of Staff, first sharpens your request into a brief; Miku, Orchestrator, plans from it. Off by

@@ -23,13 +23,20 @@ export function libraryDraftFor(mission: Mission, assignment: MissionAssignment)
     artifact?.summary ?? ''
   ].filter((line): line is string => line !== null)
 
+  const matchedDept = missionAssignees.find(
+    entry =>
+      entry.id.toLowerCase() === assignment.assignee.toLowerCase() ||
+      entry.department.toLowerCase() === assignment.department.toLowerCase() ||
+      entry.id.toLowerCase() === assignment.department.toLowerCase()
+  )
+
   return {
     action: 'create' as const,
     engagementId: mission.engagementId ?? null,
     title: `${assignment.title} · ${mission.title}`.slice(0, 200),
     kind: 'artifact' as const,
     content: lines.join('\n').trim().slice(0, MAX_CONTENT),
-    departments: missionAssignees.some(entry => entry.id === assignment.department) ? [assignment.department] : []
+    departments: matchedDept ? [matchedDept.id] : []
   }
 }
 
