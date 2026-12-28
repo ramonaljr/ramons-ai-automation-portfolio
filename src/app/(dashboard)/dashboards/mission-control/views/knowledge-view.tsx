@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 
-import { FileText, Pencil, Plus, Search, Trash2 } from 'lucide-react'
+import { FileText, Pencil, Plus, Trash2 } from 'lucide-react'
 
 import { relativeTimeShort } from '@/lib/mission-control/agentos-metrics'
 import type { LibraryItem, LibrarySnapshot, LibraryVersion } from '@/lib/mission-control/library'
@@ -11,6 +11,9 @@ import { getSupabase } from '@/lib/supabase'
 
 import { AgentMemoryRail } from '../components/agent-memory'
 import { MarkdownView } from '../components/markdown-view'
+import { MemoryLayersPanel } from '../components/memory-layers-panel'
+import { emitMcToast, McPillTabs, McSearchField } from '../components/tokari-ui'
+import { useMemories } from '../components/use-memories'
 import type { McViewProps } from '../mc-view-types'
 import { useMissionControl } from '../mission-control-context'
 import './setup-views.css'
@@ -44,15 +47,17 @@ export function getPublicationBadge(
       (item.author && ASSIGNEE_IDS.has(item.author))
   )
 
-  if (hasAgentMeta || (item.departments.length > 0 && version?.kind !== 'sop')) {
+  if (hasAgentMeta) {
+    return { label: 'Agent-published', tone: 'accent' }
+  }
+
+  if (version?.kind === 'artifact' || (item.departments.length > 0 && version?.kind !== 'sop')) {
     return { label: 'Agent-published', tone: 'accent' }
   }
 
   if (version?.kind === 'sop') return { label: 'Owner SOP', tone: 'ok' }
 
-  return item.departments.length > 0
-    ? { label: 'Agent-published', tone: 'accent' }
-    : { label: 'Owner SOP', tone: 'ok' }
+  return { label: 'Owner SOP', tone: 'ok' }
 }
 
 function deptLabel(id: string) {
@@ -69,7 +74,6 @@ export function KnowledgeView(props: McViewProps) {
   const [tab, setTab] = useState<KnowledgeTab>('documents')
   const [snapshot, setSnapshot] = useState<LibrarySnapshot | null>(null)
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState(true)
 
@@ -86,6 +90,9 @@ export function KnowledgeView(props: McViewProps) {
   const [departments, setDepartments] = useState<string[]>([])
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [expandedLongForm, setExpandedLongForm] = useState(false)
+
+  const memoryRefreshKey = missionsData?.missions.map(m => `${m.id}:${m.version}`).join(',') ?? ''
+  const { memories } = useMemories(memoryRefreshKey)
 
   const requestLibrary = useCallback(async (command?: object) => {
     const session = await getSupabase()?.auth.getSession()
@@ -136,6 +143,22 @@ export function KnowledgeView(props: McViewProps) {
     [snapshot]
   )
 
+  const kpis = useMemo(() => {
+    let ownerSops = 0
+    let agentArtifacts = 0
+
+    for (const item of allItems) {
+      const badge = getPublicationBadge(item as LibraryItemWithMeta, getCurrentVersion(item))
+
+      if (badge.label === 'Owner SOP') ownerSops += 1
+      else agentArtifacts += 1
+    }
+
+    const learnedMemories = memories.filter(m => m.status === 'active').length
+
+    return { total: allItems.length, ownerSops, agentArtifacts, learnedMemories }
+  }, [allItems, memories])
+
   const filteredItems = useMemo(() => {
     const q = query.trim().toLowerCase()
 
@@ -159,14 +182,12 @@ export function KnowledgeView(props: McViewProps) {
   )
 
   const selectedVersion = selectedItem ? getCurrentVersion(selectedItem) : undefined
-  const memoryRefreshKey = missionsData?.missions.map(m => `${m.id}:${m.version}`).join(',') ?? ''
 
   function startCreate() {
     setTab('documents')
     setMode('create')
     setPreviewInEdit(false)
     setConfirmDelete(false)
-    setNotice('')
     setTitle('')
     setKind('artifact')
     setContent('# Summary\n\nWrite agent output or SOP documentation in **Markdown**.\n\n- Key finding 1\n- Key finding 2\n')
@@ -181,7 +202,6 @@ export function KnowledgeView(props: McViewProps) {
     setMode('edit')
     setPreviewInEdit(false)
     setConfirmDelete(false)
-    setNotice('')
     setTitle(ver?.title ?? '')
     setKind(ver?.kind ?? 'artifact')
     setContent(ver?.content ?? '')
@@ -194,7 +214,6 @@ export function KnowledgeView(props: McViewProps) {
     if (busy || !title.trim() || !content.trim()) return
     setBusy(true)
     setError('')
-    setNotice('')
 
     try {
       const command =
@@ -228,7 +247,7 @@ export function KnowledgeView(props: McViewProps) {
       }
 
       setMode('view')
-      setNotice(mode === 'create' ? 'Document created.' : 'New version saved.')
+      emitMcToast(mode === 'create' ? 'Document created.' : 'New version saved.', 'ok')
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not save document.')
     } finally {
@@ -240,11 +259,10 @@ export function KnowledgeView(props: McViewProps) {
     if (busy) return
     setBusy(true)
     setError('')
-    setNotice('')
 
     try {
       await requestLibrary({ action: 'restore', id: item.id, expectedVersion: item.currentVersion, version })
-      setNotice(`Restored v${version} as current version.`)
+      emitMcToast(`Restored v${version} as current version.`, 'ok')
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not restore version.')
     } finally {
@@ -256,14 +274,13 @@ export function KnowledgeView(props: McViewProps) {
     if (busy) return
     setBusy(true)
     setError('')
-    setNotice('')
 
     try {
       const data = await requestLibrary({ action: 'archive', id: item.id })
 
       setConfirmDelete(false)
       setMode('view')
-      setNotice('Document archived with version history preserved.')
+      emitMcToast('Document archived with version history preserved.', 'info')
 
       if (selectedId === item.id) {
         const next = data.items.find(i => i.id !== item.id) ?? data.items[0]
@@ -294,75 +311,81 @@ export function KnowledgeView(props: McViewProps) {
         </button>
       </header>
 
-      <div className='mc-v2-tabs' role='tablist' aria-label='Knowledge sections'>
-        <button
-          type='button'
-          role='tab'
-          className='mc-v2-tab'
-          aria-selected={tab === 'documents'}
-          onClick={() => setTab('documents')}
-        >
-          Documents ({allItems.length})
-        </button>
-        <button
-          type='button'
-          role='tab'
-          className='mc-v2-tab'
-          aria-selected={tab === 'memory'}
-          onClick={() => setTab('memory')}
-        >
-          Agent memory
-        </button>
+      <div className='mc-v2-kpi-grid' aria-label='Knowledge summary metrics'>
+        <article className='mc-v2-kpi'>
+          <span className='mc-v2-kpi-label'>Documents</span>
+          <strong className='mc-v2-kpi-value'>{kpis.total}</strong>
+          <span className='mc-v2-kpi-meta'>Versioned Markdown library</span>
+        </article>
+        <article className='mc-v2-kpi'>
+          <span className='mc-v2-kpi-label'>Owner SOPs</span>
+          <strong className='mc-v2-kpi-value'>{kpis.ownerSops}</strong>
+          <span className='mc-v2-kpi-meta'>Authoritative playbooks</span>
+        </article>
+        <article className='mc-v2-kpi'>
+          <span className='mc-v2-kpi-label'>Agent artifacts</span>
+          <strong className='mc-v2-kpi-value'>{kpis.agentArtifacts}</strong>
+          <span className='mc-v2-kpi-meta'>Published from missions</span>
+        </article>
+        <article className='mc-v2-kpi'>
+          <span className='mc-v2-kpi-label'>Learned memories</span>
+          <strong className='mc-v2-kpi-value'>{kpis.learnedMemories}</strong>
+          <span className='mc-v2-kpi-meta'>Active durable facts</span>
+        </article>
       </div>
+
+      <McPillTabs<KnowledgeTab>
+        layoutId='mc-knowledge-tab'
+        ariaLabel='Knowledge sections'
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { id: 'documents', label: 'Documents', count: allItems.length },
+          { id: 'memory', label: 'Memory layers', count: kpis.learnedMemories }
+        ]}
+      />
 
       {error && (
         <p className='mc-setup-alert' role='alert'>
           {error}
         </p>
       )}
-      {notice && (
-        <p className='mc-setup-notice' role='status'>
-          {notice}
-        </p>
-      )}
 
       {tab === 'documents' && (
-        <div className='mc-v2-page'>
-          <div className='mc-v2-card'>
+        <div className='mc-setup-split is-wide-left'>
+          {/* Master List */}
+          <div className='mc-v2-card mc-setup-pane'>
             <div className='mc-v2-card-head'>
-              <h2>Knowledge sources</h2>
-              <div className='mc-setup-toolbar'>
-                <div style={{ position: 'relative', minWidth: 200 }}>
-                  <Search
-                    size={14}
-                    aria-hidden='true'
-                    style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--mc-muted)' }}
-                  />
-                  <input
-                    className='mc-setup-input'
-                    type='search'
-                    style={{ paddingLeft: 32 }}
-                    value={query}
-                    onChange={e => setQuery(e.target.value)}
-                    placeholder='Search documents'
-                    aria-label='Search documents'
-                  />
-                </div>
-                <select
-                  className='mc-setup-select'
-                  style={{ width: 'auto', minWidth: 180 }}
-                  value={agentFilter}
-                  aria-label='Filter by department'
-                  onChange={e => setAgentFilter(e.target.value)}
+              <h2>Documents</h2>
+              <span className='mc-v2-pill'>{filteredItems.length}</span>
+            </div>
+
+            <McSearchField
+              value={query}
+              onChange={setQuery}
+              placeholder='Search title, content, department…'
+            />
+
+            <div className='mc-setup-chips' role='group' aria-label='Filter by department'>
+              <button
+                type='button'
+                className='mc-setup-chip'
+                aria-pressed={agentFilter === 'all'}
+                onClick={() => setAgentFilter('all')}
+              >
+                All
+              </button>
+              {missionAssignees.map(assignee => (
+                <button
+                  key={assignee.id}
+                  type='button'
+                  className='mc-setup-chip'
+                  aria-pressed={agentFilter === assignee.id}
+                  onClick={() => setAgentFilter(prev => (prev === assignee.id ? 'all' : assignee.id))}
                 >
-                  <option value='all'>All sources ({allItems.length})</option>
-                  {missionAssignees.map(assignee => (
-                    <option key={assignee.id} value={assignee.id}>
-                      {assignee.department}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                  {assignee.department}
+                </button>
+              ))}
             </div>
 
             {loading ? (
@@ -376,63 +399,48 @@ export function KnowledgeView(props: McViewProps) {
                 </button>
               </div>
             ) : (
-              <div className='mc-v2-table-wrap'>
-                <table className='mc-v2-table'>
-                  <thead>
-                    <tr>
-                      <th scope='col'>Title</th>
-                      <th scope='col'>Source</th>
-                      <th scope='col'>Kind</th>
-                      <th scope='col'>Scope</th>
-                      <th scope='col'>Version</th>
-                      <th scope='col'>Updated</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredItems.map(item => {
-                      const ver = getCurrentVersion(item)
-                      const badge = getPublicationBadge(item as LibraryItemWithMeta, ver)
-                      const active = mode !== 'create' && selectedItem?.id === item.id
+              <div className='mc-setup-list'>
+                {filteredItems.map(item => {
+                  const ver = getCurrentVersion(item)
+                  const badge = getPublicationBadge(item as LibraryItemWithMeta, ver)
+                  const active = mode !== 'create' && selectedItem?.id === item.id
 
-                      const scopeLabel = item.engagementId
-                        ? snapshot?.engagements.find(e => e.id === item.engagementId)?.client ?? 'Engagement'
-                        : 'Global'
+                  const scopeLabel = item.engagementId
+                    ? snapshot?.engagements.find(e => e.id === item.engagementId)?.client ?? 'Engagement'
+                    : 'Global'
 
-                      return (
-                        <tr
-                          key={item.id}
-                          className={`mc-setup-table-row${active ? ' is-active' : ''}`}
-                          onClick={() => {
-                            setSelectedId(item.id)
-                            setMode('view')
-                            setConfirmDelete(false)
-                            setExpandedLongForm(false)
-                          }}
-                        >
-                          <td>
-                            <strong>{ver?.title ?? 'Untitled'}</strong>
-                          </td>
-                          <td>
-                            <span className='mc-v2-pill' data-tone={badge.tone === 'ok' ? 'good' : 'accent'}>
-                              {badge.label}
-                            </span>
-                          </td>
-                          <td>{(ver?.kind ?? 'artifact').toUpperCase()}</td>
-                          <td>{scopeLabel}</td>
-                          <td className='mc-setup-mono'>v{item.currentVersion}</td>
-                          <td>
-                            <time dateTime={item.updatedAt}>{relativeTimeShort(item.updatedAt)}</time>
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
+                  return (
+                    <button
+                      key={item.id}
+                      type='button'
+                      className={`mc-setup-row${active ? ' is-active' : ''}`}
+                      onClick={() => {
+                        setSelectedId(item.id)
+                        setMode('view')
+                        setConfirmDelete(false)
+                        setExpandedLongForm(false)
+                      }}
+                    >
+                      <div className='mc-setup-row-top'>
+                        <span className='mc-setup-row-title'>{ver?.title ?? 'Untitled'}</span>
+                        <span className='mc-v2-pill' data-tone={badge.tone === 'ok' ? 'good' : 'accent'}>
+                          {badge.label === 'Owner SOP' ? 'SOP' : 'Agent'}
+                        </span>
+                      </div>
+                      <div className='mc-setup-row-meta'>
+                        <span>{scopeLabel}</span>
+                        <span className='mc-setup-mono'>v{item.currentVersion}</span>
+                        <time dateTime={item.updatedAt}>{relativeTimeShort(item.updatedAt)}</time>
+                      </div>
+                    </button>
+                  )
+                })}
               </div>
             )}
           </div>
 
-          <div className='mc-v2-card'>
+          {/* Detail Viewer / Editor */}
+          <div className='mc-v2-card mc-setup-pane mc-setup-sticky'>
             {mode === 'view' && selectedItem && selectedVersion && (() => {
               const badge = getPublicationBadge(selectedItem, selectedVersion)
               const isLongForm = selectedVersion.content.length > 3000
@@ -665,18 +673,13 @@ export function KnowledgeView(props: McViewProps) {
       )}
 
       {tab === 'memory' && (
-        <div className='mc-v2-card'>
-          <div className='mc-v2-card-head'>
-            <div>
-              <h2>Learned agent memories</h2>
-              <p className='mc-v2-note'>Durable facts kept across missions from accepted agent proposals.</p>
-            </div>
-            <button type='button' className='mc-v2-btn is-sm' onClick={() => setTab('documents')}>
-              Back to documents
-            </button>
-          </div>
-          <AgentMemoryRail engagements={missionsData?.engagements ?? []} refreshKey={memoryRefreshKey} />
-        </div>
+        <MemoryLayersPanel
+          engagements={missionsData?.engagements ?? []}
+          refreshKey={memoryRefreshKey}
+          memoriesSlot={
+            <AgentMemoryRail engagements={missionsData?.engagements ?? []} refreshKey={memoryRefreshKey} />
+          }
+        />
       )}
     </section>
   )

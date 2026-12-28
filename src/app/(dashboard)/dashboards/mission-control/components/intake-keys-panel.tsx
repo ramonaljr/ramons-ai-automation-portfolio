@@ -10,12 +10,13 @@ import { getSupabase } from '@/lib/supabase'
 
 import './intake-keys.css'
 
-async function call<T>(body?: object): Promise<T> {
+async function call<T>(body?: object, signal?: AbortSignal): Promise<T> {
   const token = (await getSupabase()?.auth.getSession())?.data.session?.access_token
 
   const response = await fetch('/api/mission-control/intake-keys', {
     method: body ? 'POST' : 'GET',
     cache: 'no-store',
+    signal,
     headers: { Authorization: `Bearer ${token ?? ''}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined
   })
@@ -50,21 +51,30 @@ export function IntakeKeysPanel() {
   const [copied, setCopied] = useState(false)
   const [confirmRevokeId, setConfirmRevokeId] = useState<string | null>(null)
 
-  const load = useCallback(async () => {
-    try {
-      const data = await call<{ keys: IntakeKey[]; available: boolean }>()
+  const [selectedSource, setSelectedSource] = useState<IntakeSource>('crm')
 
+  const load = useCallback(async (signal?: AbortSignal) => {
+    try {
+      const data = await call<{ keys: IntakeKey[]; available: boolean }>(undefined, signal)
+
+      if (signal?.aborted) return
       setKeys(data.keys)
       setAvailable(data.available)
       setError(null)
     } catch (err) {
+      if (signal?.aborted) return
       setError(err instanceof Error ? err.message : 'Intake keys are unavailable.')
     }
   }, [])
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads on mount; state changes once the request answers
-    void load()
+    const controller = new AbortController()
+
+    void Promise.resolve().then(() => {
+      if (!controller.signal.aborted) void load(controller.signal)
+    })
+
+    return () => controller.abort()
   }, [load])
 
   async function create(event: FormEvent<HTMLFormElement>) {
@@ -113,10 +123,17 @@ export function IntakeKeysPanel() {
     }
   }
 
-  const endpoint =
-    typeof window === 'undefined'
-      ? '/api/mission-control/events'
-      : `${window.location.origin}/api/mission-control/events`
+  const origin = typeof window === 'undefined' ? '' : window.location.origin
+  const outboxEndpoint = `${origin}/api/mission-control/outbox/dispatch`
+  const inboxEndpoint = `${origin}/api/mission-control/inbox`
+  const eventsEndpoint = `${origin}/api/mission-control/events`
+
+  const endpointForSource = (source: IntakeSource) => {
+    if (source === 'outbox') return outboxEndpoint
+    if (source === 'incident' || source === 'crm' || source === 'support') return inboxEndpoint
+
+    return eventsEndpoint
+  }
 
   return (
     <section className='mc-ops-card mc-intake' aria-label='Event intake keys'>
@@ -125,8 +142,9 @@ export function IntakeKeysPanel() {
         <div>
           <h3>Event intake keys</h3>
           <p>
-            n8n and other apps send business events to <code>{endpoint}</code> with the header{' '}
-            <code>Authorization: Bearer</code> and a key from here. Each key covers one source.
+            Authenticate n8n and connected apps with <code>Authorization: Bearer &lt;key&gt;</code>:
+            business events go to <code>{eventsEndpoint}</code>, always-on inbox sources go to{' '}
+            <code>{inboxEndpoint}</code>, and the outbox dispatcher uses <code>{outboxEndpoint}</code>.
           </p>
         </div>
       </header>
@@ -153,7 +171,11 @@ export function IntakeKeysPanel() {
         <form className='mc-intake-form' onSubmit={event => void create(event)}>
           <label>
             Source
-            <select name='source' defaultValue='crm'>
+            <select
+              name='source'
+              value={selectedSource}
+              onChange={event => setSelectedSource(event.target.value as IntakeSource)}
+            >
               {intakeSources.map(source => (
                 <option key={source} value={source}>
                   {sourceLabel[source]}
@@ -168,6 +190,10 @@ export function IntakeKeysPanel() {
           <button type='submit' className='mc-btn-primary' disabled={busy}>
             Make key
           </button>
+          <p className='mc-note' style={{ gridColumn: '1 / -1' }}>
+            Target endpoint for <strong>{sourceLabel[selectedSource]}</strong>:{' '}
+            <code>{endpointForSource(selectedSource)}</code>
+          </p>
         </form>
       )}
 

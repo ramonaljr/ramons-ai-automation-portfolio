@@ -4,8 +4,6 @@ import { useState } from 'react'
 
 import { formatStamp } from '@/lib/mission-control/time'
 
-import './agent-board.css'
-
 export type AgentBoardTask = {
   title: string
   owner: string
@@ -33,7 +31,10 @@ type AgentBoardProps = {
   live: { stale: boolean; fetchedAt: string | null } | null
   liveUpdates?: boolean
   initialSource?: 'missions' | 'live' | 'sample'
+  ownerFilter?: string
+  onOwnerFilterChange?: (next: string) => void
   onOpenTask: (task: AgentBoardTask) => void
+  onNewMission?: () => void
 }
 
 // A long lane shows its newest few; the rest open in place.
@@ -74,6 +75,7 @@ const STATUS_TO_LANE: Record<string, string> = {
   needs_review: 'review',
   submitted: 'review',
   awaiting_review: 'review',
+  waiting_owner: 'review',
   done: 'done',
   accepted: 'done',
   completed: 'done',
@@ -103,17 +105,28 @@ export function AgentBoard({
   live,
   liveUpdates = false,
   initialSource,
-  onOpenTask
+  ownerFilter,
+  onOwnerFilterChange,
+  onOpenTask,
+  onNewMission
 }: AgentBoardProps) {
   const [selectedSource, setSource] = useState<'missions' | 'live' | 'sample' | null>(initialSource ?? null)
   const [query, setQuery] = useState('')
-  const [owner, setOwner] = useState('')
+  const [internalOwner, setInternalOwner] = useState('')
   const [status, setStatus] = useState('')
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [openLanes, setOpenLanes] = useState<string[]>([])
 
+  const controlledOwner = ownerFilter !== undefined
+  const owner = controlledOwner ? ownerFilter : internalOwner
+
+  function setOwner(next: string) {
+    if (controlledOwner) onOwnerFilterChange?.(next)
+    else setInternalOwner(next)
+  }
+
   const defaultSource: 'missions' | 'live' | 'sample' =
-    missionTasks.length > 0 ? 'missions' : live && liveTasks.length > 0 ? 'live' : 'sample'
+    missionTasks.length > 0 ? 'missions' : live && liveTasks.length > 0 ? 'live' : 'missions'
 
   const source = selectedSource ?? defaultSource
   const activeTasks = source === 'missions' ? missionTasks : source === 'live' ? liveTasks : tasks
@@ -126,19 +139,20 @@ export function AgentBoard({
 
   const allLanes = [...KANBAN_LANES.map(lane => lane.id), ...extraLanes].sort((a, b) => orderOf(a) - orderOf(b))
 
-  const selectedOwner = owners.includes(owner) ? owner : ''
+  const selectedOwner = owner
   const selectedStatus = allLanes.includes(status) ? status : ''
   const normalizedQuery = query.trim().toLowerCase()
 
   const filtered = activeTasks.filter(task => {
     const taskLane = normalizeKanbanStatus(task.status)
+    const ownerMatch = !selectedOwner || task.owner.toLowerCase() === selectedOwner.toLowerCase()
 
     return (
-      (!selectedOwner || task.owner === selectedOwner) &&
+      ownerMatch &&
       (!selectedStatus || taskLane === selectedStatus) &&
       (!normalizedQuery ||
-        [task.title, task.owner, task.status, taskLane, task.description, task.missionTitle ?? ''].some(value =>
-          value.toLowerCase().includes(normalizedQuery)
+        [task.title, task.owner, task.status, task.rawStatus ?? '', taskLane, task.description, task.missionTitle ?? ''].some(
+          value => value.toLowerCase().includes(normalizedQuery)
         ))
     )
   })
@@ -232,7 +246,7 @@ export function AgentBoard({
             <select value={source} onChange={event => changeSource(event.target.value as 'missions' | 'live' | 'sample')}>
               <option value='missions'>Missions</option>
               <option value='live'>Hermes board</option>
-              <option value='sample'>Sample tasks</option>
+              {tasks.length > 0 && <option value='sample'>Sample tasks</option>}
             </select>
           </label>
         </div>
@@ -249,14 +263,14 @@ export function AgentBoard({
           </h3>
           <p>
             {source === 'missions'
-              ? 'Launch a mission with Add Task or explore the sample board.'
+              ? 'Launch a mission to see assignments flow across all six lanes.'
               : source === 'live' && !live
-                ? 'Sample tasks are available to explore the board.'
+                ? 'Switch back to Missions to inspect active work.'
                 : 'Tasks will appear here when assigned.'}
           </p>
-          {(source === 'live' || source === 'missions') && (
-            <button type='button' onClick={() => changeSource('sample')}>
-              Open sample board
+          {source === 'missions' && onNewMission && (
+            <button type='button' onClick={onNewMission}>
+              New mission
             </button>
           )}
         </div>
@@ -266,6 +280,9 @@ export function AgentBoard({
             <div className='agent-board-empty'>
               <h3>No matching tasks</h3>
               <p>Try a different keyword or clear the filters.</p>
+              <button type='button' onClick={clearFilters}>
+                Clear filters
+              </button>
             </div>
           ) : (
             <div className='agent-board-lanes'>
@@ -294,15 +311,22 @@ export function AgentBoard({
                           aria-haspopup='dialog'
                           onClick={() => onOpenTask(task)}
                         >
+                          <div className='agent-board-card-meta'>
+                            {task.rawStatus === 'waiting_owner' && (
+                              <span className='agent-board-waiting-pill'>Waiting on you</span>
+                            )}
+                            {task.priority && task.priority !== 'normal' && (
+                              <span className='agent-board-priority' data-priority={task.priority}>
+                                {task.priority}
+                              </span>
+                            )}
+                          </div>
                           <strong>
                             {task.missionTitle || task.title}
                             {task.repeatCount && task.repeatCount > 1 ? ` ×${task.repeatCount}` : ''}
                           </strong>
                           {task.missionTitle && <span className='agent-board-description'>{task.title}</span>}
-                          <span className='agent-board-owner'>
-                            {task.owner}
-                            {task.priority && task.priority !== 'normal' ? ` · ${task.priority}` : ''}
-                          </span>
+                          <span className='agent-board-owner'>{task.owner}</span>
                         </button>
                       ))
                     )}

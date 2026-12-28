@@ -103,23 +103,26 @@ export function MissionGoalRunCard({
               <button type='button' className='mc-btn-ghost' onClick={() => onSelectAssignment(nextStep.id)}>
                 Inspect
               </button>
-              {(nextStep.status === 'ready' || nextStep.status === 'blocked' || nextStep.status === 'returned') && (
-                <button
-                  type='button'
-                  className='mc-btn-primary'
-                  disabled={busy}
-                  onClick={() =>
-                    void submitMissionCommand({
-                      action: nextStep.status === 'ready' ? 'start' : 'retry',
-                      missionId: mission.id,
-                      assignmentId: nextStep.id,
-                      expectedVersion: nextStep.version
-                    })
-                  }
-                >
-                  {nextStep.status === 'ready' ? 'Run now' : 'Retry'}
-                </button>
-              )}
+              {nextStep.executionMode !== 'external_receipt' &&
+                (nextStep.status === 'ready' ||
+                  nextStep.status === 'returned' ||
+                  (nextStep.status === 'blocked' && nextStep.executionMode === 'worker')) && (
+                  <button
+                    type='button'
+                    className='mc-btn-primary'
+                    disabled={busy}
+                    onClick={() =>
+                      void submitMissionCommand({
+                        action: nextStep.status === 'blocked' ? 'retry' : 'start',
+                        missionId: mission.id,
+                        assignmentId: nextStep.id,
+                        expectedVersion: nextStep.version
+                      })
+                    }
+                  >
+                    {nextStep.status === 'blocked' ? 'Retry' : 'Run now'}
+                  </button>
+                )}
             </div>
           </div>
         )}

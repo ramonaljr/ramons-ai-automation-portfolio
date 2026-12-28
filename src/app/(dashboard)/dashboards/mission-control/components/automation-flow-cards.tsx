@@ -7,6 +7,7 @@ import { Check, Copy } from 'lucide-react'
 import { connectorLight } from '@/lib/mission-control/connector-light'
 
 import { useMissionControl } from '../mission-control-context'
+import { emitMcToast } from './tokari-ui'
 
 export function AutomationFlowCards({
   onViewRuns,
@@ -21,12 +22,20 @@ export function AutomationFlowCards({
   const connectors = actionsInbox?.connectors ?? []
 
   async function copyWebhook(actionType: string, webhook: string) {
+    const fullUrl =
+      webhook.startsWith('http://') || webhook.startsWith('https://')
+        ? webhook
+        : typeof window !== 'undefined'
+          ? `${window.location.origin}${webhook.startsWith('/') ? webhook : `/${webhook}`}`
+          : webhook
+
     try {
-      await navigator.clipboard.writeText(webhook)
+      await navigator.clipboard.writeText(fullUrl)
       setCopiedKey(actionType)
+      emitMcToast(`Copied webhook URL (${fullUrl}).`, 'ok')
       setTimeout(() => setCopiedKey(current => (current === actionType ? null : current)), 1800)
     } catch {
-      /* Clipboard unavailable in this context. */
+      emitMcToast('Clipboard unavailable in this browser context.', 'warn')
     }
   }
 

@@ -1,15 +1,12 @@
-/* Always-on panels: Waiting on you, Inbox, Outbox, Timers, Always-on settings, Rules, Memory layers and
-   the Ask Hermes mode switch. Built on the shared --mc-* variables so every wallpaper and tint applies. */
+/* Always-on panels: Waiting on you, Timers, Always-on settings, and Rules.
+   Built on the shared --mc-* variables so every wallpaper and tint applies.
+   Dead v1 layer/mode/queued/strip rules pruned in Wave 2. */
 
 .mc-ao-card {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   min-width: 0;
-}
-
-.mc-ao-card-quiet {
-  padding-block: 10px;
 }
 
 .mc-ao-muted,
@@ -45,12 +42,6 @@
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.mc-ao-scroll {
-  max-height: 360px;
-  overflow-y: auto;
-  padding-right: 2px;
 }
 
 .mc-ao-row {
@@ -128,37 +119,6 @@
   gap: 4px;
 }
 
-/* Counts */
-.mc-ao-counts {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  margin: 0;
-}
-
-.mc-ao-counts > div {
-  display: grid;
-  gap: 2px;
-  padding: 8px 10px;
-  border: 1px solid var(--mc-line);
-  border-radius: 12px;
-}
-
-.mc-ao-counts > div[data-tone='warn'] {
-  border-color: color-mix(in srgb, var(--mc-warn) 40%, var(--mc-line));
-  background: var(--mc-warn-soft);
-}
-
-.mc-ao-counts dt {
-  color: var(--mc-muted);
-  font-size: 0.75rem;
-}
-
-.mc-ao-counts dd {
-  margin: 0;
-  font: 650 1.05rem/1.2 var(--mc-mono);
-}
-
 /* Questions and one-line forms */
 .mc-ao-question {
   display: grid;
@@ -201,15 +161,7 @@
   color: var(--mc-ink);
 }
 
-.mc-ao-mute {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-/* Switches, like the Tools panel */
+/* Switches */
 .mc-ao-switch {
   position: relative;
   flex: none;
@@ -349,170 +301,12 @@
   font-size: 1rem;
 }
 
-/* Memory layers */
-.mc-ao-layer-list {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.mc-ao-layer details {
-  border: 1px solid var(--mc-line);
-  border-radius: 13px;
-}
-
-.mc-ao-layer summary {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  cursor: pointer;
-  list-style: none;
-}
-
-.mc-ao-layer summary::-webkit-details-marker {
-  display: none;
-}
-
-.mc-ao-layer-step {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--mc-accent-soft);
-  color: var(--mc-accent);
-  font: 650 0.78rem/1 var(--mc-mono);
-}
-
-.mc-ao-layer-title {
-  display: grid;
-  flex: 1;
-  gap: 2px;
-  min-width: 0;
-}
-
-.mc-ao-layer-title small {
-  color: var(--mc-muted);
-  font-size: 0.75rem;
-}
-
-.mc-ao-layer-body {
-  display: grid;
-  gap: 8px;
-  padding: 0 12px 12px 46px;
-}
-
-.mc-ao-plain {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  padding-left: 18px;
-  color: var(--mc-ink);
-  font-size: 0.875rem;
-  overflow-wrap: anywhere;
-}
-
-.mc-ao-plain small {
-  color: var(--mc-muted);
-}
-
-.mc-ao-layers h3 {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-/* Ask Hermes: Answer or Plan */
-.mc-ao-mode {
-  display: inline-flex;
-  justify-self: start;
-  padding: 3px;
-  border: 1px solid var(--mc-line);
-  border-radius: 999px;
-  background: var(--mc-raised);
-}
-
-.mc-ao-mode button {
-  padding: 5px 14px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--mc-secondary);
-  font-size: 0.875rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.mc-ao-mode button[aria-pressed='true'] {
-  background: var(--mc-accent);
-  color: var(--mc-accent-ink);
-}
-
-.mc-ao-mode button:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
-
-.mc-ao-queued {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 10px 12px;
-  border: 1px dashed var(--mc-line);
-  border-radius: 14px;
-  color: var(--mc-secondary);
-  font-size: 0.875rem;
-}
-
-/* Overview: Inbox and Outbox side by side */
-.mc-ao-strip {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-}
-
-/* Header: count of what waits on you */
-.mc-waiting-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 10px;
-  border: 1px solid color-mix(in srgb, var(--mc-warn) 40%, var(--mc-line));
-  border-radius: 999px;
-  background: var(--mc-warn-soft);
-  color: var(--mc-warn);
-  font-size: 0.75rem;
-  font-weight: 650;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-@media (max-width: 1020px) {
-  .mc-ao-strip {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 @media (max-width: 560px) {
-  .mc-ao-counts {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .mc-ao-row-main {
     flex-direction: column;
   }
 
   .mc-ao-row-actions {
     justify-content: flex-start;
-  }
-
-  .mc-ao-layer-body {
-    padding-left: 12px;
   }
 }

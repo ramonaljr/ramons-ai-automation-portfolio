@@ -12,7 +12,6 @@ import { getSupabase } from '@/lib/supabase'
 import { ApprovalItem, type ApprovalDetail } from './components/approval-item'
 import { isConfirmRequest, requestConfirmCode } from './components/confirm-code'
 import { useMissionControl, type ActionsInbox, type ExtendedMissionAction } from './mission-control-context'
-import './mission-approvals-uistacks.css'
 
 export type ActionType =
   | 'clickup_kickoff'

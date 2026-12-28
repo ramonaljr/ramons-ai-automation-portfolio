@@ -334,9 +334,126 @@
   background: var(--mc-accent-wash);
 }
 
+/* Flat inner card (avoids double-glass blur nesting inside .mc-v2-card) */
+.mc-setup-conn-card {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--mc-hair);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--mc-raised) 55%, transparent);
+}
+
+/* Token capital utilization bar */
+.mc-setup-meter-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mc-setup-meter-track {
+  flex: 1 1 auto;
+  min-width: 60px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--mc-raised);
+  overflow: hidden;
+}
+
+.mc-setup-meter-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--mc-ok);
+  transition: width 220ms ease;
+}
+
+.mc-setup-meter-fill[data-tone='accent'] {
+  background: var(--mc-warn);
+}
+
+.mc-setup-meter-fill[data-tone='danger'] {
+  background: var(--mc-bad);
+}
+
+/* Governance kill-switch layout */
+.mc-setup-kill-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+/* 5-layer Hermes memory cards */
+.mc-setup-layer-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--mc-hair);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--mc-raised) 44%, transparent);
+}
+
+.mc-setup-layer-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.mc-setup-layer-head > div {
+  display: grid;
+  flex: 1 1 200px;
+  min-width: 0;
+  gap: 1px;
+}
+
+.mc-setup-layer-head small {
+  color: var(--mc-muted);
+  font-size: 0.76rem;
+}
+
+.mc-setup-layer-num {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--mc-accent-soft);
+  color: var(--mc-accent);
+  font-family: var(--mc-mono);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.mc-setup-layer-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0 0 0 18px;
+  color: var(--mc-ink);
+  font-size: 0.85rem;
+}
+
+/* Agency prompt template preview */
+.mc-setup-prompt-pre {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--mc-hair);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--mc-raised) 56%, transparent);
+  color: var(--mc-ink);
+  font-family: var(--mc-mono);
+  font-size: 0.78rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 980px) {
   .mc-setup-split,
-  .mc-setup-split.is-wide-left {
+  .mc-setup-split.is-wide-left,
+  .mc-setup-kill-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 
