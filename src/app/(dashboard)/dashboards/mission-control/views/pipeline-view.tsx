@@ -1089,16 +1089,25 @@ function OutreachTab({
     const controller = new AbortController()
 
     try {
-      await request(
+      const result = await request<{ queued?: unknown; run?: unknown }>(
         '/api/mission-control/hub',
         { action: 'ask', prompt: followUpPrompt(row), mode: 'answer' },
         controller.signal
       )
 
-      const msg = `Hermes is drafting a follow-up for ${row.name}. Open Ask Hermes to read it — nothing is sent.`
+      const queued = Boolean(result?.queued) && !result?.run
+
+      const msg = queued
+        ? `Follow-up request for ${row.name} queued in the event inbox. Open Ask Hermes to watch for the draft — nothing is sent.`
+        : `Hermes is drafting a follow-up for ${row.name}. Open Ask Hermes to read it — nothing is sent.`
 
       setDraftNote({ text: msg })
-      emitMcToast(`Follow-up draft queued for ${row.name}.`, 'ok')
+      emitMcToast(
+        queued
+          ? `Follow-up draft queued for ${row.name}.`
+          : `Hermes started drafting a follow-up for ${row.name}.`,
+        'ok'
+      )
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Hermes could not take the request.'
 

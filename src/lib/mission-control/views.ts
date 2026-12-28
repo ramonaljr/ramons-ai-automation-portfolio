@@ -43,6 +43,7 @@ const legacy: Record<string, View> = {
   inbox: 'conversations',
   outbox: 'conversations',
   chat: 'conversations',
+  approvals: 'conversations',
 
   // Workflows
   flows: 'workflows',
@@ -53,7 +54,6 @@ const legacy: Record<string, View> = {
   // Task Board
   missions: 'tasks',
   timeline: 'tasks',
-  approvals: 'tasks',
   board: 'tasks',
 
   // Knowledge
@@ -74,6 +74,9 @@ const legacy: Record<string, View> = {
   // Analytics
   numbers: 'analytics',
   performance: 'analytics',
+  subscriptions: 'analytics',
+  subs: 'analytics',
+  spend: 'analytics',
 
   // Notifications
   notes: 'notifications',
@@ -82,9 +85,6 @@ const legacy: Record<string, View> = {
   // Removed views fall back to Home
   console: 'home',
   terminal: 'home',
-  subscriptions: 'home',
-  subs: 'home',
-  spend: 'home',
   suite: 'home',
   products: 'home',
   launch: 'home'
@@ -102,7 +102,7 @@ export function parseView(value: string | null | undefined): View {
   const lower = raw.toLowerCase()
 
   if (lower.startsWith('pipeline:')) return 'pipeline'
-  if (lower.startsWith('workflow:')) return 'workflows'
+  if (lower.startsWith('workflow:') || lower.startsWith('workflows:')) return 'workflows'
 
   if ((VIEWS as readonly string[]).includes(lower)) return lower as View
 
@@ -141,13 +141,35 @@ export function parseWorkflowMissionId(hash: string | null | undefined): string 
   }
 }
 
-export function formatViewHash(view: View, opts?: { pipelineTab?: PipelineSubTab; missionId?: string | null }): string {
+export function parseWorkflowDept(hash: string | null | undefined): string | null {
+  const raw = stripHash(hash)
+
+  if (!raw.toLowerCase().startsWith('workflows:')) return null
+
+  const part = raw.slice('workflows:'.length).trim()
+
+  if (!part) return null
+
+  try {
+    const decoded = decodeURIComponent(part).trim()
+
+    return decoded || null
+  } catch {
+    return part
+  }
+}
+
+export function formatViewHash(
+  view: View,
+  opts?: { pipelineTab?: PipelineSubTab; missionId?: string | null; dept?: string | null }
+): string {
   if (view === 'pipeline' && opts?.pipelineTab && opts.pipelineTab !== 'pipeline') {
     return `pipeline:${opts.pipelineTab}`
   }
 
-  if (view === 'workflows' && opts?.missionId?.trim()) {
-    return `workflow:${encodeURIComponent(opts.missionId.trim())}`
+  if (view === 'workflows') {
+    if (opts?.missionId?.trim()) return `workflow:${encodeURIComponent(opts.missionId.trim())}`
+    if (opts?.dept?.trim()) return `workflows:${encodeURIComponent(opts.dept.trim())}`
   }
 
   return view

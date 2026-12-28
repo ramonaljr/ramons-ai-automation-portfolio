@@ -6,8 +6,8 @@ import { CheckCircle2, RefreshCw, ShieldAlert } from 'lucide-react'
 
 import {
   buildPolicyMatrix,
+  emptyGovernance,
   groupViolations,
-  parseGovernance,
   reviewLabel,
   violationLabels,
   type Governance,
@@ -18,7 +18,6 @@ import { formatStamp } from '@/lib/mission-control/time'
 import {
   buildCapitalRows,
   formatTokens,
-  parseTokenCapital,
   summarizeCapital,
   type TokenCapital
 } from '@/lib/mission-control/token-capital'
@@ -71,23 +70,45 @@ export function GovernancePanel({ onChanged }: { onChanged?: () => void }) {
   const loadAll = useCallback(async (signal?: AbortSignal) => {
     try {
       const [govRaw, capRaw] = await Promise.all([
-        fetchJson<unknown>('/api/mission-control/governance', { signal }),
-        fetchJson<unknown>('/api/mission-control/agents/capital?days=14', { signal })
+        fetchJson<Partial<Governance>>('/api/mission-control/governance', { signal }),
+        fetchJson<Partial<TokenCapital>>('/api/mission-control/agents/capital?days=14', { signal })
       ])
 
       if (signal?.aborted) return
       setError('')
 
-      const parsedGov = parseGovernance(govRaw)
-      const parsedCap = parseTokenCapital(capRaw)
+      const defaults = emptyGovernance()
 
-      // Keep explicit available:false flags returned by routes when migrations are missing.
-      const govAvailable = (govRaw as { available?: boolean })?.available !== false && parsedGov.available
-      const capAvailable = (capRaw as { available?: boolean })?.available !== false && parsedCap.available
+      const nextGov: Governance = {
+        ...defaults,
+        ...govRaw,
+        available: govRaw?.available === true,
+        autoPauseThreshold:
+          typeof govRaw?.autoPauseThreshold === 'number' && Number.isFinite(govRaw.autoPauseThreshold)
+            ? govRaw.autoPauseThreshold
+            : defaults.autoPauseThreshold,
+        violations: Array.isArray(govRaw?.violations) ? govRaw.violations : [],
+        tools: Array.isArray(govRaw?.tools) ? govRaw.tools : defaults.tools,
+        agents: Array.isArray(govRaw?.agents) ? govRaw.agents : [],
+        pendingReviews: Array.isArray(govRaw?.pendingReviews) ? govRaw.pendingReviews : [],
+        killSwitches: Array.isArray(govRaw?.killSwitches) ? govRaw.killSwitches : [],
+        kinds: Array.isArray(govRaw?.kinds) ? govRaw.kinds : defaults.kinds,
+        departments: Array.isArray(govRaw?.departments) ? govRaw.departments : []
+      }
 
-      setGovernance({ ...parsedGov, available: govAvailable })
-      setCapital({ ...parsedCap, available: capAvailable })
-      setThresholdDraft(String(parsedGov.autoPauseThreshold))
+      const nextCap: TokenCapital = {
+        available: capRaw?.available === true,
+        day: typeof capRaw?.day === 'string' ? capRaw.day : null,
+        ownerCeiling: {
+          dailyTokenBudget: capRaw?.ownerCeiling?.dailyTokenBudget ?? null,
+          dailyCostBudgetUsd: capRaw?.ownerCeiling?.dailyCostBudgetUsd ?? null
+        },
+        agents: Array.isArray(capRaw?.agents) ? capRaw.agents : []
+      }
+
+      setGovernance(nextGov)
+      setCapital(nextCap)
+      setThresholdDraft(String(nextGov.autoPauseThreshold))
       setNowMs(Date.now())
     } catch (cause) {
       if (signal?.aborted) return

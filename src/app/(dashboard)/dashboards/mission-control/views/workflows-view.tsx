@@ -6,6 +6,7 @@ import { ArrowRight, GitBranch, Layers, MessagesSquare, Plus } from 'lucide-reac
 
 import { relativeTimeShort } from '@/lib/mission-control/agentos-metrics'
 import { isOpenMission, missionAssignees, type Mission } from '@/lib/mission-control/missions'
+import { formatViewHash, parseWorkflowDept } from '@/lib/mission-control/views'
 
 import { ConsultThread } from '../components/consult-thread'
 import { DepartmentSwarm } from '../components/department-swarm'
@@ -20,6 +21,8 @@ import './workflows.css'
 
 export type WorkflowsViewProps = McViewProps & {
   initialMissionId?: string | null
+  initialDept?: string | null
+  onDeptChange?: (dept: string) => void
 }
 
 function missionTone(status: Mission['status']): 'good' | 'wait' | 'bad' | 'accent' | undefined {
@@ -39,23 +42,10 @@ function slugifyDept(value: string): string {
     .replace(/^-+|-+$/g, '')
 }
 
-function parseWorkflowDeptHash(hash: string): string | null {
-  const raw = hash.trim().replace(/^#/, '')
-
-  if (!raw.toLowerCase().startsWith('workflows:')) return null
-  const part = raw.slice('workflows:'.length).trim()
-
-  if (!part) return null
-
-  try {
-    return decodeURIComponent(part).trim() || null
-  } catch {
-    return part
-  }
-}
-
 export function WorkflowsView({
   initialMissionId,
+  initialDept,
+  onDeptChange,
   onOpenNewMission,
   reducedMotion
 }: WorkflowsViewProps) {
@@ -77,6 +67,7 @@ export function WorkflowsView({
   const [approvingId, setApprovingId] = useState<string | null>(null)
   const [nowMs, setNowMs] = useState(0)
   const [syncedInitialId, setSyncedInitialId] = useState(initialMissionId ?? null)
+  const [syncedInitialDept, setSyncedInitialDept] = useState(initialDept ?? null)
 
   if ((initialMissionId ?? null) !== syncedInitialId) {
     setSyncedInitialId(initialMissionId ?? null)
@@ -84,6 +75,15 @@ export function WorkflowsView({
     if (initialMissionId) {
       setLocalMissionId(initialMissionId)
       setLevel('canvas')
+    }
+  }
+
+  if ((initialDept ?? null) !== syncedInitialDept) {
+    setSyncedInitialDept(initialDept ?? null)
+
+    if (initialDept) {
+      setSelectedDept(initialDept)
+      setLevel('swarms')
     }
   }
 
@@ -120,17 +120,24 @@ export function WorkflowsView({
   }, [missions, roster])
 
   const activeDept = useMemo(() => {
-    if (selectedDept && departments.some(d => d.toLowerCase() === selectedDept.toLowerCase())) {
-      return departments.find(d => d.toLowerCase() === selectedDept.toLowerCase())!
+    if (selectedDept) {
+      const targetLower = selectedDept.toLowerCase()
+      const targetSlug = slugifyDept(selectedDept)
+
+      const matched = departments.find(
+        d => d.toLowerCase() === targetLower || slugifyDept(d) === targetSlug
+      )
+
+      if (matched) return matched
     }
 
     return departments[0] ?? 'Chief of Staff'
   }, [departments, selectedDept])
 
-  // Support #workflows:<dept> deep-links on mount and hashchange without mutating the parent router hash.
+  // Support #workflows:<dept> deep-links on mount, hashchange, and popstate.
   useEffect(() => {
     const applyDeptFromHash = () => {
-      const parsed = parseWorkflowDeptHash(window.location.hash)
+      const parsed = parseWorkflowDept(window.location.hash)
 
       if (!parsed) return
       const targetLower = parsed.toLowerCase()
@@ -148,9 +155,32 @@ export function WorkflowsView({
 
     applyDeptFromHash()
     window.addEventListener('hashchange', applyDeptFromHash)
+    window.addEventListener('popstate', applyDeptFromHash)
 
-    return () => window.removeEventListener('hashchange', applyDeptFromHash)
+    return () => {
+      window.removeEventListener('hashchange', applyDeptFromHash)
+      window.removeEventListener('popstate', applyDeptFromHash)
+    }
   }, [departments])
+
+  const handleSelectDept = (dept: string) => {
+    setSelectedDept(dept)
+
+    if (onDeptChange) {
+      onDeptChange(dept)
+
+      return
+    }
+
+    const nextHash = formatViewHash('workflows', { dept })
+
+    if (window.location.hash.replace(/^#/, '') !== nextHash) {
+      const url = new URL(window.location.href)
+
+      url.hash = nextHash
+      window.history.replaceState(null, '', url)
+    }
+  }
 
   const refreshKey = useMemo(
     () => `${liveTick}|${missions.map(m => `${m.id}:${m.version}`).join(',')}`,
@@ -344,7 +374,7 @@ export function WorkflowsView({
             <McPillTabs
               tabs={deptTabs}
               value={activeDept}
-              onChange={setSelectedDept}
+              onChange={handleSelectDept}
               layoutId='mc-wf-dept-pill'
               ariaLabel='Departments'
             />

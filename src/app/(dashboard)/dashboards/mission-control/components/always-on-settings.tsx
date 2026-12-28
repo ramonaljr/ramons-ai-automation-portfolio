@@ -10,6 +10,7 @@ import { formatStamp } from '@/lib/mission-control/time'
 import { requestAlwaysOn, useAlwaysOnResource } from './always-on-api'
 import { secondsLabel, settingsProblem } from './always-on-format'
 import { OwnerRulesEditor } from './owner-rules-editor'
+import { McConfirmDialog } from './tokari-ui'
 
 import './always-on.css'
 
@@ -102,6 +103,7 @@ export function AlwaysOnSettingsPanel() {
 
   const [draft, setDraft] = useState<Draft | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
+  const [confirmItem, setConfirmItem] = useState<(typeof switches)[number] | null>(null)
   const [notice, setNotice] = useState('')
   const [problem, setProblem] = useState('')
 
@@ -129,11 +131,17 @@ export function AlwaysOnSettingsPanel() {
     }
   }
 
-  async function toggle(item: (typeof switches)[number]) {
+  async function toggle(item: (typeof switches)[number], confirmed = false) {
     if (!data || busy) return
     const next = !data[item.key]
 
-    if (next && item.confirmOn && !window.confirm(item.confirmOn)) return
+    if (next && item.confirmOn && !confirmed) {
+      setConfirmItem(item)
+
+      return
+    }
+
+    setConfirmItem(null)
     const patch: AlwaysOnSettingsPatch = {}
 
     patch[item.key] = next
@@ -350,6 +358,18 @@ export function AlwaysOnSettingsPanel() {
       )}
 
       <OwnerRulesEditor />
+
+      <McConfirmDialog
+        open={Boolean(confirmItem)}
+        title={confirmItem ? `Turn ${confirmItem.label} on?` : 'Confirm change'}
+        description={confirmItem?.confirmOn ?? ''}
+        confirmLabel='Turn on'
+        busy={Boolean(confirmItem && busy === confirmItem.key)}
+        onConfirm={() => {
+          if (confirmItem) void toggle(confirmItem, true)
+        }}
+        onClose={() => setConfirmItem(null)}
+      />
     </section>
   )
 }

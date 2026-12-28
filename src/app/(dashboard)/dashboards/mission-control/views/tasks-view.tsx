@@ -54,7 +54,6 @@ export function mapMissionsToBoardTasks(missions: Mission[]): AgentBoardTask[] {
 
 export type TasksViewProps = {
   overview: MissionControlOverview | null
-  sampleTasks?: AgentBoardTask[]
   liveTasks?: AgentBoardTask[]
   onOpenTask?: (task: AgentBoardTask) => void
   createMissionSignal?: number

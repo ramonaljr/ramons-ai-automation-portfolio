@@ -10,14 +10,17 @@ export const dynamic = 'force-dynamic'
 const ROLE_FILES = {
   'client-success': 'client-success.md',
   delivery: 'delivery.md',
+  'delivery-client-ops': 'delivery.md',
   'engineering-data': 'engineering-data.md',
   finance: 'finance.md',
+  'finance-back-office': 'finance.md',
   marketing: 'marketing.md',
   miku: 'miku.md',
   nash: 'nash.md',
   operations: 'operations.md',
   qa: 'qa.md',
   sales: 'sales.md',
+  'sales-revenue-ops': 'sales.md',
   worker: 'worker.md'
 } as const
 

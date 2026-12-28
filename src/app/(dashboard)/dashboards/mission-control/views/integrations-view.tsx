@@ -111,6 +111,30 @@ export function IntegrationsView({ onNavigate }: McViewProps) {
     return () => controller.abort()
   }, [loadN8n])
 
+  useEffect(() => {
+    const scrollToTools = () => {
+      try {
+        sessionStorage.removeItem('mc-integrations-tab')
+      } catch {
+        // Ignore storage errors.
+      }
+
+      window.requestAnimationFrame(() => {
+        document.getElementById('mc-tool-switches')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      })
+    }
+
+    try {
+      if (sessionStorage.getItem('mc-integrations-tab') === 'tools') scrollToTools()
+    } catch {
+      // Ignore storage errors.
+    }
+
+    window.addEventListener('mc-open-tool-switches', scrollToTools)
+
+    return () => window.removeEventListener('mc-open-tool-switches', scrollToTools)
+  }, [])
+
   async function generateDeskIngestKey() {
     if (deskKeyBusy) return
     setDeskKeyBusy(true)
@@ -391,7 +415,9 @@ export function IntegrationsView({ onNavigate }: McViewProps) {
       </div>
 
       {/* 19 Tool Switches */}
-      <ToolSwitchesPanel />
+      <div id='mc-tool-switches' style={{ scrollMarginTop: 16 }}>
+        <ToolSwitchesPanel />
+      </div>
 
       <div className='mc-v2-card'>
         <IntakeKeysPanel />

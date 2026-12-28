@@ -28,6 +28,13 @@ import { useMissionControl } from '../mission-control-context'
 import './track-system.css'
 
 type AnalyticsTab = 'overview' | 'runs' | 'spend'
+
+const ANALYTICS_TABS: readonly AnalyticsTab[] = ['overview', 'runs', 'spend']
+
+function isAnalyticsTab(value: string): value is AnalyticsTab {
+  return (ANALYTICS_TABS as readonly string[]).includes(value)
+}
+
 type WindowDays = 7 | 14
 type RunStatusFilter = 'all' | 'active' | 'submitted' | 'blocked' | 'expired' | 'superseded'
 
@@ -169,6 +176,38 @@ export function AnalyticsView({ overview, onNavigate, onOpenWorkflow }: McViewPr
   const hydrated = useSyncExternalStore(noSubscribe, () => true, () => false)
 
   const [activeTab, setActiveTab] = useState<AnalyticsTab>('overview')
+
+  useEffect(() => {
+    try {
+      const requested = sessionStorage.getItem('mc-analytics-tab')
+
+      if (requested) {
+        sessionStorage.removeItem('mc-analytics-tab')
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- consume one-shot navigation intent on mount
+        if (isAnalyticsTab(requested)) setActiveTab(requested)
+      }
+    } catch {
+      // Ignore storage errors.
+    }
+
+    const onOpenAnalyticsTab = (event: Event) => {
+      const next = String((event as CustomEvent<unknown>).detail ?? '')
+
+      if (!isAnalyticsTab(next)) return
+
+      try {
+        sessionStorage.removeItem('mc-analytics-tab')
+      } catch {
+        // Ignore storage errors.
+      }
+
+      setActiveTab(next)
+    }
+
+    window.addEventListener('mc-open-analytics-tab', onOpenAnalyticsTab)
+
+    return () => window.removeEventListener('mc-open-analytics-tab', onOpenAnalyticsTab)
+  }, [])
   const [windowDays, setWindowDays] = useState<WindowDays>(7)
   const [perf, setPerf] = useState<PerformanceData | null>(null)
   const [perfLoading, setPerfLoading] = useState(true)

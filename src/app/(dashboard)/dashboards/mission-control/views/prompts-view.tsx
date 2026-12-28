@@ -210,7 +210,7 @@ export function PromptsView({ onNavigate, onOpenWorkflow }: McViewProps) {
     const candidates = [
       selectedAgent.slug.toLowerCase(),
       selectedAgent.hermesProfile.toLowerCase(),
-      selectedAgent.kind === 'worker' ? 'worker' : ''
+      selectedAgent.kind === 'worker' || selectedAgent.kind === 'task' ? 'worker' : ''
     ].filter(Boolean)
 
     for (const candidate of candidates) {

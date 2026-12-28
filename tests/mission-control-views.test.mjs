@@ -12,7 +12,7 @@ const javascript = ts.transpileModule(source, { compilerOptions: { module: ts.Mo
 const moduleExports = {}
 
 new Function('exports', javascript)(moduleExports)
-const { VIEWS, PIPELINE_SUB_TABS, parseView, parsePipelineTab, parseWorkflowMissionId, formatViewHash } = moduleExports
+const { VIEWS, PIPELINE_SUB_TABS, parseView, parsePipelineTab, parseWorkflowMissionId, parseWorkflowDept, formatViewHash } = moduleExports
 
 const missionsSource = await readFile(new URL('../src/lib/mission-control/missions.ts', import.meta.url), 'utf8')
 const missionsJs = ts.transpileModule(missionsSource, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText
@@ -123,9 +123,16 @@ test('reads view names and deep-links (#pipeline:* and #workflow:*) from the has
   assert.equal(parseWorkflowMissionId('#workflow:'), null)
   assert.equal(parseWorkflowMissionId('#tasks'), null)
 
+  assert.equal(parseView('#workflows:sales-revenue-ops'), 'workflows')
+  assert.equal(parseWorkflowDept('#workflows:sales-revenue-ops'), 'sales-revenue-ops')
+  assert.equal(parseWorkflowDept('#workflows:Sales%20%26%20Revenue'), 'Sales & Revenue')
+  assert.equal(parseWorkflowDept('#workflows:'), null)
+  assert.equal(parseWorkflowDept('#workflow:mission-42'), null)
+
   assert.equal(formatViewHash('pipeline', { pipelineTab: 'leads' }), 'pipeline:leads')
   assert.equal(formatViewHash('pipeline', { pipelineTab: 'pipeline' }), 'pipeline')
   assert.equal(formatViewHash('workflows', { missionId: 'abc 123' }), 'workflow:abc%20123')
+  assert.equal(formatViewHash('workflows', { dept: 'Sales & Revenue' }), 'workflows:Sales%20%26%20Revenue')
   assert.equal(formatViewHash('home'), 'home')
 })
 
@@ -145,13 +152,13 @@ test('maps legacy view names and falls back removed modules to home', () => {
     inbox: 'conversations',
     outbox: 'conversations',
     chat: 'conversations',
+    approvals: 'conversations',
     flows: 'workflows',
     swarms: 'workflows',
     dag: 'workflows',
     canvas: 'workflows',
     missions: 'tasks',
     timeline: 'tasks',
-    approvals: 'tasks',
     board: 'tasks',
     content: 'knowledge',
     library: 'knowledge',
@@ -164,15 +171,15 @@ test('maps legacy view names and falls back removed modules to home', () => {
     autos: 'automations',
     numbers: 'analytics',
     performance: 'analytics',
+    subscriptions: 'analytics',
+    subs: 'analytics',
+    spend: 'analytics',
     notes: 'notifications',
     waiting: 'notifications',
 
     // Removed views fall back to home
     console: 'home',
     terminal: 'home',
-    subscriptions: 'home',
-    subs: 'home',
-    spend: 'home',
     suite: 'home',
     products: 'home',
     launch: 'home'

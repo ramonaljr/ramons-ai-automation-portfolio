@@ -3,14 +3,18 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 
 import {
+  Activity,
   Bot,
   BriefcaseBusiness,
+  CheckSquare,
   Compass,
+  CreditCard,
   GitBranch,
   MessageSquare,
   Plus,
   Search,
   Shield,
+  SlidersHorizontal,
   Wrench,
   X
 } from 'lucide-react'
@@ -102,6 +106,14 @@ export function CommandPalette({
   }, [open])
 
   const allItems = useMemo<OmniItem[]>(() => {
+    const setSessionTab = (key: string, value: string) => {
+      try {
+        sessionStorage.setItem(key, value)
+      } catch {
+        // Ignore storage restrictions.
+      }
+    }
+
     const actions: OmniItem[] = [
       {
         id: 'action:new-mission',
@@ -115,17 +127,73 @@ export function CommandPalette({
         id: 'action:ask-hermes',
         group: 'Quick Actions',
         label: 'Ask Hermes',
-        hint: 'Open Conversations',
+        hint: 'Conversations → Ask Hermes',
         searchText: 'ask hermes chat conversations hub engine',
-        run: () => onNavigate('conversations')
+        run: () => {
+          setSessionTab('mc-conv-tab', 'ask')
+          onNavigate('conversations')
+          window.dispatchEvent(new Event('mc-open-ask-hermes'))
+        }
+      },
+      {
+        id: 'action:approvals',
+        group: 'Quick Actions',
+        label: 'Approvals',
+        hint: 'Conversations → Approvals',
+        searchText: 'approvals approve pending review actions queue',
+        run: () => {
+          setSessionTab('mc-conv-tab', 'approvals')
+          onNavigate('conversations')
+          window.dispatchEvent(new Event('mc-open-approvals-tab'))
+        }
       },
       {
         id: 'action:governance',
         group: 'Quick Actions',
         label: 'Open Governance',
-        hint: 'Limits, kill-switch & Settings',
-        searchText: 'open governance limits kill switch settings runtime policy',
-        run: () => onNavigate('settings')
+        hint: 'Agents → Governance & Capital',
+        searchText: 'open governance limits kill switch token capital policy',
+        run: () => {
+          setSessionTab('mc-agents-tab', 'governance')
+          onNavigate('agents')
+          window.dispatchEvent(new CustomEvent('mc-open-agents-tab', { detail: 'governance' }))
+        }
+      },
+      {
+        id: 'action:runs',
+        group: 'Quick Actions',
+        label: 'Runs',
+        hint: 'Analytics → Runs',
+        searchText: 'runs telemetry execution logs tokens latency',
+        run: () => {
+          setSessionTab('mc-analytics-tab', 'runs')
+          onNavigate('analytics')
+          window.dispatchEvent(new CustomEvent('mc-open-analytics-tab', { detail: 'runs' }))
+        }
+      },
+      {
+        id: 'action:spend',
+        group: 'Quick Actions',
+        label: 'Spend & Subscriptions',
+        hint: 'Analytics → Spend & Subscriptions',
+        searchText: 'spend subscriptions billing cost budget recurring',
+        run: () => {
+          setSessionTab('mc-analytics-tab', 'spend')
+          onNavigate('analytics')
+          window.dispatchEvent(new CustomEvent('mc-open-analytics-tab', { detail: 'spend' }))
+        }
+      },
+      {
+        id: 'action:tool-switches',
+        group: 'Quick Actions',
+        label: 'Tool Switches',
+        hint: 'Integrations → Tool Switches',
+        searchText: 'tool switches integrations connectors toggle enable disable',
+        run: () => {
+          setSessionTab('mc-integrations-tab', 'tools')
+          onNavigate('integrations')
+          window.dispatchEvent(new Event('mc-open-tool-switches'))
+        }
       }
     ]
 
@@ -219,13 +287,14 @@ export function CommandPalette({
   }, [matches])
 
   const flatItems = useMemo(() => grouped.flatMap(section => section.items), [grouped])
+  const safeActive = flatItems.length ? Math.min(active, flatItems.length - 1) : 0
 
   useEffect(() => {
     if (!open || !listRef.current) return
     const activeBtn = listRef.current.querySelector<HTMLElement>('[data-palette-active="true"]')
 
     activeBtn?.scrollIntoView({ block: 'nearest' })
-  }, [active, open])
+  }, [safeActive, open])
 
   const execute = (item: OmniItem) => {
     onOpenChange(false)
@@ -238,13 +307,13 @@ export function CommandPalette({
       onOpenChange(false)
     } else if (event.key === 'ArrowDown') {
       event.preventDefault()
-      setActive(i => (flatItems.length ? Math.min(i + 1, flatItems.length - 1) : 0))
+      setActive(i => (flatItems.length ? Math.min(Math.min(i, flatItems.length - 1) + 1, flatItems.length - 1) : 0))
     } else if (event.key === 'ArrowUp') {
       event.preventDefault()
-      setActive(i => Math.max(i - 1, 0))
-    } else if (event.key === 'Enter' && flatItems[active]) {
+      setActive(i => Math.max(Math.min(i, Math.max(flatItems.length - 1, 0)) - 1, 0))
+    } else if (event.key === 'Enter' && flatItems[safeActive]) {
       event.preventDefault()
-      execute(flatItems[active])
+      execute(flatItems[safeActive])
     }
   }
 
@@ -308,7 +377,7 @@ export function CommandPalette({
                   <ul role='presentation'>
                     {items.map(item => {
                       const idx = runningIndex++
-                      const isActive = idx === active
+                      const isActive = idx === safeActive
 
                       return (
                         <li key={item.id} role='option' aria-selected={isActive}>
@@ -322,8 +391,16 @@ export function CommandPalette({
                             <span className='mc-palette-item-lead'>
                               {item.id === 'action:ask-hermes' ? (
                                 <MessageSquare size={14} aria-hidden='true' />
+                              ) : item.id === 'action:approvals' ? (
+                                <CheckSquare size={14} aria-hidden='true' />
                               ) : item.id === 'action:governance' ? (
                                 <Shield size={14} aria-hidden='true' />
+                              ) : item.id === 'action:runs' ? (
+                                <Activity size={14} aria-hidden='true' />
+                              ) : item.id === 'action:spend' ? (
+                                <CreditCard size={14} aria-hidden='true' />
+                              ) : item.id === 'action:tool-switches' ? (
+                                <SlidersHorizontal size={14} aria-hidden='true' />
                               ) : (
                                 <GroupIcon group={item.group} />
                               )}

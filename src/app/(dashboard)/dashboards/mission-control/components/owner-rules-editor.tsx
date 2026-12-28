@@ -8,6 +8,7 @@ import type { MemoryLayers, OwnerRule, OwnerRuleCommand } from '@/lib/mission-co
 
 import { requestAlwaysOn, useAlwaysOnResource } from './always-on-api'
 import { moveTarget, RULE_MAX_CHARS, sortRules } from './always-on-format'
+import { McConfirmDialog } from './tokari-ui'
 
 import './always-on.css'
 
@@ -19,6 +20,7 @@ export function OwnerRulesEditor() {
   const { status, data, error, replace } = useAlwaysOnResource<MemoryLayers>('/api/mission-control/memory-layers', '')
   const [draft, setDraft] = useState('')
   const [editing, setEditing] = useState<{ id: string; content: string } | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<OwnerRule | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [problem, setProblem] = useState('')
 
@@ -59,9 +61,15 @@ export function OwnerRulesEditor() {
     if (await apply({ action: 'update', id: editing.id, content }, editing.id)) setEditing(null)
   }
 
-  async function remove(rule: OwnerRule) {
-    if (!window.confirm(`Delete this rule? Hermes stops reading it at once.\n\n"${rule.content}"`)) return
-    await apply({ action: 'delete', id: rule.id }, rule.id)
+  function remove(rule: OwnerRule) {
+    setDeleteTarget(rule)
+  }
+
+  async function confirmRemove() {
+    if (!deleteTarget) return
+    const rule = deleteTarget
+
+    if (await apply({ action: 'delete', id: rule.id }, rule.id)) setDeleteTarget(null)
   }
 
   async function move(rule: OwnerRule, direction: 'up' | 'down') {
@@ -196,6 +204,19 @@ export function OwnerRulesEditor() {
           {problem}
         </p>
       )}
+
+      <McConfirmDialog
+        open={Boolean(deleteTarget)}
+        title='Delete this rule?'
+        description={
+          deleteTarget ? `Hermes stops reading it at once.\n\n"${deleteTarget.content}"` : ''
+        }
+        confirmLabel='Delete rule'
+        tone='danger'
+        busy={Boolean(deleteTarget && busy === deleteTarget.id)}
+        onConfirm={() => void confirmRemove()}
+        onClose={() => setDeleteTarget(null)}
+      />
     </div>
   )
 }

@@ -226,12 +226,48 @@ export function ConversationsView({ onNavigate, onOpenWorkflow }: McViewProps) {
       // Ignore storage errors.
     }
 
-    const onOpenAsk = () => setTab('ask')
+    const onOpenAsk = () => {
+      try {
+        sessionStorage.removeItem('mc-conv-tab')
+      } catch {
+        // Ignore storage errors.
+      }
+
+      setTab('ask')
+    }
+
+    const onOpenApprovals = () => {
+      try {
+        sessionStorage.removeItem('mc-conv-tab')
+      } catch {
+        // Ignore storage errors.
+      }
+
+      setTab('approvals')
+    }
+
+    const onOpenConvTab = (event: Event) => {
+      const next = String((event as CustomEvent<unknown>).detail ?? '')
+
+      if (!isConvTab(next)) return
+
+      try {
+        sessionStorage.removeItem('mc-conv-tab')
+      } catch {
+        // Ignore storage errors.
+      }
+
+      setTab(next)
+    }
 
     window.addEventListener('mc-open-ask-hermes', onOpenAsk)
+    window.addEventListener('mc-open-approvals-tab', onOpenApprovals)
+    window.addEventListener('mc-open-conv-tab', onOpenConvTab)
 
     return () => {
       window.removeEventListener('mc-open-ask-hermes', onOpenAsk)
+      window.removeEventListener('mc-open-approvals-tab', onOpenApprovals)
+      window.removeEventListener('mc-open-conv-tab', onOpenConvTab)
     }
   }, [])
 

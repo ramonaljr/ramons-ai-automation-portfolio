@@ -46,12 +46,12 @@ import { motion, MotionConfig } from 'motion/react'
 import { rememberDashboard } from '@/lib/dashboard-home'
 import { computeAgentOsSummary } from '@/lib/mission-control/agentos-metrics'
 import { boardDownLabel, boardOnlyDown, parseWorkerPollStatus } from '@/lib/mission-control/connection'
-import { missionControlSample } from '@/lib/mission-control/sample'
 import type { MissionControlOverview } from '@/lib/mission-control/types'
 import {
   formatViewHash,
   parsePipelineTab,
   parseView,
+  parseWorkflowDept,
   parseWorkflowMissionId,
   type PipelineSubTab,
   type View
@@ -115,15 +115,6 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'settings', label: 'Settings', group: 'System', icon: Settings }
 ]
 
-const sampleTasks: Task[] = missionControlSample.tasks.map(task => ({
-  id: task.id,
-  title: task.title,
-  owner: task.assignee || 'Unassigned',
-  status: task.status,
-  description: task.body || 'No description provided.',
-  evidence: 'Illustrative sample record'
-}))
-
 const sidebarListeners = new Set<() => void>()
 const colorSchemeMedia = '(prefers-color-scheme: dark)'
 
@@ -166,11 +157,13 @@ function MissionShellInner({
   view,
   pipelineTab,
   workflowMissionId,
+  workflowDept,
   createMissionOpen,
   createMissionPreset,
   onCloseCreateMission,
   onNavigate,
   onPipelineTabChange,
+  onWorkflowDeptChange,
   onOpenWorkflow,
   onOpenNewMission,
   selectedTask,
@@ -187,11 +180,13 @@ function MissionShellInner({
   view: View
   pipelineTab: PipelineSubTab
   workflowMissionId: string | null
+  workflowDept: string | null
   createMissionOpen: boolean
   createMissionPreset: CreateMissionPreset | null
   onCloseCreateMission: () => void
   onNavigate: (view: View, opts?: McNavigateOptions) => void
   onPipelineTabChange: (tab: PipelineSubTab) => void
+  onWorkflowDeptChange: (dept: string) => void
   onOpenWorkflow: (missionId: string) => void
   onOpenNewMission: (preset?: CreateMissionPreset | null) => void
   selectedTask: Task | null
@@ -651,11 +646,17 @@ function MissionShellInner({
               )}
               {view === 'agents' && <AgentsView overview={overview} onNavigate={onNavigate} />}
               {view === 'conversations' && <ConversationsView {...viewProps} />}
-              {view === 'workflows' && <WorkflowsView {...viewProps} initialMissionId={workflowMissionId} />}
+              {view === 'workflows' && (
+                <WorkflowsView
+                  {...viewProps}
+                  initialMissionId={workflowMissionId}
+                  initialDept={workflowDept}
+                  onDeptChange={onWorkflowDeptChange}
+                />
+              )}
               {view === 'tasks' && (
                 <TasksView
                   overview={overview}
-                  sampleTasks={sampleTasks}
                   liveTasks={liveTasks}
                   onOpenTask={openTask}
                   onOpenWorkflow={onOpenWorkflow}
@@ -778,11 +779,28 @@ function MissionShellInner({
   )
 }
 
+function applyLegacyTabIntent(hash: string) {
+  const lower = hash.trim().replace(/^#/, '').toLowerCase()
+
+  try {
+    if (lower === 'approvals') {
+      sessionStorage.setItem('mc-conv-tab', 'approvals')
+      window.dispatchEvent(new Event('mc-open-approvals-tab'))
+    } else if (lower === 'subscriptions' || lower === 'subs' || lower === 'spend') {
+      sessionStorage.setItem('mc-analytics-tab', 'spend')
+      window.dispatchEvent(new CustomEvent('mc-open-analytics-tab', { detail: 'spend' }))
+    }
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
 function MissionControlStateHost() {
   const { selectMission, runtime } = useMissionControl()
   const [view, setView] = useState<View>('home')
   const [pipelineTab, setPipelineTab] = useState<PipelineSubTab>('leads')
   const [workflowMissionId, setWorkflowMissionId] = useState<string | null>(null)
+  const [workflowDept, setWorkflowDept] = useState<string | null>(null)
   const [createMissionOpen, setCreateMissionOpen] = useState(false)
   const [createMissionPreset, setCreateMissionPreset] = useState<CreateMissionPreset | null>(null)
   const [locationVersion, setLocationVersion] = useState(0)
@@ -795,6 +813,7 @@ function MissionControlStateHost() {
 
   const pipelineTabRef = useRef(pipelineTab)
   const workflowMissionIdRef = useRef(workflowMissionId)
+  const workflowDeptRef = useRef(workflowDept)
   const runtimeRef = useRef(runtime)
 
   useEffect(() => {
@@ -806,11 +825,16 @@ function MissionControlStateHost() {
   }, [workflowMissionId])
 
   useEffect(() => {
+    workflowDeptRef.current = workflowDept
+  }, [workflowDept])
+
+  useEffect(() => {
     runtimeRef.current = runtime
   }, [runtime])
 
   const applyHash = useCallback(
     (hash: string) => {
+      applyLegacyTabIntent(hash)
       const nextView = parseView(hash)
 
       setView(nextView)
@@ -821,8 +845,10 @@ function MissionControlStateHost() {
 
       if (nextView === 'workflows') {
         const missionId = parseWorkflowMissionId(hash)
+        const dept = parseWorkflowDept(hash)
 
         setWorkflowMissionId(missionId)
+        setWorkflowDept(dept)
         if (missionId) selectMission(missionId)
       }
     },
@@ -834,18 +860,30 @@ function MissionControlStateHost() {
       setView(nextView)
 
       const nextPipelineTab = opts?.pipelineTab ?? (nextView === 'pipeline' ? pipelineTabRef.current : undefined)
-      const nextMissionId = opts?.missionId ?? (nextView === 'workflows' ? workflowMissionIdRef.current : undefined)
+
+      const nextMissionId = opts?.dept
+        ? null
+        : (opts?.missionId ?? (nextView === 'workflows' ? workflowMissionIdRef.current : undefined))
+
+      const nextDept = opts?.missionId
+        ? null
+        : (opts?.dept ?? (nextView === 'workflows' ? workflowDeptRef.current : undefined))
 
       if (opts?.pipelineTab) setPipelineTab(opts.pipelineTab)
 
-      if (opts?.missionId) {
+      if (opts?.dept) {
+        setWorkflowMissionId(null)
+        setWorkflowDept(opts.dept)
+      } else if (opts?.missionId) {
+        setWorkflowDept(null)
         setWorkflowMissionId(opts.missionId)
         selectMission(opts.missionId)
       }
 
       const nextHash = formatViewHash(nextView, {
         pipelineTab: nextPipelineTab,
-        missionId: nextMissionId ?? null
+        missionId: nextMissionId ?? null,
+        dept: nextDept ?? null
       })
 
       if (window.location.hash.replace(/^#/, '') !== nextHash) {
@@ -881,9 +919,23 @@ function MissionControlStateHost() {
     }
   }, [])
 
+  const onWorkflowDeptChange = useCallback((dept: string) => {
+    setWorkflowMissionId(null)
+    setWorkflowDept(dept)
+    const nextHash = formatViewHash('workflows', { dept })
+
+    if (window.location.hash.replace(/^#/, '') !== nextHash) {
+      const url = new URL(window.location.href)
+
+      url.hash = nextHash
+      window.history.replaceState(null, '', url)
+    }
+  }, [])
+
   const onOpenWorkflow = useCallback(
     (missionId: string) => {
       selectMission(missionId)
+      setWorkflowDept(null)
       setWorkflowMissionId(missionId)
       onNavigate('workflows', { missionId })
     },
@@ -908,11 +960,14 @@ function MissionControlStateHost() {
 
     const handleCustomNavigate = (event: Event) => {
       const raw = String((event as CustomEvent<unknown>).detail ?? '')
+
+      applyLegacyTabIntent(raw)
       const nextView = parseView(raw)
 
       onNavigateRef.current(nextView, {
         pipelineTab: nextView === 'pipeline' ? parsePipelineTab(raw) : undefined,
-        missionId: nextView === 'workflows' ? (parseWorkflowMissionId(raw) ?? undefined) : undefined
+        missionId: nextView === 'workflows' ? (parseWorkflowMissionId(raw) ?? undefined) : undefined,
+        dept: nextView === 'workflows' ? (parseWorkflowDept(raw) ?? undefined) : undefined
       })
     }
 
@@ -1076,11 +1131,13 @@ function MissionControlStateHost() {
       view={view}
       pipelineTab={pipelineTab}
       workflowMissionId={workflowMissionId}
+      workflowDept={workflowDept}
       createMissionOpen={createMissionOpen}
       createMissionPreset={createMissionPreset}
       onCloseCreateMission={onCloseCreateMission}
       onNavigate={onNavigate}
       onPipelineTabChange={onPipelineTabChange}
+      onWorkflowDeptChange={onWorkflowDeptChange}
       onOpenWorkflow={onOpenWorkflow}
       onOpenNewMission={onOpenNewMission}
       selectedTask={selectedTask}

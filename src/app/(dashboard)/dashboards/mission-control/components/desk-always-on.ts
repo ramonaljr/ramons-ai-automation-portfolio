@@ -31,11 +31,11 @@ export function switchedOff(status: number): boolean {
 
 export const NOT_SWITCHED_ON = 'Not switched on yet.'
 
-/** Mission Control opens the mission named in ?mission= on its Tasks view. */
+/** Mission Control opens the mission named in #workflow:<id> on its Workflows canvas view. */
 export function missionHref(missionId: string | null | undefined): string {
   return isUuid(missionId)
-    ? `/dashboards/mission-control?mission=${encodeURIComponent(missionId)}#tasks`
-    : '/dashboards/mission-control#tasks'
+    ? `/dashboards/mission-control#workflow:${encodeURIComponent(missionId)}`
+    : '/dashboards/mission-control#workflows'
 }
 
 /** A date or timestamp as a short Manila day, e.g. "Tue, Dec 15". A plain YYYY-MM-DD is taken as that day. */

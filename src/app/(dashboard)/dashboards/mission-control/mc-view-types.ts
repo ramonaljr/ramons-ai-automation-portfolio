@@ -8,6 +8,7 @@ export type { PipelineSubTab }
 export type McNavigateOptions = {
   pipelineTab?: PipelineSubTab
   missionId?: string
+  dept?: string
 }
 
 export type McShellNav = {

@@ -48,9 +48,9 @@ test('503 and 404 mean the block is not switched on yet', () => {
 })
 
 test('mission links open the mission in Mission Control, and only for a real id', () => {
-  assert.equal(missionHref(M), `/dashboards/mission-control?mission=${M}#tasks`)
-  assert.equal(missionHref('../../x'), '/dashboards/mission-control#tasks')
-  assert.equal(missionHref(null), '/dashboards/mission-control#tasks')
+  assert.equal(missionHref(M), `/dashboards/mission-control#workflow:${M}`)
+  assert.equal(missionHref('../../x'), '/dashboards/mission-control#workflows')
+  assert.equal(missionHref(null), '/dashboards/mission-control#workflows')
 })
 
 test('days are shown in Manila time', () => {

@@ -120,6 +120,9 @@ const nextConfig: NextConfig = {
   basePath: process.env.BASEPATH ?? '',
   reactStrictMode: true,
   pageExtensions: ['js', 'jsx', 'ts', 'tsx'],
+  outputFileTracingIncludes: {
+    '/api/mission-control/roles': ['./integrations/hermes/mission-control/roles/**/*']
+  },
 
   // The private dashboard is a standalone page in public/dashboard/ (built in the
   // client-playbook repo), so its own CSS never meets the site's. /login sends you here.

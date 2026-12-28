@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import { ArrowRight, LayoutGrid, Table2 } from 'lucide-react'
 
@@ -21,6 +21,12 @@ import './setup-views.css'
 
 type AgentsTab = 'roster' | 'health' | 'governance' | 'capabilities' | 'workers'
 
+const AGENTS_TABS: readonly AgentsTab[] = ['roster', 'health', 'governance', 'capabilities', 'workers']
+
+function isAgentsTab(value: string): value is AgentsTab {
+  return (AGENTS_TABS as readonly string[]).includes(value)
+}
+
 export function AgentsView({
   overview,
   onNavigate
@@ -33,6 +39,38 @@ export function AgentsView({
   const [query, setQuery] = useState('')
   const [deptFilter, setDeptFilter] = useState('all')
   const [rosterView, setRosterView] = useState<'table' | 'cards'>('table')
+
+  useEffect(() => {
+    try {
+      const requested = sessionStorage.getItem('mc-agents-tab')
+
+      if (requested) {
+        sessionStorage.removeItem('mc-agents-tab')
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- consume one-shot navigation intent on mount
+        if (isAgentsTab(requested)) setTab(requested)
+      }
+    } catch {
+      // Ignore storage errors.
+    }
+
+    const onOpenAgentsTab = (event: Event) => {
+      const next = String((event as CustomEvent<unknown>).detail ?? '')
+
+      if (!isAgentsTab(next)) return
+
+      try {
+        sessionStorage.removeItem('mc-agents-tab')
+      } catch {
+        // Ignore storage errors.
+      }
+
+      setTab(next)
+    }
+
+    window.addEventListener('mc-open-agents-tab', onOpenAgentsTab)
+
+    return () => window.removeEventListener('mc-open-agents-tab', onOpenAgentsTab)
+  }, [])
 
   const latestMissionUpdate = useMemo(
     () => (missionsData?.missions ?? []).reduce((latest, m) => (m.updatedAt > latest ? m.updatedAt : latest), ''),
