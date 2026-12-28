@@ -212,6 +212,7 @@ function MissionShellInner({
 
   const sidebarMin = useSyncExternalStore(subscribeSidebarMin, readInitialSidebarMin, () => false)
   const prefersDark = useSyncExternalStore(subscribePrefersDark, getPrefersDark, () => false)
+
   const effectiveDark =
     appearance.tint === 'dark' || String(appearance.wallpaper) === 'obsidian' || (appearance.tint === 'auto' && prefersDark)
 
@@ -954,6 +955,7 @@ function MissionControlStateHost() {
     function schedule() {
       if (!active) return
       if (timer) clearTimeout(timer)
+
       if (!document.hidden) {
         timer = setTimeout(() => void load(), 30_000)
       }
