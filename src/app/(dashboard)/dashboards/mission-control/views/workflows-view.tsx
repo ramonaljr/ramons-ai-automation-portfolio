@@ -2,53 +2,25 @@
 
 import { useEffect, useMemo, useState } from 'react'
 
-import {
-  ArrowRight,
-  GitBranch,
-  Layers,
-  MessagesSquare,
-  Plug,
-  Plus,
-  ShieldCheck,
-  Wrench
-} from 'lucide-react'
+import { ArrowRight, GitBranch, Layers, MessagesSquare, Plus } from 'lucide-react'
 
-import { approvedTools } from '@/lib/mission-control/agents'
 import { relativeTimeShort } from '@/lib/mission-control/agentos-metrics'
 import { isOpenMission, missionAssignees, type Mission } from '@/lib/mission-control/missions'
-import { getSupabase } from '@/lib/supabase'
 
-import { AgentAvatar } from '../components/agent-avatar'
-import { postWithConfirm } from '../components/confirm-code'
 import { ConsultThread } from '../components/consult-thread'
+import { DepartmentSwarm } from '../components/department-swarm'
 import { McN8nCanvas } from '../components/mc-n8n-canvas'
+import { emitMcToast, McPillTabs } from '../components/tokari-ui'
 import { useConsults } from '../components/use-consults'
 import { useMemories } from '../components/use-memories'
 import type { McViewProps } from '../mc-view-types'
-import { useMissionControl, type ExtendedMissionAction } from '../mission-control-context'
+import { useActionDecision, useMissionControl, type ExtendedMissionAction } from '../mission-control-context'
 
 import './workflows.css'
 
 export type WorkflowsViewProps = McViewProps & {
   initialMissionId?: string | null
 }
-
-const DEPARTMENTS = [
-  'Chief of Staff',
-  'Orchestrator',
-  'Sales & Revenue Ops',
-  'Delivery & Client Operations',
-  'Finance & Back Office',
-  'Marketing',
-  'Client Success',
-  'Engineering & Data',
-  'Quality Assurance',
-  'Operations'
-] as const
-
-const TOOL_LABEL_BY_ID = new Map<string, { label: string; access: string }>(
-  approvedTools.map(tool => [tool.id, { label: tool.label, access: tool.access }])
-)
 
 function missionTone(status: Mission['status']): 'good' | 'wait' | 'bad' | 'accent' | undefined {
   if (status === 'completed') return 'good'
@@ -59,12 +31,27 @@ function missionTone(status: Mission['status']): 'good' | 'wait' | 'bad' | 'acce
   return undefined
 }
 
-function agentStatusTone(status: string): 'good' | 'wait' | 'bad' | undefined {
-  if (status === 'active') return 'good'
-  if (status === 'onboarding' || status === 'draft') return 'wait'
-  if (status === 'paused') return 'bad'
+function slugifyDept(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
 
-  return undefined
+function parseWorkflowDeptHash(hash: string): string | null {
+  const raw = hash.trim().replace(/^#/, '')
+
+  if (!raw.toLowerCase().startsWith('workflows:')) return null
+  const part = raw.slice('workflows:'.length).trim()
+
+  if (!part) return null
+
+  try {
+    return decodeURIComponent(part).trim() || null
+  } catch {
+    return part
+  }
 }
 
 export function WorkflowsView({
@@ -79,11 +66,13 @@ export function WorkflowsView({
     actionsInbox,
     selectedMissionId,
     selectMission,
-    refreshAll
+    liveTick
   } = useMissionControl()
 
+  const decideAction = useActionDecision()
+
   const [level, setLevel] = useState<'swarms' | 'canvas'>(initialMissionId ? 'canvas' : 'swarms')
-  const [activeDept, setActiveDept] = useState<string>(DEPARTMENTS[0])
+  const [selectedDept, setSelectedDept] = useState<string>('')
   const [localMissionId, setLocalMissionId] = useState<string>(initialMissionId ?? selectedMissionId ?? '')
   const [approvingId, setApprovingId] = useState<string | null>(null)
   const [nowMs, setNowMs] = useState(0)
@@ -99,7 +88,74 @@ export function WorkflowsView({
   }
 
   const missions = useMemo(() => missionsData?.missions ?? [], [missionsData])
-  const refreshKey = useMemo(() => missions.map(m => `${m.id}:${m.version}`).join(','), [missions])
+
+  // Derive departments dynamically from roster + missionAssignees + active mission steps so
+  // custom onboarded departments always appear in the switcher.
+  const departments = useMemo(() => {
+    const seen = new Set<string>()
+    const list: string[] = []
+
+    const push = (name: string) => {
+      const trimmed = name.trim()
+
+      if (!trimmed) return
+      const lower = trimmed.toLowerCase()
+
+      if (seen.has(lower)) return
+      seen.add(lower)
+      list.push(trimmed)
+    }
+
+    for (const meta of missionAssignees) push(meta.department)
+
+    for (const agent of roster) {
+      if (agent.status !== 'retired') push(agent.department)
+    }
+
+    for (const mission of missions) {
+      for (const step of mission.assignments) push(step.department)
+    }
+
+    return list
+  }, [missions, roster])
+
+  const activeDept = useMemo(() => {
+    if (selectedDept && departments.some(d => d.toLowerCase() === selectedDept.toLowerCase())) {
+      return departments.find(d => d.toLowerCase() === selectedDept.toLowerCase())!
+    }
+
+    return departments[0] ?? 'Chief of Staff'
+  }, [departments, selectedDept])
+
+  // Support #workflows:<dept> deep-links on mount and hashchange without mutating the parent router hash.
+  useEffect(() => {
+    const applyDeptFromHash = () => {
+      const parsed = parseWorkflowDeptHash(window.location.hash)
+
+      if (!parsed) return
+      const targetLower = parsed.toLowerCase()
+      const targetSlug = slugifyDept(parsed)
+
+      const matched = departments.find(
+        dept => dept.toLowerCase() === targetLower || slugifyDept(dept) === targetSlug
+      )
+
+      if (matched) {
+        setSelectedDept(matched)
+        setLevel('swarms')
+      }
+    }
+
+    applyDeptFromHash()
+    window.addEventListener('hashchange', applyDeptFromHash)
+
+    return () => window.removeEventListener('hashchange', applyDeptFromHash)
+  }, [departments])
+
+  const refreshKey = useMemo(
+    () => `${liveTick}|${missions.map(m => `${m.id}:${m.version}`).join(',')}`,
+    [liveTick, missions]
+  )
 
   useEffect(() => {
     const initial = window.setTimeout(() => setNowMs(Date.now()), 0)
@@ -116,9 +172,17 @@ export function WorkflowsView({
     [missions, localMissionId, selectedMissionId]
   )
 
+  // Fetch consults ONCE and filter client-side for both the active department and active mission.
   const allConsults = useConsults(null, refreshKey)
-  const missionConsults = useConsults(level === 'canvas' && activeMission ? activeMission.id : null, refreshKey)
   const { memories, reload: reloadMemories } = useMemories(refreshKey)
+
+  const missionConsults = useMemo(
+    () =>
+      activeMission
+        ? allConsults.consults.filter(c => c.missionId === activeMission.id)
+        : [],
+    [activeMission, allConsults.consults]
+  )
 
   const openMission = (missionId: string) => {
     setLocalMissionId(missionId)
@@ -138,11 +202,8 @@ export function WorkflowsView({
 
   const deptRoster = useMemo(() => {
     const lower = activeDept.toLowerCase()
-    const matched = roster.filter(agent => agent.status !== 'retired' && agent.department.toLowerCase() === lower)
 
-    if (matched.length > 0) return matched
-
-    return []
+    return roster.filter(agent => agent.status !== 'retired' && agent.department.toLowerCase() === lower)
   }, [roster, activeDept])
 
   const fallbackMeta = useMemo(
@@ -158,16 +219,6 @@ export function WorkflowsView({
 
     return profiles
   }, [deptRoster, fallbackMeta])
-
-  const deptToolIds = useMemo(() => {
-    const ids = new Set<string>()
-
-    for (const agent of deptRoster) {
-      for (const toolId of agent.toolAllowlist) ids.add(toolId)
-    }
-
-    return Array.from(ids)
-  }, [deptRoster])
 
   const deptConsults = useMemo(
     () =>
@@ -187,10 +238,17 @@ export function WorkflowsView({
     ).length
   }, [actionsInbox, deptMissions])
 
-  const deptMissionCount = (dept: string) =>
-    missions.filter(
-      m => isOpenMission(m) && m.assignments.some(step => step.department.toLowerCase() === dept.toLowerCase())
-    ).length
+  const deptTabs = useMemo(
+    () =>
+      departments.map(dept => ({
+        id: dept,
+        label: dept,
+        count: missions.filter(
+          m => isOpenMission(m) && m.assignments.some(step => step.department.toLowerCase() === dept.toLowerCase())
+        ).length
+      })),
+    [departments, missions]
+  )
 
   const activeRunCountForProfile = (profile: string) => {
     const match = runtime?.profiles?.find(item => item.profile.toLowerCase() === profile.toLowerCase())
@@ -203,36 +261,25 @@ export function WorkflowsView({
     setApprovingId(action.id)
 
     try {
-      const token = (await getSupabase()?.auth.getSession())?.data.session?.access_token
-
-      const result = await postWithConfirm(extra =>
-        fetch('/api/mission-control/actions', {
-          method: 'POST',
-          cache: 'no-store',
-          headers: {
-            'Content-Type': 'application/json',
-            ...(token ? { Authorization: `Bearer ${token}` } : {})
-          },
-          body: JSON.stringify({
-            command: 'approve',
-            missionId: action.mission_id,
-            actionId: action.id,
-            title: action.title,
-            checklist: action.checklist ?? [],
-            ...extra
-          })
-        })
-      )
+      const result = await decideAction({
+        command: 'approve',
+        missionId: action.mission_id,
+        actionId: action.id,
+        title: action.title,
+        checklist: action.checklist ?? []
+      })
 
       if (!result.ok) {
-        return typeof result.data.error === 'string' ? result.data.error : 'The approval did not go through.'
+        const errorText = result.error ?? 'The approval did not go through.'
+
+        emitMcToast(errorText, 'bad')
+
+        return errorText
       }
 
-      await refreshAll()
+      emitMcToast(`Approved: ${action.title}`, 'ok')
 
       return null
-    } catch {
-      return 'The approval service did not answer. Check your connection and try again.'
     } finally {
       setApprovingId(null)
     }
@@ -255,11 +302,11 @@ export function WorkflowsView({
           <p>
             {level === 'swarms'
               ? 'Department agent swarms, approved tools, live consults, and connected n8n gates.'
-              : 'Interactive per-task workflow canvas with hand-offs, sub-nodes, and owner controls.'}
+              : 'Interactive per-task workflow canvas with hand-offs, replay, sub-nodes, and owner controls.'}
           </p>
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+        <div className='mc-wf-head-actions'>
           <div className='mc-v2-tabs' role='tablist' aria-label='Workflow level'>
             <button
               type='button'
@@ -268,7 +315,7 @@ export function WorkflowsView({
               className='mc-v2-tab'
               onClick={() => setLevel('swarms')}
             >
-              <Layers size={13} style={{ marginRight: 5, verticalAlign: '-2px' }} aria-hidden='true' />
+              <Layers size={13} aria-hidden='true' />
               Agent swarms
             </button>
             <button
@@ -279,7 +326,7 @@ export function WorkflowsView({
               disabled={!activeMission}
               onClick={() => setLevel('canvas')}
             >
-              <GitBranch size={13} style={{ marginRight: 5, verticalAlign: '-2px' }} aria-hidden='true' />
+              <GitBranch size={13} aria-hidden='true' />
               Task canvas
             </button>
           </div>
@@ -293,169 +340,78 @@ export function WorkflowsView({
 
       {level === 'swarms' ? (
         <>
-          <div className='mc-wf-dept-strip' role='group' aria-label='Departments'>
-            {DEPARTMENTS.map(dept => {
-              const count = deptMissionCount(dept)
-
-              return (
-                <button
-                  key={dept}
-                  type='button'
-                  className='mc-wf-dept-chip'
-                  aria-pressed={activeDept === dept}
-                  onClick={() => setActiveDept(dept)}
-                >
-                  <span>{dept}</span>
-                  {count > 0 && <span className='mc-wf-dept-count'>{count}</span>}
-                </button>
-              )
-            })}
+          <div className='mc-wf-dept-strip'>
+            <McPillTabs
+              tabs={deptTabs}
+              value={activeDept}
+              onChange={setSelectedDept}
+              layoutId='mc-wf-dept-pill'
+              ariaLabel='Departments'
+            />
           </div>
 
-          <div className='mc-v2-card'>
-            <div className='mc-v2-card-head'>
-              <div>
-                <h2>{activeDept} swarm</h2>
-                <p className='mc-v2-note'>
-                  Live Hermes agents assigned to this department, with approved tool access and approval gates.
-                </p>
-              </div>
-              <span className='mc-wf-chip' data-tone={deptPendingApprovals > 0 ? 'wait' : 'good'}>
-                <ShieldCheck size={13} aria-hidden='true' />
-                Owner approval gate: {deptPendingApprovals > 0 ? `${deptPendingApprovals} pending` : 'Clear'}
-              </span>
-            </div>
-
-            <div className='mc-wf-agent-grid'>
-              {deptRoster.length > 0
-                ? deptRoster.map(agent => {
-                    const running = activeRunCountForProfile(agent.hermesProfile)
-
-                    return (
-                      <article key={agent.id} className='mc-wf-agent-card'>
-                        <div className='mc-wf-agent-head'>
-                          <AgentAvatar id={agent.slug} name={agent.displayName} size={42} />
-                          <div className='mc-wf-agent-meta'>
-                            <strong>{agent.displayName}</strong>
-                            <small>profile: {agent.hermesProfile}</small>
-                          </div>
-                          <span className='mc-v2-pill' data-tone={agentStatusTone(agent.status)}>
-                            {running > 0 ? `${running} running` : agent.status}
-                          </span>
-                        </div>
-
-                        <div className='mc-wf-chip-row'>
-                          <span className='mc-wf-chip'>{agent.modelTier} tier</span>
-                          <span className='mc-wf-chip'>{agent.toolPolicy.replaceAll('_', ' ')}</span>
-                          <span className='mc-wf-chip'>max {agent.maxConcurrent}x</span>
-                        </div>
-
-                        {agent.toolAllowlist.length > 0 ? (
-                          <div className='mc-wf-chip-row'>
-                            {agent.toolAllowlist.map(toolId => {
-                              const meta = TOOL_LABEL_BY_ID.get(toolId)
-
-                              return (
-                                <span
-                                  key={toolId}
-                                  className='mc-wf-chip'
-                                  data-tone={meta?.access === 'safe write' ? 'wait' : 'accent'}
-                                >
-                                  <Wrench size={11} aria-hidden='true' />
-                                  {meta?.label ?? toolId}
-                                </span>
-                              )
-                            })}
-                          </div>
-                        ) : (
-                          <p className='mc-v2-note'>Inference only: no external tool writes enabled.</p>
-                        )}
-                      </article>
-                    )
-                  })
-                : fallbackMeta.map(meta => {
-                    const running = activeRunCountForProfile(meta.id)
-
-                    return (
-                      <article key={meta.id} className='mc-wf-agent-card'>
-                        <div className='mc-wf-agent-head'>
-                          <AgentAvatar id={meta.id} name={meta.name} size={42} />
-                          <div className='mc-wf-agent-meta'>
-                            <strong>{meta.name}</strong>
-                            <small>profile: {meta.id}</small>
-                          </div>
-                          <span className='mc-v2-pill' data-tone={running > 0 ? 'good' : undefined}>
-                            {running > 0 ? `${running} running` : 'ready'}
-                          </span>
-                        </div>
-                        <p className='mc-v2-note'>
-                          Roster metadata syncing from Hermes registry. Department hand-offs remain active.
-                        </p>
-                      </article>
-                    )
-                  })}
-            </div>
-
-            {deptToolIds.length > 0 && (
-              <div>
-                <p className='mc-v2-note' style={{ marginBottom: 6 }}>
-                  Approved tools for {activeDept}
-                </p>
-                <div className='mc-wf-chip-row'>
-                  {deptToolIds.map(toolId => {
-                    const meta = TOOL_LABEL_BY_ID.get(toolId)
-
-                    return (
-                      <span
-                        key={toolId}
-                        className='mc-wf-chip'
-                        data-tone={meta?.access === 'safe write' ? 'wait' : undefined}
-                      >
-                        {meta?.label ?? toolId} ({meta?.access ?? 'read'})
-                      </span>
-                    )
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
+          <DepartmentSwarm
+            department={activeDept}
+            agents={deptRoster}
+            fallbackMeta={fallbackMeta}
+            activeRunCountForProfile={activeRunCountForProfile}
+            connectors={connectors}
+            consults={deptConsults}
+            pendingApprovals={deptPendingApprovals}
+            missions={deptMissions}
+            reducedMotion={reducedMotion}
+            onOpenMission={openMission}
+          />
 
           <div className='mc-v2-grid-2'>
             <article className='mc-v2-card'>
               <div className='mc-v2-card-head'>
                 <div>
-                  <h2>Connected n8n connectors</h2>
-                  <p className='mc-v2-note'>Server-enforced webhook gates for external actions.</p>
+                  <h2>Missions involving {activeDept}</h2>
+                  <p className='mc-v2-note'>Click any mission to open its Level 2 per-task n8n canvas.</p>
                 </div>
-                <span className='mc-v2-pill'>
-                  <Plug size={12} aria-hidden='true' />
-                  {connectors.filter(c => c.enabled).length}/{connectors.length} on
-                </span>
+                <span className='mc-v2-pill'>{deptMissions.length} missions</span>
               </div>
 
-              {connectors.length === 0 ? (
-                <p className='mc-v2-note'>No connector status returned yet.</p>
+              {deptMissions.length === 0 ? (
+                <div className='mc-v2-empty'>
+                  <strong>No missions touch {activeDept} yet</strong>
+                  <p>Select another department or launch a new mission to inspect its execution canvas.</p>
+                  {missions.length > 0 && (
+                    <button
+                      type='button'
+                      className='mc-v2-btn is-sm'
+                      onClick={() => openMission(missions[0].id)}
+                    >
+                      Open latest mission canvas
+                      <ArrowRight size={13} aria-hidden='true' />
+                    </button>
+                  )}
+                </div>
               ) : (
-                <div className='mc-wf-conn-grid'>
-                  {connectors.map(connector => {
-                    const isWarn = connector.enabled && connector.n8nActive === false
-
-                    return (
-                      <div key={connector.actionType} className='mc-wf-conn-card'>
-                        <div style={{ minWidth: 0 }}>
-                          <strong>{connector.label}</strong>
-                          <small>{connector.app}</small>
-                        </div>
-                        <span
-                          className='mc-wf-light'
-                          data-on={connector.enabled && !isWarn ? 'true' : undefined}
-                          data-state={isWarn ? 'warn' : undefined}
-                          title={connector.enabled ? (isWarn ? 'n8n workflow inactive' : 'Active') : 'Disabled'}
-                          aria-label={connector.enabled ? 'Connected' : 'Disabled'}
-                        />
+                <div className='mc-wf-mission-list'>
+                  {deptMissions.map(mission => (
+                    <button
+                      key={mission.id}
+                      type='button'
+                      className='mc-wf-mission-item'
+                      onClick={() => openMission(mission.id)}
+                    >
+                      <div className='mc-wf-mission-copy'>
+                        <strong>{mission.title}</strong>
+                        <small>
+                          {mission.assignments.length} steps · {mission.priority} ·{' '}
+                          {nowMs > 0 ? relativeTimeShort(mission.updatedAt, nowMs) : 'Recent'}
+                        </small>
                       </div>
-                    )
-                  })}
+                      <div className='mc-wf-mission-end'>
+                        <span className='mc-v2-pill' data-tone={missionTone(mission.status)}>
+                          {mission.status.replaceAll('_', ' ')}
+                        </span>
+                        <ArrowRight size={14} aria-hidden='true' />
+                      </div>
+                    </button>
+                  ))}
                 </div>
               )}
             </article>
@@ -466,7 +422,10 @@ export function WorkflowsView({
                   <h2>Live consult edges</h2>
                   <p className='mc-v2-note'>Peer-to-peer questions involving {activeDept}.</p>
                 </div>
-                <span className='mc-v2-pill' data-tone={deptConsults.some(c => c.status === 'open') ? 'wait' : undefined}>
+                <span
+                  className='mc-v2-pill'
+                  data-tone={deptConsults.some(c => c.status === 'open') ? 'wait' : undefined}
+                >
                   <MessagesSquare size={12} aria-hidden='true' />
                   {deptConsults.length}
                 </span>
@@ -475,7 +434,7 @@ export function WorkflowsView({
               {deptConsults.length === 0 ? (
                 <p className='mc-v2-note'>No cross-department consults recorded for {activeDept}.</p>
               ) : (
-                <div style={{ display: 'grid', gap: 10 }}>
+                <div className='mc-wf-consult-stack'>
                   {Array.from(new Set(deptConsults.map(c => c.parentAssignmentId)))
                     .slice(0, 4)
                     .map(parentId => (
@@ -490,69 +449,14 @@ export function WorkflowsView({
               )}
             </article>
           </div>
-
-          <article className='mc-v2-card'>
-            <div className='mc-v2-card-head'>
-              <div>
-                <h2>Missions involving {activeDept}</h2>
-                <p className='mc-v2-note'>Click any mission to open its Level 2 per-task n8n canvas.</p>
-              </div>
-              <span className='mc-v2-pill'>{deptMissions.length} missions</span>
-            </div>
-
-            {deptMissions.length === 0 ? (
-              <div className='mc-v2-empty'>
-                <strong>No missions touch {activeDept} yet</strong>
-                <p>Select another department or launch a new mission to inspect its execution canvas.</p>
-                {missions.length > 0 && (
-                  <button
-                    type='button'
-                    className='mc-v2-btn is-sm'
-                    onClick={() => openMission(missions[0].id)}
-                  >
-                    Open latest mission canvas
-                    <ArrowRight size={13} aria-hidden='true' />
-                  </button>
-                )}
-              </div>
-            ) : (
-              <div className='mc-wf-mission-list'>
-                {deptMissions.map(mission => (
-                  <button
-                    key={mission.id}
-                    type='button'
-                    className='mc-wf-mission-item'
-                    onClick={() => openMission(mission.id)}
-                  >
-                    <div style={{ minWidth: 0 }}>
-                      <strong>{mission.title}</strong>
-                      <small>
-                        {mission.assignments.length} steps · {mission.priority} ·{' '}
-                        {nowMs > 0 ? relativeTimeShort(mission.updatedAt, nowMs) : 'Recent'}
-                      </small>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span className='mc-v2-pill' data-tone={missionTone(mission.status)}>
-                        {mission.status.replaceAll('_', ' ')}
-                      </span>
-                      <ArrowRight size={14} aria-hidden='true' />
-                    </div>
-                  </button>
-                ))}
-              </div>
-            )}
-          </article>
         </>
       ) : activeMission ? (
         <McN8nCanvas
           key={activeMission.id}
           mission={activeMission}
-          consults={missionConsults.consults}
+          consults={missionConsults}
           memories={memories}
-          onConsultsChanged={() => {
-            missionConsults.reload()
-            allConsults.reload()
-          }}
+          onConsultsChanged={allConsults.reload}
           onMemoriesChanged={reloadMemories}
           onBack={() => setLevel('swarms')}
           allMissions={missions}

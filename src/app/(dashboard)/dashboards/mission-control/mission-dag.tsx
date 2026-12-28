@@ -2,10 +2,23 @@
 
 import { useMemo } from 'react'
 
-import { AlertTriangle, CheckCircle2, Clock, CircleDot, Loader2, RotateCcw, ArrowRight } from 'lucide-react'
+import {
+  AlertTriangle,
+  ArrowRight,
+  CheckCircle2,
+  CircleDot,
+  Clock,
+  Loader2,
+  RotateCcw,
+  UserCheck
+} from 'lucide-react'
 
 import type { Consult } from '@/lib/mission-control/consults'
-import type { AssignmentStatus, MissionAssignment } from '@/lib/mission-control/missions'
+import {
+  ASSIGNMENT_STATUS_LABELS,
+  type AssignmentStatus,
+  type MissionAssignment
+} from '@/lib/mission-control/missions'
 
 function StatusIcon({ status }: { status: AssignmentStatus }) {
   switch (status) {
@@ -13,6 +26,8 @@ function StatusIcon({ status }: { status: AssignmentStatus }) {
       return <CheckCircle2 size={15} aria-hidden='true' />
     case 'in_progress':
       return <Loader2 size={15} className='mc-spin' aria-hidden='true' />
+    case 'waiting_owner':
+      return <UserCheck size={15} aria-hidden='true' />
     case 'blocked':
       return <AlertTriangle size={15} aria-hidden='true' />
     case 'submitted':
@@ -105,41 +120,45 @@ export function MissionDag({
         {layers.map((layer, layerIndex) => (
           <div className='mc-dag-stage' key={layerIndex}>
             <div className='mc-dag-column'>
-              {layer.map(a => (
-                <button
-                  key={a.id}
-                  type='button'
-                  className='mc-dag-node'
-                  data-status={a.status}
-                  data-active={activeAssignmentId === a.id ? 'true' : undefined}
-                  data-consult={consultFor.has(a.id) ? 'true' : undefined}
-                  onClick={() => {
-                    onSelectAssignment?.(a.id)
-                    const el = document.getElementById(`assignment-${a.id}`)
+              {layer.map(a => {
+                const statusLabel = ASSIGNMENT_STATUS_LABELS[a.status] ?? a.status.replaceAll('_', ' ')
 
-                    el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-                  }}
-                  title={`${a.title} (${a.department}) · ${a.status.replaceAll('_', ' ')}${
-                    consultFor.has(a.id) ? ` · consult for ${consultFor.get(a.id)?.askingProfile}` : ''
-                  }`}
-                >
-                  <span className='mc-dag-node-head'>
-                    <span className='mc-dag-icon' data-status={a.status}>
-                      <StatusIcon status={a.status} />
+                return (
+                  <button
+                    key={a.id}
+                    type='button'
+                    className='mc-dag-node'
+                    data-status={a.status}
+                    data-active={activeAssignmentId === a.id ? 'true' : undefined}
+                    data-consult={consultFor.has(a.id) ? 'true' : undefined}
+                    onClick={() => {
+                      onSelectAssignment?.(a.id)
+                      const el = document.getElementById(`assignment-${a.id}`)
+
+                      el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                    }}
+                    title={`${a.title} (${a.department}) · ${statusLabel}${
+                      consultFor.has(a.id) ? ` · consult for ${consultFor.get(a.id)?.askingProfile}` : ''
+                    }`}
+                  >
+                    <span className='mc-dag-node-head'>
+                      <span className='mc-dag-icon' data-status={a.status}>
+                        <StatusIcon status={a.status} />
+                      </span>
+                      <span className='mc-dag-dept'>{a.department}</span>
                     </span>
-                    <span className='mc-dag-dept'>{a.department}</span>
-                  </span>
-                  <strong className='mc-dag-title'>{a.title}</strong>
-                  <span className='mc-dag-status'>
-                    {a.status.replaceAll('_', ' ')}
-                    {consultFor.has(a.id) ? ` · consult for ${consultFor.get(a.id)?.askingProfile}` : ''}
-                  </span>
-                </button>
-              ))}
+                    <strong className='mc-dag-title'>{a.title}</strong>
+                    <span className='mc-dag-status'>
+                      {statusLabel}
+                      {consultFor.has(a.id) ? ` · consult for ${consultFor.get(a.id)?.askingProfile}` : ''}
+                    </span>
+                  </button>
+                )
+              })}
             </div>
             {layerIndex < layers.length - 1 && (
               <div className='mc-dag-connector' aria-hidden='true'>
-                <ArrowRight size={16} />
+                <ArrowRight size={15} strokeWidth={1.75} />
               </div>
             )}
           </div>
