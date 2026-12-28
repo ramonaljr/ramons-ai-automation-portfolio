@@ -306,6 +306,53 @@ export function parseClientNotes(
   }
 }
 
+/**
+ * Parses one GET /api/mission-control/memories response into per-engagement note buckets so
+ * the Clients tab never issues N+1 per-client fetches.
+ */
+export function parseAllClientNotes(value: unknown): {
+  available: boolean
+  byEngagement: Record<string, { active: ClientNote[]; proposed: ClientNote[] }>
+} {
+  const body = record(value)
+  const memories: unknown[] = body && Array.isArray(body.memories) ? body.memories : []
+  const byEngagement: Record<string, { active: ClientNote[]; proposed: ClientNote[] }> = {}
+
+  for (const item of memories) {
+    const row = record(item)
+
+    if (
+      !row ||
+      !isUuid(row.id) ||
+      !isUuid(row.engagementId) ||
+      (row.status !== 'proposed' && row.status !== 'active') ||
+      typeof row.content !== 'string' ||
+      typeof row.kind !== 'string'
+    ) {
+      continue
+    }
+
+    const bucket = (byEngagement[row.engagementId] ??= { active: [], proposed: [] })
+
+    const note: ClientNote = {
+      id: row.id,
+      kind: row.kind,
+      content: row.content.slice(0, 500),
+      status: row.status as 'proposed' | 'active',
+      profile: typeof row.profile === 'string' ? row.profile.slice(0, 64) : '',
+      createdAt: typeof row.createdAt === 'string' ? row.createdAt : ''
+    }
+
+    if (note.status === 'active') bucket.active.push(note)
+    else bucket.proposed.push(note)
+  }
+
+  return {
+    available: body?.available !== false,
+    byEngagement
+  }
+}
+
 // ---------- Clients on this page ----------
 
 export type DeskClient = { engagementId: string; name: string }
