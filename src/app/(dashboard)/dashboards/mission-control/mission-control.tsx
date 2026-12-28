@@ -3,7 +3,6 @@
 import {
   useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -14,6 +13,7 @@ import {
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
+  ArrowUpRight,
   BarChart3,
   Bell,
   BookOpen,
@@ -41,6 +41,7 @@ import {
   Settings,
   X
 } from 'lucide-react'
+import { motion, MotionConfig } from 'motion/react'
 
 import { rememberDashboard } from '@/lib/dashboard-home'
 import { computeAgentOsSummary } from '@/lib/mission-control/agentos-metrics'
@@ -61,11 +62,12 @@ import { type AgentBoardTask } from './agent-board'
 import { AppearanceSettings, useMissionAppearance } from './appearance'
 import { CommandPalette } from './components/command-palette'
 import { ConfirmCodeHost } from './components/confirm-code'
+import { CreateMissionModal, type CreateMissionPreset } from './components/create-mission-modal'
+import { McToastHost } from './components/tokari-ui'
 import { usePipelineSnapshot } from './components/use-pipeline'
 import { useMergedWaitingItems } from './components/waiting-on-you'
 import type { McNavigateOptions, McViewProps } from './mc-view-types'
 import { MissionControlProvider, useMissionControl } from './mission-control-context'
-import { RuntimeLimits } from './runtime-limits'
 import { AgentsView } from './views/agents-view'
 import { AnalyticsView } from './views/analytics-view'
 import { AuditView } from './views/audit-view'
@@ -123,6 +125,19 @@ const sampleTasks: Task[] = missionControlSample.tasks.map(task => ({
 }))
 
 const sidebarListeners = new Set<() => void>()
+const colorSchemeMedia = '(prefers-color-scheme: dark)'
+
+function subscribePrefersDark(listener: () => void) {
+  const media = window.matchMedia(colorSchemeMedia)
+
+  media.addEventListener('change', listener)
+
+  return () => media.removeEventListener('change', listener)
+}
+
+function getPrefersDark() {
+  return window.matchMedia(colorSchemeMedia).matches
+}
 
 function readInitialSidebarMin(): boolean {
   try {
@@ -151,7 +166,9 @@ function MissionShellInner({
   view,
   pipelineTab,
   workflowMissionId,
-  createMissionSignal,
+  createMissionOpen,
+  createMissionPreset,
+  onCloseCreateMission,
   onNavigate,
   onPipelineTabChange,
   onOpenWorkflow,
@@ -170,11 +187,13 @@ function MissionShellInner({
   view: View
   pipelineTab: PipelineSubTab
   workflowMissionId: string | null
-  createMissionSignal: number
+  createMissionOpen: boolean
+  createMissionPreset: CreateMissionPreset | null
+  onCloseCreateMission: () => void
   onNavigate: (view: View, opts?: McNavigateOptions) => void
   onPipelineTabChange: (tab: PipelineSubTab) => void
   onOpenWorkflow: (missionId: string) => void
-  onOpenNewMission: () => void
+  onOpenNewMission: (preset?: CreateMissionPreset | null) => void
   selectedTask: Task | null
   setSelectedTask: (task: Task | null) => void
   overview: Overview | null
@@ -192,11 +211,14 @@ function MissionShellInner({
   const pipeline = usePipelineSnapshot()
 
   const sidebarMin = useSyncExternalStore(subscribeSidebarMin, readInitialSidebarMin, () => false)
+  const prefersDark = useSyncExternalStore(subscribePrefersDark, getPrefersDark, () => false)
+  const effectiveDark =
+    appearance.tint === 'dark' || String(appearance.wallpaper) === 'obsidian' || (appearance.tint === 'auto' && prefersDark)
+
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [brandMenuOpen, setBrandMenuOpen] = useState(false)
   const [appearanceOpen, setAppearanceOpen] = useState(false)
-  const [search, setSearch] = useState('')
-  const [searchOpen, setSearchOpen] = useState(false)
+  const [paletteOpen, setPaletteOpen] = useState(false)
 
   const brandMenuRef = useRef<HTMLDivElement>(null)
   const router = useRouter()
@@ -208,6 +230,9 @@ function MissionShellInner({
   const agentSummary = computeAgentOsSummary({ missionsData, runtime, overview, roster })
   const onlineAgentsCount = agentSummary.activeAgents + agentSummary.idleAgents
   const totalAgentsCount = agentSummary.collectives.length
+  const activeRunsCount = (runtime?.profiles ?? []).reduce((sum, profile) => sum + profile.active.length, 0)
+  const maxConcurrent = Math.max(1, runtime?.maxConcurrent ?? runtime?.settings?.maxConcurrent ?? 4)
+  const capacityPct = Math.min(100, Math.round((activeRunsCount / maxConcurrent) * 100))
 
   useEffect(() => {
     rememberDashboard('mission-control')
@@ -273,18 +298,34 @@ function MissionShellInner({
   }
 
   const isChecking = !overview && connection === 'Checking connection'
+  const isBoardOnlyDown = !runtimeUnavailable && boardOnlyDown(overview, runtime)
 
-  const isDegraded =
-    !isChecking &&
-    !(!runtimeUnavailable && boardOnlyDown(overview, runtime)) &&
-    (runtimeUnavailable ||
-      Boolean(overview?.stale) ||
-      overview?.status === 'error' ||
-      overview?.status === 'disconnected')
+  const opState: 'checking' | 'paused' | 'partial' | 'stale' | 'down' | 'ok' = isChecking
+    ? 'checking'
+    : runtime?.dispatchPaused
+      ? 'paused'
+      : isBoardOnlyDown
+        ? 'partial'
+        : overview?.stale || runtime?.status === 'stale'
+          ? 'stale'
+          : runtimeUnavailable || overview?.status === 'error' || overview?.status === 'disconnected'
+            ? 'down'
+            : 'ok'
 
-  const opState = isChecking ? 'checking' : isDegraded ? 'down' : 'ok'
-  const opLabel = isChecking ? 'Checking' : isDegraded ? 'Hermes issue' : 'Connected'
-  const opTitle = isChecking ? 'Checking Hermes' : connection
+  const opLabel =
+    opState === 'checking'
+      ? 'Checking'
+      : opState === 'paused'
+        ? 'Paused'
+        : opState === 'partial'
+          ? 'Board offline · Worker ok'
+          : opState === 'stale'
+            ? 'Stale'
+            : opState === 'down'
+              ? 'Offline'
+              : 'Connected'
+
+  const opTitle = isChecking ? 'Checking Hermes' : `${opLabel} · ${connection}`
 
   async function handleSignOut() {
     setBrandMenuOpen(false)
@@ -292,55 +333,10 @@ function MissionShellInner({
     router.replace('/login')
   }
 
-  const trimmed = search.trim().toLowerCase()
-
-  const searchResults = useMemo(() => {
-    if (!trimmed) return { pages: [], missions: [], leads: [], agents: [] }
-
-    const pages = NAV_ITEMS.filter(item => item.label.toLowerCase().includes(trimmed)).slice(0, 4)
-
-    const missions = (missionsData?.missions ?? [])
-      .filter(
-        mission =>
-          mission.title.toLowerCase().includes(trimmed) ||
-          mission.objective.toLowerCase().includes(trimmed) ||
-          mission.assignments.some(
-            step => step.title.toLowerCase().includes(trimmed) || step.department.toLowerCase().includes(trimmed)
-          )
-      )
-      .slice(0, 5)
-
-    const leads = (pipeline.snapshot?.leads ?? [])
-      .filter(
-        lead =>
-          lead.name.toLowerCase().includes(trimmed) ||
-          (lead.company ?? '').toLowerCase().includes(trimmed) ||
-          (lead.email ?? '').toLowerCase().includes(trimmed)
-      )
-      .slice(0, 4)
-
-    const agents = roster
-      .filter(
-        entry =>
-          entry.displayName.toLowerCase().includes(trimmed) ||
-          entry.department.toLowerCase().includes(trimmed) ||
-          entry.hermesProfile.toLowerCase().includes(trimmed)
-      )
-      .slice(0, 4)
-
-    return { pages, missions, leads, agents }
-  }, [trimmed, missionsData, pipeline.snapshot, roster])
-
-  const hasSearchHits =
-    searchResults.pages.length > 0 ||
-    searchResults.missions.length > 0 ||
-    searchResults.leads.length > 0 ||
-    searchResults.agents.length > 0
-
   const viewProps: McViewProps = {
     onNavigate,
     onOpenWorkflow,
-    onOpenNewMission,
+    onOpenNewMission: () => onOpenNewMission(null),
     overview,
     connection,
     appearance,
@@ -348,20 +344,21 @@ function MissionShellInner({
   }
 
   return (
-    <div
-      className={`mc mc-v2${sidebarMin ? ' mc-v2-min' : ''}`}
-      data-wallpaper={appearance.wallpaper}
-      data-tint={appearance.tint}
-      data-motion={motionEnabled ? 'on' : 'off'}
-      style={
-        {
-          '--mc-wall-dim': appearance.dim / 100,
-          '--mc-frost': appearance.frost / 100,
-          '--mc-gblur': `${appearance.blur}px`,
-          ...(appearance.image ? { '--mc-wall-image': `url("${appearance.image}")` } : {})
-        } as CSSProperties
-      }
-    >
+    <MotionConfig reducedMotion='user'>
+      <div
+        className={`mc mc-v2${sidebarMin ? ' mc-v2-min' : ''}${effectiveDark ? ' dark' : ''}`}
+        data-wallpaper={appearance.wallpaper}
+        data-tint={appearance.tint}
+        data-motion={motionEnabled ? 'on' : 'off'}
+        style={
+          {
+            '--mc-wall-dim': appearance.dim / 100,
+            '--mc-frost': appearance.frost / 100,
+            '--mc-gblur': `${appearance.blur}px`,
+            ...(appearance.image ? { '--mc-wall-image': `url("${appearance.image}")` } : {})
+          } as CSSProperties
+        }
+      >
       <div className='mc-wallpaper' aria-hidden='true' />
 
       {drawerOpen && <div className='mc-v2-backdrop' aria-hidden='true' onClick={() => setDrawerOpen(false)} />}
@@ -488,6 +485,14 @@ function MissionShellInner({
                           setDrawerOpen(false)
                         }}
                       >
+                        {active && (
+                          <motion.span
+                            layoutId='mc-nav-pill'
+                            className='mc-v2-nav-pill'
+                            transition={{ type: 'spring', stiffness: 460, damping: 36 }}
+                            aria-hidden='true'
+                          />
+                        )}
                         <Icon size={17} aria-hidden='true' />
                         <span className='mc-v2-nav-label'>{label}</span>
                         {badge && (
@@ -502,14 +507,45 @@ function MissionShellInner({
           </nav>
 
           <div className='mc-v2-aside-foot'>
-            <a
-              href='/dashboard'
-              className='mc-v2-desk-link'
-              onClick={() => rememberDashboard('client-desk')}
-            >
-              <span>Open Client Desk</span>
-              <LayoutGrid size={14} aria-hidden='true' />
-            </a>
+            <div className='mc-v2-pulse-foot' data-state={opState}>
+              <div className='mc-v2-pulse-head'>
+                <span className='mc-v2-pulse-status'>
+                  <i aria-hidden='true' />
+                  <strong>Hermes</strong>
+                </span>
+                <span className='mc-v2-pulse-label'>{opLabel}</span>
+              </div>
+
+              <div className='mc-v2-pulse-cap'>
+                <div className='mc-v2-pulse-cap-meta'>
+                  <span>Active runs</span>
+                  <span>
+                    {activeRunsCount}/{maxConcurrent}
+                  </span>
+                </div>
+                <div className='mc-v2-pulse-bar' aria-hidden='true'>
+                  <span style={{ width: `${capacityPct}%` }} />
+                </div>
+              </div>
+
+              <div className='mc-v2-pulse-stats'>
+                <span>
+                  <strong>{openMissionsCount}</strong> open
+                </span>
+                <span>
+                  <strong>{waitingCount}</strong> waiting
+                </span>
+              </div>
+
+              <a
+                href='/dashboard'
+                className='mc-v2-pulse-desk'
+                onClick={() => rememberDashboard('client-desk')}
+              >
+                <span>Client Desk</span>
+                <ArrowUpRight size={13} aria-hidden='true' />
+              </a>
+            </div>
           </div>
         </aside>
 
@@ -525,123 +561,30 @@ function MissionShellInner({
                 <Menu size={18} aria-hidden='true' />
               </button>
 
-              <div className='mc-v2-search-wrap'>
-                <Search size={15} className='mc-v2-search-icon' aria-hidden='true' />
-                <input
-                  type='search'
-                  className='mc-v2-search'
-                  placeholder='Search missions, leads, agents, or pages'
-                  value={search}
-                  onFocus={() => setSearchOpen(true)}
-                  onBlur={() => setTimeout(() => setSearchOpen(false), 160)}
-                  onChange={event => {
-                    setSearch(event.target.value)
-                    setSearchOpen(true)
-                  }}
-                  aria-label='Search missions, leads, agents, or pages'
-                />
-
-                {searchOpen && trimmed && (
-                  <div className='mc-v2-search-drop' role='listbox' aria-label='Search results'>
-                    {!hasSearchHits && <p className='mc-v2-note' style={{ padding: '6px 8px' }}>No matching results.</p>}
-
-                    {searchResults.pages.length > 0 && (
-                      <>
-                        <span className='mc-v2-search-group-label'>Pages</span>
-                        {searchResults.pages.map(item => (
-                          <button
-                            key={`page:${item.id}`}
-                            type='button'
-                            className='mc-v2-search-hit'
-                            onMouseDown={event => event.preventDefault()}
-                            onClick={() => {
-                              onNavigate(item.id)
-                              setSearch('')
-                              setSearchOpen(false)
-                            }}
-                          >
-                            <span>{item.label}</span>
-                            <small>{item.group}</small>
-                          </button>
-                        ))}
-                      </>
-                    )}
-
-                    {searchResults.missions.length > 0 && (
-                      <>
-                        <span className='mc-v2-search-group-label'>Missions</span>
-                        {searchResults.missions.map(mission => (
-                          <button
-                            key={`mission:${mission.id}`}
-                            type='button'
-                            className='mc-v2-search-hit'
-                            onMouseDown={event => event.preventDefault()}
-                            onClick={() => {
-                              onOpenWorkflow(mission.id)
-                              setSearch('')
-                              setSearchOpen(false)
-                            }}
-                          >
-                            <span>{mission.title}</span>
-                            <small>{mission.status.replaceAll('_', ' ')}</small>
-                          </button>
-                        ))}
-                      </>
-                    )}
-
-                    {searchResults.leads.length > 0 && (
-                      <>
-                        <span className='mc-v2-search-group-label'>Leads</span>
-                        {searchResults.leads.map(lead => (
-                          <button
-                            key={`lead:${lead.id}`}
-                            type='button'
-                            className='mc-v2-search-hit'
-                            onMouseDown={event => event.preventDefault()}
-                            onClick={() => {
-                              onNavigate('pipeline', { pipelineTab: 'leads' })
-                              setSearch('')
-                              setSearchOpen(false)
-                            }}
-                          >
-                            <span>{lead.name}</span>
-                            <small>{lead.company || lead.status}</small>
-                          </button>
-                        ))}
-                      </>
-                    )}
-
-                    {searchResults.agents.length > 0 && (
-                      <>
-                        <span className='mc-v2-search-group-label'>Agents</span>
-                        {searchResults.agents.map(entry => (
-                          <button
-                            key={`agent:${entry.id}`}
-                            type='button'
-                            className='mc-v2-search-hit'
-                            onMouseDown={event => event.preventDefault()}
-                            onClick={() => {
-                              onNavigate('agents')
-                              setSearch('')
-                              setSearchOpen(false)
-                            }}
-                          >
-                            <span>{entry.displayName}</span>
-                            <small>{entry.department}</small>
-                          </button>
-                        ))}
-                      </>
-                    )}
-                  </div>
-                )}
-              </div>
+              <button
+                type='button'
+                className='mc-v2-cmd-trigger'
+                onClick={() => setPaletteOpen(true)}
+                aria-label='Search missions, leads, agents, tools, or actions (Cmd+K)'
+                aria-keyshortcuts='Meta+K Control+K'
+              >
+                <Search size={15} aria-hidden='true' />
+                <span className='mc-v2-cmd-placeholder'>Search missions, leads, agents, tools…</span>
+                <kbd className='mc-v2-kbd'>⌘K</kbd>
+              </button>
             </div>
 
             <div className='mc-v2-topbar-right'>
-              <span className='mc-v2-conn' data-state={opState} role='status' title={opTitle}>
+              <button
+                type='button'
+                className='mc-v2-conn'
+                data-state={opState}
+                title={opTitle}
+                onClick={() => onNavigate('settings')}
+              >
                 <i aria-hidden='true' />
                 <span className='mc-v2-conn-text'>{opLabel}</span>
-              </span>
+              </button>
 
               <button
                 type='button'
@@ -660,14 +603,12 @@ function MissionShellInner({
                 open={appearanceOpen}
                 onOpenChange={setAppearanceOpen}
                 title='Wallpaper & glass'
-              >
-                <RuntimeLimits />
-              </AppearanceSettings>
+              />
 
               <button
                 type='button'
                 className='mc-v2-btn is-primary mc-v2-new-btn'
-                onClick={onOpenNewMission}
+                onClick={() => onOpenNewMission(null)}
                 aria-label='New mission'
               >
                 <Plus size={15} aria-hidden='true' />
@@ -692,7 +633,13 @@ function MissionShellInner({
           </header>
 
           <main className='mc-v2-content'>
-            <div key={view} className='mc-v2-view'>
+            <motion.div
+              key={view}
+              className='mc-v2-view'
+              initial={motionEnabled ? { opacity: 0, y: 8 } : false}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: motionEnabled ? 0.24 : 0, ease: [0.2, 0.8, 0.2, 1] }}
+            >
               {view === 'home' && <HomeView {...viewProps} />}
               {view === 'pipeline' && (
                 <PipelineView
@@ -712,7 +659,7 @@ function MissionShellInner({
                   onOpenTask={openTask}
                   onOpenWorkflow={onOpenWorkflow}
                   onNavigate={onNavigate}
-                  createMissionSignal={createMissionSignal}
+                  createMissionSignal={0}
                 />
               )}
               {view === 'knowledge' && <KnowledgeView {...viewProps} />}
@@ -723,13 +670,29 @@ function MissionShellInner({
               {view === 'notifications' && <NotificationsView {...viewProps} />}
               {view === 'audit' && <AuditView {...viewProps} />}
               {view === 'settings' && <SettingsView {...viewProps} />}
-            </div>
+            </motion.div>
           </main>
         </div>
       </div>
 
-      <CommandPalette views={NAV_ITEMS} onNavigate={onNavigate} />
+      <CommandPalette
+        open={paletteOpen}
+        onOpenChange={setPaletteOpen}
+        views={NAV_ITEMS}
+        missions={missionsData?.missions ?? []}
+        leads={pipeline.snapshot?.leads ?? []}
+        roster={roster}
+        onNavigate={onNavigate}
+        onOpenWorkflow={onOpenWorkflow}
+        onOpenNewMission={() => onOpenNewMission(null)}
+      />
+      <CreateMissionModal
+        open={createMissionOpen}
+        preset={createMissionPreset}
+        onClose={onCloseCreateMission}
+      />
       <ConfirmCodeHost />
+      <McToastHost />
 
       {selectedTask && (
         <dialog
@@ -810,15 +773,17 @@ function MissionShellInner({
         </dialog>
       )}
     </div>
+    </MotionConfig>
   )
 }
 
 function MissionControlStateHost() {
-  const { selectMission } = useMissionControl()
+  const { selectMission, runtime } = useMissionControl()
   const [view, setView] = useState<View>('home')
   const [pipelineTab, setPipelineTab] = useState<PipelineSubTab>('leads')
   const [workflowMissionId, setWorkflowMissionId] = useState<string | null>(null)
-  const [createMissionSignal, setCreateMissionSignal] = useState(0)
+  const [createMissionOpen, setCreateMissionOpen] = useState(false)
+  const [createMissionPreset, setCreateMissionPreset] = useState<CreateMissionPreset | null>(null)
   const [locationVersion, setLocationVersion] = useState(0)
   const [selectedTask, setSelectedTask] = useState<Task | null>(null)
   const [connection, setConnection] = useState('Checking connection')
@@ -826,6 +791,22 @@ function MissionControlStateHost() {
   const taskDialog = useRef<HTMLDialogElement>(null)
   const { appearance, reducedMotion, motionEnabled } = useMissionAppearance()
   const initializedRef = useRef(false)
+
+  const pipelineTabRef = useRef(pipelineTab)
+  const workflowMissionIdRef = useRef(workflowMissionId)
+  const runtimeRef = useRef(runtime)
+
+  useEffect(() => {
+    pipelineTabRef.current = pipelineTab
+  }, [pipelineTab])
+
+  useEffect(() => {
+    workflowMissionIdRef.current = workflowMissionId
+  }, [workflowMissionId])
+
+  useEffect(() => {
+    runtimeRef.current = runtime
+  }, [runtime])
 
   const applyHash = useCallback(
     (hash: string) => {
@@ -851,8 +832,8 @@ function MissionControlStateHost() {
     (nextView: View, opts?: McNavigateOptions) => {
       setView(nextView)
 
-      const nextPipelineTab = opts?.pipelineTab ?? (nextView === 'pipeline' ? pipelineTab : undefined)
-      const nextMissionId = opts?.missionId ?? (nextView === 'workflows' ? workflowMissionId : undefined)
+      const nextPipelineTab = opts?.pipelineTab ?? (nextView === 'pipeline' ? pipelineTabRef.current : undefined)
+      const nextMissionId = opts?.missionId ?? (nextView === 'workflows' ? workflowMissionIdRef.current : undefined)
 
       if (opts?.pipelineTab) setPipelineTab(opts.pipelineTab)
 
@@ -873,8 +854,19 @@ function MissionControlStateHost() {
         window.history.pushState(null, '', url)
       }
     },
-    [pipelineTab, workflowMissionId, selectMission]
+    [selectMission]
   )
+
+  const onNavigateRef = useRef(onNavigate)
+  const applyHashRef = useRef(applyHash)
+
+  useEffect(() => {
+    onNavigateRef.current = onNavigate
+  }, [onNavigate])
+
+  useEffect(() => {
+    applyHashRef.current = applyHash
+  }, [applyHash])
 
   const onPipelineTabChange = useCallback((tab: PipelineSubTab) => {
     setPipelineTab(tab)
@@ -897,25 +889,37 @@ function MissionControlStateHost() {
     [onNavigate, selectMission]
   )
 
-  const onOpenNewMission = useCallback(() => {
-    setCreateMissionSignal(value => value + 1)
-    onNavigate('tasks')
-  }, [onNavigate])
+  const onOpenNewMission = useCallback((preset?: CreateMissionPreset | null) => {
+    setCreateMissionPreset(preset ?? null)
+    setCreateMissionOpen(true)
+  }, [])
+
+  const onCloseCreateMission = useCallback(() => {
+    setCreateMissionOpen(false)
+    setCreateMissionPreset(null)
+  }, [])
 
   useEffect(() => {
     const syncFromLocation = () => {
       setLocationVersion(value => value + 1)
-      applyHash(window.location.hash)
+      applyHashRef.current(window.location.hash)
     }
 
     const handleCustomNavigate = (event: Event) => {
       const raw = String((event as CustomEvent<unknown>).detail ?? '')
       const nextView = parseView(raw)
 
-      onNavigate(nextView, {
+      onNavigateRef.current(nextView, {
         pipelineTab: nextView === 'pipeline' ? parsePipelineTab(raw) : undefined,
         missionId: nextView === 'workflows' ? (parseWorkflowMissionId(raw) ?? undefined) : undefined
       })
+    }
+
+    const handleOpenCreateMission = (event: Event) => {
+      const detail = (event as CustomEvent<CreateMissionPreset | undefined>).detail
+
+      setCreateMissionPreset(detail && typeof detail === 'object' ? detail : null)
+      setCreateMissionOpen(true)
     }
 
     syncFromLocation()
@@ -923,13 +927,15 @@ function MissionControlStateHost() {
     window.addEventListener('popstate', syncFromLocation)
     window.addEventListener('hashchange', syncFromLocation)
     window.addEventListener('mc-navigate', handleCustomNavigate)
+    window.addEventListener('mc-open-create-mission', handleOpenCreateMission)
 
     return () => {
       window.removeEventListener('popstate', syncFromLocation)
       window.removeEventListener('hashchange', syncFromLocation)
       window.removeEventListener('mc-navigate', handleCustomNavigate)
+      window.removeEventListener('mc-open-create-mission', handleOpenCreateMission)
     }
-  }, [applyHash, onNavigate])
+  }, [])
 
   useEffect(() => {
     if (!initializedRef.current) return
@@ -945,7 +951,17 @@ function MissionControlStateHost() {
     let timer: ReturnType<typeof setTimeout> | undefined
     const controller = new AbortController()
 
+    function schedule() {
+      if (!active) return
+      if (timer) clearTimeout(timer)
+      if (!document.hidden) {
+        timer = setTimeout(() => void load(), 30_000)
+      }
+    }
+
     async function load() {
+      if (document.hidden) return
+
       try {
         const session = await getSupabase()?.auth.getSession()
         const token = session?.data.session?.access_token
@@ -971,16 +987,7 @@ function MissionControlStateHost() {
         if (active) {
           if (data.status === 'error' || data.status === 'disconnected') {
             setOverview(previous => (previous?.source === 'hermes' ? { ...previous, stale: true } : data))
-
-            const worker = await fetch('/api/mission-control/runtime', {
-              headers: token ? { Authorization: `Bearer ${token}` } : {},
-              cache: 'no-store',
-              signal: controller.signal
-            })
-              .then(result => (result.ok ? result.json() : null))
-              .catch(() => null)
-
-            if (active) setConnection(boardDownLabel(parseWorkerPollStatus(worker)))
+            setConnection(boardDownLabel(parseWorkerPollStatus(runtimeRef.current)))
           } else {
             setOverview(data)
             setConnection(
@@ -1000,15 +1007,26 @@ function MissionControlStateHost() {
           setConnection('Live overview unavailable')
         }
       } finally {
-        if (active) timer = setTimeout(() => void load(), 30_000)
+        schedule()
       }
     }
 
+    const onVisibility = () => {
+      if (document.hidden) {
+        if (timer) clearTimeout(timer)
+        timer = undefined
+      } else {
+        void load()
+      }
+    }
+
+    document.addEventListener('visibilitychange', onVisibility)
     void load()
 
     return () => {
       active = false
       controller.abort()
+      document.removeEventListener('visibilitychange', onVisibility)
       if (timer) clearTimeout(timer)
     }
   }, [])
@@ -1056,7 +1074,9 @@ function MissionControlStateHost() {
       view={view}
       pipelineTab={pipelineTab}
       workflowMissionId={workflowMissionId}
-      createMissionSignal={createMissionSignal}
+      createMissionOpen={createMissionOpen}
+      createMissionPreset={createMissionPreset}
+      onCloseCreateMission={onCloseCreateMission}
       onNavigate={onNavigate}
       onPipelineTabChange={onPipelineTabChange}
       onOpenWorkflow={onOpenWorkflow}

@@ -30,7 +30,7 @@ export function DashboardChooser() {
   }
 
   return (
-    <DashboardAccess>
+    <DashboardAccess ownerOnly>
       <style>{`
         .chooser-shell {
           --chooser-bg: #f6f2ec;

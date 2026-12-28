@@ -1,11 +1,13 @@
-/* UI Stacks token bridge scoped to Mission Control (.mc).
-   Maps UI Stacks CSS variables onto Mission Control's --mc-* palette across
-   light, prefers-color-scheme: dark, wallpaper glass, and obsidian themes. */
+/* UI Stacks & shadcn/ui token bridge scoped to Mission Control (.mc).
+   Maps both UI Stacks semantic tokens and shadcn/ui tokens onto Mission Control's
+   --mc-* palette across light, data-tint='dark', prefers-color-scheme: dark
+   (data-tint='auto'), wallpaper glass, and data-wallpaper='obsidian'. */
 
 .mc {
+  /* Differentiated surface hierarchy: bg < subtle < raised < surface */
   --bg: var(--mc-bg);
   --surface: var(--mc-surface);
-  --subtle: var(--mc-raised);
+  --subtle: color-mix(in srgb, var(--mc-raised) 58%, var(--mc-bg));
   --raised: var(--mc-raised);
 
   --fg: var(--mc-ink);
@@ -13,7 +15,7 @@
   --fg-subtle: var(--mc-muted);
   --border: var(--mc-line);
   --border-soft: color-mix(in srgb, var(--mc-line) 72%, transparent);
-  --muted: var(--mc-raised);
+  --muted: color-mix(in srgb, var(--mc-raised) 62%, var(--mc-bg));
   --track: color-mix(in srgb, var(--mc-ink) 10%, transparent);
   --track-strong: color-mix(in srgb, var(--mc-ink) 24%, transparent);
 
@@ -42,6 +44,24 @@
     var(--mc-accent) 100%
   );
 
+  /* shadcn/ui token bridge */
+  --background: var(--mc-bg);
+  --foreground: var(--mc-ink);
+  --card: var(--mc-surface);
+  --card-foreground: var(--mc-ink);
+  --popover: var(--mc-surface);
+  --popover-foreground: var(--mc-ink);
+  --primary: var(--mc-accent);
+  --primary-foreground: var(--mc-accent-ink);
+  --secondary: var(--mc-raised);
+  --secondary-foreground: var(--mc-ink);
+  --muted-foreground: var(--mc-muted);
+  --accent: var(--mc-accent-soft);
+  --accent-foreground: var(--mc-ink);
+  --destructive: #c4362c;
+  --input: var(--mc-line);
+  --ring: var(--mc-accent);
+
   --shadow-card: 0 0 0 1px var(--mc-line), var(--mc-shadow);
   --shadow-btn-primary: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 1px 2px rgb(40 20 10 / 0.16);
   --shadow-btn-secondary: 0 0 0 1px var(--mc-line), 0 1px 2px rgb(40 20 10 / 0.06);
@@ -50,9 +70,29 @@
 
 /* Glass tint (shared with the Client Desk): dark always, auto follows the device. */
 .mc[data-tint='dark'] {
+  --subtle: color-mix(in srgb, var(--mc-raised) 52%, var(--mc-bg));
+  --muted: color-mix(in srgb, var(--mc-raised) 56%, var(--mc-bg));
+
   --danger: #f06b64;
   --danger-soft: rgb(240 107 100 / 16%);
   --danger-text: #f58a84;
+
+  --background: var(--mc-bg);
+  --foreground: var(--mc-ink);
+  --card: var(--mc-surface);
+  --card-foreground: var(--mc-ink);
+  --popover: var(--mc-surface);
+  --popover-foreground: var(--mc-ink);
+  --primary: var(--mc-accent);
+  --primary-foreground: var(--mc-accent-ink);
+  --secondary: var(--mc-raised);
+  --secondary-foreground: var(--mc-ink);
+  --muted-foreground: var(--mc-muted);
+  --accent: var(--mc-accent-soft);
+  --accent-foreground: var(--mc-ink);
+  --destructive: #f06b64;
+  --input: var(--mc-line);
+  --ring: var(--mc-accent);
 
   --shadow-btn-primary: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 2px 6px rgb(0 0 0 / 0.35);
   --shadow-btn-secondary: 0 0 0 1px var(--mc-line), 0 1px 3px rgb(0 0 0 / 0.3);
@@ -60,9 +100,29 @@
 
 @media (prefers-color-scheme: dark) {
   .mc[data-tint='auto'] {
+    --subtle: color-mix(in srgb, var(--mc-raised) 52%, var(--mc-bg));
+    --muted: color-mix(in srgb, var(--mc-raised) 56%, var(--mc-bg));
+
     --danger: #f06b64;
     --danger-soft: rgb(240 107 100 / 16%);
     --danger-text: #f58a84;
+
+    --background: var(--mc-bg);
+    --foreground: var(--mc-ink);
+    --card: var(--mc-surface);
+    --card-foreground: var(--mc-ink);
+    --popover: var(--mc-surface);
+    --popover-foreground: var(--mc-ink);
+    --primary: var(--mc-accent);
+    --primary-foreground: var(--mc-accent-ink);
+    --secondary: var(--mc-raised);
+    --secondary-foreground: var(--mc-ink);
+    --muted-foreground: var(--mc-muted);
+    --accent: var(--mc-accent-soft);
+    --accent-foreground: var(--mc-ink);
+    --destructive: #f06b64;
+    --input: var(--mc-line);
+    --ring: var(--mc-accent);
 
     --shadow-btn-primary: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 2px 6px rgb(0 0 0 / 0.35);
     --shadow-btn-secondary: 0 0 0 1px var(--mc-line), 0 1px 3px rgb(0 0 0 / 0.3);
@@ -71,14 +131,36 @@
 
 .mc:not([data-wallpaper='paper']) {
   --surface: var(--mc-glass, var(--mc-surface));
+  --card: var(--mc-glass, var(--mc-surface));
+  --popover: var(--mc-glass-strong, var(--mc-surface));
   --shadow-card: 0 0 0 1px var(--mc-line), var(--mc-glass-shadow, var(--mc-shadow));
 }
 
 .mc[data-wallpaper='obsidian'] {
   --surface: var(--mc-glass, var(--mc-surface));
+  --subtle: color-mix(in srgb, var(--mc-raised) 50%, var(--mc-bg));
+  --muted: color-mix(in srgb, var(--mc-raised) 54%, var(--mc-bg));
+
   --danger: #f4726a;
   --danger-soft: rgb(244 114 106 / 16%);
   --danger-text: #f9918a;
+
+  --background: var(--mc-bg);
+  --foreground: var(--mc-ink);
+  --card: var(--mc-glass, var(--mc-surface));
+  --card-foreground: var(--mc-ink);
+  --popover: var(--mc-glass-strong, var(--mc-surface));
+  --popover-foreground: var(--mc-ink);
+  --primary: var(--mc-accent);
+  --primary-foreground: var(--mc-accent-ink);
+  --secondary: var(--mc-raised);
+  --secondary-foreground: var(--mc-ink);
+  --muted-foreground: var(--mc-muted);
+  --accent: var(--mc-accent-soft);
+  --accent-foreground: var(--mc-ink);
+  --destructive: #f4726a;
+  --input: var(--mc-line);
+  --ring: var(--mc-accent);
 
   --shadow-card: 0 0 0 1px var(--mc-line), var(--mc-glass-shadow, var(--mc-shadow));
   --shadow-btn-primary: inset 0 1px 0 rgb(255 255 255 / 0.28), 0 2px 8px rgb(0 0 0 / 0.45);
