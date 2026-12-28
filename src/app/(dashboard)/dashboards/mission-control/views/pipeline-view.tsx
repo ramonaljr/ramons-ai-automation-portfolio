@@ -3,6 +3,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 
 import {
+  ArrowRight,
+  FileText,
+  KeyRound,
+  RefreshCw,
+  Sparkles
+} from 'lucide-react'
+
+import {
   FOLLOW_UP_AFTER_DAYS,
   deskSummary,
   dueFollowUps,
@@ -23,6 +31,8 @@ import {
   type OutreachRow,
   type UpworkProposal
 } from '@/lib/client-desk/pipeline'
+import type { MissionsResponse } from '@/lib/mission-control/missions'
+import type { View } from '@/lib/mission-control/views'
 import { getSupabase } from '@/lib/supabase'
 
 import {
@@ -31,9 +41,17 @@ import {
   LeadStatesNote,
   useDeskAlwaysOn,
   type DeskAlwaysOn
-} from '../../pipeline/client-always-on'
-import { deskClients, missionHref } from '../../pipeline/desk-always-on'
-import { publishPipelineSnapshot } from '../components/use-pipeline'
+} from '../components/client-always-on'
+import { deskClients, missionHref, parseWaiting } from '../components/desk-always-on'
+import {
+  emitMcToast,
+  McConfirmDialog,
+  McPillTabs,
+  McSearchField,
+  safeHttpsUrl
+} from '../components/tokari-ui'
+import { usePipelineSnapshot } from '../components/use-pipeline'
+import { useWaitingOnYou } from '../components/waiting-on-you'
 import './pipeline.css'
 
 export type PipelineSubTab = 'leads' | 'outreach' | 'pipeline' | 'clients' | 'scorecard' | 'upwork'
@@ -42,6 +60,7 @@ export type PipelineViewProps = {
   initialTab?: PipelineSubTab
   onOpenWorkflow?: (missionId: string) => void
   onTabChange?: (tab: PipelineSubTab) => void
+  onNavigate?: (view: View) => void
 }
 
 const TABS: ReadonlyArray<{ id: PipelineSubTab; label: string }> = [
@@ -53,49 +72,16 @@ const TABS: ReadonlyArray<{ id: PipelineSubTab; label: string }> = [
   { id: 'upwork', label: 'Upwork log' }
 ]
 
-type DeskEngagement = {
-  id: string
-  client: string
-  project: string
-  stage?: string | null
-  updatedAt?: string
-  kickoffMissionId?: string | null
-}
+type DeskSnapshot = ClientDeskSnapshot
+type DeskCommand = ClientDeskCommand
 
-type DeskSnapshot = ClientDeskSnapshot & {
-  engagements?: DeskEngagement[]
-}
-
-type DeskCommand =
-  | ClientDeskCommand
-  | {
-      action: 'lead_edit'
-      id: string
-      name: string
-      company?: string | null
-      email?: string | null
-      channel?: string | null
-      note?: string | null
-      status?: (typeof leadStatuses)[number]
-    }
-  | {
-      action: 'upwork_edit'
-      id: string
-      jobTitle: string
-      jobUrl?: string | null
-      sentOn?: string | null
-      connects?: number | null
-      bid?: string | null
-      status?: (typeof upworkStatuses)[number]
-      note?: string | null
-    }
-
-async function request<T>(path: string, body?: object): Promise<T> {
+async function request<T>(path: string, body?: object, signal?: AbortSignal): Promise<T> {
   const token = (await getSupabase()?.auth.getSession())?.data.session?.access_token
 
   const response = await fetch(path, {
     method: body ? 'POST' : 'GET',
     cache: 'no-store',
+    signal,
     headers: { Authorization: 'Bearer ' + (token ?? ''), ...(body ? { 'Content-Type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined
   })
@@ -129,15 +115,97 @@ function isPipelineSubTab(value: string | undefined): value is PipelineSubTab {
   return Boolean(value && TABS.some(item => item.id === value))
 }
 
-export function PipelineView({ initialTab = 'leads', onOpenWorkflow, onTabChange }: PipelineViewProps) {
+function navigateTo(view: View, onNavigate?: (view: View) => void) {
+  if (onNavigate) {
+    onNavigate(view)
+
+    return
+  }
+
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('mc-navigate', { detail: view }))
+    window.location.hash = view
+  }
+}
+
+function openDealMission(detail: {
+  template: 'lead_review' | 'pre_call_brief' | 'post_call_proposal' | 'proposal_review'
+  title: string
+  objective?: string
+  engagementId?: string | null
+  priority?: 'low' | 'normal' | 'high' | 'urgent'
+  sourceContext: string
+}) {
+  if (typeof window === 'undefined') return
+
+  window.dispatchEvent(
+    new CustomEvent('mc-open-create-mission', {
+      detail: {
+        template: detail.template,
+        title: detail.title.slice(0, 200),
+        ...(detail.objective ? { objective: detail.objective.slice(0, 3000) } : {}),
+        ...(detail.engagementId ? { engagementId: detail.engagementId } : {}),
+        priority: detail.priority ?? 'normal',
+        sourceContext: detail.sourceContext.slice(0, 3000)
+      }
+    })
+  )
+}
+
+function extractCreatedMissionId(
+  created: MissionsResponse | { id?: string; mission?: { id?: string } },
+  engagementId: string,
+  submittedAtMs: number
+): string | null {
+  if ('missions' in created && Array.isArray(created.missions)) {
+    const matchingEngagement = created.missions
+      .filter(m => m.engagementId === engagementId && m.template === 'client_kickoff')
+      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+
+    if (matchingEngagement[0]?.id) return matchingEngagement[0].id
+
+    const newestRecent = [...created.missions]
+      .filter(m => {
+        const ts = Date.parse(m.createdAt)
+
+        return Number.isFinite(ts) && ts >= submittedAtMs - 15_000
+      })
+      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+
+    if (newestRecent[0]?.id) return newestRecent[0].id
+  }
+
+  const legacy = created as { id?: string; mission?: { id?: string } }
+
+  return legacy?.mission?.id ?? legacy?.id ?? null
+}
+
+export function PipelineView({ initialTab = 'leads', onOpenWorkflow, onTabChange, onNavigate }: PipelineViewProps) {
+  const { snapshot, error: storeError, busy, refresh, runCommand } = usePipelineSnapshot()
+  const sharedWaiting = useWaitingOnYou()
+
   const [tab, setTab] = useState<PipelineSubTab>(isPipelineSubTab(initialTab) ? initialTab : 'leads')
   const [trackedInitialTab, setTrackedInitialTab] = useState(initialTab)
-  const [snapshot, setSnapshot] = useState<DeskSnapshot | null>(null)
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [version, setVersion] = useState(0)
+  const [version, setVersion] = useState(1)
   const loadedAt = useRef(0)
-  const alwaysOn = useDeskAlwaysOn(version)
+
+  const alwaysOnRaw = useDeskAlwaysOn(version, { skipWaiting: true })
+
+  const mergedAlwaysOn: DeskAlwaysOn = useMemo(() => {
+    const waitingState: DeskAlwaysOn['waiting'] =
+      sharedWaiting.status === 'ready'
+        ? { state: 'ok', data: parseWaiting(sharedWaiting.data) }
+        : sharedWaiting.status === 'unavailable'
+          ? { state: 'off' }
+          : sharedWaiting.status === 'error'
+            ? { state: 'error' }
+            : { state: 'loading' }
+
+    return {
+      ...alwaysOnRaw,
+      waiting: waitingState
+    }
+  }, [alwaysOnRaw, sharedWaiting.data, sharedWaiting.status])
 
   if (initialTab !== trackedInitialTab) {
     setTrackedInitialTab(initialTab)
@@ -147,43 +215,12 @@ export function PipelineView({ initialTab = 'leads', onOpenWorkflow, onTabChange
 
   const load = useCallback(async () => {
     loadedAt.current = Date.now()
-
-    try {
-      const next = await request<DeskSnapshot>('/api/client-desk')
-
-      setSnapshot(next)
-      publishPipelineSnapshot(next)
-      setError('')
-    } catch (problem) {
-      setError(problem instanceof Error ? problem.message : 'Pipeline data is unavailable right now.')
-    }
-
-    // Hermes lead states, Waiting on you and the outbox refresh alongside the pipeline numbers.
+    await Promise.allSettled([refresh(), sharedWaiting.reload()])
     setVersion(current => current + 1)
-  }, [])
+  }, [refresh, sharedWaiting])
 
   useEffect(() => {
-    let alive = true
-
-    const fetchInitial = async () => {
-      loadedAt.current = Date.now()
-
-      try {
-        const next = await request<DeskSnapshot>('/api/client-desk')
-
-        if (!alive) return
-        setSnapshot(next)
-        publishPipelineSnapshot(next)
-        setError('')
-      } catch (problem) {
-        if (!alive) return
-        setError(problem instanceof Error ? problem.message : 'Pipeline data is unavailable right now.')
-      }
-
-      if (alive) setVersion(current => current + 1)
-    }
-
-    void fetchInitial()
+    loadedAt.current = Date.now()
 
     const onVisibilityChange = () => {
       if (document.visibilityState === 'visible' && Date.now() - loadedAt.current > 30_000) void load()
@@ -192,33 +229,27 @@ export function PipelineView({ initialTab = 'leads', onOpenWorkflow, onTabChange
     document.addEventListener('visibilitychange', onVisibilityChange)
 
     return () => {
-      alive = false
       document.removeEventListener('visibilitychange', onVisibilityChange)
     }
   }, [load])
 
-  const run = useCallback(async (command: DeskCommand): Promise<DeskSnapshot | null> => {
-    setBusy(true)
+  const run = useCallback(
+    async (command: DeskCommand): Promise<DeskSnapshot | null> => {
+      const result = await runCommand(command)
 
-    try {
-      const next = await request<DeskSnapshot>('/api/client-desk', command)
+      if (!result.ok) {
+        emitMcToast(result.error || 'That change did not save.', 'bad')
 
-      setSnapshot(next)
-      publishPipelineSnapshot(next)
-      setError('')
+        return null
+      }
 
-      return next
-    } catch (problem) {
-      setError(problem instanceof Error ? problem.message : 'That change did not save.')
-
-      return null
-    } finally {
-      setBusy(false)
-    }
-  }, [])
+      return result.snapshot ?? null
+    },
+    [runCommand]
+  )
 
   const summary = useMemo(() => (snapshot ? deskSummary(snapshot, manilaToday()) : null), [snapshot])
-  const waitingItems = alwaysOn.waiting.state === 'ok' ? alwaysOn.waiting.data : null
+  const waitingItems = mergedAlwaysOn.waiting.state === 'ok' ? mergedAlwaysOn.waiting.data : null
   const clients = useMemo(() => (snapshot ? deskClients(snapshot, waitingItems ?? []) : []), [snapshot, waitingItems])
 
   const kickoffByEngagement = useMemo(() => {
@@ -254,10 +285,11 @@ export function PipelineView({ initialTab = 'leads', onOpenWorkflow, onTabChange
   }
 
   return (
-    <section className='cdp mc-pipeline' aria-label='Leads and Pipeline'>
+    <section className='mc-v2-page cdp mc-pipeline' aria-label='Leads and Pipeline'>
       <div className='cdp-wrap'>
-        <header className='cdp-head'>
-          <div>
+        <header className='mc-v2-page-head'>
+          <div className='mc-v2-page-title'>
+            <span className='mc-v2-eyebrow'>Work</span>
             <h1>Leads &amp; Pipeline</h1>
             {summary ? (
               <p>
@@ -270,45 +302,40 @@ export function PipelineView({ initialTab = 'leads', onOpenWorkflow, onTabChange
                   .filter(Boolean)
                   .join(' · ')}
               </p>
-            ) : null}
+            ) : (
+              <p>Track inbound leads, follow-ups, deals, clients, and Upwork bids.</p>
+            )}
           </div>
-          <button type='button' className='cdp-btn cdp-btn--small' disabled={busy} onClick={() => void load()}>
-            Refresh
+          <button type='button' className='mc-v2-btn' disabled={busy} onClick={() => void load()}>
+            <RefreshCw size={14} aria-hidden='true' /> Refresh
           </button>
         </header>
 
-        <div className='cdp-tabs' role='tablist' aria-label='Pipeline sections'>
-          {TABS.map(item => (
-            <button
-              key={item.id}
-              type='button'
-              role='tab'
-              aria-selected={tab === item.id}
-              className='cdp-btn cdp-tab'
-              onClick={() => choose(item.id)}
-            >
-              {item.label}
-              {tabCount(item.id) > 0 ? <span className='cdp-tab-count'>{tabCount(item.id)}</span> : null}
-            </button>
-          ))}
-        </div>
+        <McPillTabs<PipelineSubTab>
+          layoutId='mc-pipe-tab'
+          ariaLabel='Pipeline sections'
+          value={tab}
+          onChange={choose}
+          tabs={TABS.map(item => ({ id: item.id, label: item.label, count: tabCount(item.id) }))}
+        />
 
-        {error ? (
+        {storeError ? (
           <p className='cdp-error' role='alert'>
-            {error}
+            {storeError}
           </p>
         ) : null}
-        {!snapshot && !error ? <p className='cdp-muted'>Loading…</p> : null}
+        {!snapshot && !storeError ? <p className='cdp-muted'>Loading…</p> : null}
 
         {snapshot && tab === 'leads' ? (
           <LeadsTab
             snapshot={snapshot}
             busy={busy}
             run={run}
-            onKeyMade={load}
+            onRefresh={load}
             onOpenOutreach={() => choose('outreach')}
             onOpenWorkflow={onOpenWorkflow}
-            leadStates={alwaysOn.leadStates}
+            onNavigate={onNavigate}
+            leadStates={mergedAlwaysOn.leadStates}
             kickoffByEngagement={kickoffByEngagement}
           />
         ) : null}
@@ -319,13 +346,14 @@ export function PipelineView({ initialTab = 'leads', onOpenWorkflow, onTabChange
             run={run}
             onRefresh={load}
             onOpenWorkflow={onOpenWorkflow}
-            leadStates={alwaysOn.leadStates}
+            onNavigate={onNavigate}
+            leadStates={mergedAlwaysOn.leadStates}
             kickoffByEngagement={kickoffByEngagement}
           />
         ) : null}
         {snapshot && tab === 'pipeline' ? <PipelineTab rows={snapshot.outreach} busy={busy} run={run} /> : null}
         {snapshot && tab === 'clients' ? (
-          <ClientsTab clients={clients} data={alwaysOn} onOpenMission={onOpenWorkflow} />
+          <ClientsTab clients={clients} data={mergedAlwaysOn} onOpenMission={onOpenWorkflow} />
         ) : null}
         {snapshot && tab === 'scorecard' ? <ScorecardTab snapshot={snapshot} busy={busy} run={run} /> : null}
         {snapshot && tab === 'upwork' ? <UpworkTab snapshot={snapshot} busy={busy} run={run} /> : null}
@@ -377,43 +405,72 @@ function ClientActions({
 }) {
   const [kickoff, setKickoff] = useState<'idle' | 'starting' | 'started' | string>('idle')
   const [startedMissionId, setStartedMissionId] = useState<string | null>(null)
+  const [confirmKind, setConfirmKind] = useState<'client' | 'kickoff' | null>(null)
+  const mountedRef = useRef(true)
+
+  useEffect(() => {
+    mountedRef.current = true
+
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
 
   async function makeClient() {
-    if (!window.confirm(`Mark ${row.name} as won and add them as a client in Client Desk?`)) return
-    await run({ action: kind === 'lead' ? 'lead_to_client' : 'outreach_to_client', id: row.id })
+    const saved = await run({ action: kind === 'lead' ? 'lead_to_client' : 'outreach_to_client', id: row.id })
+
+    if (saved) emitMcToast(`${row.name} added as a Client Desk client.`, 'ok')
+    setConfirmKind(null)
+  }
+
+  async function startKickoff(engagementId: string) {
+    setConfirmKind(null)
+    setKickoff('starting')
+    const submittedAtMs = Date.now()
+    const controller = new AbortController()
+
+    try {
+      const created = await request<MissionsResponse | { id?: string; mission?: { id?: string } }>(
+        '/api/mission-control/missions',
+        kickoffCommand({ ...row, engagementId }, crypto.randomUUID()),
+        controller.signal
+      )
+
+      if (!mountedRef.current) return
+      const newId = extractCreatedMissionId(created, engagementId, submittedAtMs)
+
+      setStartedMissionId(newId)
+      setKickoff('started')
+      emitMcToast(`Kickoff mission started for ${row.company || row.name}.`, 'ok')
+      onKickoffStarted?.()
+    } catch (problem) {
+      if (!mountedRef.current) return
+      const message = problem instanceof Error ? problem.message : 'The kickoff did not start.'
+
+      setKickoff(message)
+      emitMcToast(message, 'bad')
+    }
   }
 
   if (!row.engagementId) {
     if (row.status === 'lost' || row.status === 'dismissed') return null
 
     return (
-      <button type='button' className='cdp-btn cdp-btn--small' disabled={busy} onClick={() => void makeClient()}>
-        Make client
-      </button>
+      <>
+        <button type='button' className='cdp-btn cdp-btn--small' disabled={busy} onClick={() => setConfirmKind('client')}>
+          Make client
+        </button>
+        <McConfirmDialog
+          open={confirmKind === 'client'}
+          title='Make client'
+          description={`Mark ${row.name} as won and add them as a client in Client Desk?`}
+          confirmLabel={busy ? 'Saving…' : 'Make client'}
+          busy={busy}
+          onConfirm={makeClient}
+          onClose={() => setConfirmKind(null)}
+        />
+      </>
     )
-  }
-
-  async function startKickoff(engagementId: string) {
-    if (
-      !window.confirm(
-        `Start a client kickoff in Mission Control for ${row.company || row.name}? Hermes plans the work; nothing is sent without your approval.`
-      )
-    )
-      return
-    setKickoff('starting')
-
-    try {
-      const created = await request<{ id?: string; mission?: { id?: string } }>(
-        '/api/mission-control/missions',
-        kickoffCommand({ ...row, engagementId }, crypto.randomUUID())
-      )
-
-      setStartedMissionId(created?.mission?.id ?? created?.id ?? null)
-      setKickoff('started')
-      onKickoffStarted?.()
-    } catch (problem) {
-      setKickoff(problem instanceof Error ? problem.message : 'The kickoff did not start.')
-    }
   }
 
   const activeMissionId = startedMissionId ?? kickoffMissionId ?? null
@@ -449,7 +506,7 @@ function ClientActions({
           type='button'
           className='cdp-btn cdp-btn--small cdp-btn--primary'
           disabled={kickoff === 'starting'}
-          onClick={() => void startKickoff(row.engagementId as string)}
+          onClick={() => setConfirmKind('kickoff')}
         >
           {kickoff === 'starting' ? 'Starting...' : 'Start kickoff'}
         </button>
@@ -457,6 +514,15 @@ function ClientActions({
       {kickoff !== 'idle' && kickoff !== 'starting' && kickoff !== 'started' ? (
         <span className='cdp-error'> {kickoff}</span>
       ) : null}
+      <McConfirmDialog
+        open={confirmKind === 'kickoff'}
+        title='Start client kickoff'
+        description={`Start a client kickoff in Mission Control for ${row.company || row.name}? Hermes plans the work; nothing is sent without your approval.`}
+        confirmLabel='Start kickoff'
+        busy={kickoff === 'starting'}
+        onConfirm={() => startKickoff(row.engagementId as string)}
+        onClose={() => setConfirmKind(null)}
+      />
     </span>
   )
 }
@@ -590,25 +656,29 @@ function LeadsTab({
   snapshot,
   busy,
   run,
-  onKeyMade,
+  onRefresh,
   onOpenOutreach,
   onOpenWorkflow,
+  onNavigate,
   leadStates,
   kickoffByEngagement
 }: RunProps & {
   snapshot: DeskSnapshot
-  onKeyMade: () => void
+  onRefresh: () => Promise<void>
   onOpenOutreach: () => void
   onOpenWorkflow?: (missionId: string) => void
+  onNavigate?: (view: View) => void
   leadStates: DeskAlwaysOn['leadStates']
   kickoffByEngagement: Map<string, string>
 }) {
-  const [newKey, setNewKey] = useState('')
-  const [keyError, setKeyError] = useState('')
   const [editingLeadId, setEditingLeadId] = useState<string | null>(null)
   const [addingOutreachId, setAddingOutreachId] = useState<string | null>(null)
   const [outreachNotice, setOutreachNotice] = useState('')
+  const [deleteTarget, setDeleteTarget] = useState<Lead | null>(null)
   const [showAll, setShowAll] = useState(false)
+  const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState<'all' | (typeof leadStatuses)[number]>('all')
+
   const fresh = snapshot.leads.filter(lead => lead.status === 'new').length
 
   // The Hermes column shows only once lead states load; until then one muted line says why.
@@ -618,6 +688,23 @@ function LeadsTab({
     () => new Set(snapshot.outreach.map(row => row.leadId).filter((id): id is string => Boolean(id))),
     [snapshot.outreach]
   )
+
+  const filteredLeads = useMemo(() => {
+    const query = search.trim().toLowerCase()
+
+    return snapshot.leads.filter(lead => {
+      if (statusFilter !== 'all' && lead.status !== statusFilter) return false
+      if (!query) return true
+
+      return (
+        lead.name.toLowerCase().includes(query) ||
+        (lead.company ?? '').toLowerCase().includes(query) ||
+        (lead.email ?? '').toLowerCase().includes(query) ||
+        (lead.channel ?? '').toLowerCase().includes(query) ||
+        (lead.note ?? '').toLowerCase().includes(query)
+      )
+    })
+  }, [search, snapshot.leads, statusFilter])
 
   async function addLead(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -633,13 +720,19 @@ function LeadsTab({
       note: field(form, 'note') || null
     })
 
-    if (saved) formElement.reset()
+    if (saved) {
+      formElement.reset()
+      emitMcToast('Lead added to inbox.', 'ok')
+    }
   }
 
   async function saveLeadEdit(payload: Extract<DeskCommand, { action: 'lead_edit' }>) {
     const saved = await run(payload)
 
-    if (saved) setEditingLeadId(null)
+    if (saved) {
+      setEditingLeadId(null)
+      emitMcToast('Lead updated.', 'ok')
+    }
   }
 
   async function addToOutreach(lead: Lead) {
@@ -649,43 +742,80 @@ function LeadsTab({
     try {
       const saved = await run({ action: 'lead_to_outreach', id: lead.id })
 
-      if (saved) setOutreachNotice(`Added ${lead.name} to Outreach.`)
+      if (saved) {
+        setOutreachNotice(`Added ${lead.name} to Outreach.`)
+        emitMcToast(`Added ${lead.name} to Outreach.`, 'ok')
+      }
     } finally {
       setAddingOutreachId(null)
     }
   }
 
-  async function makeKey() {
-    if (snapshot.ingestKeySet && !window.confirm('Make a new key? The old key stops working right away.')) return
+  async function confirmDeleteLead() {
+    if (!deleteTarget) return
+    const target = deleteTarget
 
-    try {
-      const result = await request<{ key: string }>('/api/client-desk/ingest-key', {})
+    setDeleteTarget(null)
+    const saved = await run({ action: 'lead_delete', id: target.id })
 
-      setNewKey(result.key)
-      setKeyError('')
-      onKeyMade()
-    } catch (problem) {
-      setKeyError(problem instanceof Error ? problem.message : 'Could not make a new key.')
-    }
+    if (saved) emitMcToast(`Deleted ${target.name}.`, 'ok')
   }
 
   return (
     <>
       <section className='cdp-card'>
-        <h2>
-          Leads inbox <span className='cdp-muted'>· {fresh} new</span>
-        </h2>
+        <div className='cdp-card-head'>
+          <h2>
+            Leads inbox <span className='cdp-muted'>· {fresh} new</span>
+          </h2>
+        </div>
         {snapshot.leads.length > 0 ? <LeadStatesNote states={leadStates} /> : null}
         {outreachNotice ? (
-          <p className='cdp-muted' role='status'>
-            {outreachNotice}{' '}
+          <p className='cdp-status-bar' role='status'>
+            <span>{outreachNotice}</span>
             <button type='button' className='cdp-btn cdp-btn--small' onClick={onOpenOutreach}>
               View Outreach
             </button>
           </p>
         ) : null}
-        {snapshot.leads.length === 0 ? (
-          <p className='cdp-muted'>No leads yet. Add one below, or connect a form or n8n flow with the inbox key.</p>
+
+        <div className='cdp-toolbar'>
+          <McSearchField
+            value={search}
+            onChange={setSearch}
+            placeholder='Search leads…'
+            ariaLabel='Search leads'
+            className='cdp-search'
+          />
+          <div className='cdp-chips' role='group' aria-label='Filter leads by status'>
+            <button
+              type='button'
+              className='cdp-chip'
+              aria-pressed={statusFilter === 'all'}
+              onClick={() => setStatusFilter('all')}
+            >
+              All ({snapshot.leads.length})
+            </button>
+            {leadStatuses.map(status => (
+              <button
+                key={status}
+                type='button'
+                className='cdp-chip'
+                aria-pressed={statusFilter === status}
+                onClick={() => setStatusFilter(status)}
+              >
+                {status[0].toUpperCase() + status.slice(1)}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {filteredLeads.length === 0 ? (
+          <p className='cdp-muted'>
+            {snapshot.leads.length === 0
+              ? 'No leads yet. Add one below, or connect a form or n8n flow with the inbox key.'
+              : 'No leads match that search or status filter.'}
+          </p>
         ) : (
           <div className='cdp-table-wrap'>
             <table className='cdp-table'>
@@ -701,7 +831,7 @@ function LeadsTab({
                 </tr>
               </thead>
               <tbody>
-                {(showAll ? snapshot.leads : snapshot.leads.slice(0, ROWS_SHOWN)).map(lead =>
+                {(showAll ? filteredLeads : filteredLeads.slice(0, ROWS_SHOWN)).map(lead =>
                   editingLeadId === lead.id ? (
                     <LeadEditRow
                       key={lead.id}
@@ -767,6 +897,34 @@ function LeadsTab({
                           </button>
                         )}{' '}
                         <RowMore name={lead.name}>
+                          <button
+                            type='button'
+                            className='cdp-btn cdp-btn--small'
+                            onClick={() =>
+                              openDealMission({
+                                template: 'lead_review',
+                                title: `Lead review · ${lead.company || lead.name}`,
+                                engagementId: lead.engagementId,
+                                sourceContext: `Lead: ${lead.name}${lead.company ? ` (${lead.company})` : ''}${lead.email ? ` · ${lead.email}` : ''}${lead.note ? `\nNote: ${lead.note}` : ''}`
+                              })
+                            }
+                          >
+                            <Sparkles size={12} aria-hidden='true' /> Lead review
+                          </button>
+                          <button
+                            type='button'
+                            className='cdp-btn cdp-btn--small'
+                            onClick={() =>
+                              openDealMission({
+                                template: 'pre_call_brief',
+                                title: `Pre-call brief · ${lead.company || lead.name}`,
+                                engagementId: lead.engagementId,
+                                sourceContext: `Lead: ${lead.name}${lead.company ? ` (${lead.company})` : ''}${lead.note ? `\nNote: ${lead.note}` : ''}`
+                              })
+                            }
+                          >
+                            Pre-call brief
+                          </button>
                           <ClientActions
                             row={lead}
                             kind='lead'
@@ -774,8 +932,8 @@ function LeadsTab({
                             run={run}
                             kickoffMissionId={lead.engagementId ? kickoffByEngagement.get(lead.engagementId) : null}
                             onOpenWorkflow={onOpenWorkflow}
-                            onKickoffStarted={() => void onKeyMade()}
-                          />{' '}
+                            onKickoffStarted={() => void onRefresh()}
+                          />
                           <button
                             type='button'
                             className='cdp-btn cdp-btn--small'
@@ -783,15 +941,12 @@ function LeadsTab({
                             onClick={() => setEditingLeadId(lead.id)}
                           >
                             Edit
-                          </button>{' '}
+                          </button>
                           <button
                             type='button'
-                            className='cdp-btn cdp-btn--small'
+                            className='cdp-btn cdp-btn--small cdp-btn--danger'
                             disabled={busy}
-                            onClick={() => {
-                              if (window.confirm(`Delete ${lead.name} from the Leads inbox? This can't be undone.`))
-                                void run({ action: 'lead_delete', id: lead.id })
-                            }}
+                            onClick={() => setDeleteTarget(lead)}
                           >
                             Delete
                           </button>
@@ -804,7 +959,7 @@ function LeadsTab({
             </table>
           </div>
         )}
-        <ShowAll total={snapshot.leads.length} open={showAll} onToggle={() => setShowAll(open => !open)} />
+        <ShowAll total={filteredLeads.length} open={showAll} onToggle={() => setShowAll(open => !open)} />
       </section>
 
       <details className='cdp-card cdp-fold'>
@@ -836,25 +991,39 @@ function LeadsTab({
         </form>
       </details>
 
-      <details className='cdp-card cdp-fold'>
-        <summary>Connect a lead source</summary>
-        <p className='cdp-muted'>
-          Forms and n8n flows send leads to <code>/api/client-desk/leads</code> with the inbox key in the{' '}
-          <code>X-Client-Desk-Key</code> header. Each lead needs a <code>leadKey</code> and a <code>name</code>; a
-          repeated <code>leadKey</code> is ignored, so retries are safe.
-        </p>
-        <p>{snapshot.ingestKeySet ? 'An inbox key is set.' : 'No inbox key yet.'}</p>
-        <button type='button' className='cdp-btn' onClick={() => void makeKey()}>
-          {snapshot.ingestKeySet ? 'Make a new key' : 'Make an inbox key'}
-        </button>
-        {newKey ? (
-          <div style={{ marginTop: 12 }}>
-            <p className='cdp-muted'>Copy this key now. It is shown only once and only its hash is kept.</p>
-            <p className='cdp-key'>{newKey}</p>
+      <section className='cdp-card'>
+        <div className='cdp-ingest-cta'>
+          <div>
+            <h2 style={{ marginBottom: 4 }}>Connect a lead source</h2>
+            <p className='cdp-muted'>
+              {snapshot.ingestKeySet
+                ? 'A lead ingest key is configured. Rotate or copy webhook details in Integrations.'
+                : 'Generate your lead ingest key in Integrations to connect forms and n8n flows.'}
+            </p>
           </div>
-        ) : null}
-        {keyError ? <p className='cdp-error'>{keyError}</p> : null}
-      </details>
+          <button
+            type='button'
+            className='cdp-btn'
+            onClick={() => navigateTo('integrations', onNavigate)}
+          >
+            <KeyRound size={14} aria-hidden='true' /> Manage lead ingest key in Integrations{' '}
+            <ArrowRight size={13} aria-hidden='true' />
+          </button>
+        </div>
+      </section>
+
+      <McConfirmDialog
+        open={deleteTarget !== null}
+        title='Delete lead'
+        description={
+          deleteTarget ? `Delete ${deleteTarget.name} from the Leads inbox? This can't be undone.` : ''
+        }
+        confirmLabel='Delete lead'
+        tone='danger'
+        busy={busy}
+        onConfirm={confirmDeleteLead}
+        onClose={() => setDeleteTarget(null)}
+      />
     </>
   )
 }
@@ -865,32 +1034,76 @@ function OutreachTab({
   run,
   onRefresh,
   onOpenWorkflow,
+  onNavigate,
   leadStates,
   kickoffByEngagement
 }: RunProps & {
   rows: OutreachRow[]
   onRefresh: () => Promise<void>
   onOpenWorkflow?: (missionId: string) => void
+  onNavigate?: (view: View) => void
   leadStates: DeskAlwaysOn['leadStates']
   kickoffByEngagement: Map<string, string>
 }) {
   const [editing, setEditing] = useState<OutreachRow | null>(null)
   const [drafting, setDrafting] = useState<string | null>(null)
-  const [draftNote, setDraftNote] = useState<string | null>(null)
+  const [draftNote, setDraftNote] = useState<{ text: string; isError?: boolean } | null>(null)
+  const [removeTarget, setRemoveTarget] = useState<OutreachRow | null>(null)
   const [showAll, setShowAll] = useState(false)
+  const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState<'all' | (typeof outreachStatuses)[number]>('all')
   const today = manilaToday()
   const due = dueFollowUps(rows, today)
 
-  // Asks Hermes for a follow-up draft. It only drafts: the text waits in Mission Control for Ramon to read.
+  const filteredRows = useMemo(() => {
+    const query = search.trim().toLowerCase()
+
+    return rows.filter(row => {
+      if (statusFilter !== 'all' && row.status !== statusFilter) return false
+      if (!query) return true
+
+      return (
+        row.name.toLowerCase().includes(query) ||
+        (row.company ?? '').toLowerCase().includes(query) ||
+        (row.relationship ?? '').toLowerCase().includes(query) ||
+        (row.likelyProblem ?? '').toLowerCase().includes(query) ||
+        (row.channel ?? '').toLowerCase().includes(query)
+      )
+    })
+  }, [rows, search, statusFilter])
+
+  function openAskHermes() {
+    try {
+      sessionStorage.setItem('mc-conv-tab', 'ask')
+    } catch {
+      // Ignore storage errors.
+    }
+
+    navigateTo('conversations', onNavigate)
+  }
+
+  // Asks Hermes for a follow-up draft. It only drafts: the text waits in Conversations -> Ask Hermes.
   async function draftFollowUp(row: OutreachRow) {
     setDrafting(row.id)
     setDraftNote(null)
+    const controller = new AbortController()
 
     try {
-      await request('/api/mission-control/hub', { action: 'ask', prompt: followUpPrompt(row) })
-      setDraftNote(`Hermes is drafting a follow-up for ${row.name}. Read it under Conversations. Nothing is sent.`)
+      await request(
+        '/api/mission-control/hub',
+        { action: 'ask', prompt: followUpPrompt(row), mode: 'answer' },
+        controller.signal
+      )
+
+      const msg = `Hermes is drafting a follow-up for ${row.name}. Open Ask Hermes to read it — nothing is sent.`
+
+      setDraftNote({ text: msg })
+      emitMcToast(`Follow-up draft queued for ${row.name}.`, 'ok')
     } catch (err) {
-      setDraftNote(err instanceof Error ? err.message : 'Hermes could not take the request.')
+      const msg = err instanceof Error ? err.message : 'Hermes could not take the request.'
+
+      setDraftNote({ text: msg, isError: true })
+      emitMcToast(msg, 'bad')
     } finally {
       setDrafting(null)
     }
@@ -916,27 +1129,86 @@ function OutreachTab({
     })
 
     if (saved) {
+      emitMcToast(editing ? 'Outreach row updated.' : 'Added to Outreach tracker.', 'ok')
       setEditing(null)
       formElement.reset()
     }
   }
 
+  async function confirmRemove() {
+    if (!removeTarget) return
+    const target = removeTarget
+
+    setRemoveTarget(null)
+    const saved = await run({ action: 'outreach_delete', id: target.id })
+
+    if (saved) emitMcToast(`Removed ${target.name} from Outreach.`, 'ok')
+  }
+
   return (
     <>
       <section className='cdp-card'>
-        <h2>
-          Outreach tracker{' '}
-          <span className='cdp-muted'>
-            · {due.length} follow-up{due.length === 1 ? '' : 's'} due
-          </span>
-        </h2>
+        <div className='cdp-card-head'>
+          <h2>
+            Outreach tracker{' '}
+            <span className='cdp-muted'>
+              · {due.length} follow-up{due.length === 1 ? '' : 's'} due
+            </span>
+          </h2>
+        </div>
+
         {draftNote && (
-          <p className='cdp-muted' role='status'>
-            {draftNote} <a href='#conversations'>Open Conversations</a>
-          </p>
+          <div className='cdp-status-bar' role='status'>
+            <span className={draftNote.isError ? 'cdp-error' : undefined}>{draftNote.text}</span>
+            {!draftNote.isError && (
+              <button
+                type='button'
+                className='cdp-btn cdp-btn--small cdp-btn--primary'
+                onClick={openAskHermes}
+              >
+                Open in Ask Hermes <ArrowRight size={12} aria-hidden='true' />
+              </button>
+            )}
+          </div>
         )}
-        {rows.length === 0 ? (
-          <p className='cdp-muted'>Nobody on the list yet. Add someone below or move a lead over from the inbox.</p>
+
+        <div className='cdp-toolbar'>
+          <McSearchField
+            value={search}
+            onChange={setSearch}
+            placeholder='Search outreach…'
+            ariaLabel='Search outreach'
+            className='cdp-search'
+          />
+          <div className='cdp-chips' role='group' aria-label='Filter outreach by status'>
+            <button
+              type='button'
+              className='cdp-chip'
+              aria-pressed={statusFilter === 'all'}
+              onClick={() => setStatusFilter('all')}
+            >
+              All ({rows.length})
+            </button>
+            {outreachStatuses.map(status => (
+              <button
+                key={status}
+                type='button'
+                className='cdp-chip'
+                aria-pressed={statusFilter === status}
+                onClick={() => setStatusFilter(status)}
+              >
+                {outreachStatusLabels[status]}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {filteredRows.length === 0 ? (
+          <p className='cdp-muted'>
+            {rows.length === 0
+              ? 'Nobody on the list yet. Add someone below or move a lead over from the inbox.'
+              : 'No outreach rows match that search or status filter.'}
+          </p>
         ) : (
           <div className='cdp-table-wrap'>
             <table className='cdp-table'>
@@ -952,7 +1224,7 @@ function OutreachTab({
                 </tr>
               </thead>
               <tbody>
-                {(showAll ? rows : rows.slice(0, ROWS_SHOWN)).map(row => {
+                {(showAll ? filteredRows : filteredRows.slice(0, ROWS_SHOWN)).map(row => {
                   const overdue =
                     row.nextActionOn !== null &&
                     row.nextActionOn <= today &&
@@ -997,6 +1269,48 @@ function OutreachTab({
                           </>
                         )}
                         <RowMore name={row.name}>
+                          <button
+                            type='button'
+                            className='cdp-btn cdp-btn--small'
+                            onClick={() =>
+                              openDealMission({
+                                template: 'pre_call_brief',
+                                title: `Pre-call brief · ${row.company || row.name}`,
+                                engagementId: row.engagementId,
+                                sourceContext: `Outreach: ${row.name}${row.company ? ` (${row.company})` : ''}${row.likelyProblem ? `\nProblem: ${row.likelyProblem}` : ''}`
+                              })
+                            }
+                          >
+                            <Sparkles size={12} aria-hidden='true' /> Pre-call brief
+                          </button>
+                          <button
+                            type='button'
+                            className='cdp-btn cdp-btn--small'
+                            onClick={() =>
+                              openDealMission({
+                                template: 'post_call_proposal',
+                                title: `Post-call proposal · ${row.company || row.name}`,
+                                engagementId: row.engagementId,
+                                sourceContext: `Outreach: ${row.name}${row.company ? ` (${row.company})` : ''}${row.likelyProblem ? `\nProblem: ${row.likelyProblem}` : ''}`
+                              })
+                            }
+                          >
+                            <FileText size={12} aria-hidden='true' /> Post-call proposal
+                          </button>
+                          <button
+                            type='button'
+                            className='cdp-btn cdp-btn--small'
+                            onClick={() =>
+                              openDealMission({
+                                template: 'proposal_review',
+                                title: `Proposal review · ${row.company || row.name}`,
+                                engagementId: row.engagementId,
+                                sourceContext: `Outreach: ${row.name}${row.company ? ` (${row.company})` : ''}`
+                              })
+                            }
+                          >
+                            Proposal review
+                          </button>
                           <ClientActions
                             row={row}
                             kind='outreach'
@@ -1005,18 +1319,15 @@ function OutreachTab({
                             kickoffMissionId={row.engagementId ? kickoffByEngagement.get(row.engagementId) : null}
                             onOpenWorkflow={onOpenWorkflow}
                             onKickoffStarted={() => void onRefresh()}
-                          />{' '}
+                          />
                           <button type='button' className='cdp-btn cdp-btn--small' onClick={() => setEditing(row)}>
                             Edit
-                          </button>{' '}
+                          </button>
                           <button
                             type='button'
-                            className='cdp-btn cdp-btn--small'
+                            className='cdp-btn cdp-btn--small cdp-btn--danger'
                             disabled={busy}
-                            onClick={() => {
-                              if (window.confirm(`Remove ${row.name} from the tracker?`))
-                                void run({ action: 'outreach_delete', id: row.id })
-                            }}
+                            onClick={() => setRemoveTarget(row)}
                           >
                             Remove
                           </button>
@@ -1029,7 +1340,7 @@ function OutreachTab({
             </table>
           </div>
         )}
-        <ShowAll total={rows.length} open={showAll} onToggle={() => setShowAll(open => !open)} />
+        <ShowAll total={filteredRows.length} open={showAll} onToggle={() => setShowAll(open => !open)} />
       </section>
 
       <details className='cdp-card cdp-fold' key={editing?.id ?? 'add'} open={editing !== null}>
@@ -1097,6 +1408,17 @@ function OutreachTab({
           ) : null}
         </form>
       </details>
+
+      <McConfirmDialog
+        open={removeTarget !== null}
+        title='Remove outreach row'
+        description={removeTarget ? `Remove ${removeTarget.name} from the tracker?` : ''}
+        confirmLabel='Remove'
+        tone='danger'
+        busy={busy}
+        onConfirm={confirmRemove}
+        onClose={() => setRemoveTarget(null)}
+      />
     </>
   )
 }
@@ -1107,7 +1429,9 @@ function PipelineTab({ rows, busy, run }: RunProps & { rows: OutreachRow[] }) {
   return (
     <section className='cdp-card'>
       <h2>Pipeline</h2>
-      <p className='cdp-muted'>Built from the outreach tracker. Change a stage here or in Outreach to move someone along.</p>
+      <p className='cdp-muted' style={{ marginBottom: 14 }}>
+        Built from the outreach tracker. Change a stage here or in Outreach to move someone along.
+      </p>
       <div className='cdp-stages'>
         {pipelineStages.map((stage, index) => {
           const stageRows = rows.filter(row => row.status === stage)
@@ -1194,7 +1518,7 @@ function ScorecardTab({ snapshot, busy, run }: RunProps & { snapshot: ClientDesk
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
-    await run({
+    const saved = await run({
       action: 'scorecard_save',
       day: selectedDay || today,
       outreachSent: toCount(outreachSent),
@@ -1204,6 +1528,8 @@ function ScorecardTab({ snapshot, busy, run }: RunProps & { snapshot: ClientDesk
       upworkProposals: toCount(upworkProposals),
       note: note.trim() || null
     })
+
+    if (saved) emitMcToast(`Saved scorecard for ${selectedDay || today}.`, 'ok')
   }
 
   return (
@@ -1380,8 +1706,8 @@ function UpworkEditRow({
       return
     }
 
-    if (trimmedUrl && !trimmedUrl.startsWith('https://')) {
-      setValidationError('Job link must start with https://.')
+    if (trimmedUrl && !safeHttpsUrl(trimmedUrl)) {
+      setValidationError('Job link must be a valid https:// URL.')
 
       return
     }
@@ -1513,6 +1839,24 @@ function UpworkEditRow({
 
 function UpworkTab({ snapshot, busy, run }: RunProps & { snapshot: ClientDeskSnapshot }) {
   const [editingId, setEditingId] = useState<string | null>(null)
+  const [removeTarget, setRemoveTarget] = useState<UpworkProposal | null>(null)
+  const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState<'all' | (typeof upworkStatuses)[number]>('all')
+
+  const filteredProposals = useMemo(() => {
+    const query = search.trim().toLowerCase()
+
+    return snapshot.upwork.filter(proposal => {
+      if (statusFilter !== 'all' && proposal.status !== statusFilter) return false
+      if (!query) return true
+
+      return (
+        proposal.jobTitle.toLowerCase().includes(query) ||
+        (proposal.note ?? '').toLowerCase().includes(query) ||
+        (proposal.bid ?? '').toLowerCase().includes(query)
+      )
+    })
+  }, [search, snapshot.upwork, statusFilter])
 
   async function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -1531,23 +1875,77 @@ function UpworkTab({ snapshot, busy, run }: RunProps & { snapshot: ClientDeskSna
       note: field(form, 'note') || null
     })
 
-    if (saved) formElement.reset()
+    if (saved) {
+      formElement.reset()
+      emitMcToast('Upwork proposal logged.', 'ok')
+    }
   }
 
   async function saveEdit(payload: Extract<DeskCommand, { action: 'upwork_edit' }>) {
     const saved = await run(payload)
 
-    if (saved) setEditingId(null)
+    if (saved) {
+      setEditingId(null)
+      emitMcToast('Upwork proposal updated.', 'ok')
+    }
+  }
+
+  async function confirmRemove() {
+    if (!removeTarget) return
+    const target = removeTarget
+
+    setRemoveTarget(null)
+    const saved = await run({ action: 'upwork_delete', id: target.id })
+
+    if (saved) emitMcToast(`Removed "${target.jobTitle}".`, 'ok')
   }
 
   return (
     <>
       <section className='cdp-card'>
-        <h2>
-          Upwork proposals <span className='cdp-muted'>· {snapshot.upwork.length} logged</span>
-        </h2>
-        {snapshot.upwork.length === 0 ? (
-          <p className='cdp-muted'>No proposals logged yet.</p>
+        <div className='cdp-card-head'>
+          <h2>
+            Upwork proposals <span className='cdp-muted'>· {snapshot.upwork.length} logged</span>
+          </h2>
+        </div>
+
+        <div className='cdp-toolbar'>
+          <McSearchField
+            value={search}
+            onChange={setSearch}
+            placeholder='Search proposals…'
+            ariaLabel='Search Upwork proposals'
+            className='cdp-search'
+          />
+          <div className='cdp-chips' role='group' aria-label='Filter proposals by status'>
+            <button
+              type='button'
+              className='cdp-chip'
+              aria-pressed={statusFilter === 'all'}
+              onClick={() => setStatusFilter('all')}
+            >
+              All ({snapshot.upwork.length})
+            </button>
+            {upworkStatuses.map(status => (
+              <button
+                key={status}
+                type='button'
+                className='cdp-chip'
+                aria-pressed={statusFilter === status}
+                onClick={() => setStatusFilter(status)}
+              >
+                {status[0].toUpperCase() + status.slice(1)}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {filteredProposals.length === 0 ? (
+          <p className='cdp-muted'>
+            {snapshot.upwork.length === 0
+              ? 'No proposals logged yet.'
+              : 'No proposals match that search or status filter.'}
+          </p>
         ) : (
           <div className='cdp-table-wrap'>
             <table className='cdp-table'>
@@ -1562,8 +1960,10 @@ function UpworkTab({ snapshot, busy, run }: RunProps & { snapshot: ClientDeskSna
                 </tr>
               </thead>
               <tbody>
-                {snapshot.upwork.map(proposal =>
-                  editingId === proposal.id ? (
+                {filteredProposals.map(proposal => {
+                  const safeUrl = safeHttpsUrl(proposal.jobUrl)
+
+                  return editingId === proposal.id ? (
                     <UpworkEditRow
                       key={proposal.id}
                       proposal={proposal}
@@ -1574,8 +1974,8 @@ function UpworkTab({ snapshot, busy, run }: RunProps & { snapshot: ClientDeskSna
                   ) : (
                     <tr key={proposal.id}>
                       <td>
-                        {proposal.jobUrl ? (
-                          <a href={proposal.jobUrl} target='_blank' rel='noreferrer noopener'>
+                        {safeUrl ? (
+                          <a href={safeUrl} target='_blank' rel='noreferrer noopener'>
                             {proposal.jobTitle}
                           </a>
                         ) : (
@@ -1624,19 +2024,16 @@ function UpworkTab({ snapshot, busy, run }: RunProps & { snapshot: ClientDeskSna
                         </button>{' '}
                         <button
                           type='button'
-                          className='cdp-btn cdp-btn--small'
+                          className='cdp-btn cdp-btn--small cdp-btn--danger'
                           disabled={busy}
-                          onClick={() => {
-                            if (window.confirm('Remove this proposal from the log?'))
-                              void run({ action: 'upwork_delete', id: proposal.id })
-                          }}
+                          onClick={() => setRemoveTarget(proposal)}
                         >
                           Remove
                         </button>
                       </td>
                     </tr>
                   )
-                )}
+                })}
               </tbody>
             </table>
           </div>
@@ -1675,6 +2072,17 @@ function UpworkTab({ snapshot, busy, run }: RunProps & { snapshot: ClientDeskSna
           </button>
         </form>
       </section>
+
+      <McConfirmDialog
+        open={removeTarget !== null}
+        title='Remove proposal'
+        description={removeTarget ? `Remove "${removeTarget.jobTitle}" from the Upwork log?` : ''}
+        confirmLabel='Remove proposal'
+        tone='danger'
+        busy={busy}
+        onConfirm={confirmRemove}
+        onClose={() => setRemoveTarget(null)}
+      />
     </>
   )
 }

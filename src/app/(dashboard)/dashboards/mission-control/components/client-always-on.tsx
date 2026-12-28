@@ -1,6 +1,8 @@
 'use client'
 
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+
+import { FileText, Sparkles } from 'lucide-react'
 
 import { getSupabase } from '@/lib/supabase'
 
@@ -13,7 +15,7 @@ import {
   manilaDay,
   manilaTime,
   missionHref,
-  parseClientNotes,
+  parseAllClientNotes,
   parseLeadStates,
   parseOutboxItems,
   parseWaiting,
@@ -28,6 +30,7 @@ import {
   type LeadState,
   type WaitingItem
 } from './desk-always-on'
+import { emitMcToast, McConfirmDialog } from './tokari-ui'
 
 /**
  * The always-on parts of Leads & Pipeline. Each block loads on its own, so one that is not switched on yet
@@ -38,12 +41,13 @@ export type Loaded<T> = { state: 'loading' } | { state: 'off' } | { state: 'erro
 
 type Answer = { status: number; data: unknown }
 
-async function call(path: string, body?: object): Promise<Answer> {
+async function call(path: string, body?: object, signal?: AbortSignal): Promise<Answer> {
   const token = (await getSupabase()?.auth.getSession())?.data.session?.access_token
 
   const response = await fetch(path, {
     method: body ? 'POST' : 'GET',
     cache: 'no-store',
+    signal,
     headers: { Authorization: 'Bearer ' + (token ?? ''), ...(body ? { 'Content-Type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined
   })
@@ -51,9 +55,9 @@ async function call(path: string, body?: object): Promise<Answer> {
   return { status: response.status, data: await response.json().catch(() => ({})) }
 }
 
-async function load<T>(path: string, parse: (data: unknown) => T): Promise<Loaded<T>> {
+async function load<T>(path: string, parse: (data: unknown) => T, signal?: AbortSignal): Promise<Loaded<T>> {
   try {
-    const answer = await call(path)
+    const answer = await call(path, undefined, signal)
 
     if (switchedOff(answer.status)) return { state: 'off' }
     if (answer.status < 200 || answer.status >= 300) return { state: 'error' }
@@ -80,8 +84,10 @@ export type DeskAlwaysOn = {
   history: Loaded<HistoryItem[]>
 }
 
-/** Loads Hermes's lead states, Waiting on you and the outbox together; reloads whenever version changes. */
-export function useDeskAlwaysOn(version: number): DeskAlwaysOn {
+/** Loads Hermes's lead states, Waiting on you (unless provided from shared store), and the outbox together. */
+export function useDeskAlwaysOn(version: number, options?: { skipWaiting?: boolean }): DeskAlwaysOn {
+  const skipWaiting = Boolean(options?.skipWaiting)
+
   const [data, setData] = useState<DeskAlwaysOn>({
     leadStates: { state: 'loading' },
     waiting: { state: 'loading' },
@@ -91,27 +97,31 @@ export function useDeskAlwaysOn(version: number): DeskAlwaysOn {
   useEffect(() => {
     // Version 0 is before the page's first load; the first load bumps it, so this fetches once.
     if (version === 0) return
-    let alive = true
+    const controller = new AbortController()
+
+    const waitingPromise = skipWaiting
+      ? Promise.resolve<Loaded<WaitingItem[]>>({ state: 'loading' })
+      : load('/api/mission-control/waiting', parseWaiting, controller.signal)
 
     void Promise.all([
-      load('/api/client-desk/lead-states', parseLeadStates),
-      load('/api/mission-control/waiting', parseWaiting),
-      load('/api/mission-control/outbox', parseOutboxItems)
+      load('/api/client-desk/lead-states', parseLeadStates, controller.signal),
+      waitingPromise,
+      load('/api/mission-control/outbox', parseOutboxItems, controller.signal)
     ]).then(([leadStates, waiting, outbox]) => {
-      if (!alive) return
+      if (controller.signal.aborted) return
 
       // A refresh that fails keeps what is on screen rather than blanking it.
       setData(previous => ({
         leadStates: keep(previous.leadStates, leadStates),
-        waiting: keep(previous.waiting, waiting),
+        waiting: skipWaiting ? previous.waiting : keep(previous.waiting, waiting),
         history: keep(previous.history, outbox)
       }))
     })
 
     return () => {
-      alive = false
+      controller.abort()
     }
-  }, [version])
+  }, [skipWaiting, version])
 
   return data
 }
@@ -194,7 +204,35 @@ function Off({ children }: { children?: string }) {
   return <p className='cdp-muted cdp-ao-line'>{children ?? NOT_SWITCHED_ON}</p>
 }
 
-/** The Clients tab: lead-stage waiting items (if any), plus one card per client with Waiting on you, Client notes and History. */
+function openDealMission(client: DeskClient, template: 'pre_call_brief' | 'post_call_proposal' | 'proposal_review') {
+  if (typeof window === 'undefined') return
+
+  const label =
+    template === 'pre_call_brief'
+      ? 'Pre-call brief'
+      : template === 'post_call_proposal'
+        ? 'Post-call proposal'
+        : 'Proposal review'
+
+  window.dispatchEvent(
+    new CustomEvent('mc-open-create-mission', {
+      detail: {
+        template,
+        title: `${label} · ${client.name}`.slice(0, 200),
+        engagementId: client.engagementId,
+        priority: 'normal',
+        sourceContext: `Client Desk client: ${client.name}`
+      }
+    })
+  )
+}
+
+type AllClientNotesState = Loaded<{
+  available: boolean
+  byEngagement: Record<string, { active: ClientNote[]; proposed: ClientNote[] }>
+}>
+
+/** The Clients tab: lead-stage waiting items (if any), plus one card per client with Waiting on you, Client notes (single fetch) and History. */
 export function ClientsTab({
   clients,
   data,
@@ -204,6 +242,29 @@ export function ClientsTab({
   data: DeskAlwaysOn
   onOpenMission?: (missionId: string) => void
 }) {
+  const [allNotes, setAllNotes] = useState<AllClientNotesState>({ state: 'loading' })
+  const notesAbortRef = useRef<AbortController | null>(null)
+
+  const refreshNotes = useCallback(async () => {
+    notesAbortRef.current?.abort()
+    const controller = new AbortController()
+
+    notesAbortRef.current = controller
+    const result = await load('/api/mission-control/memories', parseAllClientNotes, controller.signal)
+
+    if (controller.signal.aborted) return
+    setAllNotes(result.state === 'ok' && !result.data.available ? { state: 'off' } : result)
+  }, [])
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads all client notes once instead of N+1 per card
+    void refreshNotes()
+
+    return () => {
+      notesAbortRef.current?.abort()
+    }
+  }, [refreshNotes])
+
   const leadStageWaiting = data.waiting.state === 'ok' ? unlinkedWaiting(data.waiting.data) : []
 
   if (clients.length === 0 && leadStageWaiting.length === 0) {
@@ -241,7 +302,14 @@ export function ClientsTab({
         </section>
       ) : null}
       {clients.map(client => (
-        <ClientCard key={client.engagementId} client={client} data={data} onOpenMission={onOpenMission} />
+        <ClientCard
+          key={client.engagementId}
+          client={client}
+          data={data}
+          allNotes={allNotes}
+          onRefreshNotes={refreshNotes}
+          onOpenMission={onOpenMission}
+        />
       ))}
     </>
   )
@@ -250,28 +318,65 @@ export function ClientsTab({
 function ClientCard({
   client,
   data,
+  allNotes,
+  onRefreshNotes,
   onOpenMission
 }: {
   client: DeskClient
   data: DeskAlwaysOn
+  allNotes: AllClientNotesState
+  onRefreshNotes: () => Promise<void>
   onOpenMission?: (missionId: string) => void
 }) {
   const waiting = data.waiting.state === 'ok' ? waitingFor(data.waiting.data, client.engagementId) : []
 
+  const clientNotes: Loaded<{ active: ClientNote[]; proposed: ClientNote[] }> =
+    allNotes.state === 'ok'
+      ? {
+          state: 'ok',
+          data: allNotes.data.byEngagement[client.engagementId] ?? { active: [], proposed: [] }
+        }
+      : allNotes
+
   return (
     <section className='cdp-card' aria-label={client.name}>
-      <h2>
-        {client.name}
-        {waiting.length > 0 ? (
-          <span className='cdp-muted'>
-            {' '}
-            · {waiting.length} waiting on you
-          </span>
-        ) : null}
-      </h2>
+      <div className='cdp-card-head'>
+        <h2>
+          {client.name}
+          {waiting.length > 0 ? (
+            <span className='cdp-muted'>
+              {' '}
+              · {waiting.length} waiting on you
+            </span>
+          ) : null}
+        </h2>
+        <div className='cdp-deal-actions'>
+          <button
+            type='button'
+            className='cdp-btn cdp-btn--small'
+            onClick={() => openDealMission(client, 'pre_call_brief')}
+          >
+            <Sparkles size={12} aria-hidden='true' /> Pre-call brief
+          </button>
+          <button
+            type='button'
+            className='cdp-btn cdp-btn--small'
+            onClick={() => openDealMission(client, 'post_call_proposal')}
+          >
+            <FileText size={12} aria-hidden='true' /> Post-call proposal
+          </button>
+          <button
+            type='button'
+            className='cdp-btn cdp-btn--small'
+            onClick={() => openDealMission(client, 'proposal_review')}
+          >
+            Proposal review
+          </button>
+        </div>
+      </div>
       <div className='cdp-ao-grid'>
         <WaitingBlock waiting={data.waiting} items={waiting} onOpenMission={onOpenMission} />
-        <NotesBlock engagementId={client.engagementId} />
+        <NotesBlock engagementId={client.engagementId} notes={clientNotes} onRefresh={onRefreshNotes} />
         <HistoryBlock outbox={data.history} engagementId={client.engagementId} onOpenMission={onOpenMission} />
       </div>
     </section>
@@ -315,29 +420,21 @@ function WaitingBlock({
   )
 }
 
-function NotesBlock({ engagementId }: { engagementId: string }) {
-  const [notes, setNotes] = useState<Loaded<{ active: ClientNote[]; proposed: ClientNote[] }>>({ state: 'loading' })
+function NotesBlock({
+  engagementId,
+  notes,
+  onRefresh
+}: {
+  engagementId: string
+  notes: Loaded<{ active: ClientNote[]; proposed: ClientNote[] }>
+  onRefresh: () => Promise<void>
+}) {
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [adding, setAdding] = useState(false)
   const [noteKind, setNoteKind] = useState<'fact' | 'decision' | 'preference'>('fact')
   const [noteContent, setNoteContent] = useState('')
-
-  const refresh = useCallback(async () => {
-    const result = await load(
-      `/api/mission-control/memories?engagementId=${encodeURIComponent(engagementId)}`,
-      data => parseClientNotes(data, engagementId)
-    )
-
-    // The memories route answers 200 with available false while its migration is not applied.
-    setNotes(result.state === 'ok' && !result.data.available ? { state: 'off' } : result)
-  }, [engagementId])
-
-  useEffect(() => {
-    // Loads this client's notes once the card is on screen.
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads on mount; state changes once the request answers
-    void refresh()
-  }, [refresh])
+  const [archiveTarget, setArchiveTarget] = useState<ClientNote | null>(null)
 
   async function archive(note: ClientNote) {
     setBusy(note.id)
@@ -346,12 +443,21 @@ function NotesBlock({ engagementId }: { engagementId: string }) {
     try {
       const answer = await call('/api/mission-control/memories', { action: 'archive', id: note.id })
 
-      if (answer.status >= 300) setError(errorOf(answer, 'The note could not be archived.'))
+      if (answer.status >= 300) {
+        const msg = errorOf(answer, 'The note could not be archived.')
+
+        setError(msg)
+        emitMcToast(msg, 'bad')
+      } else {
+        emitMcToast('Client note archived.', 'ok')
+      }
     } catch {
       setError('The note could not be archived.')
+      emitMcToast('The note could not be archived.', 'bad')
     } finally {
       setBusy(null)
-      void refresh()
+      setArchiveTarget(null)
+      void onRefresh()
     }
   }
 
@@ -366,12 +472,20 @@ function NotesBlock({ engagementId }: { engagementId: string }) {
         content: note.content
       })
 
-      if (answer.status >= 300) setError(errorOf(answer, 'The note could not be accepted.'))
+      if (answer.status >= 300) {
+        const msg = errorOf(answer, 'The note could not be accepted.')
+
+        setError(msg)
+        emitMcToast(msg, 'bad')
+      } else {
+        emitMcToast('Client note accepted.', 'ok')
+      }
     } catch {
       setError('The note could not be accepted.')
+      emitMcToast('The note could not be accepted.', 'bad')
     } finally {
       setBusy(null)
-      void refresh()
+      void onRefresh()
     }
   }
 
@@ -397,7 +511,10 @@ function NotesBlock({ engagementId }: { engagementId: string }) {
       })
 
       if (answer.status >= 300) {
-        setError(errorOf(answer, 'The note could not be saved.'))
+        const msg = errorOf(answer, 'The note could not be saved.')
+
+        setError(msg)
+        emitMcToast(msg, 'bad')
 
         return
       }
@@ -405,11 +522,13 @@ function NotesBlock({ engagementId }: { engagementId: string }) {
       setNoteContent('')
       setNoteKind('fact')
       setAdding(false)
+      emitMcToast('Client note saved.', 'ok')
     } catch {
       setError('The note could not be saved.')
+      emitMcToast('The note could not be saved.', 'bad')
     } finally {
       setBusy(null)
-      void refresh()
+      void onRefresh()
     }
   }
 
@@ -465,9 +584,7 @@ function NotesBlock({ engagementId }: { engagementId: string }) {
                   type='button'
                   className='cdp-btn cdp-btn--small'
                   disabled={busy !== null}
-                  onClick={() => {
-                    if (window.confirm('Archive this note? Hermes stops using it for this client.')) void archive(note)
-                  }}
+                  onClick={() => setArchiveTarget(note)}
                 >
                   {busy === note.id ? 'Archiving…' : 'Archive'}
                 </button>
@@ -537,6 +654,17 @@ function NotesBlock({ engagementId }: { engagementId: string }) {
         )
       ) : null}
       {error ? <p className='cdp-error'>{error}</p> : null}
+
+      <McConfirmDialog
+        open={archiveTarget !== null}
+        title='Archive client note'
+        description='Archive this note? Hermes stops using it for this client.'
+        confirmLabel={busy === archiveTarget?.id ? 'Archiving…' : 'Archive note'}
+        tone='danger'
+        busy={busy !== null}
+        onConfirm={() => (archiveTarget ? archive(archiveTarget) : undefined)}
+        onClose={() => setArchiveTarget(null)}
+      />
     </div>
   )
 }

@@ -43,6 +43,7 @@ const serverState: PipelineStoreState = {
 
 let store: PipelineStoreState = serverState
 let started = false
+let loadedAt = 0
 let inflight: Promise<void> | null = null
 const listeners = new Set<() => void>()
 
@@ -54,6 +55,7 @@ function emit(patch: Partial<PipelineStoreState>) {
 /** Publishes a fresh Client Desk snapshot so Home, Analytics, Notifications, and topbar Search stay in sync. */
 export function publishPipelineSnapshot(snapshot: ClientDeskSnapshot) {
   started = true
+  loadedAt = Date.now()
   emit({ snapshot, error: '', loading: false, busy: false })
 }
 
@@ -110,6 +112,7 @@ async function loadPipeline(): Promise<void> {
       }
 
       emit({ snapshot: payload as ClientDeskSnapshot, error: '', loading: false })
+      loadedAt = Date.now()
     } catch {
       emit({
         error: store.snapshot ? 'Could not refresh pipeline data.' : 'Pipeline data is unavailable right now.',
@@ -151,6 +154,7 @@ async function executeCommand(command: ClientDeskCommand): Promise<PipelineComma
 
     const next = payload as ClientDeskSnapshot
 
+    loadedAt = Date.now()
     emit({ snapshot: next, error: '', busy: false, loading: false })
 
     return { ok: true, snapshot: next }
@@ -171,7 +175,7 @@ export function usePipelineSnapshot(): UsePipelineSnapshotReturn {
   )
 
   useEffect(() => {
-    if (!started) {
+    if (!started || Date.now() - loadedAt > 60_000) {
       started = true
       void loadPipeline()
     }
