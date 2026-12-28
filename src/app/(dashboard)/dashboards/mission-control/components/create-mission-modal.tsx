@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { ChevronDown } from 'lucide-react'
 
@@ -46,13 +46,11 @@ function toDatetimeLocal(value?: string): string {
   return new Date(date.getTime() - offset).toISOString().slice(0, 16)
 }
 
-export function CreateMissionModal({
-  open,
+function CreateMissionForm({
   preset,
   onClose,
   onCreated
 }: {
-  open: boolean
   preset?: CreateMissionPreset | null
   onClose: () => void
   onCreated?: (missionId: string) => void
@@ -61,40 +59,27 @@ export function CreateMissionModal({
   const requestIdRef = useRef<string | null>(null)
   const engagements = missionsData?.engagements ?? []
 
-  const [template, setTemplate] = useState<string>('client_kickoff')
-  const [title, setTitle] = useState('')
-  const [priority, setPriority] = useState<MissionPriority>('normal')
-  const [objective, setObjective] = useState('')
-  const [engagementId, setEngagementId] = useState('')
-  const [definitionOfDone, setDefinitionOfDone] = useState('')
-  const [sourceContext, setSourceContext] = useState('')
-  const [due, setDue] = useState('')
-  const [detailsOpen, setDetailsOpen] = useState(false)
+  const [template, setTemplate] = useState<string>(() =>
+    preset?.template && ALL_TEMPLATES.includes(preset.template) ? preset.template : 'client_kickoff'
+  )
+
+  const [title, setTitle] = useState(() => preset?.title ?? '')
+
+  const [priority, setPriority] = useState<MissionPriority>(() =>
+    preset?.priority && PRIORITIES.includes(preset.priority) ? preset.priority : 'normal'
+  )
+
+  const [objective, setObjective] = useState(() => preset?.objective ?? '')
+  const [engagementId, setEngagementId] = useState(() => preset?.engagementId ?? '')
+  const [definitionOfDone, setDefinitionOfDone] = useState(() => preset?.definitionOfDone ?? '')
+  const [sourceContext, setSourceContext] = useState(() => preset?.sourceContext ?? '')
+  const [due, setDue] = useState(() => toDatetimeLocal(preset?.dueAt))
+
+  const [detailsOpen, setDetailsOpen] = useState(() =>
+    Boolean(preset?.engagementId || preset?.definitionOfDone || preset?.sourceContext || preset?.dueAt)
+  )
+
   const [localError, setLocalError] = useState('')
-
-  useEffect(() => {
-    if (!open) return
-    requestIdRef.current = null
-    setLocalError('')
-
-    const nextTemplate =
-      preset?.template && ALL_TEMPLATES.includes(preset.template) ? preset.template : 'client_kickoff'
-
-    const nextPriority: MissionPriority =
-      preset?.priority && PRIORITIES.includes(preset.priority) ? preset.priority : 'normal'
-
-    setTemplate(nextTemplate)
-    setTitle(preset?.title ?? '')
-    setPriority(nextPriority)
-    setObjective(preset?.objective ?? '')
-    setEngagementId(preset?.engagementId ?? '')
-    setDefinitionOfDone(preset?.definitionOfDone ?? '')
-    setSourceContext(preset?.sourceContext ?? '')
-    setDue(toDatetimeLocal(preset?.dueAt))
-    setDetailsOpen(
-      Boolean(preset?.engagementId || preset?.definitionOfDone || preset?.sourceContext || preset?.dueAt)
-    )
-  }, [open, preset])
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -131,14 +116,7 @@ export function CreateMissionModal({
   }
 
   return (
-    <McModal
-      open={open}
-      onClose={onClose}
-      title='Start a mission'
-      eyebrow='New mission'
-      size='md'
-      className='mc-create-modal'
-    >
+    <>
       {localError && (
         <p className='mc-live-alert' role='alert'>
           {localError}
@@ -253,6 +231,33 @@ export function CreateMissionModal({
           </button>
         </div>
       </form>
+    </>
+  )
+}
+
+export function CreateMissionModal({
+  open,
+  preset,
+  onClose,
+  onCreated
+}: {
+  open: boolean
+  preset?: CreateMissionPreset | null
+  onClose: () => void
+  onCreated?: (missionId: string) => void
+}) {
+  const formKey = preset ? JSON.stringify(preset) : 'default'
+
+  return (
+    <McModal
+      open={open}
+      onClose={onClose}
+      title='Start a mission'
+      eyebrow='New mission'
+      size='md'
+      className='mc-create-modal'
+    >
+      {open && <CreateMissionForm key={formKey} preset={preset} onClose={onClose} onCreated={onCreated} />}
     </McModal>
   )
 }
