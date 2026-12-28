@@ -1,123 +1,363 @@
 'use client'
 
-import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 
-import { matchPalette, paletteItems, type PaletteItem } from '@/lib/mission-control/tool-registry'
+import {
+  Bot,
+  BriefcaseBusiness,
+  Compass,
+  GitBranch,
+  MessageSquare,
+  Plus,
+  Search,
+  Shield,
+  Wrench,
+  X
+} from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
+
+import type { ClientDeskSnapshot } from '@/lib/client-desk/pipeline'
+import type { AgentRosterEntry } from '@/lib/mission-control/agents'
+import type { Mission } from '@/lib/mission-control/missions'
+import { TOOL_REGISTRY } from '@/lib/mission-control/tool-registry'
 import type { View } from '@/lib/mission-control/views'
 
-import './tools-runs.css'
+import type { McNavigateOptions } from '../mc-view-types'
 
-/** Cmd+K (or Ctrl+K) palette that jumps to any page, tool, engine or action. */
+type OmniGroup = 'Quick Actions' | 'Pages' | 'Live Missions' | 'Pipeline Leads' | 'Agents' | 'Tools'
+
+type OmniItem = {
+  id: string
+  group: OmniGroup
+  label: string
+  hint: string
+  searchText: string
+  run: () => void
+}
+
+function GroupIcon({ group }: { group: OmniGroup }) {
+  switch (group) {
+    case 'Quick Actions':
+      return <Plus size={14} aria-hidden='true' />
+    case 'Pages':
+      return <Compass size={14} aria-hidden='true' />
+    case 'Live Missions':
+      return <GitBranch size={14} aria-hidden='true' />
+    case 'Pipeline Leads':
+      return <BriefcaseBusiness size={14} aria-hidden='true' />
+    case 'Agents':
+      return <Bot size={14} aria-hidden='true' />
+    case 'Tools':
+      return <Wrench size={14} aria-hidden='true' />
+  }
+}
+
+const GROUP_ORDER: OmniGroup[] = ['Quick Actions', 'Pages', 'Live Missions', 'Pipeline Leads', 'Agents', 'Tools']
+
+/** Unified Cmd+K omni-search covering Pages, Live Missions, Pipeline Leads, Agents, Tools & Quick Actions. */
 export function CommandPalette({
+  open,
+  onOpenChange,
   views,
-  onNavigate
+  missions,
+  leads,
+  roster,
+  onNavigate,
+  onOpenWorkflow,
+  onOpenNewMission
 }: {
-  views: { id: View; label: string }[]
-  onNavigate: (view: View) => void
+  open: boolean
+  onOpenChange: (next: boolean) => void
+  views: { id: View; label: string; group?: string }[]
+  missions: Mission[]
+  leads: ClientDeskSnapshot['leads']
+  roster: AgentRosterEntry[]
+  onNavigate: (view: View, opts?: McNavigateOptions) => void
+  onOpenWorkflow: (missionId: string) => void
+  onOpenNewMission: () => void
 }) {
-  const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
-  const items = useMemo(() => paletteItems(views), [views])
-  const matches = useMemo(() => matchPalette(items, query), [items, query])
+  const listRef = useRef<HTMLUListElement>(null)
 
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()
-        setOpen(value => !value)
-        setQuery('')
-        setActive(0)
+        onOpenChange(!open)
       }
     }
 
     window.addEventListener('keydown', onKey)
 
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  }, [open, onOpenChange])
 
-  if (!open) return null
+  useEffect(() => {
+    if (open) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reset query when palette opens
+      setQuery('')
+      setActive(0)
+    }
+  }, [open])
 
-  const run = (item: PaletteItem) => {
-    setOpen(false)
-    const target = item.target
+  const allItems = useMemo<OmniItem[]>(() => {
+    const actions: OmniItem[] = [
+      {
+        id: 'action:new-mission',
+        group: 'Quick Actions',
+        label: 'New mission',
+        hint: 'Open mission composer',
+        searchText: 'new mission create start task',
+        run: onOpenNewMission
+      },
+      {
+        id: 'action:ask-hermes',
+        group: 'Quick Actions',
+        label: 'Ask Hermes',
+        hint: 'Open Conversations',
+        searchText: 'ask hermes chat conversations hub engine',
+        run: () => onNavigate('conversations')
+      },
+      {
+        id: 'action:governance',
+        group: 'Quick Actions',
+        label: 'Open Governance',
+        hint: 'Limits, kill-switch & Settings',
+        searchText: 'open governance limits kill switch settings runtime policy',
+        run: () => onNavigate('settings')
+      }
+    ]
 
-    if (target.kind === 'view') return onNavigate(target.view as View)
+    const pages: OmniItem[] = views.map(view => ({
+      id: `page:${view.id}`,
+      group: 'Pages',
+      label: view.label,
+      hint: view.group ?? 'Page',
+      searchText: `${view.label} ${view.id} ${view.group ?? ''}`,
+      run: () => onNavigate(view.id)
+    }))
 
-    if (target.kind === 'tool') {
-      return onNavigate('integrations')
+    const missionItems: OmniItem[] = missions.map(mission => ({
+      id: `mission:${mission.id}`,
+      group: 'Live Missions',
+      label: mission.title,
+      hint: mission.status.replaceAll('_', ' '),
+      searchText: `${mission.title} ${mission.objective} ${mission.template} ${mission.assignments.map(a => `${a.title} ${a.department}`).join(' ')}`,
+      run: () => onOpenWorkflow(mission.id)
+    }))
+
+    const leadItems: OmniItem[] = leads.map(lead => ({
+      id: `lead:${lead.id}`,
+      group: 'Pipeline Leads',
+      label: lead.name,
+      hint: lead.company || lead.status,
+      searchText: `${lead.name} ${lead.company ?? ''} ${lead.email ?? ''} ${lead.status}`,
+      run: () => onNavigate('pipeline', { pipelineTab: 'leads' })
+    }))
+
+    const agentItems: OmniItem[] = roster.map(entry => ({
+      id: `agent:${entry.id}`,
+      group: 'Agents',
+      label: entry.displayName,
+      hint: entry.department,
+      searchText: `${entry.displayName} ${entry.department} ${entry.hermesProfile}`,
+      run: () => onNavigate('agents')
+    }))
+
+    const toolItems: OmniItem[] = TOOL_REGISTRY.map(tool => ({
+      id: `tool:${tool.id}`,
+      group: 'Tools',
+      label: tool.label,
+      hint: `${tool.category} · ${tool.services.join(', ')}`,
+      searchText: `${tool.label} ${tool.category} ${tool.what} ${tool.services.join(' ')}`,
+      run: () => onNavigate('integrations')
+    }))
+
+    return [...actions, ...pages, ...missionItems, ...leadItems, ...agentItems, ...toolItems]
+  }, [views, missions, leads, roster, onNavigate, onOpenWorkflow, onOpenNewMission])
+
+  const matches = useMemo(() => {
+    const q = query.trim().toLowerCase()
+
+    if (!q) {
+      return [
+        ...allItems.filter(item => item.group === 'Quick Actions'),
+        ...allItems.filter(item => item.group === 'Pages').slice(0, 6),
+        ...allItems.filter(item => item.group === 'Live Missions').slice(0, 4),
+        ...allItems.filter(item => item.group === 'Agents').slice(0, 3)
+      ]
     }
 
-    if (target.name === 'mc-open-hub') {
-      return onNavigate('conversations')
+    const starts: OmniItem[] = []
+    const contains: OmniItem[] = []
+
+    for (const item of allItems) {
+      const lowerLabel = item.label.toLowerCase()
+
+      if (lowerLabel.startsWith(q)) starts.push(item)
+      else if (lowerLabel.includes(q) || item.searchText.toLowerCase().includes(q)) contains.push(item)
     }
 
-    if (target.name === 'mc-open-runs') {
-      return onNavigate('analytics')
+    return [...starts, ...contains].slice(0, 20)
+  }, [allItems, query])
+
+  const grouped = useMemo(() => {
+    const byGroup = new Map<OmniGroup, OmniItem[]>()
+
+    for (const item of matches) {
+      const bucket = byGroup.get(item.group) ?? []
+
+      bucket.push(item)
+      byGroup.set(item.group, bucket)
     }
 
-    onNavigate('tasks')
-    window.setTimeout(() => window.dispatchEvent(new Event(target.name)), 50)
+    return GROUP_ORDER.filter(group => byGroup.has(group)).map(group => ({
+      group,
+      items: byGroup.get(group)!
+    }))
+  }, [matches])
+
+  const flatItems = useMemo(() => grouped.flatMap(section => section.items), [grouped])
+
+  useEffect(() => {
+    if (!open || !listRef.current) return
+    const activeBtn = listRef.current.querySelector<HTMLElement>('[data-palette-active="true"]')
+
+    activeBtn?.scrollIntoView({ block: 'nearest' })
+  }, [active, open])
+
+  const execute = (item: OmniItem) => {
+    onOpenChange(false)
+    item.run()
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Escape') setOpen(false)
-
-    if (event.key === 'ArrowDown') {
+    if (event.key === 'Escape') {
       event.preventDefault()
-      setActive(i => Math.min(i + 1, matches.length - 1))
-    }
-
-    if (event.key === 'ArrowUp') {
+      onOpenChange(false)
+    } else if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      setActive(i => (flatItems.length ? Math.min(i + 1, flatItems.length - 1) : 0))
+    } else if (event.key === 'ArrowUp') {
       event.preventDefault()
       setActive(i => Math.max(i - 1, 0))
-    }
-
-    if (event.key === 'Enter' && matches[active]) {
+    } else if (event.key === 'Enter' && flatItems[active]) {
       event.preventDefault()
-      run(matches[active])
+      execute(flatItems[active])
     }
   }
 
+  let runningIndex = 0
+
   return (
-    <div
-      className='mc-palette-backdrop'
-      role='presentation'
-      onClick={e => e.target === e.currentTarget && setOpen(false)}
-    >
-      <div className='mc-palette' role='dialog' aria-modal='true' aria-label='Jump to'>
-        <input
-          autoFocus
-          value={query}
-          onChange={e => {
-            setQuery(e.target.value)
-            setActive(0)
-          }}
-          onKeyDown={onKeyDown}
-          placeholder='Jump to a page, tool or action'
-          aria-label='Jump to a page, tool or action'
-        />
-        <ul role='listbox'>
-          {matches.map((item, index) => (
-            <li key={item.id} role='option' aria-selected={index === active}>
-              <button
-                type='button'
-                className={index === active ? 'is-active' : undefined}
-                onMouseEnter={() => setActive(index)}
-                onClick={() => run(item)}
-              >
-                <span>{item.label}</span>
-                <small>{item.hint}</small>
-              </button>
-            </li>
-          ))}
-          {matches.length === 0 && (
-            <li>
-              <small>Nothing matches.</small>
-            </li>
-          )}
-        </ul>
-      </div>
-    </div>
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          className='mc-palette-backdrop'
+          role='presentation'
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.14 }}
+          onClick={event => event.target === event.currentTarget && onOpenChange(false)}
+        >
+          <motion.div
+            className='mc-palette'
+            role='dialog'
+            aria-modal='true'
+            aria-label='Search Mission Control'
+            initial={{ opacity: 0, y: -10, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -8, scale: 0.98 }}
+            transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+          >
+            <div className='mc-palette-head'>
+              <Search size={16} aria-hidden='true' />
+              <input
+                autoFocus
+                value={query}
+                onChange={event => {
+                  setQuery(event.target.value)
+                  setActive(0)
+                }}
+                onKeyDown={onKeyDown}
+                placeholder='Search pages, missions, leads, agents, tools, or actions…'
+                aria-label='Search pages, missions, leads, agents, tools, or actions'
+              />
+              {query && (
+                <button
+                  type='button'
+                  className='mc-palette-clear'
+                  aria-label='Clear search'
+                  onClick={() => {
+                    setQuery('')
+                    setActive(0)
+                  }}
+                >
+                  <X size={14} aria-hidden='true' />
+                </button>
+              )}
+              <kbd className='mc-v2-kbd'>Esc</kbd>
+            </div>
+
+            <ul ref={listRef} className='mc-palette-list' role='listbox'>
+              {grouped.map(({ group, items }) => (
+                <li key={group} role='presentation'>
+                  <span className='mc-palette-group'>{group}</span>
+                  <ul role='presentation'>
+                    {items.map(item => {
+                      const idx = runningIndex++
+                      const isActive = idx === active
+
+                      return (
+                        <li key={item.id} role='option' aria-selected={isActive}>
+                          <button
+                            type='button'
+                            data-palette-active={isActive ? 'true' : undefined}
+                            className={`mc-palette-item${isActive ? ' is-active' : ''}`}
+                            onMouseEnter={() => setActive(idx)}
+                            onClick={() => execute(item)}
+                          >
+                            <span className='mc-palette-item-lead'>
+                              {item.id === 'action:ask-hermes' ? (
+                                <MessageSquare size={14} aria-hidden='true' />
+                              ) : item.id === 'action:governance' ? (
+                                <Shield size={14} aria-hidden='true' />
+                              ) : (
+                                <GroupIcon group={item.group} />
+                              )}
+                              <span>{item.label}</span>
+                            </span>
+                            <small>{item.hint}</small>
+                          </button>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </li>
+              ))}
+              {flatItems.length === 0 && (
+                <li className='mc-palette-empty'>
+                  <small>No matching pages, missions, leads, agents, or tools.</small>
+                </li>
+              )}
+            </ul>
+
+            <div className='mc-palette-foot'>
+              <span>
+                <kbd className='mc-v2-kbd'>↑</kbd> <kbd className='mc-v2-kbd'>↓</kbd> navigate
+              </span>
+              <span>
+                <kbd className='mc-v2-kbd'>↵</kbd> open
+              </span>
+              <span>
+                <kbd className='mc-v2-kbd'>Esc</kbd> close
+              </span>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   )
 }

@@ -20,6 +20,8 @@ import {
 } from '@/lib/mission-control/shared-appearance'
 import { getSupabase } from '@/lib/supabase'
 
+import { McToggleSwitch, safeHttpsUrl } from './components/tokari-ui'
+
 /* ---------- shared look: one setting for Mission Control and the Client Desk ----------
    The Desk keeps its look in public.desk_settings (owner only) and caches it in localStorage
    under rv-desk-settings. Mission Control reads and writes that same row and cache, so a change
@@ -35,6 +37,7 @@ type Shared = {
 const serverShared: Shared = { settings: DESK_DEFAULTS, signed: {}, status: 'device', note: '' }
 let shared: Shared = serverShared
 let started = false
+let authListenerBound = false
 let ownerId: string | null = null
 let storedExtra: Record<string, unknown> = {}
 let saveTimer: ReturnType<typeof setTimeout> | undefined
@@ -90,6 +93,27 @@ async function startShared() {
   const supabase = getSupabase()
 
   if (!supabase) return
+
+  if (!authListenerBound) {
+    authListenerBound = true
+    supabase.auth.onAuthStateChange((event, session) => {
+      const nextOwner = session?.user.id ?? null
+
+      if (event === 'SIGNED_OUT' || nextOwner !== ownerId) {
+        clearTimeout(saveTimer)
+        started = false
+        ownerId = nextOwner
+        storedExtra = {}
+        shared = { ...serverShared, settings: event === 'SIGNED_OUT' ? DESK_DEFAULTS : readCache() }
+        listeners.forEach(listener => listener())
+
+        if (nextOwner && event === 'SIGNED_IN') {
+          void startShared()
+        }
+      }
+    })
+  }
+
   const { data: auth } = await supabase.auth.getSession()
 
   ownerId = auth.session?.user.id ?? null
@@ -211,7 +235,7 @@ function deviceWall() {
 }
 
 function wallImage(wall: DeskWall, signed: Record<string, string>) {
-  if (wall.kind === 'asset') return /^https:\/\/[^\s"'()<>\\]+$/.test(signed[wall.id] ?? '') ? signed[wall.id] : ''
+  if (wall.kind === 'asset') return safeHttpsUrl(signed[wall.id])
   if (wall.kind === 'data') return deviceWall()
 
   return ''
@@ -347,7 +371,7 @@ export function AppearanceControls({
               onChange={() => choose({ kind: 'none' })}
             />
             <span className='mc-wallpaper-thumb' data-wallpaper='paper' aria-hidden='true' />
-            <span>Plain paper</span>
+            <span>Tokari Paper</span>
           </label>
           {WALL_PRESETS.map(({ id, label }) => (
             <label key={id}>
@@ -361,42 +385,46 @@ export function AppearanceControls({
               <span>{label}</span>
             </label>
           ))}
-          {current.mine.map((id, index) => (
-            <label key={id} className='mc-wallpaper-mine'>
-              <input
-                type='radio'
-                name={radioName}
-                checked={isWall('asset', id)}
-                onChange={() => choose({ kind: 'asset', id })}
-              />
-              <span
-                className='mc-wallpaper-thumb'
-                aria-hidden='true'
-                style={state.signed[id] ? ({ '--mc-wall-thumb': `url("${state.signed[id]}")` } as CSSProperties) : undefined}
-              />
-              <span>Your picture {current.mine.length > 1 ? index + 1 : ''}</span>
-              <button
-                type='button'
-                className='mc-wallpaper-delete'
-                aria-label={confirmDelete === id ? 'Confirm: delete this picture for good' : 'Delete this picture'}
-                title={confirmDelete === id ? 'Click again to delete for good' : 'Delete this picture'}
-                onClick={event => {
-                  event.preventDefault()
+          {current.mine.map((id, index) => {
+            const thumbUrl = safeHttpsUrl(state.signed[id])
 
-                  if (confirmDelete !== id) {
-                    setConfirmDelete(id)
+            return (
+              <label key={id} className='mc-wallpaper-mine'>
+                <input
+                  type='radio'
+                  name={radioName}
+                  checked={isWall('asset', id)}
+                  onChange={() => choose({ kind: 'asset', id })}
+                />
+                <span
+                  className='mc-wallpaper-thumb'
+                  aria-hidden='true'
+                  style={thumbUrl ? ({ '--mc-wall-thumb': `url("${thumbUrl}")` } as CSSProperties) : undefined}
+                />
+                <span>Your picture {current.mine.length > 1 ? index + 1 : ''}</span>
+                <button
+                  type='button'
+                  className='mc-wallpaper-delete'
+                  aria-label={confirmDelete === id ? 'Confirm: delete this picture for good' : 'Delete this picture'}
+                  title={confirmDelete === id ? 'Click again to delete for good' : 'Delete this picture'}
+                  onClick={event => {
+                    event.preventDefault()
 
-                    return
-                  }
+                    if (confirmDelete !== id) {
+                      setConfirmDelete(id)
 
-                  setConfirmDelete(null)
-                  void deletePicture(id)
-                }}
-              >
-                {confirmDelete === id ? '✓' : <X size={13} aria-hidden='true' />}
-              </button>
-            </label>
-          ))}
+                      return
+                    }
+
+                    setConfirmDelete(null)
+                    void deletePicture(id)
+                  }}
+                >
+                  {confirmDelete === id ? '✓' : <X size={13} aria-hidden='true' />}
+                </button>
+              </label>
+            )
+          })}
           {deviceWall() && (
             <label>
               <input
@@ -473,14 +501,13 @@ export function AppearanceControls({
         ))}
       </fieldset>
 
-      <label className='mc-motion-control'>
-        <input
-          type='checkbox'
+      <div className='mc-motion-control'>
+        <McToggleSwitch
           checked={appearance.motion}
-          onChange={event => saveMotion(event.currentTarget.checked)}
+          onChange={saveMotion}
+          label='Animate view changes (this device)'
         />
-        <span>Animate view changes (this device)</span>
-      </label>
+      </div>
       {reducedMotion && <p className='mc-note'>Your device’s reduced-motion setting takes precedence.</p>}
       {children && <div className='mc-settings-extra'>{children}</div>}
       <div className='mc-actions'>
@@ -516,21 +543,24 @@ export function AppearanceSettings({
   children?: ReactNode
 }) {
   const settings = useRef<HTMLDialogElement>(null)
+  const [internalOpen, setInternalOpen] = useState(false)
+  const isOpen = open ?? internalOpen
 
   useEffect(() => {
     const dialog = settings.current
 
-    if (!dialog || open === undefined) return
-    if (open && !dialog.open) dialog.showModal()
-    else if (!open && dialog.open) dialog.close()
-  }, [open])
+    if (!dialog) return
+    if (isOpen && !dialog.open) dialog.showModal()
+    else if (!isOpen && dialog.open) dialog.close()
+  }, [isOpen])
 
   function openSettings() {
-    settings.current?.showModal()
+    setInternalOpen(true)
     onOpenChange?.(true)
   }
 
   function closeSettings() {
+    setInternalOpen(false)
     settings.current?.close()
     onOpenChange?.(false)
   }
@@ -543,34 +573,37 @@ export function AppearanceSettings({
         aria-label='Settings'
         title='Settings'
         aria-haspopup='dialog'
+        aria-expanded={isOpen}
         onClick={openSettings}
       >
         <Settings2 size={18} aria-hidden='true' />
       </button>
-      <dialog
-        ref={settings}
-        className='mc-modal mc-appearance'
-        aria-labelledby='mc-appearance-title'
-        onClose={() => onOpenChange?.(false)}
-        onClick={event => {
-          if (event.target === event.currentTarget) closeSettings()
-        }}
-      >
-        <div className='mc-modal-body'>
-          <button type='button' className='mc-modal-close' aria-label='Close settings' onClick={closeSettings}>
-            <X size={19} aria-hidden='true' />
-          </button>
-          <h2 id='mc-appearance-title'>{title}</h2>
-          <AppearanceControls
-            appearance={appearance}
-            reducedMotion={reducedMotion}
-            showActions
-            onDone={closeSettings}
-          >
-            {children}
-          </AppearanceControls>
-        </div>
-      </dialog>
+      {isOpen && (
+        <dialog
+          ref={settings}
+          className='mc-modal mc-appearance'
+          aria-labelledby='mc-appearance-title'
+          onClose={closeSettings}
+          onClick={event => {
+            if (event.target === event.currentTarget) closeSettings()
+          }}
+        >
+          <div className='mc-modal-body'>
+            <button type='button' className='mc-modal-close' aria-label='Close settings' onClick={closeSettings}>
+              <X size={19} aria-hidden='true' />
+            </button>
+            <h2 id='mc-appearance-title'>{title}</h2>
+            <AppearanceControls
+              appearance={appearance}
+              reducedMotion={reducedMotion}
+              showActions
+              onDone={closeSettings}
+            >
+              {children}
+            </AppearanceControls>
+          </div>
+        </dialog>
+      )}
     </>
   )
 }

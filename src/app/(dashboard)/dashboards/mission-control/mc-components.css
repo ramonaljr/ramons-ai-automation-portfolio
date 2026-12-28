@@ -495,15 +495,7 @@
   gap: 12px;
 }
 
-/* ---------- Cron Timeline ---------- */
-.mc.mc-v2 .mc-cron-timeline-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
+/* ---------- Shared Ops Controls ---------- */
 .mc.mc-v2 .mc-ops-card-title {
   font-size: 0.96rem;
   font-weight: 600;
@@ -532,110 +524,6 @@
   background: var(--mc-surface);
   color: var(--mc-ink);
   box-shadow: var(--mc-shadow-soft);
-}
-
-.mc.mc-v2 .mc-cron-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 14px;
-  font-size: 0.76rem;
-  color: var(--mc-muted);
-}
-
-.mc.mc-v2 .mc-cron-legend-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.mc.mc-v2 .mc-cron-dots {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  align-items: center;
-}
-
-.mc.mc-v2 .mc-cron-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 999px;
-  background: var(--mc-line);
-}
-
-.mc.mc-v2 .mc-cron-dot-daily {
-  background: var(--mc-ok);
-}
-
-.mc.mc-v2 .mc-cron-dot-periodic {
-  background: var(--mc-accent);
-}
-
-.mc.mc-v2 .mc-cron-dot-paused {
-  background: var(--mc-muted);
-  opacity: 0.5;
-}
-
-.mc.mc-v2 .mc-cron-dot-due {
-  background: var(--mc-warn);
-}
-
-.mc.mc-v2 .mc-cron-dot-empty {
-  background: var(--mc-hair);
-}
-
-.mc.mc-v2 .mc-cron-dot-more {
-  font-size: 0.7rem;
-  color: var(--mc-muted);
-  font-family: var(--mc-mono);
-}
-
-.mc.mc-v2 .mc-cron-detail {
-  margin-top: 10px;
-  padding: 12px;
-  border-radius: var(--mc-radius-sm);
-  border: 1px solid var(--mc-hair);
-  background: var(--mc-raised);
-  display: grid;
-  gap: 8px;
-}
-
-.mc.mc-v2 .mc-cron-detail-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--mc-ink);
-}
-
-.mc.mc-v2 .mc-cron-detail-list {
-  display: grid;
-  gap: 6px;
-}
-
-.mc.mc-v2 .mc-cron-detail-item {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: var(--mc-surface);
-  border: 1px solid var(--mc-hair);
-}
-
-.mc.mc-v2 .mc-cron-detail-name {
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--mc-ink);
-}
-
-.mc.mc-v2 .mc-cron-detail-meta {
-  font-size: 0.75rem;
-  color: var(--mc-muted);
 }
 
 /* ---------- Approval Item & Mission Approvals ---------- */
@@ -822,82 +710,7 @@
   gap: 8px;
 }
 
-/* ---------- Today Triage Card & Plan Review ---------- */
-.mc.mc-v2 .mc-triage-card {
-  border: 1px solid var(--mc-hair);
-  border-radius: var(--mc-radius-sm);
-  background: var(--mc-surface);
-  box-shadow: var(--mc-shadow-soft);
-  padding: 12px 14px;
-  display: grid;
-  gap: 10px;
-}
-
-.mc.mc-v2 .mc-needs-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.mc.mc-v2 .mc-triage-summary {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-  flex: 1;
-}
-
-.mc.mc-v2 .mc-triage-title-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.mc.mc-v2 .mc-triage-subtitle {
-  font-size: 0.8rem;
-  color: var(--mc-muted);
-}
-
-.mc.mc-v2 .mc-triage-quick-actions,
-.mc.mc-v2 .mc-triage-plan-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.mc.mc-v2 .mc-triage-detail {
-  display: grid;
-  gap: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--mc-hair);
-}
-
-.mc.mc-v2 .mc-triage-artifact {
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: var(--mc-raised);
-  border: 1px solid var(--mc-hair);
-  display: grid;
-  gap: 4px;
-}
-
-.mc.mc-v2 .mc-triage-artifact-meta {
-  font-size: 0.74rem;
-  font-family: var(--mc-mono);
-  color: var(--mc-muted);
-}
-
-.mc.mc-v2 .mc-triage-block-reason {
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: var(--mc-bad-soft);
-  color: var(--mc-bad);
-  font-size: 0.8rem;
-}
-
+/* ---------- Plan Review Return Form ---------- */
 .mc.mc-v2 .mc-triage-return-form {
   display: grid;
   gap: 8px;
@@ -1076,10 +889,12 @@
 }
 
 .mc.mc-v2 .mc-dag-connector {
-  width: 24px;
-  height: 2px;
-  background: var(--mc-line);
-  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 22px;
+  color: var(--mc-muted);
 }
 
 /* ---------- Mission Goal & Run Cards ---------- */
@@ -1219,6 +1034,17 @@
   font-size: 0.7rem;
   font-family: var(--mc-mono);
   color: var(--mc-muted);
+}
+
+.mc.mc-v2 .aos-card {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--mc-hair);
+  border-radius: var(--mc-radius-card);
+  background: var(--mc-surface);
+  box-shadow: var(--mc-shadow-soft);
 }
 
 .mc.mc-v2 .aos-roster,
