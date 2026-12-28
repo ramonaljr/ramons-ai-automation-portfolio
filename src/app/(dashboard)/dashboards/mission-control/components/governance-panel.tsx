@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 
 import { CheckCircle2, RefreshCw, ShieldAlert } from 'lucide-react'
 
@@ -66,15 +66,18 @@ export function GovernancePanel({ onChanged }: { onChanged?: () => void }) {
   const [reviewingId, setReviewingId] = useState<string | null>(null)
   const [reviewNote, setReviewNote] = useState('')
   const [nowMs, setNowMs] = useState(() => Date.now())
+  const loadSeqRef = useRef(0)
 
   const loadAll = useCallback(async (signal?: AbortSignal) => {
+    const seq = ++loadSeqRef.current
+
     try {
       const [govRaw, capRaw] = await Promise.all([
         fetchJson<Partial<Governance>>('/api/mission-control/governance', { signal }),
         fetchJson<Partial<TokenCapital>>('/api/mission-control/agents/capital?days=14', { signal })
       ])
 
-      if (signal?.aborted) return
+      if (signal?.aborted || seq !== loadSeqRef.current) return
       setError('')
 
       const defaults = emptyGovernance()
@@ -111,10 +114,10 @@ export function GovernancePanel({ onChanged }: { onChanged?: () => void }) {
       setThresholdDraft(String(nextGov.autoPauseThreshold))
       setNowMs(Date.now())
     } catch (cause) {
-      if (signal?.aborted) return
+      if (signal?.aborted || seq !== loadSeqRef.current) return
       setError(cause instanceof Error ? cause.message : 'Governance and capital data are unavailable.')
     } finally {
-      if (!signal?.aborted) setLoading(false)
+      if (!signal?.aborted && seq === loadSeqRef.current) setLoading(false)
     }
   }, [])
 
@@ -145,6 +148,7 @@ export function GovernancePanel({ onChanged }: { onChanged?: () => void }) {
 
   async function saveThreshold(event: FormEvent) {
     event.preventDefault()
+    if (busyKey) return
     const threshold = Number(thresholdDraft)
 
     if (!Number.isInteger(threshold) || threshold < 1 || threshold > 50) {
@@ -174,6 +178,7 @@ export function GovernancePanel({ onChanged }: { onChanged?: () => void }) {
   }
 
   async function applyKillSwitch(target: PendingKillSwitch) {
+    if (busyKey) return
     setBusyKey(`kill:${target.scope}:${target.value}`)
     setError('')
 
@@ -205,6 +210,7 @@ export function GovernancePanel({ onChanged }: { onChanged?: () => void }) {
   }
 
   async function submitReview(review: PendingReview) {
+    if (busyKey) return
     setBusyKey(`review:${review.id}`)
     setError('')
 
@@ -467,7 +473,7 @@ export function GovernancePanel({ onChanged }: { onChanged?: () => void }) {
                   />
                   <span>violations / 24h</span>
                 </label>
-                <button type='submit' className='mc-v2-btn is-sm is-primary' disabled={busyKey === 'threshold'}>
+                <button type='submit' className='mc-v2-btn is-sm is-primary' disabled={Boolean(busyKey)}>
                   {busyKey === 'threshold' ? 'Saving…' : 'Save'}
                 </button>
               </form>
@@ -543,7 +549,7 @@ export function GovernancePanel({ onChanged }: { onChanged?: () => void }) {
                               <button
                                 type='button'
                                 className='mc-v2-btn is-sm is-primary'
-                                disabled={busyKey === `review:${review.id}`}
+                                disabled={Boolean(busyKey)}
                                 onClick={() => void submitReview(review)}
                               >
                                 <CheckCircle2 size={13} aria-hidden='true' />

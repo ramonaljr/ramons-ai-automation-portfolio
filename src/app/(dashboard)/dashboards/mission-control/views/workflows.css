@@ -12,7 +12,13 @@
   max-width: 100%;
   overflow-x: auto;
   padding: 2px 2px 6px;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+}
+
+.mc.mc-v2 .mc-wf-dept-strip .mc-pill-tabs {
+  flex-wrap: nowrap;
+  width: max-content;
+  max-width: none;
 }
 
 .mc.mc-v2 .mc-wf-chip-row {
@@ -1451,6 +1457,15 @@
 .mc.mc-v2:not([data-wallpaper='paper']) .mc-swarm-node {
   background: color-mix(in srgb, var(--mc-surface) 90%, transparent);
   backdrop-filter: blur(12px);
+}
+
+/* Avoid nested double glass blur inside frosted canvas/card panes. */
+.mc.mc-v2:not([data-wallpaper='paper'])
+  .mc-n8n-canvas-pane
+  :is(.mc-n8n-node, .mc-n8n-minimap, .mc-n8n-legend),
+.mc.mc-v2:not([data-wallpaper='paper']) .mc-v2-card .mc-swarm-node {
+  background: color-mix(in srgb, var(--mc-surface) 92%, transparent);
+  backdrop-filter: none;
 }
 
 .mc.mc-v2[data-tint='dark'] .mc-n8n-node,

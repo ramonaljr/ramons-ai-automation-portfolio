@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { RefreshCw, ShieldCheck } from 'lucide-react'
 
@@ -26,8 +26,11 @@ export function ToolSwitchesPanel() {
   const [busyTool, setBusyTool] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<'All' | ToolCategory>('All')
+  const loadSeqRef = useRef(0)
 
   const loadTools = useCallback(async (signal?: AbortSignal) => {
+    const seq = ++loadSeqRef.current
+
     try {
       const token = (await getSupabase()?.auth.getSession())?.data.session?.access_token
 
@@ -43,7 +46,7 @@ export function ToolSwitchesPanel() {
 
       if (!response.ok) throw new Error((data as { error?: string }).error || 'Tools are unavailable.')
 
-      if (!signal?.aborted) {
+      if (!signal?.aborted && seq === loadSeqRef.current) {
         const payload = data as ToolsResponse
 
         setError('')
@@ -51,11 +54,11 @@ export function ToolSwitchesPanel() {
         setSwitchesAvailable(payload.switchesAvailable !== false)
       }
     } catch (cause) {
-      if (!signal?.aborted) {
+      if (!signal?.aborted && seq === loadSeqRef.current) {
         setError(cause instanceof Error ? cause.message : 'Tools are unavailable.')
       }
     } finally {
-      if (!signal?.aborted) setLoading(false)
+      if (!signal?.aborted && seq === loadSeqRef.current) setLoading(false)
     }
   }, [])
 

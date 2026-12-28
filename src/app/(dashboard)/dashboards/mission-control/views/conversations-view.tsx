@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
 
 import {
   ArrowRight,
@@ -172,13 +172,16 @@ async function fetchJsonWithAbort<T>(path: string, signal: AbortSignal, body?: o
   return data as T
 }
 
+const noSubscribe = () => () => {}
+
 export function ConversationsView({ onNavigate, onOpenWorkflow }: McViewProps) {
   const { actionsInbox, missionsData, refreshAll, liveTick } = useMissionControl()
+  const hydrated = useSyncExternalStore(noSubscribe, () => true, () => false)
   const [tab, setTab] = useState<ConvTab>('ask')
   const [approvalFilter, setApprovalFilter] = useState<ApprovalFilter>('pending')
   const [approvalSearch, setApprovalSearch] = useState('')
   const [selectedActionId, setSelectedActionId] = useState<string | null>(null)
-  const [nowMs, setNowMs] = useState(() => Date.now())
+  const [nowMs, setNowMs] = useState(0)
 
   // Approval composer state
   const [busyActionId, setBusyActionId] = useState<string | null>(null)
@@ -272,9 +275,13 @@ export function ConversationsView({ onNavigate, onOpenWorkflow }: McViewProps) {
   }, [])
 
   useEffect(() => {
+    const initial = window.setTimeout(() => setNowMs(Date.now()), 0)
     const timer = window.setInterval(() => setNowMs(Date.now()), 30_000)
 
-    return () => window.clearInterval(timer)
+    return () => {
+      window.clearTimeout(initial)
+      window.clearInterval(timer)
+    }
   }, [])
 
   const loadInbox = useCallback(async () => {
@@ -695,7 +702,7 @@ export function ConversationsView({ onNavigate, onOpenWorkflow }: McViewProps) {
                             Agent-staged
                           </span>
                         )}
-                        {action.status === 'pending' && (
+                        {action.status === 'pending' && hydrated && nowMs > 0 && (
                           <span>expires {formatCountdown(action.expires_at, nowMs)}</span>
                         )}
                       </div>

@@ -28,7 +28,7 @@ export async function POST(request: Request) {
     if (Number(request.headers.get('content-length')) > 4096) return privateJson({ error: 'Request too large.' }, 413)
     const input = await request.text()
 
-    if (input.length > 4096) return privateJson({ error: 'Request too large.' }, 413)
+    if (Buffer.byteLength(input, 'utf8') > 4096) return privateJson({ error: 'Request too large.' }, 413)
     let body: unknown
 
     try {

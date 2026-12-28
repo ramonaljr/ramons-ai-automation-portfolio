@@ -420,7 +420,7 @@
   height: 24px;
   border-radius: 999px;
   background: var(--mc-accent-soft);
-  color: var(--mc-accent);
+  color: var(--mc-ink);
   font-family: var(--mc-mono);
   font-size: 0.76rem;
   font-weight: 700;
@@ -463,5 +463,19 @@
 
   .mc-setup-list {
     max-height: 320px;
+  }
+}
+
+@media (max-width: 640px) {
+  .mc-setup-md-frame {
+    padding: 12px 14px;
+  }
+
+  .mc-setup-conn-card {
+    padding: 12px 14px;
+  }
+
+  .mc-setup-list {
+    max-height: 260px;
   }
 }

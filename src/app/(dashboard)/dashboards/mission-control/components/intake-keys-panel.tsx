@@ -123,7 +123,13 @@ export function IntakeKeysPanel() {
     }
   }
 
-  const origin = typeof window === 'undefined' ? '' : window.location.origin
+  const [origin, setOrigin] = useState('')
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read window.location.origin after mount for SSR parity
+    setOrigin(window.location.origin)
+  }, [])
+
   const outboxEndpoint = `${origin}/api/mission-control/outbox/dispatch`
   const inboxEndpoint = `${origin}/api/mission-control/inbox`
   const eventsEndpoint = `${origin}/api/mission-control/events`

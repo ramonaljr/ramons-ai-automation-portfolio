@@ -20,12 +20,16 @@ export async function POST(request: Request) {
 
     if (context.response) return context.response
 
+    if (Number(request.headers.get('content-length')) > 16_384) {
+      return reply({ error: 'Retry request is too large.' }, 413)
+    }
+
     let body: unknown
 
     try {
       const input = await request.text()
 
-      if (input.length > 16_384) return reply({ error: 'Retry request is too large.' }, 413)
+      if (Buffer.byteLength(input, 'utf8') > 16_384) return reply({ error: 'Retry request is too large.' }, 413)
       body = JSON.parse(input)
     } catch {
       return reply({ error: 'A JSON retry request is required.' }, 400)

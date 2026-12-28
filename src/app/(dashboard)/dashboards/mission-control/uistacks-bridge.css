@@ -130,14 +130,14 @@
 }
 
 .mc:not([data-wallpaper='paper']) {
-  --surface: var(--mc-glass, var(--mc-surface));
+  --surface: var(--mc-surface);
   --card: var(--mc-glass, var(--mc-surface));
   --popover: var(--mc-glass-strong, var(--mc-surface));
   --shadow-card: 0 0 0 1px var(--mc-line), var(--mc-glass-shadow, var(--mc-shadow));
 }
 
 .mc[data-wallpaper='obsidian'] {
-  --surface: var(--mc-glass, var(--mc-surface));
+  --surface: var(--mc-surface);
   --subtle: color-mix(in srgb, var(--mc-raised) 50%, var(--mc-bg));
   --muted: color-mix(in srgb, var(--mc-raised) 54%, var(--mc-bg));
 

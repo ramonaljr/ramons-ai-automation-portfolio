@@ -242,7 +242,7 @@ export function AskHermesPanel({
                   const latestEvent = nextRun.events.at(-1)?.id
 
                   if (latestEvent) cursor = latestEvent
-                  if (mountedRef.current) upsertRun(nextRun, true)
+                  if (mountedRef.current && !controller.signal.aborted) upsertRun(nextRun, true)
                 } else if (eventName === 'end' && parsed && typeof parsed === 'object') {
                   const info = parsed as { done?: boolean; after?: string | null }
 
@@ -261,7 +261,7 @@ export function AskHermesPanel({
             }
 
             if (doneFromServer) {
-              if (mountedRef.current) setStreaming(false)
+              if (mountedRef.current && !controller.signal.aborted) setStreaming(false)
 
               return
             }

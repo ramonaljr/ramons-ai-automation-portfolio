@@ -215,7 +215,7 @@
 }
 
 .mc.mc-v2 .agent-board-lane:is([data-status='todo'], [data-status='ready']) h3 > span:first-child::before {
-  background: #4f8ef7;
+  background: var(--mc-info);
 }
 
 .mc.mc-v2 .agent-board-lane:is([data-status='in_progress'], [data-status='in progress'], [data-status='running'])

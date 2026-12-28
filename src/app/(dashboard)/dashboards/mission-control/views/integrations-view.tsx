@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { ArrowRight, Copy, KeyRound, RefreshCw, Workflow } from 'lucide-react'
 
@@ -68,7 +68,17 @@ export function IntegrationsView({ onNavigate }: McViewProps) {
   const [n8nLoading, setN8nLoading] = useState(true)
   const [n8nError, setN8nError] = useState('')
 
+  const [origin, setOrigin] = useState('')
+  const n8nSeqRef = useRef(0)
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read window.location.origin after mount for SSR parity
+    setOrigin(window.location.origin)
+  }, [])
+
   const loadN8n = useCallback(async (signal?: AbortSignal) => {
+    const seq = ++n8nSeqRef.current
+
     try {
       const token = (await getSupabase()?.auth.getSession())?.data.session?.access_token
 
@@ -88,16 +98,16 @@ export function IntegrationsView({ onNavigate }: McViewProps) {
 
       if (!response.ok) throw new Error((data as { error?: string }).error || 'n8n status is unavailable.')
 
-      if (!signal?.aborted) {
+      if (!signal?.aborted && seq === n8nSeqRef.current) {
         setN8nError('')
         setN8n(data as N8nSnapshot)
       }
     } catch (cause) {
-      if (!signal?.aborted) {
+      if (!signal?.aborted && seq === n8nSeqRef.current) {
         setN8nError(cause instanceof Error ? cause.message : 'n8n status is unavailable.')
       }
     } finally {
-      if (!signal?.aborted) setN8nLoading(false)
+      if (!signal?.aborted && seq === n8nSeqRef.current) setN8nLoading(false)
     }
   }, [])
 
@@ -202,8 +212,7 @@ export function IntegrationsView({ onNavigate }: McViewProps) {
     [n8n?.workflows]
   )
 
-  const deskEndpoint =
-    typeof window === 'undefined' ? '/api/client-desk/leads' : `${window.location.origin}/api/client-desk/leads`
+  const deskEndpoint = `${origin}/api/client-desk/leads`
 
   return (
     <section className='mc-v2-page' aria-label='Integrations workspace'>

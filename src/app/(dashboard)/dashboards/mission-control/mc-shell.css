@@ -17,6 +17,7 @@
   --mc-ok: #166534;
   --mc-ok-soft: #e2f5ea;
   --mc-good: var(--mc-ok);
+  --mc-info: #4f8ef7;
   --mc-warn: #854d0e;
   --mc-warn-soft: #fef0cd;
   --mc-bad: #9f2d20;
@@ -66,6 +67,7 @@
   --mc-accent-wash: rgb(224 123 83 / 14%);
   --mc-ok: #5cd69a;
   --mc-ok-soft: rgb(92 214 154 / 16%);
+  --mc-info: #60a5fa;
   --mc-warn: #f4c35d;
   --mc-warn-soft: rgb(244 195 93 / 16%);
   --mc-bad: #f28678;
@@ -92,6 +94,7 @@
     --mc-accent-wash: rgb(224 123 83 / 14%);
     --mc-ok: #5cd69a;
     --mc-ok-soft: rgb(92 214 154 / 16%);
+    --mc-info: #60a5fa;
     --mc-warn: #f4c35d;
     --mc-warn-soft: rgb(244 195 93 / 16%);
     --mc-bad: #f28678;
@@ -1181,9 +1184,18 @@
   gap: 3px;
   padding: 4px;
   border: 1px solid var(--mc-hair);
-  border-radius: 999px;
+  border-radius: 20px;
   background: var(--mc-surface);
   max-width: 100%;
+}
+
+@media (max-width: 640px) {
+  .mc-pill-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-radius: 999px;
+  }
 }
 
 .mc-pill-tab {

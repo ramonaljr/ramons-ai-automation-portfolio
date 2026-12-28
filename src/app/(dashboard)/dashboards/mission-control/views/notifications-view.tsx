@@ -76,10 +76,15 @@ export function NotificationsView({ overview, connection, onNavigate, onOpenWork
   const [filter, setFilter] = useState<AlertCategory>('all')
   const [nowMs, setNowMs] = useState<number>(() => Date.now())
   const [refreshing, setRefreshing] = useState(false)
-  const [readIds, setReadIds] = useState<Set<string>>(() => loadReadIds())
+  const [readIds, setReadIds] = useState<Set<string>>(() => new Set())
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [decidingId, setDecidingId] = useState<string | null>(null)
   const [rejectReason, setRejectReason] = useState('')
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- hydrate read IDs from localStorage after mount
+    setReadIds(loadReadIds())
+  }, [])
 
   useEffect(() => {
     const timer = window.setInterval(() => setNowMs(Date.now()), 30_000)

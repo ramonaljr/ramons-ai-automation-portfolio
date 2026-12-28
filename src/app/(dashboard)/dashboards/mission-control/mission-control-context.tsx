@@ -182,7 +182,11 @@ export function MissionControlProvider({ children }: { children: ReactNode }) {
   const [liveUpdates, setLiveUpdates] = useState(false)
   const [liveTick, setLiveTick] = useState(0)
   const busyRef = useRef(false)
+  const pendingRefreshRef = useRef(false)
   const requestSequence = useRef(0)
+  const actionsSequence = useRef(0)
+  const runtimeSequence = useRef(0)
+  const rosterSequence = useRef(0)
 
   const getToken = useCallback(async () => {
     const session = await getSupabase()?.auth.getSession()
@@ -233,6 +237,8 @@ export function MissionControlProvider({ children }: { children: ReactNode }) {
   )
 
   const loadActions = useCallback(async () => {
+    const seq = ++actionsSequence.current
+
     try {
       const token = await getToken()
 
@@ -244,16 +250,20 @@ export function MissionControlProvider({ children }: { children: ReactNode }) {
       if (!response.ok) throw new Error('Unavailable')
       const result = (await response.json()) as ActionsInbox
 
+      if (seq !== actionsSequence.current) return
       setActionsInbox(result)
 
       // Counted whether or not connector actions are switched on, the same way Overview lists them.
       setPendingActionsCount(buildPulse([], result.actions).approvals)
     } catch {
+      if (seq !== actionsSequence.current) return
       setPendingActionsCount(null)
     }
   }, [getToken])
 
   const loadRuntime = useCallback(async () => {
+    const seq = ++runtimeSequence.current
+
     try {
       const token = await getToken()
 
@@ -267,16 +277,20 @@ export function MissionControlProvider({ children }: { children: ReactNode }) {
       if (!response.ok) throw new Error('Runtime unavailable')
       const data = (await response.json()) as HermesWorkerDiagnostics
 
+      if (seq !== runtimeSequence.current) return
       setRuntime(data)
       setRuntimeUnavailable(
         data.status === 'unavailable' || data.status === 'stale' || data.status === 'not_configured'
       )
     } catch {
+      if (seq !== runtimeSequence.current) return
       setRuntimeUnavailable(true)
     }
   }, [getToken])
 
   const loadRoster = useCallback(async () => {
+    const seq = ++rosterSequence.current
+
     try {
       const token = await getToken()
 
@@ -290,16 +304,23 @@ export function MissionControlProvider({ children }: { children: ReactNode }) {
       if (!response.ok) throw new Error('Roster unavailable')
       const data = (await response.json()) as { agents?: unknown; available?: boolean }
 
+      if (seq !== rosterSequence.current) return
       setRoster(parseAgentRoster(data.agents))
       setRosterAvailable(data.available !== false)
     } catch {
+      if (seq !== rosterSequence.current) return
       setRoster([])
       setRosterAvailable(false)
     }
   }, [getToken])
 
   const refreshAll = useCallback(async () => {
-    if (busyRef.current) return
+    if (busyRef.current) {
+      pendingRefreshRef.current = true
+
+      return
+    }
+
     await Promise.allSettled([
       requestMissions().catch(e => setMissionsError(e instanceof Error ? e.message : 'Live missions are unavailable.')),
       loadActions(),
@@ -395,7 +416,17 @@ export function MissionControlProvider({ children }: { children: ReactNode }) {
                 split = buffer.indexOf('\n\n')
                 const event = /^event: (.+)$/m.exec(block)?.[1]
                 const data = /^data: (.+)$/m.exec(block)?.[1]
-                const parsed = data ? (JSON.parse(data) as { signature?: string | null }) : {}
+                let parsed: { signature?: string | null } = {}
+
+                if (data) {
+                  try {
+                    const candidate = JSON.parse(data)
+
+                    if (candidate && typeof candidate === 'object') parsed = candidate as { signature?: string | null }
+                  } catch {
+                    continue
+                  }
+                }
 
                 if (parsed.signature) signature = parsed.signature
 
@@ -411,7 +442,18 @@ export function MissionControlProvider({ children }: { children: ReactNode }) {
             if (controller.signal.aborted || unmounted || sessionExpired) return
             failures += 1
             startFallback()
-            await new Promise(resolve => window.setTimeout(resolve, Math.min(60_000, 5_000 * failures)))
+            await new Promise<void>(resolve => {
+              const timer = window.setTimeout(resolve, Math.min(60_000, 5_000 * failures))
+
+              controller.signal.addEventListener(
+                'abort',
+                () => {
+                  window.clearTimeout(timer)
+                  resolve()
+                },
+                { once: true }
+              )
+            })
           }
         }
       }
@@ -433,7 +475,11 @@ export function MissionControlProvider({ children }: { children: ReactNode }) {
       startStream()
     }
 
-    const onChanged = () => void refreshAll()
+    const onChanged = () => {
+      setLiveTick(tick => tick + 1)
+      void refreshAll()
+    }
+
     const onSelected = (event: Event) => setSelectedMissionId(String((event as CustomEvent<unknown>).detail ?? ''))
 
     document.addEventListener('visibilitychange', onVisibilityChange)
@@ -482,16 +528,19 @@ export function MissionControlProvider({ children }: { children: ReactNode }) {
       } catch (e) {
         const msg = e instanceof Error ? e.message : 'Action failed.'
 
-        setMissionsError(msg)
-
         return { ok: false, error: msg }
       } finally {
         busyRef.current = false
         setBusy(false)
         setPendingCommand(null)
+
+        if (pendingRefreshRef.current) {
+          pendingRefreshRef.current = false
+          void refreshAll()
+        }
       }
     },
-    [requestMissions]
+    [refreshAll, requestMissions]
   )
 
   const findLatestAttempt = useCallback(

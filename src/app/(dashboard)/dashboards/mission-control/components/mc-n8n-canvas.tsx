@@ -668,13 +668,39 @@ export function McN8nCanvas({
       if (event.key === 'Escape') {
         if (cancelDialogOpen) setCancelDialogOpen(false)
         else selectAssignment(null)
+
+        return
+      }
+
+      if (!showReplay || showTrace || replaySteps.length === 0) return
+
+      const target = event.target as HTMLElement | null
+      const tag = target?.tagName?.toLowerCase()
+
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) return
+
+      if (event.key === 'ArrowRight') {
+        event.preventDefault()
+        setReplayPlaying(false)
+        setReplayIndex(i => Math.min(replaySteps.length - 1, i + 1))
+      } else if (event.key === 'ArrowLeft') {
+        event.preventDefault()
+        setReplayPlaying(false)
+        setReplayIndex(i => Math.max(0, i - 1))
+      } else if (event.key === ' ' && tag !== 'button') {
+        event.preventDefault()
+        setReplayPlaying(playing => {
+          if (!playing && safeReplayIndex >= replaySteps.length - 1) setReplayIndex(0)
+
+          return !playing
+        })
       }
     }
 
     window.addEventListener('keydown', onKeyDown)
 
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [cancelDialogOpen, selectAssignment])
+  }, [cancelDialogOpen, selectAssignment, showReplay, showTrace, replaySteps.length, safeReplayIndex])
 
   const selectedAssignment = useMemo(
     () => mission.assignments.find(item => item.id === selectedId) ?? null,

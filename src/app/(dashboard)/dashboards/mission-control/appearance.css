@@ -433,10 +433,22 @@
   color: var(--mc-ink);
 }
 
+.mc.mc-v2:not([data-wallpaper='paper']) .rounded-\[20px\].bg-surface {
+  border: 1px solid var(--mc-glass-border, var(--mc-hair));
+  background: var(--mc-glass);
+  backdrop-filter: blur(var(--mc-gblur, 24px)) saturate(1.38);
+  box-shadow: var(--mc-glass-shadow);
+}
+
 .mc.mc-v2:not([data-wallpaper='paper']) .mc-v2-table-wrap {
   border-color: var(--mc-glass-border, var(--mc-hair));
   background: var(--mc-glass);
   backdrop-filter: blur(calc(var(--mc-gblur, 24px) * 0.8)) saturate(1.25);
+}
+
+.mc.mc-v2:not([data-wallpaper='paper']) .mc-v2-card .mc-v2-table-wrap {
+  background: color-mix(in oklab, var(--mc-surface) 78%, transparent);
+  backdrop-filter: none;
 }
 
 .mc.mc-v2:not([data-wallpaper='paper']) .mc-v2-table th {
@@ -523,4 +535,24 @@
   background: var(--mc-glass);
   backdrop-filter: blur(calc(var(--mc-gblur, 24px) * 0.78)) saturate(1.22);
   box-shadow: var(--mc-glass-shadow);
+}
+
+/* Avoid nested double glass blur inside outer frosted cards. */
+.mc.mc-v2:not([data-wallpaper='paper'])
+  .mc-v2-card
+  :is(
+    .mc-eval-card,
+    .mc-goal-card,
+    .mc-live-assignment,
+    .mc-missions-list-panel,
+    .mc-mission-detail,
+    .mc-approval-card,
+    .mc-run-card,
+    .mc-appr,
+    .aos-card,
+    .mc-pill-tabs
+  ) {
+  background: color-mix(in oklab, var(--mc-surface) 82%, transparent);
+  backdrop-filter: none;
+  box-shadow: none;
 }

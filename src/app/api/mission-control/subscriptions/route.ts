@@ -41,9 +41,14 @@ export async function POST(request: Request) {
     const ctx = await getMissionOwner(request)
 
     if (ctx.response) return ctx.response
+
+    if (Number(request.headers.get('content-length')) > 2048) {
+      return privateJson({ error: 'Request too large.' }, 413)
+    }
+
     const raw = await request.text()
 
-    if (raw.length > 2048) return privateJson({ error: 'Request too large.' }, 413)
+    if (Buffer.byteLength(raw, 'utf8') > 2048) return privateJson({ error: 'Request too large.' }, 413)
     let body: unknown
 
     try {

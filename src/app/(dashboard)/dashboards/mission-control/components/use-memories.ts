@@ -49,6 +49,14 @@ export function useMemories(refreshKey: string) {
     }
   }, [key])
 
+  useEffect(() => {
+    const onChanged = () => setReloads(count => count + 1)
+
+    window.addEventListener('mc-memories-changed', onChanged)
+
+    return () => window.removeEventListener('mc-memories-changed', onChanged)
+  }, [])
+
   return {
     memories: loaded?.memories ?? [],
     available: loaded?.available ?? true,
@@ -67,7 +75,12 @@ async function send(body: object): Promise<{ ok: boolean; error?: string }> {
       body: JSON.stringify(body)
     })
 
-    if (response.ok) return { ok: true }
+    if (response.ok) {
+      if (typeof window !== 'undefined') window.dispatchEvent(new Event('mc-memories-changed'))
+
+      return { ok: true }
+    }
+
     const data = (await response.json().catch(() => ({}))) as { error?: string }
 
     return { ok: false, error: data.error ?? 'The memory could not be saved.' }
