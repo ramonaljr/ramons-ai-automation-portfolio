@@ -7,10 +7,10 @@ import { Check } from 'lucide-react'
 import { formatCountdown } from '@/lib/mission-control/agentos-metrics'
 import type { WaitingItem, WaitingOnYou } from '@/lib/mission-control/always-on-types'
 import { approvalState, type ApprovalState } from '@/lib/mission-control/approval-state'
-import { blockedSteps } from '@/lib/mission-control/missions'
+import { blockedSteps, formatErrorCode, getLatestBlockReason } from '@/lib/mission-control/missions'
 
 import { useMissionControl, type ExtendedMissionAction } from '../mission-control-context'
-import { formatErrorCode, getLatestBlockReason } from '../today-triage-card'
+import { emitMcToast } from './tokari-ui'
 import { isNotApplied, requestAlwaysOn, type ResourceState } from './always-on-api'
 import { ANSWER_MAX_CHARS, waitingKindLabel } from './always-on-format'
 import { sendCapabilityCommand, useCapabilities } from './use-capabilities'
@@ -568,6 +568,8 @@ function waitingNote(item: MergedWaitingItem) {
   return item.reason || item.context || ''
 }
 
+const noHydrateSubscribe = () => () => {}
+
 /**
  * Unified "Waiting on you" inbox: questions Hermes asked, connector actions, step reviews,
  * blocked/returned steps (with last error + Retry + Cancel), and task-agent spawn requests.
@@ -584,24 +586,23 @@ export function WaitingOnYouPanel({
   const { busy, pendingCommand, submitMissionCommand } = useMissionControl()
   const [receipt, setReceipt] = useState('')
   const [actionError, setActionError] = useState('')
-  const [nowMs, setNowMs] = useState(0)
+  const [nowMs, setNowMs] = useState<number>(() => Date.now())
   const [decidingId, setDecidingId] = useState<string | null>(null)
   const [cancelingMissionId, setCancelingMissionId] = useState<string | null>(null)
   const [cancelReason, setCancelReason] = useState('Canceled from Waiting on you.')
   const [filter, setFilter] = useState<WaitingFilter>('all')
   const [showAll, setShowAll] = useState(false)
+  const hydrated = useSyncExternalStore(noHydrateSubscribe, () => true, () => false)
 
   useEffect(() => {
-    const initial = window.setTimeout(() => setNowMs(Date.now()), 0)
     const timer = window.setInterval(() => setNowMs(Date.now()), 30_000)
 
     return () => {
-      window.clearTimeout(initial)
       window.clearInterval(timer)
     }
   }, [])
 
-  const { items, status, error, reload } = useMergedWaitingItems(nowMs)
+  const { items, status, error, reload } = useMergedWaitingItems(hydrated ? nowMs : 0)
 
   const filters = FILTERS.map(option => ({ ...option, count: items.filter(item => item.kind === option.id).length })).filter(
     option => option.count > 0
@@ -621,8 +622,11 @@ export function WaitingOnYouPanel({
     setActionError('')
     const problem = await onQuickApproveAction(action)
 
-    if (problem) setActionError(`${action.title}: ${problem}`)
-    else setReceipt(`Approved · ${action.title}`)
+    if (problem) {
+      setActionError(`${action.title}: ${problem}`)
+    } else {
+      setReceipt(`Approved · ${action.title}`)
+    }
   }
 
   async function decideSpawn(runId: string, approve: boolean) {
@@ -631,11 +635,17 @@ export function WaitingOnYouPanel({
 
     try {
       await sendCapabilityCommand({ action: 'decide', runId, approve })
-      setReceipt(approve ? 'Task agent approved.' : 'Task agent declined.')
+      const msg = approve ? 'Task agent approved.' : 'Task agent declined.'
+
+      setReceipt(msg)
+      emitMcToast(msg, 'ok')
       window.dispatchEvent(new Event('mc-missions-changed'))
       await reload()
     } catch (cause) {
-      setActionError(cause instanceof Error ? cause.message : 'Could not save task-agent decision.')
+      const err = cause instanceof Error ? cause.message : 'Could not save task-agent decision.'
+
+      setActionError(err)
+      emitMcToast(err, 'bad')
     } finally {
       setDecidingId(null)
     }
@@ -656,10 +666,14 @@ export function WaitingOnYouPanel({
     })
 
     if (res.ok) {
-      setReceipt(`Retried · ${item.title ?? 'step'}`)
+      const msg = `Retried · ${item.title ?? 'step'}`
+
+      setReceipt(msg)
+      emitMcToast(msg, 'ok')
       await reload()
     } else if (res.error) {
       setActionError(res.error)
+      emitMcToast(res.error, 'bad')
     }
   }
 
@@ -677,24 +691,28 @@ export function WaitingOnYouPanel({
     })
 
     if (res.ok) {
+      const msg = `Canceled mission · ${item.missionTitle ?? item.title ?? 'mission'}`
+
       setCancelingMissionId(null)
-      setReceipt(`Canceled mission · ${item.missionTitle ?? item.title ?? 'mission'}`)
+      setReceipt(msg)
+      emitMcToast(msg, 'warn')
       await reload()
     } else if (res.error) {
       setActionError(res.error)
+      emitMcToast(res.error, 'bad')
     }
   }
 
   return (
     <section className='aos-card mc-wait' id='mc-waiting' tabIndex={-1} aria-labelledby='mc-waiting-title'>
       <header className='mc-wait-head'>
-        <h1 id='mc-waiting-title'>
+        <h2 id='mc-waiting-title'>
           {status === 'loading' && items.length === 0
             ? 'Checking what needs you…'
             : items.length === 0
               ? 'Nothing needs you'
               : `${items.length} ${items.length === 1 ? 'thing needs' : 'things need'} you`}
-        </h1>
+        </h2>
         {filters.length > 1 && (
           <div className='mc-wait-filters' role='group' aria-label='Show'>
             {[{ id: 'all' as WaitingFilter, label: 'All', count: items.length }, ...filters].map(option => (
