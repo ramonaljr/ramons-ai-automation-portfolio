@@ -3,7 +3,9 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
 import {
+  buildAuditReportDraft,
   buildFsFacts,
+  buildNotesToFs,
   buildPfrsFsPack,
   checkBsEquationAndVariances,
   tieOutTrialBalance,
@@ -119,4 +121,109 @@ test('verifies AI FS commentary peso-for-peso and blocks any unverified figure',
   }
 
   assert.match(verifyCommentaryNumbers(badPercent, allowedPesos, allowedPercents), /Unverified percentage 12%/)
+})
+
+test('buildNotesToFs produces structured Notes 1 to 11 tied to exact Peso balances', () => {
+  const tieOut = tieOutTrialBalance(data.trialBalance)
+  const bsCheck = checkBsEquationAndVariances(data.trialBalance, data.priorBalances)
+  const pack = buildPfrsFsPack({
+    entity: data.entity,
+    period: data.period,
+    periodEnd: data.periodEnd,
+    framework: data.framework,
+    tieOut,
+    bsCheck,
+    rows: data.trialBalance,
+    isCorporation: data.isCorporation,
+    secRegNo: data.secRegNo,
+    annualizedSales: data.annualizedSales
+  })
+
+  assert.equal(pack.notesToFs.length, 11)
+  assert.deepEqual(
+    pack.notesToFs.map(n => n.noteNumber),
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+  )
+  assert.equal(pack.notesToFs[2].title, 'Cash and Cash Equivalents')
+  assert.equal(pack.notesToFs[2].amount, 1420000)
+  assert.equal(pack.notesToFs[7].amount, 3048000)
+  assert.match(pack.notesToFs[9].disclosure, /RR 10-2002/)
+  assert.match(pack.notesToFs[10].disclosure, /CREATE Act/)
+  assert.equal(pack.statements.statementOfCashFlows.endingCashAndEquivalents, 1420000)
+  assert.equal(pack.statements.statementOfChangesInEquity.endingEquity, 3048000)
+
+  const standaloneNotes = buildNotesToFs(pack, { secRegNo: data.secRegNo })
+
+  assert.equal(standaloneNotes.length, 11)
+})
+
+test('buildAuditReportDraft enforces Audited FS threshold and unqualified vs qualified opinions', () => {
+  const tieOut = tieOutTrialBalance(data.trialBalance)
+  const bsCheck = checkBsEquationAndVariances(data.trialBalance, data.priorBalances)
+  const pack = buildPfrsFsPack({
+    entity: data.entity,
+    period: data.period,
+    periodEnd: data.periodEnd,
+    framework: data.framework,
+    tieOut,
+    bsCheck,
+    rows: data.trialBalance
+  })
+
+  const unqualified = buildAuditReportDraft(pack, {
+    isCorporation: true,
+    annualizedSales: 12800000,
+    scopeLimitations: []
+  })
+
+  assert.equal(unqualified.requiresAuditedFs, true)
+  assert.equal(unqualified.auditReport.status, 'DRAFT_FOR_EXTERNAL_AUDITOR_CPA_REVIEW')
+  assert.equal(unqualified.auditReport.opinionType, 'unqualified')
+  assert.match(unqualified.smr.status, /Not yet signed or filed/)
+  assert.match(unqualified.auditReport.signOffGate, /External Auditor CPA signature/)
+
+  const qualified = buildAuditReportDraft(pack, {
+    isCorporation: false,
+    annualizedSales: 4500000,
+    scopeLimitations: ['Year-end physical inventory count was not observed']
+  })
+
+  assert.equal(qualified.requiresAuditedFs, true)
+  assert.equal(qualified.auditReport.opinionType, 'qualified')
+  assert.match(qualified.auditReport.opinionParagraph, /Qualified Opinion/)
+
+  const belowThreshold = buildAuditReportDraft(pack, {
+    isCorporation: false,
+    annualizedSales: 1800000,
+    scopeLimitations: []
+  })
+
+  assert.equal(belowThreshold.requiresAuditedFs, false)
+})
+
+test('verifyCommentaryNumbers rejects premature audit sign-off or BIR/SEC filing claims', () => {
+  const tieOut = tieOutTrialBalance(data.trialBalance)
+  const bsCheck = checkBsEquationAndVariances(data.trialBalance, data.priorBalances)
+  const pack = buildPfrsFsPack({
+    entity: data.entity,
+    period: data.period,
+    periodEnd: data.periodEnd,
+    framework: data.framework,
+    tieOut,
+    bsCheck,
+    rows: data.trialBalance
+  })
+  const { allowedPesos, allowedPercents } = buildFsFacts(pack)
+
+  const signedClaim = {
+    headline: 'FS Pack Ready',
+    summary: 'The audit report signed today and filed with BIR.',
+    notesHighlights: ['Notes 1 to 11 prepared.'],
+    auditReadinessNotes: ['Guaranteed zero BIR audit.']
+  }
+  const issues = verifyCommentaryNumbers(signedClaim, allowedPesos, allowedPercents)
+
+  assert.match(issues, /Audit Report is already signed/)
+  assert.match(issues, /already filed with BIR\/SEC/)
+  assert.match(issues, /BIR audit guarantee claim/)
 })

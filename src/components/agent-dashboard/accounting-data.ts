@@ -93,14 +93,14 @@ const ROLE_SCORES: Record<string, number> = {
   'Coding & receipt notes': 92,
   'Trial balance tie-out': 99,
   'BS & variance check': 98,
-  'PFRS FS pack builder': 99,
-  'FS executive commentary': 94,
+  'PFRS FS & Notes builder': 99,
+  'FS, Notes & Audit drafter': 94,
   'Tax planner': 96,
   'Tax research': 97,
   'Tax memo writer': 84,
   'BIR tax & EAR check': 99,
   'Tax claim checker': 93,
-  'Advisory reply drafter': 95,
+  'AI Tax Consultant': 95,
   'Filing & review scheduler': 98,
   'Client query summary': 92
 }
@@ -446,8 +446,8 @@ const ADV_SOUTHGATE_RUN: AgentRun = {
     {
       from: 'advisory-drafter',
       to: 'scheduler',
-      title: 'Advisory reply drafter prepares answer',
-      detail: 'Cites 0619-E (10th of following month) and 1601-EQ (month-end after quarter close).',
+      title: 'AI Tax Consultant prepares grounded guidance',
+      detail: 'Cites 0619-E (10th of following month), 1601-EQ (month-end after quarter close), and 2551Q (3% non-VAT) rules.',
       status: 'done',
       at: 26,
       checks: [{ label: 'Zero invented tax rates or BIR audit guarantees', ok: true }]
@@ -504,7 +504,7 @@ const SUB_NODES_BY_DEPT: Record<string, Record<string, NodeSubNode[]>> = {
   },
   'financial-statements': {
     commentary: [
-      { id: 'fs-c-model', label: 'Free model', detail: 'Drafts FS executive note', kind: 'model', icon: 'cpu' },
+      { id: 'fs-c-model', label: 'Free model', detail: 'Drafts FS, Notes 1-11 & audit note', kind: 'model', icon: 'cpu' },
       { id: 'fs-c-doc', label: 'PFRS for SMEs', detail: 'Reporting checklist', kind: 'memory', icon: 'book' },
       { id: 'fs-c-rule', label: 'Peso-for-peso', detail: 'Matches TB tie-out', kind: 'rule', icon: 'shield' }
     ]
@@ -797,6 +797,247 @@ const TASK_RUNS: TaskRun[] = [
     notes: 'Backed by advisory.json.'
   },
   {
+    id: 'tax-period-close',
+    deptSlug: 'taxation',
+    title: 'Quarter-End Auto-Close: Multi-Form BIR Pack + FS',
+    customer: 'Marco Santos',
+    summary: 'Record once triggers 1601-C, 0619-E/1601-EQ + QAP, 2550Q + SLSP, 1702Q, and cross-form tie-out with Interim FS.',
+    status: 'approved',
+    isPrimary: false,
+    badgeLabel: 'Pack Ready',
+    startedLabel: '18 min ago',
+    run: {
+      ...TAXATION_RUN,
+      title: 'Quarter-End Auto-Close: Multi-Form BIR Pack + FS',
+      approve: 'Approve quarter-end pack',
+      mustSendBack: false,
+      request: {
+        name: 'Marco Santos (Harbourline Roasters Inc.)',
+        message: 'Sample Q3 2026 Period_Status set to Ready_for_Close. Fan out recorded transactions into 1601-C, 0619-E/1601-EQ + QAP, 2550Q + SLSP, 1702Q, and Interim PFRS FS.'
+      },
+      steps: [
+        {
+          from: 'client',
+          to: 'tax-lead',
+          title: 'Period_Status marked Ready_for_Close',
+          detail: 'Completeness gate verifies TIN 009-482-115-000, Sales_Ledger, Purchases_Expenses, Payroll_Comp, and balanced Trial Balance.',
+          status: 'done',
+          at: 0
+        },
+        {
+          from: 'tax-lead',
+          to: 'tax-research',
+          title: 'Tax planner schedules multi-form fan-out',
+          detail: 'Maps registered obligations: 1601-C, 1601-EQ + QAP, 1601-FQ, 2550Q + SLSP, 1702Q, and Interim PFRS FS.',
+          status: 'done',
+          at: 18
+        },
+        {
+          from: 'tax-research',
+          to: 'tax-memo',
+          title: 'Ledgers aggregated across all tax types',
+          detail: 'Compiles PHP 3,200,000 sales, PHP 7,800 1601-C withholding, PHP 19,000 1601-EQ EWT, and PHP 10,000 1601-FQ final WT.',
+          status: 'done',
+          at: 35
+        },
+        {
+          from: 'tax-memo',
+          to: 'bir-check',
+          title: 'Multi-form close summary drafted',
+          detail: 'Pairs 2550Q (PHP 156,000 payable), 1601-EQ (PHP 19,000), 1601-C (PHP 7,800), 1702Q (PHP 115,800), and Interim FS tie-out.',
+          status: 'done',
+          at: 62
+        },
+        {
+          from: 'bir-check',
+          to: 'tax-checker',
+          title: 'Cross-form reconciliation passed',
+          detail: '2550Q sales match FS Revenue within 2%, 1601-EQ matches QAP/2307, and 1601-C matches FS Salaries & Benefits.',
+          status: 'done',
+          at: 63,
+          checks: [
+            { label: '2550Q sales tie to FS Revenue (<= 2% tolerance)', ok: true },
+            { label: '1601-EQ matches QAP and Form 2307 ATC rates', ok: true },
+            { label: '1601-C ties to FS Salaries and Benefits', ok: true }
+          ]
+        },
+        {
+          from: 'tax-checker',
+          to: 'partner',
+          title: 'Managing Partner approval requested',
+          detail: 'All quarter-end drafts and Notes to FS highlights staged for one-click review.',
+          status: 'waiting',
+          at: 88,
+          checks: [{ label: 'Zero unverified figures or premature filing claims', ok: true }]
+        },
+        {
+          from: 'partner',
+          to: 'gmail',
+          title: 'Draft pack saved in Gmail and ClickUp',
+          detail: 'Stages multi-form BIR drafts and filing checklist in ClickUp. Nothing is filed with BIR automatically.',
+          status: 'done'
+        }
+      ],
+      reply: {
+        subject: '2026-Q3 Period-End Close Pack: BIR Forms + Interim FS',
+        body: 'Hi Marco, your Q3 2026 close pack generated 1601-C (PHP 7,800), 1601-EQ + QAP (PHP 19,000), 1601-FQ (PHP 10,000), 2550Q (PHP 156,000 payable), 1702Q (PHP 115,800 payable), and Interim PFRS FS with Notes 1 to 11. All cross-form checks passed. Sample draft only.'
+      }
+    },
+    subNodes: SUB_NODES_BY_DEPT.taxation,
+    groupFrames: GROUP_FRAMES_BY_DEPT.taxation,
+    notes: 'Standalone period-end-close.json workflow story.'
+  },
+  {
+    id: 'fs-annual-afs',
+    deptSlug: 'financial-statements',
+    title: 'Year-End Audited FS, Notes to FS (1-11) & Audit Report',
+    customer: 'Marco Santos',
+    summary: 'Full-year TB + 4 quarters BIR tie-out builds SFP/SCI/SCF/SCE, Notes 1-11, SMR, and Draft Audit Report for External Auditor CPA sign-off.',
+    status: 'approved',
+    isPrimary: false,
+    badgeLabel: 'Draft Ready',
+    startedLabel: 'Today 11:00',
+    run: {
+      ...FS_RUN,
+      title: 'Year-End Audited FS, Notes to FS (1-11) & Audit Report',
+      approve: 'Approve AFS draft pack',
+      request: {
+        name: 'Harbourline Roasters Inc. (FY 2026)',
+        message: 'Sample annual close pack under PFRS for SMEs and PSA with Notes to FS (1-11), SMR, and Draft Independent Auditor\'s Report.'
+      },
+      steps: [
+        {
+          from: 'trial_balance',
+          to: 'tb_tieout',
+          title: 'Full-year trial balance loaded',
+          detail: 'Reads all 19 accounts alongside Q1 to Q4 BIR return totals and prior-year balances.',
+          status: 'done',
+          at: 0
+        },
+        {
+          from: 'tb_tieout',
+          to: 'bs_variance',
+          title: 'Trial balance tied out peso-for-peso',
+          detail: 'Confirms DR = CR at PHP 7,394,000 with zero variance.',
+          status: 'done',
+          at: 3
+        },
+        {
+          from: 'bs_variance',
+          to: 'fs_pack',
+          title: 'A = L + E and Audited FS threshold verified',
+          detail: 'Assets PHP 4,478,000 = Liabilities PHP 1,430,000 + Equity PHP 3,048,000. Corporation requires Audited FS under NIRC Sec. 232 / SEC SRC Rule 68.',
+          status: 'done',
+          at: 4
+        },
+        {
+          from: 'fs_pack',
+          to: 'commentary',
+          title: '4 Statements, Notes 1-11, SMR & Draft Audit Report built',
+          detail: 'Assembles SFP, SCI, SCF, SCE, structured Notes 1-11 (incl. RR 10-2002 EAR & CREATE Act), SMR, and unqualified Draft Audit Report.',
+          status: 'done',
+          at: 6
+        },
+        {
+          from: 'commentary',
+          to: 'partner',
+          title: 'Managing Partner & External Auditor CPA gate',
+          detail: 'Draft strictly marked DRAFT_FOR_EXTERNAL_AUDITOR_CPA_REVIEW. Requires licensed PRC/BOA-accredited External Auditor CPA signature before BIR or SEC filing.',
+          status: 'waiting',
+          at: 42,
+          checks: [
+            { label: 'Notes 1-11 tie peso-for-peso to core statements', ok: true },
+            { label: 'Audit Report marked draft awaiting CPA signature', ok: true }
+          ]
+        },
+        {
+          from: 'partner',
+          to: 'gmail',
+          title: 'AFS transmittal saved as Gmail draft',
+          detail: 'Saved to marco@example.com for External Auditor CPA review. Not signed or filed with BIR or SEC.',
+          status: 'done'
+        }
+      ],
+      reply: {
+        subject: 'FY 2026 Audited FS, Notes 1-11 & Draft Audit Report',
+        body: 'Hi Marco, your FY 2026 PFRS for SMEs Audited FS draft pack includes SFP, SCI, SCF, SCE, Notes to FS (1-11), SMR, and Draft Independent Auditor\'s Report (unqualified draft). Requires licensed External Auditor CPA signature before BIR or SEC filing. Sample draft only.'
+      }
+    },
+    subNodes: SUB_NODES_BY_DEPT['financial-statements'],
+    groupFrames: GROUP_FRAMES_BY_DEPT['financial-statements'],
+    notes: 'Showcases Notes to FS & Draft Audit Report.'
+  },
+  {
+    id: 'adv-consultant',
+    deptSlug: 'advisory',
+    title: 'AI Tax Consultant: 3% Percentage Tax (2551Q) vs. VAT & Regime Review',
+    customer: 'Elena Reyes',
+    summary: 'Deterministic comparison of 8% flat vs. Graduated + 40% OSD + 3% 2551Q vs. Itemized Deductions for Manila Bean Coffee Studio.',
+    status: 'approved',
+    isPrimary: false,
+    badgeLabel: 'Reviewed',
+    startedLabel: 'Today 11:30',
+    run: {
+      ...ADVISORY_RUN,
+      title: 'AI Tax Consultant: 2551Q vs. VAT & Regime Review',
+      approve: 'Approve consultant reply',
+      request: {
+        name: 'Elena Reyes (Manila Bean Coffee Studio)',
+        message: 'Sample: On PHP 1,800,000 annual gross sales, should we stay on 8% flat or switch to Graduated + 3% Percentage Tax (2551Q)?'
+      },
+      steps: [
+        {
+          from: 'client',
+          to: 'advisory-drafter',
+          title: 'Elena submits tax regime comparison query',
+          detail: 'Client profile indicates non-VAT individual below the PHP 3,000,000 VAT threshold.',
+          status: 'done',
+          at: 0
+        },
+        {
+          from: 'advisory-drafter',
+          to: 'scheduler',
+          title: 'AI Tax Consultant cites verified regime math',
+          detail: 'Compares 8% flat (PHP 124,000) vs Graduated + 40% OSD + 3% 2551Q vs Itemized Deductions from deterministic rules.',
+          status: 'done',
+          at: 29,
+          checks: [{ label: 'Zero invented tax rates or BIR audit guarantees', ok: true }]
+        },
+        {
+          from: 'scheduler',
+          to: 'query-summary',
+          title: '2551Q and 1701Q deadlines rolled to weekdays',
+          detail: 'Schedules optional Q3 regime review call and logs 1601-C monthly payroll reminder.',
+          status: 'done',
+          at: 30
+        },
+        {
+          from: 'query-summary',
+          to: 'partner',
+          title: 'Managing Partner sign-off requested',
+          detail: 'Includes disclaimer that formal BIR tax election requires Managing Partner approval.',
+          status: 'waiting',
+          at: 48,
+          checks: [{ label: 'Partner sign-off disclaimer included', ok: true }]
+        },
+        {
+          from: 'partner',
+          to: 'gmail',
+          title: 'Consultant draft saved in Gmail',
+          detail: 'Saved for elena@example.com in Gmail drafts. Sample draft only.',
+          status: 'done'
+        }
+      ],
+      reply: {
+        subject: 'Tax Regime Comparison: 8% Flat vs. 2551Q & Graduated Rates',
+        body: 'Hi Elena, on PHP 1,800,000 annual gross sales (below the PHP 3,000,000 VAT threshold), the 8% flat income tax option totals PHP 124,000 in lieu of graduated income tax and 3% BIR Form 2551Q. Illustrative computation pending Managing Partner sign-off. Sample draft only.'
+      }
+    },
+    subNodes: SUB_NODES_BY_DEPT.advisory,
+    groupFrames: GROUP_FRAMES_BY_DEPT.advisory,
+    notes: 'Showcases deterministic AI Tax Consultant.'
+  },
+  {
     id: 'adv-southgate',
     deptSlug: 'advisory',
     title: 'EWT deadline reply for Southgate Packaging',
@@ -920,18 +1161,18 @@ const INITIAL_CHAT_THREADS: ChatThread[] = [
     deptSlug: 'financial-statements',
     canvasId: 'fs-marco',
     channel: 'Email',
-    handledBy: 'FS executive commentary',
+    handledBy: 'FS, Notes & Audit drafter',
     avatarColor: '#fceee8',
     linkedApprovalId: 'fs-marco',
     messages: [
       {
         sender: 'Marco',
-        text: 'Could you share our Q3 2026 balance sheet and income statement draft?',
+        text: 'Could you share our Q3 2026 balance sheet, income statement, Notes to FS, and draft Audit Report?',
         fromCustomer: true
       },
       {
-        sender: 'FS executive commentary',
-        text: 'Trial balance tied at ₱7,394,000 DR = CR. Assets ₱4,478,000 = Liabilities + Equity. Net income ₱284,000 (8.9%). Waiting for Partner review.',
+        sender: 'FS, Notes & Audit drafter',
+        text: 'Trial balance tied at ₱7,394,000 DR = CR. SFP, SCI, SCF, SCE, Notes 1-11, SMR, and Draft Audit Report assembled for Partner & External Auditor CPA review.',
         fromCustomer: false
       }
     ]
@@ -946,7 +1187,7 @@ const INITIAL_CHAT_THREADS: ChatThread[] = [
     deptSlug: 'advisory',
     canvasId: 'adv-marco',
     channel: 'Slack',
-    handledBy: 'Advisory reply drafter',
+    handledBy: 'AI Tax Consultant',
     avatarColor: '#e2e8f0',
     linkedApprovalId: 'adv-marco',
     messages: [
@@ -956,8 +1197,33 @@ const INITIAL_CHAT_THREADS: ChatThread[] = [
         fromCustomer: true
       },
       {
-        sender: 'Advisory reply drafter',
+        sender: 'AI Tax Consultant',
         text: 'Proposed Friday Oct 9 (10:00 AM PHT) and weekday BIR dates: 2550Q Oct 26, 1601-EQ Nov 2, 0619-E Nov 10, 1702Q Nov 30.',
+        fromCustomer: false
+      }
+    ]
+  },
+  {
+    id: 'elena-consult',
+    customer: 'Elena Reyes',
+    preview: 'Should we elect 8% flat or stay on 3% 2551Q?',
+    time: '1h',
+    statusLabel: 'Reviewed',
+    statusTone: 'g',
+    deptSlug: 'advisory',
+    canvasId: 'adv-consultant',
+    channel: 'Email',
+    handledBy: 'AI Tax Consultant',
+    avatarColor: '#fef0cd',
+    messages: [
+      {
+        sender: 'Elena',
+        text: 'Our annual sales are around ₱1,800,000. Should we stay non-VAT on 2551Q (3%) or elect 8% flat income tax? Also check our 1601-C.',
+        fromCustomer: true
+      },
+      {
+        sender: 'AI Tax Consultant',
+        text: 'Illustrative check: 8% flat totals ₱124,000 (in lieu of graduated + 3% 2551Q). Below the ₱3,000,000 VAT threshold. Waiting on formal Partner election sign-off.',
         fromCustomer: false
       }
     ]
@@ -1001,6 +1267,24 @@ const INITIAL_KANBAN_TASKS: KanbanTask[] = [
     meta: 'Starts 4:15 PM'
   },
   {
+    id: 'afa-q4',
+    column: 'q',
+    title: 'Period-end close: auto-generate 1601-C, 0619-E & 2551Q (Manila Bean)',
+    roleName: 'BIR tax & EAR check',
+    deptSlug: 'taxation',
+    canvasId: 'tax-period-close',
+    meta: 'On Ready_for_Close'
+  },
+  {
+    id: 'afa-q5',
+    column: 'q',
+    title: 'Map Form 2303 (COR) tax obligations into Masterlist',
+    roleName: 'Conflict & KYC check',
+    deptSlug: 'onboarding',
+    canvasId: 'onb-marco',
+    meta: 'Starts 4:45 PM'
+  },
+  {
     id: 'afa-w1',
     column: 'w',
     title: 'Compile Q3 Form 2307 support for Harbourline',
@@ -1013,12 +1297,22 @@ const INITIAL_KANBAN_TASKS: KanbanTask[] = [
   {
     id: 'afa-w2',
     column: 'w',
-    title: 'Verify Q3 variance commentary (>15% moves)',
-    roleName: 'FS executive commentary',
+    title: 'Draft Notes to FS (1-11) & Audit Report cover note',
+    roleName: 'FS, Notes & Audit drafter',
     deptSlug: 'financial-statements',
-    canvasId: 'fs-marco',
+    canvasId: 'fs-annual-afs',
     meta: '82%',
     progress: 82
+  },
+  {
+    id: 'afa-w3',
+    column: 'w',
+    title: 'Year-end 1604-C / 2316 & 1604-E alphalist rollup',
+    roleName: 'Tax planner',
+    deptSlug: 'taxation',
+    canvasId: 'tax-period-close',
+    meta: '64%',
+    progress: 64
   },
   {
     id: 'afa-r1',
@@ -1032,11 +1326,20 @@ const INITIAL_KANBAN_TASKS: KanbanTask[] = [
   {
     id: 'afa-r2',
     column: 'r',
-    title: 'EOPT RA 11976 Sales Invoice scan (September batch)',
+    title: 'SLSP vs. 2307 & EOPT RA 11976 Invoice scan (Q3)',
     roleName: 'EOPT VAT & ATC check',
     deptSlug: 'bookkeeping',
     canvasId: 'bk-marco',
     meta: '8 min ago'
+  },
+  {
+    id: 'afa-r3',
+    column: 'r',
+    title: 'Draft Audit Report CPA sign-off gate & SMR check',
+    roleName: 'BS & variance check',
+    deptSlug: 'financial-statements',
+    canvasId: 'fs-annual-afs',
+    meta: '14 min ago'
   },
   {
     id: 'afa-n1',
@@ -1071,8 +1374,8 @@ const INITIAL_KANBAN_TASKS: KanbanTask[] = [
   {
     id: 'afa-n4',
     column: 'n',
-    title: 'Q3 PFRS for SMEs FS pack (TB tied ₱7,394,000)',
-    roleName: 'FS executive commentary',
+    title: 'Q3 PFRS FS, Notes 1-11 & Draft Audit Report (TB ₱7,394,000)',
+    roleName: 'FS, Notes & Audit drafter',
     deptSlug: 'financial-statements',
     canvasId: 'fs-marco',
     meta: '34 min ago',
@@ -1118,11 +1421,20 @@ const INITIAL_KANBAN_TASKS: KanbanTask[] = [
   {
     id: 'afa-d4',
     column: 'd',
-    title: 'Southgate Q2 PFRS FS pack (₱5,120,000 TB)',
-    roleName: 'PFRS FS pack builder',
+    title: 'Southgate Q2 PFRS FS, Notes & Audit draft (₱5,120,000 TB)',
+    roleName: 'PFRS FS & Notes builder',
     deptSlug: 'financial-statements',
     canvasId: 'fs-southgate',
     meta: '10:40'
+  },
+  {
+    id: 'afa-d5',
+    column: 'd',
+    title: 'AI Tax Consultant: 8% flat vs. 3% 2551Q check (Manila Bean)',
+    roleName: 'AI Tax Consultant',
+    deptSlug: 'advisory',
+    canvasId: 'adv-consultant',
+    meta: '11:30'
   }
 ]
 
@@ -1131,8 +1443,8 @@ const BUSY_STRIPS: BusyStripItem[] = [
   { roleName: 'BIR tax & EAR check', doing: '4 of 4 rules checked', progress: 100, status: 'Ready', tone: 'n', canvasId: 'tax-marco' },
   { roleName: 'Proposal writer', doing: '₱100,800 draft ready', progress: 92, status: 'Needs you', tone: 'w', canvasId: 'onb-marco' },
   { roleName: 'Duplicate bill check', doing: 'Held SI-8820', progress: 100, status: 'Ready', tone: 'n', canvasId: 'bk-marco' },
-  { roleName: 'FS executive commentary', doing: 'TB tied ₱7.39M', progress: 90, status: 'Needs you', tone: 'w', canvasId: 'fs-marco' },
-  { roleName: 'Advisory reply drafter', doing: 'Oct 9 call staged', progress: 90, status: 'Needs you', tone: 'w', canvasId: 'adv-marco' }
+  { roleName: 'FS, Notes & Audit drafter', doing: 'Notes 1-11 & Audit draft', progress: 90, status: 'Needs you', tone: 'w', canvasId: 'fs-marco' },
+  { roleName: 'AI Tax Consultant', doing: '2551Q vs VAT checked', progress: 90, status: 'Needs you', tone: 'w', canvasId: 'adv-marco' }
 ]
 
 const INITIAL_NOTIFICATIONS: NotificationItem[] = [
@@ -1230,7 +1542,9 @@ const KNOWLEDGE_SOURCES: KnowledgeSource[] = [
       ['EAR cap (services)', '1.00% of net revenue', 'Service-based domestic entities', 'RR 10-2002'],
       ['MSME RCIT', '20%', 'Net taxable income ≤ ₱5M & assets ≤ ₱100M', 'CREATE Act (RA 11534)'],
       ['Standard RCIT', '25%', 'Non-MSME domestic corporations', 'CREATE Act (RA 11534)'],
-      ['MCIT (4th yr onward)', '2% of gross income', 'Compared against RCIT on 1702Q', 'CREATE Act (RA 11534)']
+      ['MCIT (4th yr onward)', '2% of gross income', 'Compared against RCIT on 1702Q', 'CREATE Act (RA 11534)'],
+      ['Percentage Tax (2551Q)', '3% of gross sales', 'Non-VAT taxpayers up to ₱3M annual sales', 'NIRC Sec. 116'],
+      ['Compensation WT (1601-C)', 'Graduated table', 'Monthly remittance; annual 1604-C & 2316', 'TRAIN Law']
     ]
   },
   {
@@ -1304,13 +1618,42 @@ const KNOWLEDGE_SOURCES: KnowledgeSource[] = [
     name: 'PFRS for SMEs & Advisory Guide',
     summary: 'Firm guardrails for plain-English client memos and zero audit guarantees',
     kind: 'doc',
-    usedBy: 'Advisory reply drafter',
+    usedBy: 'AI Tax Consultant',
     lastRead: '1 h ago',
     previewColumns: ['Standard', 'Required Practice', 'Guardrail'],
     previewRows: [
       ['PFRS for SMEs', 'Report in ₱ with balanced DR = CR and A = L + E', 'Flag >15% period moves'],
       ['EOPT Act (RA 11976)', 'Accept VAT Sales Invoices only for input VAT', 'Disallow non-VAT receipts'],
       ['BIR Disclaimer', 'Share calculations for Partner sign-off', 'No audit outcome guarantees']
+    ]
+  },
+  {
+    id: 'kb-notes-audit',
+    name: 'Notes to FS & Audit Report Standards',
+    summary: 'Structured Notes 1-11 disclosures, SMR, and Draft Audit Report (PSA / SEC Rule 68)',
+    kind: 'doc',
+    usedBy: 'FS, Notes & Audit drafter',
+    lastRead: '18 min ago',
+    previewColumns: ['Component', 'Requirement', 'Sign-Off Gate'],
+    previewRows: [
+      ['Notes to FS (1-11)', 'Corporate info, policies, balance disclosures, EAR & CREATE tax notes', 'Tied peso-for-peso to TB'],
+      ['SMR', 'Statement of Management Responsibility for PFRS for SMEs FS', 'Not yet signed or filed'],
+      ['Draft Audit Report', 'Unqualified or qualified opinion draft under PSA (mandatory > ₱3M / corp)', 'Requires External Auditor CPA']
+    ]
+  },
+  {
+    id: 'kb-period-close',
+    name: 'Period-End Close Matrix (Record Once -> BIR + FS)',
+    summary: 'Hybrid Tiered Close: Sheets templates (Firm_Masterlist_BIR_Rules.xlsx + Client_Workbook_Template_FY2026.xlsx) for SMEs, or read-only QBO/Xero for VAT & audited corps',
+    kind: 'sheet',
+    usedBy: 'BIR tax & EAR check',
+    lastRead: '10 min ago',
+    previewColumns: ['Cycle / Tier', 'Trigger / Data Source', 'Auto-Generated Outputs'],
+    previewRows: [
+      ['Month-End', 'Ready_for_Close or 2nd business day', '1601-C, 0619-E & 0619-F (months 1-2 only)'],
+      ['Quarter-End', 'Ready_for_Close or Apr/Jul/Oct/Jan 2', '2550Q/2551Q, 1601-EQ+QAP, 1601-FQ, 1701Q/1702Q, Interim FS'],
+      ['Year-End', 'Annual close + prior balances', '1604-C/2316, 1604-E, 1702-RT/1701, AFS, Notes 1-11, SMR, Audit draft'],
+      ['Hybrid Sourcing', 'Sheets tabs (SME) or QBO/Xero read-only (Corp)', 'Clients_Registry, Sales_Ledger, Purchases_Expenses, Payroll_Comp, Final_WT_Ledger, Opening_TB_Adjustments, Period_Status']
     ]
   }
 ]
@@ -1345,12 +1688,12 @@ const PROMPTS: PromptRecord[] = [
   },
   {
     id: 'afa-prompt-fs',
-    roleName: 'FS executive commentary',
+    roleName: 'FS, Notes & Audit drafter',
     deptSlug: 'financial-statements',
     icon: 'file',
-    instructions: 'You write a plain-English Q3 PFRS for SMEs commentary covering tie-out, margins, and >15% variances.',
-    inputs: ['Trial balance tie-out', 'PFRS FS pack', 'Variance flags'],
-    guardrail: 'Every Peso amount and percentage must tie out peso-for-peso to the FS pack.'
+    instructions: 'You write plain-English PFRS for SMEs executive commentary, Notes to FS (1-11) highlights, and Draft Audit Report transmittal notes.',
+    inputs: ['Trial balance tie-out', 'PFRS FS & Notes pack', 'Draft Audit Report status', 'Variance flags'],
+    guardrail: 'Every Peso amount must tie to the FS pack and never claim the Audit Report is signed or filed.'
   },
   {
     id: 'afa-prompt-tax-lead',
@@ -1390,12 +1733,12 @@ const PROMPTS: PromptRecord[] = [
   },
   {
     id: 'afa-prompt-advisory',
-    roleName: 'Advisory reply drafter',
+    roleName: 'AI Tax Consultant',
     deptSlug: 'advisory',
     icon: 'message',
-    instructions: 'You answer client questions about EAR caps, EOPT VAT rules, and BIR filing dates in plain English.',
-    inputs: ['Client question', 'BIR & PFRS reference guide', 'Rolled deadlines'],
-    guardrail: 'Use only approved reference rates and never promise BIR audit outcomes.'
+    instructions: 'You act as the AI Tax Consultant answering Philippine BIR questions (2550Q, 2551Q 3%, 1601-C, 0619-E/1601-EQ, 1701Q/1702Q, EAR caps, and tax regime comparisons) strictly from verified rules.',
+    inputs: ['Client question', 'Deterministic regime comparison', 'BIR & PFRS reference guide', 'Rolled deadlines'],
+    guardrail: 'Use only approved reference rates, state Partner sign-off is required, and never promise BIR audit outcomes.'
   },
   {
     id: 'afa-prompt-query',
@@ -1430,7 +1773,7 @@ const INTEGRATIONS: IntegrationItem[] = [
   {
     id: 'Google Sheets',
     name: 'Google Sheets',
-    summary: 'Chart of Accounts, BIR tax rules, ATC rates, close logs, and query trackers',
+    summary: 'Firm Masterlist (Clients_Registry, ATC_Rates, CoA) & standardized Client Workbooks (Sales, Purchases, Payroll, Final WT, Period_Status)',
     group: 'data',
     defaultConnected: true,
     icon: 'FileSpreadsheet',
@@ -1591,9 +1934,9 @@ const AUTOMATION_META: Record<string, AutomationMeta> = {
     does: 'Checks A = L + E equation and flags period-over-period moves above 15%',
     lastRun: '34 min ago'
   },
-  'PFRS FS pack builder': {
+  'PFRS FS & Notes builder': {
     trigger: 'BS & variance checks finish',
-    does: 'Assembles Statement of Financial Position and Comprehensive Income pack',
+    does: 'Assembles SFP, SCI, SCF, SCE, Notes to FS (1-11), SMR, and Draft Independent Auditor Report',
     lastRun: '34 min ago'
   },
   'BIR tax & EAR check': {
@@ -1745,9 +2088,9 @@ export const ACCOUNTING_DATASET: DashboardDataset = {
   deptDefaultHandler: {
     onboarding: 'Proposal writer',
     bookkeeping: 'Coding & receipt notes',
-    'financial-statements': 'FS executive commentary',
+    'financial-statements': 'FS, Notes & Audit drafter',
     taxation: 'Tax memo writer',
-    advisory: 'Advisory reply drafter'
+    advisory: 'AI Tax Consultant'
   },
   deptToPrimaryTask: {
     onboarding: 'onb-marco',

@@ -1,0 +1,175 @@
+{
+  "firm": "Alder & Finch Accounting",
+  "masterlistSheetId": "YOUR_MASTERLIST_SHEET_ID",
+  "slackChannelId": "YOUR_SLACK_CHANNEL_ID",
+  "clickUpListId": "YOUR_CLICKUP_LIST_ID",
+  "driveFolderId": "YOUR_GOOGLE_DRIVE_FOLDER_ID",
+  "architecture": {
+    "pattern": "1 Firm Masterlist & BIR Rules Sheet + 1 Standardized Workbook per Client",
+    "tabsPerClientWorkbook": [
+      "Client_Profile",
+      "Sales_Ledger",
+      "Purchases_Expenses",
+      "Payroll_Comp",
+      "Final_WT_Ledger",
+      "Period_Status"
+    ],
+    "triggers": [
+      "Period_Status updated to Ready_for_Close (per client)",
+      "Scheduled Month-End / Quarter-End / Year-End sweep (safety net)"
+    ]
+  },
+  "taxRules": {
+    "vatRate": 0.12,
+    "percentageTaxRate": 0.03,
+    "vatThreshold": 3000000,
+    "earCapGoodsRate": 0.005,
+    "earCapServicesRate": 0.01,
+    "rcitMsmeRate": 0.2,
+    "rcitStandardRate": 0.25,
+    "mcitRate": 0.02,
+    "msmeMaxTaxableIncome": 5000000,
+    "msmeMaxAssetsExclLand": 100000000
+  },
+  "atcRates": [
+    { "atc": "WI010", "description": "Professional and management fees (individual payee)", "rate": 0.05 },
+    { "atc": "WC158", "description": "Rental of real property (corporate payee)", "rate": 0.05 },
+    { "atc": "WC160", "description": "Payments to regular suppliers of goods (top withholding agent)", "rate": 0.01 },
+    { "atc": "WC157", "description": "Payments to regular suppliers of services (top withholding agent)", "rate": 0.02 }
+  ],
+  "clients": {
+    "harbourline": {
+      "clientProfile": {
+        "clientCode": "AF-2026-001",
+        "company": "Harbourline Roasters Inc.",
+        "tin": "009-482-115-000",
+        "secRegNo": "CS2021-048215",
+        "contactName": "Marco Santos",
+        "email": "marco@example.com",
+        "entityType": "corporation",
+        "isCorporation": true,
+        "businessType": "goods",
+        "vatRegistered": true,
+        "mcitApplicable": true,
+        "totalAssetsExclLand": 12500000,
+        "creditableWithholding2307": 18000,
+        "priorQuarterTaxPaid": 0,
+        "periodStatus": "Ready_for_Close",
+        "scopeLimitations": []
+      },
+      "salesLedger": [
+        { "date": "2026-07-18", "customer": "BGC Cafe Group", "tin": "004-112-883-000", "invoiceNo": "SI-5011", "vatableNet": 1100000, "zeroRated": 0, "exempt": 0, "outputVat": 132000 },
+        { "date": "2026-08-21", "customer": "Makati Hospitality Co.", "tin": "006-774-201-000", "invoiceNo": "SI-5042", "vatableNet": 1050000, "zeroRated": 0, "exempt": 0, "outputVat": 126000 },
+        { "date": "2026-09-25", "customer": "Ortigas Brew Partners", "tin": "007-885-330-000", "invoiceNo": "SI-5088", "vatableNet": 1050000, "zeroRated": 0, "exempt": 0, "outputVat": 126000 }
+      ],
+      "purchasesExpenses": [
+        { "reference": "SI-2026-0411", "vendor": "Cordillera Green Beans Corp.", "netAmount": 1200000, "claimedInputVat": 144000, "documentType": "VAT Sales Invoice", "hasTinAndVat": true, "category": "cost_of_sales" },
+        { "reference": "SI-2026-0428", "vendor": "Metro Packaging & Kraft Inc.", "netAmount": 520000, "claimedInputVat": 62400, "documentType": "VAT Sales Invoice", "hasTinAndVat": true, "category": "cost_of_sales" },
+        { "reference": "SI-2026-0445", "vendor": "Makati Roastery Space Holdings", "netAmount": 180000, "claimedInputVat": 21600, "documentType": "VAT Sales Invoice", "hasTinAndVat": true, "category": "opex" },
+        { "reference": "OR-NV-0089", "vendor": "BGC Bistro & Catering (Non-VAT)", "netAmount": 25000, "claimedInputVat": 3000, "documentType": "Non-VAT Official Receipt", "hasTinAndVat": false, "category": "ear" },
+        { "reference": "AR-NV-0114", "vendor": "Harbor Club Lounge (Non-VAT)", "netAmount": 15000, "claimedInputVat": 1800, "documentType": "Acknowledgement Receipt", "hasTinAndVat": false, "category": "ear" }
+      ],
+      "ewtLines": [
+        { "month": "2026-07", "payee": "L. Reyes Advisory (Individual)", "payeeTin": "111-222-333-000", "atc": "WI010", "incomePayment": 80000, "withheldAmount": 4000, "hasForm2307": true },
+        { "month": "2026-08", "payee": "Makati Roastery Space Holdings", "payeeTin": "222-333-444-000", "atc": "WC158", "incomePayment": 180000, "withheldAmount": 9000, "hasForm2307": true },
+        { "month": "2026-09", "payee": "Cordillera Green Beans Corp.", "payeeTin": "333-444-555-000", "atc": "WC160", "incomePayment": 600000, "withheldAmount": 6000, "hasForm2307": true }
+      ],
+      "payrollComp": [
+        { "month": "2026-07", "employee": "Ana Cruz", "tin": "401-200-111-000", "grossComp": 42000, "nonTaxable": 6000, "statutoryContrib": 3500, "taxWithheld": 1800 },
+        { "month": "2026-07", "employee": "Miguel Tan", "tin": "401-200-222-000", "grossComp": 30000, "nonTaxable": 4000, "statutoryContrib": 2500, "taxWithheld": 800 },
+        { "month": "2026-08", "employee": "Ana Cruz", "tin": "401-200-111-000", "grossComp": 42000, "nonTaxable": 6000, "statutoryContrib": 3500, "taxWithheld": 1800 },
+        { "month": "2026-08", "employee": "Miguel Tan", "tin": "401-200-222-000", "grossComp": 30000, "nonTaxable": 4000, "statutoryContrib": 2500, "taxWithheld": 800 },
+        { "month": "2026-09", "employee": "Ana Cruz", "tin": "401-200-111-000", "grossComp": 42000, "nonTaxable": 6000, "statutoryContrib": 3500, "taxWithheld": 1800 },
+        { "month": "2026-09", "employee": "Miguel Tan", "tin": "401-200-222-000", "grossComp": 30000, "nonTaxable": 4000, "statutoryContrib": 2500, "taxWithheld": 800 }
+      ],
+      "finalWtLedger": [
+        { "month": "2026-08", "payee": "Shareholder Dividend Pool", "payeeTin": "501-111-222-000", "atc": "WI050", "incomePayment": 100000, "rate": 0.1, "taxWithheld": 10000 }
+      ],
+      "q3Totals": {
+        "costOfSales": 1920000,
+        "otherAllowableOpex": 911000,
+        "claimedEarExpense": 85000
+      },
+      "trialBalance": [
+        { "code": "1010", "account": "Cash and Cash Equivalents", "type": "asset", "debit": 1420000, "credit": 0 },
+        { "code": "1110", "account": "Trade Receivables", "type": "asset", "debit": 640000, "credit": 0 },
+        { "code": "1150", "account": "Creditable Input VAT", "type": "asset", "debit": 48000, "credit": 0 },
+        { "code": "1210", "account": "Coffee and Packaging Inventory", "type": "asset", "debit": 520000, "credit": 0 },
+        { "code": "1510", "account": "Roasting Equipment (Net)", "type": "asset", "debit": 1850000, "credit": 0 },
+        { "code": "2010", "account": "Trade Payables", "type": "liability", "debit": 0, "credit": 480000 },
+        { "code": "2110", "account": "Withholding Tax Payable (EWT)", "type": "liability", "debit": 0, "credit": 24000 },
+        { "code": "2120", "account": "Output VAT Payable", "type": "liability", "debit": 0, "credit": 126000 },
+        { "code": "2510", "account": "Bank Term Loan", "type": "liability", "debit": 0, "credit": 800000 },
+        { "code": "3010", "account": "Share Capital", "type": "equity", "debit": 0, "credit": 1500000 },
+        { "code": "3020", "account": "Retained Earnings (Beginning)", "type": "equity", "debit": 0, "credit": 1264000 },
+        { "code": "4010", "account": "Sales of Roasted Coffee and Goods", "type": "revenue", "debit": 0, "credit": 3200000 },
+        { "code": "5010", "account": "Cost of Sales (Green Beans and Roasting)", "type": "cost_of_sales", "debit": 1920000, "credit": 0 },
+        { "code": "6010", "account": "Packaging and Supplies", "type": "expense", "debit": 180000, "credit": 0 },
+        { "code": "6020", "account": "Utilities and Roasting Power", "type": "expense", "debit": 145000, "credit": 0 },
+        { "code": "6030", "account": "Rent and Warehouse Lease", "type": "expense", "debit": 300000, "credit": 0 },
+        { "code": "6040", "account": "Salaries and Benefits", "type": "expense", "debit": 216000, "credit": 0 },
+        { "code": "6050", "account": "Meals and Entertainment (EAR)", "type": "expense", "debit": 85000, "credit": 0 },
+        { "code": "6060", "account": "Depreciation and Other Operating", "type": "expense", "debit": 70000, "credit": 0 }
+      ],
+      "priorBalances": [
+        { "code": "1010", "account": "Cash and Cash Equivalents", "balance": 1180000 },
+        { "code": "4010", "account": "Sales of Roasted Coffee and Goods", "balance": 2720000 },
+        { "code": "6050", "account": "Meals and Entertainment (EAR)", "balance": 38000 }
+      ]
+    },
+    "manilaBean": {
+      "clientProfile": {
+        "clientCode": "AF-2026-002",
+        "company": "Manila Bean Coffee Studio",
+        "tin": "008-112-304-000",
+        "secRegNo": "DTI-2023-091120",
+        "contactName": "Elena Reyes",
+        "email": "elena@example.com",
+        "entityType": "individual",
+        "individualTaxRegime": "8_percent",
+        "isCorporation": false,
+        "businessType": "goods",
+        "vatRegistered": false,
+        "mcitApplicable": false,
+        "totalAssetsExclLand": 1800000,
+        "creditableWithholding2307": 0,
+        "priorQuarterTaxPaid": 16000,
+        "periodStatus": "Ready_for_Close",
+        "scopeLimitations": []
+      },
+      "salesLedger": [
+        { "date": "2026-07-12", "customer": "Retail Coffee Bar", "tin": "", "invoiceNo": "SI-101", "vatableNet": 150000, "zeroRated": 0, "exempt": 0, "outputVat": 0 },
+        { "date": "2026-08-19", "customer": "Retail Coffee Bar", "tin": "", "invoiceNo": "SI-102", "vatableNet": 150000, "zeroRated": 0, "exempt": 0, "outputVat": 0 },
+        { "date": "2026-09-22", "customer": "Retail Coffee Bar", "tin": "", "invoiceNo": "SI-103", "vatableNet": 150000, "zeroRated": 0, "exempt": 0, "outputVat": 0 }
+      ],
+      "purchasesExpenses": [
+        { "reference": "OR-NV-2201", "vendor": "Local Bean Supplier", "netAmount": 160000, "claimedInputVat": 0, "documentType": "Non-VAT Sales Invoice", "hasTinAndVat": false, "category": "cost_of_sales" }
+      ],
+      "ewtLines": [
+        { "month": "2026-09", "payee": "Makati Kiosk Lessor", "payeeTin": "777-888-999-000", "atc": "WC158", "incomePayment": 40000, "withheldAmount": 2000, "hasForm2307": true }
+      ],
+      "payrollComp": [
+        { "month": "2026-07", "employee": "Joy Santos", "tin": "601-111-333-000", "grossComp": 22000, "nonTaxable": 2000, "statutoryContrib": 1800, "taxWithheld": 0 },
+        { "month": "2026-08", "employee": "Joy Santos", "tin": "601-111-333-000", "grossComp": 22000, "nonTaxable": 2000, "statutoryContrib": 1800, "taxWithheld": 0 },
+        { "month": "2026-09", "employee": "Joy Santos", "tin": "601-111-333-000", "grossComp": 22000, "nonTaxable": 2000, "statutoryContrib": 1800, "taxWithheld": 0 }
+      ],
+      "finalWtLedger": [],
+      "q3Totals": {
+        "costOfSales": 160000,
+        "otherAllowableOpex": 106000,
+        "claimedEarExpense": 0
+      },
+      "trialBalance": [
+        { "code": "1010", "account": "Cash and Cash Equivalents", "type": "asset", "debit": 384000, "credit": 0 },
+        { "code": "1210", "account": "Inventory", "type": "asset", "debit": 140000, "credit": 0 },
+        { "code": "2010", "account": "Trade Payables", "type": "liability", "debit": 0, "credit": 40000 },
+        { "code": "3010", "account": "Owner Capital", "type": "equity", "debit": 0, "credit": 300000 },
+        { "code": "4010", "account": "Sales Revenue", "type": "revenue", "debit": 0, "credit": 450000 },
+        { "code": "5010", "account": "Cost of Sales", "type": "cost_of_sales", "debit": 160000, "credit": 0 },
+        { "code": "6030", "account": "Rent Expense", "type": "expense", "debit": 40000, "credit": 0 },
+        { "code": "6040", "account": "Salaries and Benefits", "type": "expense", "debit": 66000, "credit": 0 }
+      ],
+      "priorBalances": []
+    }
+  }
+}

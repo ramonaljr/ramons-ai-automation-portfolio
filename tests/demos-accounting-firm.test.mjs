@@ -134,3 +134,141 @@ test('zero "20 AI agents" phrasing and zero em dashes in accounting-data.ts', ()
   assert.ok(!dataFile.includes('\u2014'), 'Found em dash in accounting-data.ts')
   assert.ok(!/20\s+AI\s+agents/i.test(dataFile), 'Must say "20 roles", never "20 AI agents"')
 })
+
+test('standalone period-end-close n8n workflow is valid, inactive, has zero httpRequest nodes, and zero em dashes', () => {
+  const wfPath = 'integrations/n8n/accounting-period-close/period-end-close.json'
+  const raw = readFileSync(wfPath, 'utf8')
+  const wf = JSON.parse(raw)
+
+  assert.ok(!raw.includes('\u2014'), `Found em dash in ${wfPath}`)
+  assert.ok(Array.isArray(wf.nodes) && wf.nodes.length >= 10, 'Expected period-end-close workflow nodes')
+  assert.equal(wf.active, false, 'period-end-close.json must stay inactive')
+
+  const httpNodes = wf.nodes.filter(node => /httpRequest/i.test(node.type ?? ''))
+
+  assert.equal(httpNodes.length, 0, 'period-end-close.json must have zero httpRequest nodes')
+
+  const expectedTabs = [
+    'Clients_Registry',
+    'ATC_Rates',
+    'Sales_Ledger',
+    'Purchases_Expenses',
+    'Payroll_Comp',
+    'Final_WT_Ledger',
+    'Opening_TB_Adjustments',
+    'Period_Status'
+  ]
+
+  for (const tab of expectedTabs) {
+    assert.ok(raw.includes(tab), `period-end-close.json must reference template tab "${tab}"`)
+  }
+
+  const nodeNames = new Set(wf.nodes.map(node => node.name))
+  const parents = new Map([...nodeNames].map(name => [name, new Set()]))
+
+  for (const [src, outs] of Object.entries(wf.connections ?? {})) {
+    assert.ok(nodeNames.has(src), `Unknown connection source "${src}" in period-end-close.json`)
+
+    for (const branch of outs.main ?? []) {
+      for (const item of branch) {
+        assert.ok(nodeNames.has(item.node), `Unknown connection target "${item.node}" in period-end-close.json`)
+        parents.get(item.node).add(src)
+      }
+    }
+  }
+
+  const getAncestors = name => {
+    const seen = new Set()
+    const stack = [...(parents.get(name) ?? [])]
+
+    while (stack.length > 0) {
+      const cur = stack.pop()
+
+      if (!seen.has(cur)) {
+        seen.add(cur)
+        stack.push(...(parents.get(cur) ?? []))
+      }
+    }
+
+    return seen
+  }
+
+  for (const node of wf.nodes) {
+    const params = JSON.stringify(node.parameters ?? {})
+    const ancestors = getAncestors(node.name)
+
+    for (const match of params.matchAll(/\$\('([^']+)'\)/g)) {
+      const target = match[1]
+
+      assert.ok(nodeNames.has(target), `Node "${node.name}" references unknown node "${target}"`)
+      assert.ok(ancestors.has(target), `Node "${node.name}" references "${target}" which is not upstream`)
+    }
+  }
+
+  const rulesRaw = readFileSync('integrations/n8n/accounting-period-close/period-close-rules.mjs', 'utf8')
+
+  for (const leaked of ['VAO', 'Brightfold', 'Kalinaw']) {
+    assert.ok(!rulesRaw.includes(leaked), `Unexpected cross-project mention "${leaked}" in period-close-rules.mjs`)
+  }
+})
+
+test('ACCOUNTING_DATASET role references match the 5 runs and secondary task runs pass runProblems()', () => {
+  const dataFile = readFileSync('src/components/agent-dashboard/accounting-data.ts', 'utf8')
+
+  const validRoleNames = new Set(
+    runs.flatMap(run => run.places.filter(p => p.kind === 'ai' || p.kind === 'automation').map(p => p.name))
+  )
+
+  for (const stale of ['PFRS FS pack builder', 'FS executive commentary', 'Advisory reply drafter']) {
+    assert.ok(!dataFile.includes(stale), `Stale role name "${stale}" still present in accounting-data.ts`)
+  }
+
+  for (const expected of ['PFRS FS & Notes builder', 'FS, Notes & Audit drafter', 'AI Tax Consultant']) {
+    assert.ok(validRoleNames.has(expected), `Expected role "${expected}" missing from accounting runs`)
+    assert.ok(dataFile.includes(expected), `Expected role "${expected}" missing from accounting-data.ts`)
+  }
+
+  const accountingRunsMap = Object.fromEntries(runFiles.map(file => [file, readRun(file)]))
+
+  const loadModule = path => {
+    if (path === '@/content/accounting-runs') {
+      return {
+        ACCOUNTING_RUNS: [
+          accountingRunsMap['onboarding.json'],
+          accountingRunsMap['bookkeeping.json'],
+          accountingRunsMap['financial-statements.json'],
+          accountingRunsMap['taxation.json'],
+          accountingRunsMap['advisory.json']
+        ]
+      }
+    }
+
+    if (path === '@/lib/agent-run') {
+      return { countRoles, runProblems, ICON_NAMES }
+    }
+
+    throw new Error(`Unexpected import in accounting-data.ts: ${path}`)
+  }
+
+  const { ACCOUNTING_DATASET } = load('src/components/agent-dashboard/accounting-data.ts', loadModule)
+
+  for (const task of ACCOUNTING_DATASET.taskRuns) {
+    assert.deepEqual(runProblems(stripDraft(task.run)), [], `taskRun "${task.id}" failed runProblems()`)
+  }
+
+  for (const prompt of ACCOUNTING_DATASET.prompts) {
+    assert.ok(validRoleNames.has(prompt.roleName), `Prompt role "${prompt.roleName}" is invalid`)
+  }
+
+  for (const strip of ACCOUNTING_DATASET.busyStrips) {
+    assert.ok(validRoleNames.has(strip.roleName), `Busy strip role "${strip.roleName}" is invalid`)
+  }
+
+  for (const item of ACCOUNTING_DATASET.initialKanbanTasks) {
+    assert.ok(validRoleNames.has(item.roleName), `Kanban task role "${item.roleName}" is invalid`)
+  }
+
+  for (const roleName of Object.keys(ACCOUNTING_DATASET.automationMeta)) {
+    assert.ok(validRoleNames.has(roleName), `Automation meta role "${roleName}" is invalid`)
+  }
+})
