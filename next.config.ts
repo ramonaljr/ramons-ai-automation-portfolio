@@ -112,6 +112,8 @@ const DEMOS = [
   'restaurant'
 ].map(name => `${name}-demo`)
 
+const REDIRECTED_DEMOS = DEMOS.filter(demo => demo !== 'accounting-demo')
+
 const DEMOS_HOST = 'demos.ramonvallejera.com'
 const SITE_HOST = 'ramonvallejera.com'
 const onHost = (host: string) => [{ type: 'host' as const, value: host.replaceAll('.', '\\.') }]
@@ -126,13 +128,19 @@ const nextConfig: NextConfig = {
 
   // The private dashboard is a standalone page in public/dashboard/ (built in the
   // client-playbook repo), so its own CSS never meets the site's. /login sends you here.
-  rewrites: async () => [
-    { source: '/dashboard', destination: '/dashboard/index.html' },
-    ...DEMOS.flatMap(demo => [
-      { source: `/${demo}`, destination: `https://raijuu-${demo}.vercel.app/${demo}` },
-      { source: `/${demo}/:path*`, destination: `https://raijuu-${demo}.vercel.app/${demo}/:path*` }
-    ])
-  ],
+  // Concept demos proxy only on demos.ramonvallejera.com via beforeFiles so
+  // ramonvallejera.com/accounting-demo serves the Alder & Finch agent dashboard natively.
+  rewrites: async () => ({
+    beforeFiles: DEMOS.flatMap(demo => [
+      { source: `/${demo}`, has: onHost(DEMOS_HOST), destination: `https://raijuu-${demo}.vercel.app/${demo}` },
+      {
+        source: `/${demo}/:path*`,
+        has: onHost(DEMOS_HOST),
+        destination: `https://raijuu-${demo}.vercel.app/${demo}/:path*`
+      }
+    ]),
+    afterFiles: [{ source: '/dashboard', destination: '/dashboard/index.html' }]
+  }),
 
   headers: async () => [
     { source: '/:path*', headers: SITE_SECURITY_HEADERS },
@@ -142,6 +150,7 @@ const nextConfig: NextConfig = {
     ...DEMOS.flatMap(demo =>
       [`/${demo}`, `/${demo}/:path*`].map(source => ({
         source,
+        has: onHost(DEMOS_HOST),
         headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }]
       }))
     ),
@@ -169,10 +178,18 @@ const nextConfig: NextConfig = {
     })),
 
     // Demo links already shared keep working, and the demos address shows nothing but demos.
+    // Root /accounting-demo on ramonvallejera.com serves the Alder & Finch agent dashboard natively,
+    // while /accounting-demo/* subpaths (basic, funnel) forward to Aldergate on demos.ramonvallejera.com.
     {
-      source: `/:demo(${DEMOS.join('|')})/:path*`,
+      source: `/:demo(${REDIRECTED_DEMOS.join('|')})/:path*`,
       has: onHost(SITE_HOST),
       destination: `https://${DEMOS_HOST}/:demo/:path*`,
+      permanent: false
+    },
+    {
+      source: '/accounting-demo/:path+',
+      has: onHost(SITE_HOST),
+      destination: `https://${DEMOS_HOST}/accounting-demo/:path+`,
       permanent: false
     },
     {

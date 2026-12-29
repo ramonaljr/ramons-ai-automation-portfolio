@@ -174,10 +174,24 @@ test('Client Desk only runs its own inline script, never an injected one', async
 test('demos open only on their own address, which shows nothing else', async () => {
   const redirects = await config.redirects()
   const forHost = host => redirects.filter(rule => rule.has?.some(({ value }) => new RegExp(`^${value}$`).test(host)))
-  const [toDemos] = forHost('ramonvallejera.com')
+  const toDemosRules = forHost('ramonvallejera.com')
   const [toSite] = forHost('demos.ramonvallejera.com')
 
-  assert.ok(toDemos.destination.startsWith('https://demos.ramonvallejera.com/'))
+  assert.ok(toDemosRules.length >= 1, 'Expected at least one redirect from ramonvallejera.com to demos host')
+
+  for (const rule of toDemosRules) {
+    assert.ok(rule.destination.startsWith('https://demos.ramonvallejera.com/'), rule.destination)
+  }
+
+  assert.ok(
+    !toDemosRules[0].source.includes('accounting-demo'),
+    'Root /accounting-demo on ramonvallejera.com must serve Alder & Finch dashboard natively'
+  )
+  assert.ok(
+    toDemosRules.some(rule => rule.source === '/accounting-demo/:path+'),
+    'Subpaths under /accounting-demo/* must still forward to demos.ramonvallejera.com'
+  )
+
   assert.equal(toSite.destination, 'https://ramonvallejera.com/')
   assert.equal(forHost('demosXramonvallejera.com').length, 0)
 
@@ -185,9 +199,21 @@ test('demos open only on their own address, which shows nothing else', async () 
 
   for (const path of ['/dashboard', '/dashboards/mission-control', '/login', '/api/client-desk', '/', '/solar-demos']) assert.match(path, kept, path)
 
-  for (const { source } of await config.rewrites()) {
+  const rw = await config.rewrites()
+  const beforeFiles = Array.isArray(rw) ? [] : (rw.beforeFiles ?? [])
+  const rewriteList = Array.isArray(rw) ? rw : [...beforeFiles, ...(rw.afterFiles ?? [])]
+
+  for (const { source } of rewriteList) {
     if (source.endsWith('-demo')) assert.doesNotMatch(source, kept, source)
   }
+
+  const acctRewrite = beforeFiles.find(rule => rule.source === '/accounting-demo')
+
+  assert.ok(acctRewrite, 'Expected /accounting-demo rewrite in beforeFiles')
+  assert.ok(
+    acctRewrite.has?.some(({ type, value }) => type === 'host' && new RegExp(`^${value}$`).test('demos.ramonvallejera.com')),
+    '/accounting-demo rewrite must be scoped to demos.ramonvallejera.com only'
+  )
 })
 
 test('/dashboards/pipeline inherits strict DENY and frame-ancestors none now that iframe framing is gone', async () => {
