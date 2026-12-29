@@ -1,7 +1,7 @@
 // Attack tests: each one tries something a hostile caller might send and checks it is refused.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import test from 'node:test'
 
@@ -362,4 +362,47 @@ test('/api/mission-control/actions/authorize enforces blockedFor lockout', () =>
   assert.match(source, /blockedFor\(failureKey,\s*30\)/)
   assert.match(source, /if\s*\(wait\)\s*return tooMany\(wait\)/)
   assert.match(source, /consumeRateLimit\(failureKey,\s*30,\s*10\s*\*\s*60_000\)/)
+})
+
+test('roles route maps department slug aliases to real markdown files', () => {
+  const source = readFileSync(new URL('../src/app/api/mission-control/roles/route.ts', import.meta.url), 'utf8')
+
+  for (const [slug, file] of [
+    ['sales-revenue-ops', 'sales.md'],
+    ['delivery-client-ops', 'delivery.md'],
+    ['finance-back-office', 'finance.md']
+  ]) {
+    assert.match(source, new RegExp(`'${slug}':\\s*'${file}'`))
+    assert.equal(existsSync(new URL(`../integrations/hermes/mission-control/roles/${file}`, import.meta.url)), true)
+  }
+})
+
+test('governance panel does not double-parse already-flattened route payloads', () => {
+  const source = readFileSync(
+    new URL('../src/app/(dashboard)/dashboards/mission-control/components/governance-panel.tsx', import.meta.url),
+    'utf8'
+  )
+
+  assert.doesNotMatch(source, /\bparseGovernance\(/)
+  assert.doesNotMatch(source, /\bparseTokenCapital\(/)
+})
+
+test('POST routes check UTF-8 byte length and content-length; ingest-key rate-limits and caps body', () => {
+  for (const routePath of [
+    'src/app/api/mission-control/missions/retry/route.ts',
+    'src/app/api/mission-control/tools/route.ts',
+    'src/app/api/mission-control/subscriptions/route.ts',
+    'src/app/api/mission-control/agents/route.ts'
+  ]) {
+    const source = readFileSync(new URL(`../${routePath}`, import.meta.url), 'utf8')
+
+    assert.match(source, /content-length/, `${routePath} missing content-length pre-check`)
+    assert.match(source, /Buffer\.byteLength\([^,]+,\s*'utf8'\)/, `${routePath} missing UTF-8 byteLength check`)
+  }
+
+  const ingestKey = readFileSync(new URL('../src/app/api/client-desk/ingest-key/route.ts', import.meta.url), 'utf8')
+
+  assert.match(ingestKey, /consumeRateLimit\(/)
+  assert.match(ingestKey, /content-length/)
+  assert.match(ingestKey, /Buffer\.byteLength\(raw,\s*'utf8'\)/)
 })

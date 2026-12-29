@@ -522,6 +522,7 @@ export function MissionControlProvider({ children }: { children: ReactNode }) {
 
         // Release busyRef before broadcasting so listeners calling refreshAll() are not dropped.
         busyRef.current = false
+        pendingRefreshRef.current = false
         window.dispatchEvent(new Event('mc-missions-changed'))
 
         return { ok: true, data }
