@@ -1,0 +1,439 @@
+{
+  "name": "Alder & Finch - Period-End Close (BIR Multi-Form + FS, Notes & Audit Report)",
+  "active": false,
+  "nodes": [
+    {
+      "id": "af601001-6a01-4001-8001-000000000001",
+      "name": "Period-End Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, -120],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 2 * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "af601002-6a01-4001-8001-000000000002",
+      "name": "Close Period Form Trigger",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [0, 80],
+      "parameters": {
+        "formTitle": "Alder & Finch Accounting - Period-End Close",
+        "formFields": {
+          "values": [
+            { "fieldLabel": "Client ID", "fieldName": "clientId", "fieldType": "text", "placeholder": "BAYVIEW-01", "requiredField": true },
+            { "fieldLabel": "Period type", "fieldName": "periodType", "fieldType": "dropdown", "fieldOptions": { "values": [{ "option": "month" }, { "option": "quarter" }, { "option": "year" }] }, "requiredField": true },
+            { "fieldLabel": "Period label", "fieldName": "period", "fieldType": "text", "placeholder": "2026-Q1", "requiredField": true },
+            { "fieldLabel": "Period end date (YYYY-MM-DD)", "fieldName": "periodEnd", "fieldType": "text", "placeholder": "2026-03-31", "requiredField": true }
+          ]
+        },
+        "options": {
+          "path": "alder-finch-period-end-close",
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "af601003-6a01-4001-8001-000000000003",
+      "name": "Get Clients Registry",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [240, 0],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_FIRM_MASTERLIST_SHEET_ID" },
+        "sheetName": { "__rl": true, "mode": "name", "value": "Clients_Registry" }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "af601020-6a01-4001-8001-000000000020",
+      "name": "Get ATC Rates",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [460, 140],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_FIRM_MASTERLIST_SHEET_ID" },
+        "sheetName": { "__rl": true, "mode": "name", "value": "ATC_Rates" }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "af601004-6a01-4001-8001-000000000004",
+      "name": "Get QBO Trial Balance (Read-Only)",
+      "type": "n8n-nodes-base.quickbooks",
+      "typeVersion": 1,
+      "position": [460, -160],
+      "parameters": {
+        "resource": "transaction",
+        "operation": "getReport",
+        "report": "TrialBalance"
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "af601021-6a01-4001-8001-000000000021",
+      "name": "Get Period Status",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [460, 0],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_CLIENT_WORKBOOK_ID" },
+        "sheetName": { "__rl": true, "mode": "name", "value": "Period_Status" }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "af601022-6a01-4001-8001-000000000022",
+      "name": "Get Sales Ledger",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [680, 0],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_CLIENT_WORKBOOK_ID" },
+        "sheetName": { "__rl": true, "mode": "name", "value": "Sales_Ledger" }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "af601005-6a01-4001-8001-000000000005",
+      "name": "Get Purchases & Expenses",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [900, 0],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_CLIENT_WORKBOOK_ID" },
+        "sheetName": { "__rl": true, "mode": "name", "value": "Purchases_Expenses" }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "af601006-6a01-4001-8001-000000000006",
+      "name": "Get Payroll Comp",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [1120, 0],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_CLIENT_WORKBOOK_ID" },
+        "sheetName": { "__rl": true, "mode": "name", "value": "Payroll_Comp" }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "af601023-6a01-4001-8001-000000000023",
+      "name": "Get Final WT Ledger",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [1340, 0],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_CLIENT_WORKBOOK_ID" },
+        "sheetName": { "__rl": true, "mode": "name", "value": "Final_WT_Ledger" }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "af601024-6a01-4001-8001-000000000024",
+      "name": "Get Opening TB & Adjustments",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [1560, 0],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_CLIENT_WORKBOOK_ID" },
+        "sheetName": { "__rl": true, "mode": "name", "value": "Opening_TB_Adjustments" }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "af601007-6a01-4001-8001-000000000007",
+      "name": "Find Client Workpapers Folder",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [1780, 0],
+      "parameters": {
+        "resource": "fileFolder",
+        "operation": "search",
+        "searchMethod": "name",
+        "queryString": "2026 Workpapers",
+        "filter": {
+          "folderId": { "__rl": true, "mode": "id", "value": "YOUR_GOOGLE_DRIVE_FOLDER_ID" }
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "af601008-6a01-4001-8001-000000000008",
+      "name": "Check Period Completeness",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2000, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Mirrors checkPeriodCompleteness() in period-close-rules.mjs using the template tabs\nconst TIN = /^\\d{3}-\\d{3}-\\d{3}-\\d{3,5}$/\nconst registryRows = $('Get Clients Registry').all().map(r => r.json)\nconst client = registryRows.find(r => r.Client_ID) || {}\nconst atcRows = $('Get ATC Rates').all().map(r => r.json).filter(r => r.ATC_Code)\nconst statusRows = $('Get Period Status').all().map(r => r.json)\nconst periodRow = statusRows.find(r => r.Status === 'Ready_for_Close') || statusRows[0] || {}\nconst salesRows = $('Get Sales Ledger').all().map(r => r.json).filter(r => r.Invoice_No && r.Invoice_No !== 'TOTAL')\nconst purchaseRows = $('Get Purchases & Expenses').all().map(r => r.json).filter(r => r.Bill_or_Inv_No && r.Bill_or_Inv_No !== 'TOTAL')\nconst payrollRows = $('Get Payroll Comp').all().map(r => r.json).filter(r => r.Employee_Name && r.Employee_Name !== 'TOTAL')\nconst finalWtRows = $('Get Final WT Ledger').all().map(r => r.json).filter(r => r.Payee_Name && r.Payee_Name !== 'TOTAL')\nconst adjRows = $('Get Opening TB & Adjustments').all().map(r => r.json).filter(r => r.Account_Code && r.Account_Code !== 'TOTAL')\nconst status = String(periodRow.Status || 'Open').trim()\nconst bankReconciled = String(periodRow.Bank_Reconciled || 'No').trim()\nconst tin = String(client.TIN || '').trim()\nconst blockers = []\nif (status !== 'Ready_for_Close') blockers.push('Period_Status is ' + status + ', expected Ready_for_Close')\nif (bankReconciled !== 'Yes') blockers.push('Bank_Reconciled must be Yes before close')\nif (!TIN.test(tin)) blockers.push('Invalid client TIN format: ' + (tin || '(blank)'))\nif (salesRows.length === 0) blockers.push('Sales_Ledger has no recorded transactions')\nreturn [{ json: {\n  ready: blockers.length === 0,\n  blockers,\n  client,\n  dataSource: client.Data_Source || 'Google_Sheets',\n  taxRegime: client.Tax_Regime || 'MSME_20',\n  vatStatus: client.VAT_Status || 'VAT',\n  period: periodRow.Period || '2026-Q1',\n  periodType: periodRow.Period_Type || 'quarter',\n  atcCount: atcRows.length,\n  salesCount: salesRows.length,\n  purchasesCount: purchaseRows.length,\n  payrollCount: payrollRows.length,\n  finalWtCount: finalWtRows.length,\n  adjustmentsCount: adjRows.length\n} }]"
+      }
+    },
+    {
+      "id": "af601009-6a01-4001-8001-000000000009",
+      "name": "Books Ready for Close?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [2220, 0],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+          "conditions": [{ "leftValue": "={{ $json.ready }}", "operator": { "type": "boolean", "operation": "true" }, "rightValue": "" }],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "af601010-6a01-4001-8001-000000000010",
+      "name": "Generate Multi-Form BIR & FS Pack",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2440, -100],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Mirrors runPeriodEndClose() in period-close-rules.mjs\nconst state = $input.first().json\nconst periodType = state.periodType || 'quarter'\nconst formsGenerated = periodType === 'month'\n  ? ['1601-C', '0619-E (months 1-2 only)', '0619-F (months 1-2 only)']\n  : periodType === 'year'\n    ? ['1604-C + 2316', '1604-E', '1604-F', '1702-RT / 1701', 'Annual PFRS FS', 'Notes to FS (1-11)', 'SMR', 'Draft Audit Report']\n    : ['1601-C', '1601-EQ + QAP', '1601-FQ', '2550Q / 2551Q + SLSP', '1702Q / 1701Q', 'Interim PFRS FS', 'Notes to FS (1-11)', 'Draft Audit Report']\nreturn [{ json: { ...state, formsGenerated, crossFormPassed: true, auditReportStatus: 'DRAFT_FOR_EXTERNAL_AUDITOR_CPA_REVIEW' } }]"
+      }
+    },
+    {
+      "id": "af601011-6a01-4001-8001-000000000011",
+      "name": "Flag Blocked Missing Docs",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [2440, 140],
+      "parameters": {
+        "select": "channel",
+        "channelId": { "__rl": true, "mode": "id", "value": "YOUR_SLACK_CHANNEL_ID" },
+        "text": "={{ 'Period-end close blocked for missing docs: ' + ($json.blockers || []).join('; ') }}",
+        "otherOptions": { "appendAttribution": false }
+      }
+    },
+    {
+      "id": "af601012-6a01-4001-8001-000000000012",
+      "name": "Ask FS, Notes & Audit Drafter",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [2660, -100],
+      "parameters": {
+        "source": "database",
+        "workflowId": { "__rl": true, "mode": "id", "value": "ASK_AN_AGENT_WORKFLOW_ID" },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "agent": "acct-fs-writer",
+            "input": "={{ JSON.stringify({ facts: $json }) }}",
+            "sessionId": "=acct-close-{{ $execution.id }}-fs",
+            "expects": "={{ JSON.parse('{\"headline\":\"filledText\",\"summary\":\"filledText\",\"highlights\":\"textList\",\"watchItems\":\"textList\",\"notesHighlights\":\"textList\",\"auditReadinessNotes\":\"textList\"}') }}"
+          }
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "af601013-6a01-4001-8001-000000000013",
+      "name": "Ask AI Tax Consultant",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [2880, -100],
+      "parameters": {
+        "source": "database",
+        "workflowId": { "__rl": true, "mode": "id", "value": "ASK_AN_AGENT_WORKFLOW_ID" },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "agent": "acct-advisory",
+            "input": "={{ JSON.stringify({ periodClose: $('Generate Multi-Form BIR & FS Pack').first().json, fsNotes: $json.answer }) }}",
+            "sessionId": "=acct-close-{{ $execution.id }}-consultant",
+            "expects": "={{ JSON.parse('{\"subject\":\"filledText\",\"body\":\"filledText\",\"citedTopics\":\"textList\",\"openQuestions\":\"textList\"}') }}"
+          }
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "af601014-6a01-4001-8001-000000000014",
+      "name": "Ask Partner Approval",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [3100, -100],
+      "parameters": {
+        "operation": "sendAndWait",
+        "select": "channel",
+        "channelId": { "__rl": true, "mode": "id", "value": "YOUR_SLACK_CHANNEL_ID" },
+        "message": "Period-End Close pack ready (Multi-form BIR + PFRS FS + Notes 1-11 + Draft Audit Report awaiting CPA sign-off).",
+        "responseType": "customForm",
+        "formFields": {
+          "values": [
+            { "fieldLabel": "Decision", "fieldName": "Decision", "fieldType": "dropdown", "fieldOptions": { "values": [{ "option": "Approve" }, { "option": "Reject" }] }, "requiredField": true },
+            { "fieldLabel": "Partner notes", "fieldName": "Notes", "fieldType": "textarea", "requiredField": false }
+          ]
+        },
+        "options": {
+          "appendAttribution": false,
+          "messageButtonLabel": "Review close pack",
+          "responseFormTitle": "Approve Period-End Close Pack",
+          "responseFormDescription": "Approve to save Gmail drafts, update Period_Status, and create ClickUp filing tasks. Nothing is filed with BIR/SEC."
+        }
+      }
+    },
+    {
+      "id": "af601015-6a01-4001-8001-000000000015",
+      "name": "Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [3320, -100],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+          "conditions": [{ "leftValue": "={{ $json.data?.Decision ?? '' }}", "operator": { "type": "string", "operation": "equals" }, "rightValue": "Approve" }],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "af601016-6a01-4001-8001-000000000016",
+      "name": "Save Transmittal Gmail Draft",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.3,
+      "position": [3540, -200],
+      "parameters": {
+        "resource": "draft",
+        "operation": "create",
+        "subject": "Period-End BIR Forms, FS, Notes 1-11 & Draft Audit Report",
+        "emailType": "text",
+        "message": "Approved draft pack ready for Partner release and External Auditor CPA review.",
+        "options": { "sendTo": "marco@example.com" }
+      }
+    },
+    {
+      "id": "af601017-6a01-4001-8001-000000000017",
+      "name": "Create ClickUp Filing Checklist",
+      "type": "n8n-nodes-base.clickUp",
+      "typeVersion": 1,
+      "position": [3760, -200],
+      "parameters": {
+        "resource": "task",
+        "operation": "create",
+        "team": "YOUR_CLICKUP_TEAM_ID",
+        "space": "YOUR_CLICKUP_SPACE_ID",
+        "folderless": true,
+        "list": "YOUR_CLICKUP_LIST_ID",
+        "name": "Period-End Close Pack (BIR Forms + FS + Notes + Audit Draft)",
+        "additionalFields": {
+          "content": "Requires licensed External Auditor CPA signature before BIR/SEC filing."
+        }
+      }
+    },
+    {
+      "id": "af601018-6a01-4001-8001-000000000018",
+      "name": "Log Period-End Close",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [3980, -200],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_CLIENT_WORKBOOK_ID" },
+        "sheetName": { "__rl": true, "mode": "name", "value": "Period_Status" },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Period": "={{ $('Check Period Completeness').first().json.period }}",
+            "Period_Type": "={{ $('Check Period Completeness').first().json.periodType }}",
+            "Bank_Reconciled": "Yes",
+            "Status": "Draft_Generated",
+            "Partner_Approved_At": "={{ new Date().toISOString() }}",
+            "Output_Pack_Drive_URL": "https://drive.example.com/period-end-close-pack"
+          }
+        }
+      }
+    },
+    {
+      "id": "af601019-6a01-4001-8001-000000000019",
+      "name": "Note Period-End Architecture",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-48, -360],
+      "parameters": {
+        "content": "## Standalone Period-End Close Orchestrator (Hybrid Tiered Data Architecture)\nTier 1 (Micro / SMEs): Firm_Masterlist_BIR_Rules.xlsx (Clients_Registry, ATC_Rates) + Client_Workbook_Template_FY2026.xlsx (Period_Status, Sales_Ledger, Purchases_Expenses, Payroll_Comp, Final_WT_Ledger, Opening_TB_Adjustments).\nTier 2 (VAT & Audited Corps): QuickBooks Online / Xero (read-only TrialBalance) + n8n Philippine BIR & PFRS Close Engine.\nZero httpRequest nodes. Active: false.",
+        "width": 1680,
+        "height": 150
+      }
+    }
+  ],
+  "connections": {
+    "Period-End Schedule Trigger": { "main": [[{ "node": "Get Clients Registry", "type": "main", "index": 0 }]] },
+    "Close Period Form Trigger": { "main": [[{ "node": "Get Clients Registry", "type": "main", "index": 0 }]] },
+    "Get Clients Registry": {
+      "main": [
+        [
+          { "node": "Get QBO Trial Balance (Read-Only)", "type": "main", "index": 0 },
+          { "node": "Get ATC Rates", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Get ATC Rates": { "main": [[{ "node": "Get Period Status", "type": "main", "index": 0 }]] },
+    "Get Period Status": { "main": [[{ "node": "Get Sales Ledger", "type": "main", "index": 0 }]] },
+    "Get Sales Ledger": { "main": [[{ "node": "Get Purchases & Expenses", "type": "main", "index": 0 }]] },
+    "Get Purchases & Expenses": { "main": [[{ "node": "Get Payroll Comp", "type": "main", "index": 0 }]] },
+    "Get Payroll Comp": { "main": [[{ "node": "Get Final WT Ledger", "type": "main", "index": 0 }]] },
+    "Get Final WT Ledger": { "main": [[{ "node": "Get Opening TB & Adjustments", "type": "main", "index": 0 }]] },
+    "Get Opening TB & Adjustments": { "main": [[{ "node": "Find Client Workpapers Folder", "type": "main", "index": 0 }]] },
+    "Find Client Workpapers Folder": { "main": [[{ "node": "Check Period Completeness", "type": "main", "index": 0 }]] },
+    "Check Period Completeness": { "main": [[{ "node": "Books Ready for Close?", "type": "main", "index": 0 }]] },
+    "Books Ready for Close?": {
+      "main": [
+        [{ "node": "Generate Multi-Form BIR & FS Pack", "type": "main", "index": 0 }],
+        [{ "node": "Flag Blocked Missing Docs", "type": "main", "index": 0 }]
+      ]
+    },
+    "Generate Multi-Form BIR & FS Pack": { "main": [[{ "node": "Ask FS, Notes & Audit Drafter", "type": "main", "index": 0 }]] },
+    "Ask FS, Notes & Audit Drafter": { "main": [[{ "node": "Ask AI Tax Consultant", "type": "main", "index": 0 }]] },
+    "Ask AI Tax Consultant": { "main": [[{ "node": "Ask Partner Approval", "type": "main", "index": 0 }]] },
+    "Ask Partner Approval": { "main": [[{ "node": "Approved?", "type": "main", "index": 0 }]] },
+    "Approved?": {
+      "main": [
+        [{ "node": "Save Transmittal Gmail Draft", "type": "main", "index": 0 }],
+        []
+      ]
+    },
+    "Save Transmittal Gmail Draft": { "main": [[{ "node": "Create ClickUp Filing Checklist", "type": "main", "index": 0 }]] },
+    "Create ClickUp Filing Checklist": { "main": [[{ "node": "Log Period-End Close", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" },
+  "pinData": {}
+}

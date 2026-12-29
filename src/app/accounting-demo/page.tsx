@@ -10,7 +10,7 @@ const URL = abs('/accounting-demo')
 const TITLE = 'Alder & Finch Accounting agent dashboard demo'
 
 const DESCRIPTION =
-  'A sample Philippine accounting firm dashboard where 20 roles (10 AI agents and 10 automations) handle Client Onboarding, Bookkeeping & AP/AR, Financial Statements (FS), Taxation & BIR, and Advisory & Care under PFRS and BIR rules.'
+  'A sample Philippine accounting firm dashboard where 20 roles (10 AI agents and 10 automations) handle Client Onboarding, Bookkeeping & AP/AR, Financial Statements (FS, Notes 1-11 & Draft Audit Report), Taxation & BIR Period-End Close (1601-C, 0619-E, 1601-EQ, 2550Q, 2551Q, 1701Q/1702Q), and AI Tax Consultant advisory under PFRS and BIR rules.'
 
 export const metadata: Metadata = pageMetadata({
   title: TITLE,

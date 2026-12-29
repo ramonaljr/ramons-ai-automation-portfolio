@@ -9,6 +9,7 @@ import {
   buildAdvisoryDraft,
   checkAdvisoryReply,
   checkQuerySummary,
+  compareTaxRegimes,
   findClient,
   nextWeekday
 } from './advisory-rules.mjs'
@@ -133,4 +134,37 @@ test('buildAdvisoryDraft assembles the weekday call and BIR deadlines cleanly', 
   assert.match(draft.body, /Friday 9 October 2026/)
   assert.match(draft.body, /BIR Form 2550Q: Monday 26 October 2026/)
   assert.match(draft.body, /BIR Form 1601-EQ \+ QAP: Monday 2 November 2026/)
+})
+
+test('compareTaxRegimes compares 8% flat vs Graduated OSD vs Itemized for individual under P3M', () => {
+  const result = compareTaxRegimes(sample.consultantScenario.individual)
+
+  assert.equal(result.exceedsVatThreshold, false)
+  assert.match(result.salesTaxForm, /2551Q/)
+  assert.equal(result.options.length, 3)
+  assert.equal(result.lowestTaxRegime.regime, '8_percent_flat')
+  assert.equal(result.lowestTaxRegime.totalTaxDue, 124000) // 8% * (1,800,000 - 250,000)
+  assert.match(result.disclaimer, /Partner sign-off/)
+})
+
+test('compareTaxRegimes handles VAT threshold warning and corporate 20% MSME RCIT vs 2% MCIT', () => {
+  const corp = compareTaxRegimes(sample.consultantScenario.corporation)
+
+  assert.equal(corp.exceedsVatThreshold, true)
+  assert.match(corp.salesTaxForm, /2550Q/)
+  assert.equal(corp.isMsme, true)
+  assert.equal(corp.rcitRate, 0.2)
+  assert.equal(corp.rcitDue, 227200)
+  assert.equal(corp.mcitDue, 102400)
+  assert.equal(corp.applicableBasis, 'RCIT')
+
+  const overThresholdIndividual = compareTaxRegimes({
+    entityType: 'individual',
+    annualGrossSales: 3500000,
+    costOfSales: 1500000,
+    operatingExpenses: 500000
+  })
+
+  assert.equal(overThresholdIndividual.exceedsVatThreshold, true)
+  assert.equal(overThresholdIndividual.options.some(opt => opt.regime === '8_percent_flat'), false)
 })

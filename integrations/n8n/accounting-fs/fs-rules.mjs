@@ -169,8 +169,270 @@ export function checkBsEquationAndVariances(rows, priorBalances = [], { threshol
   }
 }
 
-/** Builds the PFRS for SMEs Financial Statements pack and Partner review email draft. */
-export function buildPfrsFsPack({ entity, period, periodEnd, framework = 'PFRS for SMEs', tieOut, bsCheck, rows }) {
+/**
+ * Builds structured Notes to Financial Statements (Notes 1 to 11) under PFRS for SMEs,
+ * tied directly to the verified trial balance and statement balances.
+ */
+export function buildNotesToFs(fsPack, options = {}) {
+  const { entity, period, periodEnd, framework = 'PFRS for SMEs', bsCheck, statements } = fsPack
+  const sfp = statements?.statementOfFinancialPosition ?? {}
+  const assets = sfp.assets ?? []
+  const liabilities = sfp.liabilities ?? []
+  const equity = sfp.equity ?? []
+
+  const sumByPrefix = (list, prefixes) =>
+    roundMoney(
+      list
+        .filter(item => prefixes.some(prefix => text(item.code).startsWith(prefix)))
+        .reduce((acc, item) => acc + Number(item.amount ?? 0), 0)
+    )
+
+  const cashTotal = sumByPrefix(assets, ['101'])
+  const receivablesTotal = sumByPrefix(assets, ['111'])
+  const inputVatTotal = sumByPrefix(assets, ['115'])
+  const inventoryTotal = sumByPrefix(assets, ['121'])
+  const ppeTotal = sumByPrefix(assets, ['151', '15'])
+  const tradePayables = sumByPrefix(liabilities, ['201'])
+  const ewtPayable = sumByPrefix(liabilities, ['211'])
+  const outputVatPayable = sumByPrefix(liabilities, ['212'])
+  const loansPayable = sumByPrefix(liabilities, ['251', '25'])
+  const shareCapital = sumByPrefix(equity, ['301'])
+  const retainedEarnings = sumByPrefix(equity, ['302'])
+  const currentNetIncome = sumByPrefix(equity, ['3099'])
+
+  const earRow = options.claimedEar ?? (fsPack.bsCheck?.variances?.find(v => v.code === '6050')?.currentBalance ?? 0)
+  const earCapRate = options.businessType === 'services' ? 0.01 : 0.005
+  const earMaxDeductible = roundMoney(bsCheck.revenue * earCapRate)
+  const earDisallowed = roundMoney(Math.max(0, earRow - earMaxDeductible))
+  const secRegNo = text(options.secRegNo) || 'CS2021-048215'
+  const rcitRate = bsCheck.netIncome <= 5000000 ? 0.2 : 0.25
+
+  return [
+    {
+      noteNumber: 1,
+      title: 'Corporate Information',
+      amount: null,
+      disclosure:
+        entity +
+        ' (SEC Reg. No. ' +
+        secRegNo +
+        ') is a domestic entity reporting for ' +
+        period +
+        ' ended ' +
+        periodEnd +
+        ' in Philippine Peso (PHP).'
+    },
+    {
+      noteNumber: 2,
+      title: 'Basis of Preparation and PFRS for SMEs',
+      amount: null,
+      disclosure:
+        'Prepared under ' +
+        framework +
+        ' using historical cost convention and accrual basis accounting. Draft statements remain subject to Managing Partner review and are not yet filed with BIR or SEC.'
+    },
+    {
+      noteNumber: 3,
+      title: 'Cash and Cash Equivalents',
+      amount: cashTotal,
+      disclosure: 'Cash on hand and in bank totaled ' + pesoText(cashTotal) + ' as of ' + periodEnd + '.'
+    },
+    {
+      noteNumber: 4,
+      title: 'Trade Receivables',
+      amount: receivablesTotal,
+      disclosure:
+        'Trade receivables totaled ' +
+        pesoText(receivablesTotal) +
+        ' (creditable input VAT recorded separately at ' +
+        pesoText(inputVatTotal) +
+        ').'
+    },
+    {
+      noteNumber: 5,
+      title: 'Inventories',
+      amount: inventoryTotal,
+      disclosure: 'Merchandise and packaging inventories carried at cost totaled ' + pesoText(inventoryTotal) + '.'
+    },
+    {
+      noteNumber: 6,
+      title: 'Property and Equipment',
+      amount: ppeTotal,
+      disclosure: 'Net carrying value of property and equipment after accumulated depreciation totaled ' + pesoText(ppeTotal) + '.'
+    },
+    {
+      noteNumber: 7,
+      title: 'Trade Payables and Statutory Taxes Payable',
+      amount: roundMoney(tradePayables + ewtPayable + outputVatPayable),
+      disclosure:
+        'Trade payables ' +
+        pesoText(tradePayables) +
+        ', withholding tax payable ' +
+        pesoText(ewtPayable) +
+        ', and output VAT payable ' +
+        pesoText(outputVatPayable) +
+        ' (term loans: ' +
+        pesoText(loansPayable) +
+        ').'
+    },
+    {
+      noteNumber: 8,
+      title: 'Share Capital and Retained Earnings',
+      amount: bsCheck.endingEquity,
+      disclosure:
+        'Share capital ' +
+        pesoText(shareCapital) +
+        ', beginning retained earnings ' +
+        pesoText(retainedEarnings) +
+        ', and current period net income ' +
+        pesoText(currentNetIncome) +
+        ' totaled ending equity of ' +
+        pesoText(bsCheck.endingEquity) +
+        '.'
+    },
+    {
+      noteNumber: 9,
+      title: 'Revenue and Cost of Sales',
+      amount: bsCheck.grossProfit,
+      disclosure:
+        'Net revenue of ' +
+        pesoText(bsCheck.revenue) +
+        ' less cost of sales of ' +
+        pesoText(bsCheck.costOfSales) +
+        ' yielded gross profit of ' +
+        pesoText(bsCheck.grossProfit) +
+        '.'
+    },
+    {
+      noteNumber: 10,
+      title: 'Operating Expenses and RR 10-2002 EAR Disclosure',
+      amount: bsCheck.operatingExpenses,
+      disclosure:
+        'Total operating expenses were ' +
+        pesoText(bsCheck.operatingExpenses) +
+        '. Under RR 10-2002 (' +
+        roundPercent(earCapRate * 100) +
+        '% cap), deductible EAR is capped at ' +
+        pesoText(earMaxDeductible) +
+        '; excess EAR of ' +
+        pesoText(earDisallowed) +
+        ' is non-deductible for income tax.'
+    },
+    {
+      noteNumber: 11,
+      title: 'Income Taxes under CREATE Act',
+      amount: roundMoney(Math.max(0, bsCheck.netIncome + earDisallowed) * rcitRate),
+      disclosure:
+        'Under RA 11534 (CREATE Act), corporate income tax applies at ' +
+        Math.round(rcitRate * 100) +
+        '% RCIT (20% MSME rate when taxable income is up to PHP 5,000,000 and assets excluding land are up to PHP 100,000,000) compared against 2% MCIT where applicable.'
+    }
+  ]
+}
+
+/**
+ * Builds deterministic Statement of Management's Responsibility (SMR) and Draft Independent
+ * Auditor's Report under Philippine Standards on Auditing (PSA) and NIRC Sec. 232 / SEC SRC Rule 68.
+ */
+export function buildAuditReportDraft(fsPack, options = {}) {
+  const { entity, period, periodEnd, framework = 'PFRS for SMEs', bsCheck } = fsPack
+  const isCorporation = Boolean(options.isCorporation ?? true)
+  const annualGrossSales = Number(options.annualizedSales ?? bsCheck.revenue * 4)
+  const scopeLimitations = Array.isArray(options.scopeLimitations)
+    ? options.scopeLimitations.map(text).filter(Boolean)
+    : []
+
+  const requiresAuditedFs = isCorporation || annualGrossSales > 3000000
+  const opinionType = scopeLimitations.length > 0 ? 'qualified' : 'unqualified'
+
+  const smr = {
+    title: "Statement of Management's Responsibility for Financial Statements",
+    entity,
+    period,
+    periodEnd,
+    framework,
+    status: 'Not yet signed or filed',
+    body:
+      'Management of ' +
+      entity +
+      ' is responsible for the preparation and fair presentation of the financial statements as of ' +
+      periodEnd +
+      ' in accordance with ' +
+      framework +
+      '. This draft is prepared for Managing Partner review and is not yet signed or filed with BIR or SEC.'
+  }
+
+  const opinionParagraph =
+    opinionType === 'qualified'
+      ? 'Draft Qualified Opinion (Except for): Except for the possible effects of the matter(s) described in the Basis for Qualified Opinion (' +
+        scopeLimitations.join('; ') +
+        '), the accompanying financial statements of ' +
+        entity +
+        ' as of ' +
+        periodEnd +
+        ' present fairly, in all material respects, its financial position (total assets ' +
+        pesoText(bsCheck.totalAssets) +
+        ') and performance (net income ' +
+        pesoText(bsCheck.netIncome) +
+        ') in accordance with ' +
+        framework +
+        '.'
+      : 'Draft Unqualified Opinion: In our draft assessment pending completion of external audit procedures, the accompanying financial statements of ' +
+        entity +
+        ' as of ' +
+        periodEnd +
+        ' present fairly, in all material respects, its financial position (total assets ' +
+        pesoText(bsCheck.totalAssets) +
+        ') and performance (net income ' +
+        pesoText(bsCheck.netIncome) +
+        ') in accordance with ' +
+        framework +
+        '.'
+
+  const basisForOpinion =
+    opinionType === 'qualified'
+      ? 'Scope limitations noted for External Auditor CPA review: ' + scopeLimitations.join('; ') + '. Audit conducted in accordance with Philippine Standards on Auditing (PSA) once engaged.'
+      : 'Audit to be conducted in accordance with Philippine Standards on Auditing (PSA). No unresolved scope limitations are logged in the current sample close pack.'
+
+  return {
+    requiresAuditedFs,
+    thresholdRule: 'NIRC Sec. 232 / SEC SRC Rule 68 (mandatory for corporations and gross annual sales above PHP 3,000,000)',
+    annualGrossSales: roundMoney(annualGrossSales),
+    smr,
+    auditReport: {
+      title: "Draft Independent Auditor's Report",
+      status: 'DRAFT_FOR_EXTERNAL_AUDITOR_CPA_REVIEW',
+      opinionType,
+      opinionParagraph,
+      basisForOpinion,
+      managementResponsibilities:
+        'Management is responsible for preparing financial statements in accordance with ' +
+        framework +
+        ' and maintaining internal control necessary to prevent material misstatement.',
+      auditorResponsibilities:
+        'The independent External Auditor CPA obtains reasonable assurance about whether the financial statements as a whole are free from material misstatement under Philippine Standards on Auditing (PSA).',
+      signOffGate:
+        'Requires licensed PRC/BOA-accredited External Auditor CPA signature before BIR or SEC filing'
+    }
+  }
+}
+
+/** Builds the PFRS for SMEs Financial Statements pack, Notes 1-11, SMR, Draft Audit Report, and Partner review email draft. */
+export function buildPfrsFsPack({
+  entity,
+  period,
+  periodEnd,
+  framework = 'PFRS for SMEs',
+  tieOut,
+  bsCheck,
+  rows,
+  isCorporation = true,
+  secRegNo = 'CS2021-048215',
+  annualizedSales,
+  scopeLimitations = [],
+  businessType = 'goods',
+  claimedEar
+}) {
   if (!tieOut.balanced) {
     throw new Error('Cannot build FS pack: trial balance is out of balance by ' + pesoText(Math.abs(tieOut.difference)))
   }
@@ -181,6 +443,10 @@ export function buildPfrsFsPack({ entity, period, periodEnd, framework = 'PFRS f
 
   const grossMarginPercent = bsCheck.revenue > 0 ? roundPercent((bsCheck.grossProfit / bsCheck.revenue) * 100) : 0
   const netMarginPercent = bsCheck.revenue > 0 ? roundPercent((bsCheck.netIncome / bsCheck.revenue) * 100) : 0
+
+  const cashBalance = rows
+    .filter(row => row.type === 'asset' && text(row.code).startsWith('101'))
+    .reduce((acc, row) => acc + naturalBalance(row), 0)
 
   const statements = {
     statementOfFinancialPosition: {
@@ -203,8 +469,33 @@ export function buildPfrsFsPack({ entity, period, periodEnd, framework = 'PFRS f
       operatingExpenses: bsCheck.operatingExpenses,
       netIncome: bsCheck.netIncome,
       netMarginPercent
+    },
+    statementOfCashFlows: {
+      operatingActivitiesNet: bsCheck.netIncome,
+      endingCashAndEquivalents: roundMoney(cashBalance)
+    },
+    statementOfChangesInEquity: {
+      beginningEquity: bsCheck.beginningEquity,
+      netIncome: bsCheck.netIncome,
+      endingEquity: bsCheck.endingEquity
     }
   }
+
+  const basePack = {
+    entity,
+    period,
+    periodEnd,
+    framework,
+    currency: 'PHP',
+    tieOut,
+    bsCheck,
+    grossMarginPercent,
+    netMarginPercent,
+    statements
+  }
+
+  const notesToFs = buildNotesToFs(basePack, { secRegNo, businessType, claimedEar })
+  const auditDraft = buildAuditReportDraft(basePack, { isCorporation, annualizedSales, scopeLimitations })
 
   const draftEmail = {
     subject: entity + ' ' + period + ' ' + framework + ' Financial Statements Pack',
@@ -218,6 +509,8 @@ export function buildPfrsFsPack({ entity, period, periodEnd, framework = 'PFRS f
       'Revenue: ' + pesoText(bsCheck.revenue),
       'Gross profit: ' + pesoText(bsCheck.grossProfit) + ' (' + grossMarginPercent + '%)',
       'Net income: ' + pesoText(bsCheck.netIncome) + ' (' + netMarginPercent + '%)',
+      'Notes to FS: ' + notesToFs.length + ' structured PFRS for SMEs notes attached (Notes 1 to ' + notesToFs.length + ').',
+      'Audit Report draft: ' + auditDraft.auditReport.opinionType + ' opinion draft prepared for licensed External Auditor CPA review.',
       '',
       'Flagged variances above ' + bsCheck.thresholdPercent + '%:',
       ...bsCheck.flaggedVariances.map(
@@ -230,16 +523,10 @@ export function buildPfrsFsPack({ entity, period, periodEnd, framework = 'PFRS f
   }
 
   return {
-    entity,
-    period,
-    periodEnd,
-    framework,
-    currency: 'PHP',
-    tieOut,
-    bsCheck,
-    grossMarginPercent,
-    netMarginPercent,
-    statements,
+    ...basePack,
+    notesToFs,
+    smr: auditDraft.smr,
+    auditReportDraft: auditDraft,
     draftEmail
   }
 }
@@ -301,16 +588,30 @@ export function buildFsFacts(fsPack) {
   return { facts, allowedPesos, allowedPercents }
 }
 
-/** Peso-for-peso and percentage verification for the AI FS executive commentary. */
+/** Peso-for-peso, percentage, and sign-off claim verification for the AI FS, Notes & Audit drafter. */
 export function verifyCommentaryNumbers(commentary, allowedPesos, allowedPercents = []) {
   const fields = [
     commentary?.headline ?? '',
     commentary?.summary ?? '',
     ...(Array.isArray(commentary?.highlights) ? commentary.highlights : []),
-    ...(Array.isArray(commentary?.watchItems) ? commentary.watchItems : [])
+    ...(Array.isArray(commentary?.watchItems) ? commentary.watchItems : []),
+    ...(Array.isArray(commentary?.notesHighlights) ? commentary.notesHighlights : []),
+    ...(Array.isArray(commentary?.auditReadinessNotes) ? commentary.auditReadinessNotes : [])
   ]
   const combined = fields.map(value => String(value ?? '')).join('\n')
   const problems = []
+
+  const BANNED_AUDIT_CLAIMS = [
+    { pattern: /\baudit\s+report\s+(?:already\s+|has\s+been\s+)?signed\b/i, label: 'Claim that the Audit Report is already signed' },
+    { pattern: /\b(?:already\s+)?filed\s+with\s+(?:the\s+)?(?:bir|sec)\b/i, label: 'Claim that statements are already filed with BIR/SEC' },
+    { pattern: /\bguaranteed?\s+(?:no|zero)\s+(?:bir\s+)?audit\b/i, label: 'BIR audit guarantee claim' }
+  ]
+
+  for (const rule of BANNED_AUDIT_CLAIMS) {
+    if (rule.pattern.test(combined)) {
+      problems.push(rule.label)
+    }
+  }
 
   for (const match of combined.matchAll(PESO)) {
     const raw = match[0].trim()

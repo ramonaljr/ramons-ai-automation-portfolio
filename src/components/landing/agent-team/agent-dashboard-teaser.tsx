@@ -150,7 +150,7 @@ const ACCOUNTING_TABS: readonly ShowcaseTab[] = [
     alt: 'Alder and Finch Accounting Taxation and BIR department swarm diagram showing AI agents, fixed BIR rule checks, Partner approval gate, and filing pack output',
     title: 'Accounting department swarms',
     caption:
-      'Switch between Client Onboarding, Bookkeeping & AP/AR, Financial Statements (FS), Taxation & BIR, and Advisory & Care to inspect fixed n8n rule gates.',
+      'Switch between Client Onboarding, Bookkeeping & AP/AR, Financial Statements (FS, Notes & Audit Report), Taxation & BIR, and AI Tax Consultant Advisory to inspect fixed n8n rule gates.',
     icon: Workflow
   },
   {
@@ -174,7 +174,7 @@ const ACCOUNTING_TABS: readonly ShowcaseTab[] = [
     alt: 'Alder and Finch Accounting task board showing active roles and a five-column engagement and BIR filing queue ending with Partner approval',
     title: 'Engagement & filing queue',
     caption:
-      'Follow every 12% VAT proposal, QBO close batch, PFRS for SMEs FS pack, BIR tax memo, and advisory reply from Queued to Managing Partner approval.',
+      'Follow every 12% VAT proposal, period-end BIR batch (1601-C, 0619-E, 1601-EQ, 2550Q, 2551Q, 1701Q/1702Q), PFRS FS + Notes + Audit Report draft, and AI Tax Consultant reply from Queued to Partner approval.',
     icon: Kanban
   },
   {

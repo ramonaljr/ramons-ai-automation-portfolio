@@ -16,8 +16,8 @@
     },
     {
       "id": "advisory-drafter",
-      "name": "Advisory reply drafter",
-      "does": "Drafts grounded answer",
+      "name": "AI Tax Consultant",
+      "does": "Gives grounded BIR tax advice",
       "kind": "ai",
       "icon": "message"
     },
@@ -67,8 +67,8 @@
     {
       "from": "advisory-drafter",
       "to": "scheduler",
-      "title": "Advisory reply drafter prepares answer",
-      "detail": "Explains the RR 10-2002 EAR cap (0.50% goods, 1.00% services) and EOPT VAT Sales Invoice rules using only approved reference rates.",
+      "title": "AI Tax Consultant prepares grounded guidance",
+      "detail": "Explains the RR 10-2002 EAR cap (0.50% goods, 1.00% services), EOPT VAT Sales Invoice rules, and applicable BIR forms using only approved reference rates.",
       "status": "done",
       "at": 38,
       "checks": [

@@ -264,3 +264,150 @@ export function buildAdvisoryDraft({ client, reply, reviewCallDate, deadlines })
     ].join('\n')
   }
 }
+
+const round2 = value => Math.round((Number(value) + Number.EPSILON) * 100) / 100
+
+/** TRAIN Law (2023 onward) Philippine individual graduated income tax brackets. */
+function computeTrainIndividualTax(taxableIncome) {
+  const inc = Math.max(0, round2(taxableIncome))
+
+  if (inc <= 250000) return 0
+  if (inc <= 400000) return round2((inc - 250000) * 0.15)
+  if (inc <= 800000) return round2(22500 + (inc - 400000) * 0.2)
+  if (inc <= 2000000) return round2(102500 + (inc - 800000) * 0.25)
+  if (inc <= 8000000) return round2(402500 + (inc - 2000000) * 0.3)
+
+  return round2(2202500 + (inc - 8000000) * 0.35)
+}
+
+/**
+ * Deterministic Philippine tax regime comparison for the AI Tax Consultant.
+ * Never lets an LLM calculate tax rates or peso comparisons.
+ */
+export function compareTaxRegimes({
+  entityType,
+  annualGrossSales,
+  costOfSales = 0,
+  operatingExpenses = 0,
+  totalAssetsExclLand = 0,
+  mcitApplicable = true
+}) {
+  const type = text(entityType).toLowerCase()
+
+  if (type !== 'individual' && type !== 'corporation') {
+    throw new Error('entityType must be "individual" or "corporation", got: ' + type)
+  }
+
+  const sales = round2(Math.max(0, Number(annualGrossSales)))
+  const cos = round2(Math.max(0, Number(costOfSales)))
+  const opex = round2(Math.max(0, Number(operatingExpenses)))
+  const assets = round2(Math.max(0, Number(totalAssetsExclLand)))
+
+  const VAT_THRESHOLD = 3000000
+  const exceedsVatThreshold = sales > VAT_THRESHOLD
+  const salesTaxForm = exceedsVatThreshold ? 'BIR Form 2550Q (12% VAT)' : 'BIR Form 2551Q (3% Percentage Tax)'
+  const percentageTaxDue = exceedsVatThreshold ? 0 : round2(sales * 0.03)
+  const disclaimer =
+    'Illustrative computation for Managing Partner review; formal BIR ruling or tax election requires Partner sign-off.'
+
+  if (type === 'individual') {
+    const options = []
+
+    if (!exceedsVatThreshold) {
+      const eightPctTax = round2(Math.max(0, sales - 250000) * 0.08)
+
+      options.push({
+        regime: '8_percent_flat',
+        label: '8% Flat Income Tax Option (in lieu of graduated + 3% 2551Q)',
+        incomeTaxDue: eightPctTax,
+        percentageTaxDue: 0,
+        totalTaxDue: eightPctTax
+      })
+    }
+
+    const osdTaxable = round2(sales * 0.6)
+    const osdIncomeTax = computeTrainIndividualTax(osdTaxable)
+
+    options.push({
+      regime: 'graduated_osd',
+      label: 'Graduated Rates + 40% OSD' + (exceedsVatThreshold ? ' (VAT-registered)' : ' + 3% 2551Q'),
+      incomeTaxDue: osdIncomeTax,
+      percentageTaxDue,
+      totalTaxDue: round2(osdIncomeTax + percentageTaxDue)
+    })
+
+    const itemizedTaxable = round2(Math.max(0, sales - cos - opex))
+    const itemizedIncomeTax = computeTrainIndividualTax(itemizedTaxable)
+
+    options.push({
+      regime: 'graduated_itemized',
+      label: 'Graduated Rates + Itemized Deductions' + (exceedsVatThreshold ? ' (VAT-registered)' : ' + 3% 2551Q'),
+      incomeTaxDue: itemizedIncomeTax,
+      percentageTaxDue,
+      totalTaxDue: round2(itemizedIncomeTax + percentageTaxDue)
+    })
+
+    options.sort((a, b) => a.totalTaxDue - b.totalTaxDue)
+
+    return {
+      entityType: type,
+      annualGrossSales: sales,
+      vatThreshold: VAT_THRESHOLD,
+      exceedsVatThreshold,
+      salesTaxForm,
+      options,
+      lowestTaxRegime: options[0],
+      disclaimer
+    }
+  }
+
+  const grossIncome = round2(Math.max(0, sales - cos))
+  const netTaxableIncome = round2(Math.max(0, grossIncome - opex))
+  const isMsme = netTaxableIncome <= 5000000 && assets <= 100000000
+  const rcitRate = isMsme ? 0.2 : 0.25
+  const rcitDue = round2(netTaxableIncome * rcitRate)
+  const mcitDue = mcitApplicable ? round2(grossIncome * 0.02) : 0
+  const applicableBasis = mcitApplicable && mcitDue > rcitDue ? 'MCIT' : 'RCIT'
+  const incomeTaxDue = applicableBasis === 'MCIT' ? mcitDue : rcitDue
+
+  return {
+    entityType: type,
+    annualGrossSales: sales,
+    vatThreshold: VAT_THRESHOLD,
+    exceedsVatThreshold,
+    salesTaxForm,
+    isMsme,
+    grossIncome,
+    netTaxableIncome,
+    rcitRate,
+    rcitDue,
+    mcitApplicable: Boolean(mcitApplicable),
+    mcitDue,
+    applicableBasis,
+    incomeTaxDue,
+    percentageTaxDue,
+    options: [
+      {
+        regime: isMsme ? 'msme_rcit_20' : 'standard_rcit_25',
+        label: isMsme ? '20% MSME RCIT (CREATE Act)' : '25% Standard RCIT (CREATE Act)',
+        incomeTaxDue: rcitDue,
+        percentageTaxDue,
+        totalTaxDue: round2(rcitDue + percentageTaxDue)
+      },
+      {
+        regime: 'mcit_2',
+        label: '2% MCIT on Gross Income (4th taxable year onward)',
+        incomeTaxDue: mcitDue,
+        percentageTaxDue,
+        totalTaxDue: round2(mcitDue + percentageTaxDue)
+      }
+    ],
+    lowestTaxRegime: {
+      regime: applicableBasis === 'MCIT' ? 'mcit_2' : isMsme ? 'msme_rcit_20' : 'standard_rcit_25',
+      incomeTaxDue,
+      percentageTaxDue,
+      totalTaxDue: round2(incomeTaxDue + percentageTaxDue)
+    },
+    disclaimer
+  }
+}
