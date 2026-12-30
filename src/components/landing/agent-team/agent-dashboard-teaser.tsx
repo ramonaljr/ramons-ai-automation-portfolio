@@ -135,10 +135,10 @@ const ACCOUNTING_TABS: readonly ShowcaseTab[] = [
     shortLabel: 'Overview',
     hash: 'home',
     image: '/images/accounting-dashboard/home.webp',
-    alt: 'Alder and Finch Accounting dashboard overview showing 20 roles across Philippine PFRS and BIR departments, weekly hand-offs, and Partner approvals',
+    alt: 'Alder and Finch Accounting dashboard overview showing 25 roles across 6 Philippine PFRS and BIR departments, weekly hand-offs, and Partner approvals',
     title: 'Partner command overview',
     caption:
-      'Track all 20 sample roles (10 AI agents, 10 automations) across Philippine PFRS & BIR departments, weekly hand-offs, top-scoring checks, and pending Partner approvals.',
+      'Track all 25 sample roles (10 AI agents, 15 automations) across 6 Philippine PFRS & BIR departments including WTax (1601-C, 0619-E/1601-EQ, 1601-FQ), VAT (2550Q), 3% Percentage Tax (2551Q), and ITR (1701Q/1702Q).',
     icon: LayoutDashboard
   },
   {
@@ -291,6 +291,7 @@ const ACCOUNTING_DEPT_STYLE: Record<string, { bg: string; color: string }> = {
   bookkeeping: { bg: '#1d6f52', color: '#ffffff' },
   'financial-statements': { bg: '#b8522e', color: '#ffffff' },
   taxation: { bg: '#c97b2b', color: '#1c2430' },
+  'period-close': { bg: '#0f766e', color: '#ffffff' },
   advisory: { bg: '#475569', color: '#ffffff' }
 }
 
@@ -306,6 +307,7 @@ function DeptGlyph({ slug }: { slug: string }) {
   switch (slug) {
     case 'operations':
     case 'scheduling':
+    case 'period-close':
       return <CalendarCheck className="h-4 w-4" aria-hidden="true" />
     case 'finance':
     case 'bookkeeping':
@@ -707,7 +709,7 @@ export function AgentDashboardTeaser({
       note: isClinic
         ? 'Safety, slots, HMO, and expiry'
         : isAccounting
-          ? 'VAT, EAR, TB tie-out, and dates'
+          ? 'WTax, VAT, % Tax, ITR, FS tie-outs'
           : 'Prices, parts, permits, and dates'
     },
     {

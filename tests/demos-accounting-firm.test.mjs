@@ -26,6 +26,7 @@ const N8N_DIRS = [
   'integrations/n8n/accounting-bookkeeping',
   'integrations/n8n/accounting-fs',
   'integrations/n8n/accounting-taxation',
+  'integrations/n8n/accounting-period-close',
   'integrations/n8n/accounting-advisory'
 ]
 
@@ -42,17 +43,17 @@ const stripDraft = raw => {
 const runFiles = readdirSync(RUN_DIR).filter(file => file.endsWith('.json'))
 const runs = runFiles.map(readRun)
 
-test('ACCOUNTING_RUNS lists all 5 accounting run JSON files', () => {
+test('ACCOUNTING_RUNS lists all 6 accounting run JSON files', () => {
   const { ACCOUNTING_RUNS } = load(`${RUN_DIR}/index.ts`, path => readRun(path.replace('./', '')))
 
-  assert.equal(runFiles.length, 5)
+  assert.equal(runFiles.length, 6)
   assert.deepEqual(
     ACCOUNTING_RUNS.map(item => `${item.slug}.json`).sort(),
     [...runFiles].sort()
   )
 })
 
-test('all 5 accounting runs pass runProblems() when draft is stripped', () => {
+test('all 6 accounting runs pass runProblems() when draft is stripped', () => {
   for (const file of runFiles) {
     const raw = readRun(file)
 
@@ -70,26 +71,28 @@ test('every place and department icon in accounting runs is valid', () => {
   }
 })
 
-test('accounting runs contain exactly 10 AI agents and 10 automations (20 roles)', () => {
+test('accounting runs contain exactly 10 AI agents and 15 automations (25 roles)', () => {
   const onboarding = readRun('onboarding.json')
   const bookkeeping = readRun('bookkeeping.json')
   const fsRun = readRun('financial-statements.json')
   const taxation = readRun('taxation.json')
+  const periodClose = readRun('period-close.json')
   const advisory = readRun('advisory.json')
 
   assert.deepEqual(countRoles([onboarding]), { ai: 2, automation: 2 })
   assert.deepEqual(countRoles([bookkeeping]), { ai: 1, automation: 3 })
   assert.deepEqual(countRoles([fsRun]), { ai: 1, automation: 3 })
   assert.deepEqual(countRoles([taxation]), { ai: 4, automation: 1 })
+  assert.deepEqual(countRoles([periodClose]), { ai: 0, automation: 5 })
   assert.deepEqual(countRoles([advisory]), { ai: 2, automation: 1 })
-  assert.deepEqual(countRoles([onboarding, bookkeeping, fsRun, taxation, advisory]), { ai: 10, automation: 10 })
+  assert.deepEqual(countRoles([onboarding, bookkeeping, fsRun, taxation, periodClose, advisory]), { ai: 10, automation: 15 })
 })
 
 test('Taxation & BIR run requires a send-back loop', () => {
   assert.equal(readRun('taxation.json').mustSendBack, true)
 })
 
-test('zero httpRequest nodes across all 5 accounting n8n workflows', () => {
+test('zero httpRequest nodes across all 6 accounting n8n workflows', () => {
   let workflowCount = 0
 
   for (const dir of N8N_DIRS) {
@@ -111,7 +114,7 @@ test('zero httpRequest nodes across all 5 accounting n8n workflows', () => {
     }
   }
 
-  assert.equal(workflowCount, 5)
+  assert.equal(workflowCount, 6)
 })
 
 test('zero em dashes across accounting runs and Hermes role files', () => {
@@ -132,7 +135,7 @@ test('zero "20 AI agents" phrasing and zero em dashes in accounting-data.ts', ()
   const dataFile = readFileSync('src/components/agent-dashboard/accounting-data.ts', 'utf8')
 
   assert.ok(!dataFile.includes('\u2014'), 'Found em dash in accounting-data.ts')
-  assert.ok(!/20\s+AI\s+agents/i.test(dataFile), 'Must say "20 roles", never "20 AI agents"')
+  assert.ok(!/20\s+AI\s+agents|25\s+AI\s+agents/i.test(dataFile), 'Must say "25 roles", never "AI agents" for total roles')
 })
 
 test('standalone period-end-close n8n workflow is valid, inactive, has zero httpRequest nodes, and zero em dashes', () => {
@@ -223,7 +226,16 @@ test('ACCOUNTING_DATASET role references match the 5 runs and secondary task run
     assert.ok(!dataFile.includes(stale), `Stale role name "${stale}" still present in accounting-data.ts`)
   }
 
-  for (const expected of ['PFRS FS & Notes builder', 'FS, Notes & Audit drafter', 'AI Tax Consultant']) {
+  for (const expected of [
+    'PFRS FS & Notes builder',
+    'FS, Notes & Audit drafter',
+    'AI Tax Consultant',
+    'Period completeness gate',
+    'Withholding Tax (WTax) engine',
+    'VAT & % Tax (2550Q / 2551Q) engine',
+    'Income Tax Return (ITR) engine',
+    'Cross-form BIR-to-FS tie-out'
+  ]) {
     assert.ok(validRoleNames.has(expected), `Expected role "${expected}" missing from accounting runs`)
     assert.ok(dataFile.includes(expected), `Expected role "${expected}" missing from accounting-data.ts`)
   }
@@ -238,6 +250,7 @@ test('ACCOUNTING_DATASET role references match the 5 runs and secondary task run
           accountingRunsMap['bookkeeping.json'],
           accountingRunsMap['financial-statements.json'],
           accountingRunsMap['taxation.json'],
+          accountingRunsMap['period-close.json'],
           accountingRunsMap['advisory.json']
         ]
       }
