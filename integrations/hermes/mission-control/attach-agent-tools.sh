@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Attach the n8n "Mission Control · Agent Tools (MCP)" server to every mc-* Hermes profile.
-# Touches only /docker/hermes-agent/data/profiles/mc-*/{config.yaml,.env}; never default or nash.
+# Attach the n8n "Mission Control · Agent Tools (MCP)" server to the 10 live Mission Control mc-* profiles.
+# Touches only the allowlisted /docker/hermes-agent/data/profiles/mc-*/{config.yaml,.env}; never default, nash, or mc-demo-*.
 # Usage: attach-agent-tools.sh [--dry-run]
 # The bearer token is read from /root/mission-control/secrets/agent-tools-mcp.token and written only
 # to each profile's .env (as MISSION_CONTROL_AGENT_TOOLS_TOKEN); config.yaml references ${...}.
@@ -38,9 +38,23 @@ mcp_servers:
 EOF
 )
 
-for dir in "$PROFILES"/mc-*; do
-  p=$(basename "$dir")
-  [[ "$p" == mc-* && -f "$dir/config.yaml" ]] || continue
+LIVE_PROFILES=(
+  mc-nash
+  mc-miku
+  mc-sales-revenue-ops
+  mc-delivery-client-ops
+  mc-finance-back-office
+  mc-marketing
+  mc-client-success
+  mc-engineering-data
+  mc-qa
+  mc-operations
+)
+
+for p in "${LIVE_PROFILES[@]}"; do
+  [[ "$p" == mc-* && "$p" != mc-demo-* ]] || continue
+  dir="$PROFILES/$p"
+  [[ -d "$dir" && -f "$dir/config.yaml" ]] || { echo "$p: missing profile dir/config.yaml, skipped"; continue; }
   cfg="$dir/config.yaml"; env="$dir/.env"
   if grep -q '^mcp_servers:' "$cfg"; then
     echo "$p: config.yaml already has mcp_servers, skipped (edit by hand)"
