@@ -117,7 +117,7 @@ export function DashboardChooser() {
               <div>
                 <span style={{ display: 'block', marginBottom: 8, fontSize: 22, fontWeight: 650 }}>Client Desk</span>
                 <span style={{ color: 'var(--chooser-muted)', fontSize: 14 }}>
-                  Projects, Playbook, ROI calculator, and Ideas
+                  Projects, Playbook, Board, Timeline, ROI &amp; Ideas
                 </span>
               </div>
               <span style={{ display: 'block', marginTop: 22, color: 'var(--chooser-accent)', fontWeight: 600 }}>
