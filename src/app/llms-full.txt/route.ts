@@ -1,4 +1,5 @@
 import { getCaseStudies } from '@/lib/case-studies'
+import { HIRE_CHECKS, HIRE_FAQS, HIRE_NOT_NEEDED, HIRE_PATH } from '@/lib/hire-page'
 import { getPostBySlug, getPosts } from '@/lib/posts'
 import { ENGAGEMENTS, EXPERIENCE, FAQS, PLATFORMS, PROFILE, SERVICES } from '@/lib/portfolio'
 import { extractFaq } from '@/lib/seo'
@@ -125,6 +126,13 @@ export async function GET() {
       `### ${role.index}. ${role.role} — ${role.company} (${role.period})\n${role.employer}${role.arrangement ? ` · ${role.arrangement}` : ''}\nStack: ${role.stack.join(', ')}\n\n**Key achievement:** ${role.achievement}\n\n${role.highlights.map(h => `- ${h}`).join('\n')}`
   ).join('\n\n')
 
+  const hiringSection = [
+    `URL: ${abs(HIRE_PATH)}`,
+    ...HIRE_CHECKS.map(c => `### ${c.ask}\n${c.answer}`),
+    ...HIRE_FAQS.map(f => `### ${f.question}\n${f.answer}`),
+    `### When you do not need to hire anyone\n${HIRE_NOT_NEEDED.map(n => `- **${n.title}**: ${n.body}`).join('\n')}`
+  ].join('\n\n')
+
   const faqsSection = FAQS.map(f => `### ${f.question}\n${f.answer}`).join('\n\n')
 
   const writingSection = posts
@@ -175,6 +183,10 @@ Full detail: ${abs('/services#engagement')}
 Pricing is fixed per project and scope (no hourly billing, no published rate card). Final quotes are agreed in writing after the free 30-minute discovery call.
 
 ${engagementsSection}
+
+## Hiring Ramon
+
+${hiringSection}
 
 ## Selected Work & Case Studies
 

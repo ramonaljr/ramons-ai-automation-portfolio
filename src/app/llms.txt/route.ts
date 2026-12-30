@@ -1,4 +1,5 @@
 import { getCaseStudies } from '@/lib/case-studies'
+import { HIRE_DESCRIPTION, HIRE_PATH } from '@/lib/hire-page'
 import { getPosts } from '@/lib/posts'
 import { ENGAGEMENTS, PLATFORMS, PROFILE, SERVICES } from '@/lib/portfolio'
 import { abs } from '@/lib/site'
@@ -51,6 +52,7 @@ Available for new work. Consultations are 30 minutes and free.
 ## Services
 
 ${line('Services, pricing and FAQ', abs('/services'), 'Every service, how engagements are priced and run, and answers about access, ownership and reliability.')}
+${line('Hire an AI automation specialist', abs(HIRE_PATH), HIRE_DESCRIPTION)}
 ${SERVICES.map(s => line(s.title, abs(`/services/${s.slug}`), `${s.description} Typical duration ${s.duration}.`)).join('\n')}
 
 ## Platforms

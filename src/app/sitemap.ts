@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next'
 
 import { getCaseStudies } from '@/lib/case-studies'
+import { HIRE_PATH } from '@/lib/hire-page'
 import { PRIVACY, TERMS } from '@/lib/legal'
 import { getPosts } from '@/lib/posts'
 import { abs } from '@/lib/site'
@@ -56,6 +57,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
     // Services, pricing and the FAQ: the page a buyer checks before booking.
     { url: abs('/services'), changeFrequency: 'monthly', priority: 0.9 },
+    { url: abs(HIRE_PATH), changeFrequency: 'monthly', priority: 0.9 },
     { url: abs('/demos'), changeFrequency: 'monthly', priority: 0.8 },
     { url: abs('/agent-demo'), changeFrequency: 'monthly', priority: 0.8 },
     { url: abs('/accounting-demo'), changeFrequency: 'monthly', priority: 0.8 },

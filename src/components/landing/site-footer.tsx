@@ -7,6 +7,7 @@ import { motion, type Variants } from 'motion/react'
 
 import { BrandMark } from '@/components/landing/brand-mark'
 import { CONTAINER, DISPLAY_FONT, READABLE, useInView, usePrefersReducedMotion } from '@/components/landing/motion'
+import { HIRE_PATH } from '@/lib/hire-page'
 import { PROFILE, SERVICES } from '@/lib/portfolio'
 
 /**
@@ -175,6 +176,9 @@ export function SiteFooter() {
             <ul>
               <motion.li variants={ITEM}>
                 <a href='/services'>All services &amp; pricing</a>
+              </motion.li>
+              <motion.li variants={ITEM}>
+                <a href={HIRE_PATH}>Hire an AI automation specialist</a>
               </motion.li>
               {SERVICES.map(service => (
                 <motion.li key={service.slug} variants={ITEM}>
