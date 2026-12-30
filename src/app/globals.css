@@ -2879,8 +2879,27 @@ a.work-aux-link:hover {
   top: 2.25rem;
   left: 51%;
   width: 49vw;
+  aspect-ratio: 1760 / 1120;
+}
+
+.hero-backdrop-cherry > img,
+.hero-backdrop-cherry > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
   max-width: none;
-  height: auto;
+  height: 100%;
+}
+
+/* The still and the clip's first frame are the same picture, so they trade
+   places at once; a fade between them would show both or neither. */
+.hero-backdrop-cherry > canvas,
+.hero-backdrop-cherry[data-rolling] > img {
+  visibility: hidden;
+}
+
+.hero-backdrop-cherry[data-rolling] > canvas {
+  visibility: inherit;
 }
 
 /* No portrait to stand behind here: only the crown shows, reaching in from

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 
 import { motion, useScroll, useTransform } from 'motion/react'
 
+import { HeroCherryTree } from '@/components/landing/hero-cherry-tree'
 import { usePrefersReducedMotion } from '@/components/landing/motion'
 
 /**
@@ -13,8 +14,7 @@ import { usePrefersReducedMotion } from '@/components/landing/motion'
  * Both are cut-outs with real transparency, so their edges stay sharp against
  * the page's own haze and nothing has to be blended or masked. The mountain is
  * a photograph with its sky removed; its base and the far ends of its slopes
- * fade inside the file. The tree is a frame of `video/hero-compute.mp4` lifted
- * off its black ground and recoloured from neon to a natural blossom pink.
+ * fade inside the file. The tree sways (HeroCherryTree).
  *
  * It sits at the back of the page's scene (BlossomStoryBackground), under the
  * falling petals. It drifts up and fades as the hero scrolls away.
@@ -54,15 +54,7 @@ export function HeroBackdrop({ ready = true }: { ready?: boolean }) {
         height={500}
         className='hero-backdrop-peak'
       />
-      <img
-        src='/images/landing/hero-cherry-1760.webp'
-        srcSet='/images/landing/hero-cherry-960.webp 960w, /images/landing/hero-cherry-1760.webp 1760w'
-        sizes='(max-width: 767px) 80vw, (max-width: 1023px) 70vw, 49vw'
-        alt=''
-        width={1760}
-        height={1120}
-        className='hero-backdrop-cherry'
-      />
+      <HeroCherryTree />
     </motion.div>
   )
 }
