@@ -1,8 +1,5 @@
 import { PROFILE } from '@/lib/portfolio'
 
-// Only the privacy and terms pages show this address. Everywhere else books through Calendly.
-const LEGAL_EMAIL = 'ramonvallejerajr@gmail.com'
-
 /**
  * Copy for /privacy and /terms, in Markdown for `LegalPage`.
  *
@@ -17,14 +14,14 @@ const LEGAL_EMAIL = 'ramonvallejerajr@gmail.com'
  */
 
 export const PRIVACY = {
-  updated: '2026-12-15',
+  updated: '2026-12-31',
   title: 'Privacy policy',
   intro:
     'What this site collects when you write to me, book a call or use the chat, where it goes, and how to have it removed.',
   body: `
 ## Who I am
 
-This site belongs to ${PROFILE.legalName}, an independent automation specialist based in the ${PROFILE.location}. I am the one responsible for the personal information described here. You can reach me at [${LEGAL_EMAIL}](mailto:${LEGAL_EMAIL}).
+This site belongs to ${PROFILE.legalName}, an independent automation specialist based in the ${PROFILE.location}. I am the one responsible for the personal information described here. You can reach me through my [contact form](/contact?form=1).
 
 ## What I collect
 
@@ -79,7 +76,7 @@ Messages and booking details stay in my email and calendar for as long as we are
 
 ## Your rights
 
-Under the Philippine Data Privacy Act of 2012, and similar laws where you live, you can ask me to show you the information I hold about you, correct it, delete it or stop using it. Email [${LEGAL_EMAIL}](mailto:${LEGAL_EMAIL}) and I will reply within 30 days. If you are not satisfied with my answer, you can complain to the [National Privacy Commission](https://privacy.gov.ph) or your local data protection authority.
+Under the Philippine Data Privacy Act of 2012, and similar laws where you live, you can ask me to show you the information I hold about you, correct it, delete it or stop using it. Send your request through my [contact form](/contact?form=1) and I will reply within 30 days. If you are not satisfied with my answer, you can complain to the [National Privacy Commission](https://privacy.gov.ph) or your local data protection authority.
 
 ## Children
 
@@ -92,7 +89,7 @@ If I change how this site handles personal information, I will update this page 
 }
 
 export const TERMS = {
-  updated: '2026-12-15',
+  updated: '2026-12-31',
   title: 'Terms of service',
   intro: 'The ground rules for using this site, its chat assistant and its booking tools.',
   body: `
@@ -142,6 +139,6 @@ I may update these terms from time to time. The date at the top shows when they 
 
 ## Contact
 
-Questions about these terms go to [${LEGAL_EMAIL}](mailto:${LEGAL_EMAIL}).
+Questions about these terms go to my [contact form](/contact?form=1).
 `
 }
