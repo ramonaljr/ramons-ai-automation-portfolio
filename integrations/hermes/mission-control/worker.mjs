@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 
@@ -244,6 +246,19 @@ export function readConfiguration(env) {
     throw new Error('Hermes MCP toolset name is invalid')
   }
 
+  const rawProfilesDir = env.MISSION_CONTROL_HERMES_PROFILES_DIR
+
+  if (rawProfilesDir !== undefined && rawProfilesDir !== '') {
+    if (
+      !rawProfilesDir.startsWith('/') ||
+      rawProfilesDir.length > 256 ||
+      controlCharsPattern.test(rawProfilesDir) ||
+      rawProfilesDir.split('/').includes('..')
+    ) {
+      throw new Error('Hermes profiles directory must be an absolute path')
+    }
+  }
+
   return {
     database: database.origin,
     anonKey,
@@ -257,6 +272,7 @@ export function readConfiguration(env) {
     ),
     toolPolicy,
     toolset,
+    profilesDir: rawProfilesDir ? path.resolve(rawProfilesDir) : null,
     billing: readBilling(env),
     allowReviews: env.MISSION_CONTROL_HERMES_AUTO_REVIEW_ENABLED === 'true'
   }
@@ -1162,7 +1178,235 @@ function isAllowedReadSafeWriteGroup(group, toolset) {
   return isAllowedReadOnlyGroup(group)
 }
 
-export function createWorker(config, { fetcher = fetch, wait = delay, now = Date.now, log = () => {} } = {}) {
+function stripYamlComment(line) {
+  let quote = null
+
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i]
+
+    if (quote) {
+      if (ch === '\\' && quote === '"') i += 1
+      else if (ch === quote) quote = null
+    } else if (ch === '"' || ch === "'") {
+      quote = ch
+    } else if (ch === '#' && (i === 0 || /\s/.test(line[i - 1]))) {
+      return line.slice(0, i)
+    }
+  }
+
+  return line
+}
+
+function unquoteYamlScalar(value) {
+  const trimmed = value.trim()
+
+  if ((trimmed.startsWith('"') && trimmed.endsWith('"')) || (trimmed.startsWith("'") && trimmed.endsWith("'"))) {
+    return trimmed.slice(1, -1)
+  }
+
+  return trimmed
+}
+
+function parseYamlInlineList(raw) {
+  const trimmed = raw.trim()
+
+  if (!trimmed.startsWith('[') || !trimmed.endsWith(']')) return null
+  const inner = trimmed.slice(1, -1).trim()
+
+  if (!inner) return []
+
+  return inner
+    .split(',')
+    .map(item => unquoteYamlScalar(item))
+    .filter(item => item.length > 0)
+}
+
+// Fail-closed subset YAML parser for Hermes v1.0.8 profile config.yaml.
+// Extracts only platform_toolsets.api_server and mcp_servers.{enabled,url,tools.include}.
+// Never reads .env or secret values (headers are skipped).
+export function parseHermesProfileMcpConfig(yamlText) {
+  if (typeof yamlText !== 'string' || Buffer.byteLength(yamlText, 'utf8') > 65_536) return null
+
+  const lines = yamlText.split(/\r?\n/)
+  let section = null
+  let apiServerToolsets = null
+  let apiServerIndent = -1
+  let inApiServerBlock = false
+
+  const mcpServers = Object.create(null)
+  let currentServer = null
+  let currentServerIndent = -1
+  let currentSub = null
+  let currentSubIndent = -1
+  let inToolsIncludeBlock = false
+  let includeIndent = -1
+
+  for (const rawLine of lines) {
+    const cleaned = stripYamlComment(rawLine).replace(/\s+$/, '')
+
+    if (!cleaned.trim()) continue
+
+    const indent = cleaned.length - cleaned.trimStart().length
+    const trimmed = cleaned.trim()
+
+    if (indent === 0) {
+      inApiServerBlock = false
+      inToolsIncludeBlock = false
+      currentServer = null
+      currentSub = null
+
+      const topMatch = trimmed.match(/^([A-Za-z0-9_-]+):(.*)$/)
+
+      if (topMatch) {
+        section = topMatch[1]
+        if (section === 'platform_toolsets' && topMatch[2].trim()) return null
+        if (section === 'mcp_servers' && topMatch[2].trim()) return null
+      } else {
+        section = null
+      }
+
+      continue
+    }
+
+    if (section === 'platform_toolsets') {
+      if (inApiServerBlock) {
+        if (indent > apiServerIndent && trimmed.startsWith('-')) {
+          apiServerToolsets.push(unquoteYamlScalar(trimmed.slice(1)))
+          continue
+        }
+
+        inApiServerBlock = false
+      }
+
+      const apiMatch = trimmed.match(/^api_server:(.*)$/)
+
+      if (apiMatch) {
+        const rest = apiMatch[1].trim()
+
+        if (!rest) {
+          apiServerToolsets = []
+          apiServerIndent = indent
+          inApiServerBlock = true
+        } else {
+          const parsedList = parseYamlInlineList(rest)
+
+          if (!parsedList) return null
+          apiServerToolsets = parsedList
+        }
+      }
+
+      continue
+    }
+
+    if (section === 'mcp_servers') {
+      if (inToolsIncludeBlock) {
+        if (indent > includeIndent && trimmed.startsWith('-')) {
+          currentServer.toolsInclude.push(unquoteYamlScalar(trimmed.slice(1)))
+          continue
+        }
+
+        inToolsIncludeBlock = false
+      }
+
+      if (currentServer && indent <= currentServerIndent) {
+        currentServer = null
+        currentSub = null
+      }
+
+      if (!currentServer) {
+        const srvMatch = trimmed.match(/^([A-Za-z0-9_-]+):\s*$/)
+
+        if (srvMatch) {
+          const srvName = srvMatch[1]
+
+          if (srvName === '__proto__' || srvName === 'constructor' || srvName === 'prototype') return null
+          mcpServers[srvName] = { enabled: true, url: null, toolsInclude: null }
+          currentServer = mcpServers[srvName]
+          currentServerIndent = indent
+          currentSub = null
+        }
+
+        continue
+      }
+
+      if (currentSub && indent <= currentSubIndent) {
+        currentSub = null
+      }
+
+      if (currentSub === 'tools') {
+        const incMatch = trimmed.match(/^include:(.*)$/)
+
+        if (incMatch) {
+          const rest = incMatch[1].trim()
+
+          if (!rest) {
+            currentServer.toolsInclude = []
+            includeIndent = indent
+            inToolsIncludeBlock = true
+          } else {
+            const parsedList = parseYamlInlineList(rest)
+
+            if (!parsedList) return null
+            currentServer.toolsInclude = parsedList
+          }
+        }
+
+        continue
+      }
+
+      if (currentSub) {
+        // Ignore nested blocks like headers: so keys inside them never affect tools.include.
+        continue
+      }
+
+      const kvMatch = trimmed.match(/^([A-Za-z0-9_-]+):(.*)$/)
+
+      if (!kvMatch) continue
+
+      const key = kvMatch[1]
+      const rest = kvMatch[2].trim()
+
+      if (!rest) {
+        currentSub = key
+        currentSubIndent = indent
+      } else if (key === 'enabled') {
+        const val = unquoteYamlScalar(rest).toLowerCase()
+
+        if (val === 'false' || val === '0' || val === 'no') currentServer.enabled = false
+        else if (val === 'true' || val === '1' || val === 'yes') currentServer.enabled = true
+        else return null
+      } else if (key === 'url') {
+        currentServer.url = unquoteYamlScalar(rest)
+      }
+    }
+  }
+
+  return {
+    apiServerToolsets,
+    mcpServers
+  }
+}
+
+function loadProfileConfig(profilesDir, profile) {
+  if (!profilesDir || !rosterProfilePattern.test(profile ?? '')) return null
+
+  const root = path.resolve(profilesDir)
+  const filePath = path.resolve(root, profile, 'config.yaml')
+
+  if (!filePath.startsWith(root + path.sep) || !filePath.endsWith(path.sep + 'config.yaml')) return null
+
+  try {
+    return parseHermesProfileMcpConfig(readFileSync(filePath, 'utf8'))
+  } catch {
+    return null
+  }
+}
+
+export function createWorker(config, { fetcher = fetch, wait = delay, now = Date.now, log = () => {}, readProfileConfig } = {}) {
+  const hasProfileConfigOverride = typeof readProfileConfig === 'function'
+  const readProfileCfg = hasProfileConfigOverride
+    ? readProfileConfig
+    : profile => (config.profilesDir ? loadProfileConfig(config.profilesDir, profile) : null)
   function rpc(name, payload) {
     return requestJson(fetcher, `${config.database}/rest/v1/rpc/mc_worker_${name}`, {
       method: 'POST',
@@ -1280,21 +1524,95 @@ export function createWorker(config, { fetcher = fetch, wait = delay, now = Date
         )
       }
 
-      result.toolPolicyOk = blocked.length === 0
+      const apiMcpGroup = toolsets.find(entry => isPlainObject(entry) && entry.name === toolset)
+      const useProfileConfig = !apiMcpGroup && Boolean(config.profilesDir || hasProfileConfigOverride)
 
-      // Names only, so the owner can see which toolsets to switch off on the host. Never tool payloads.
-      result.blockedToolsets = blocked
-        .map(group => (isPlainObject(group) && typeof group.name === 'string' ? group.name.slice(0, 64) : '(unnamed)'))
-        .slice(0, 40)
+      if (!useProfileConfig) {
+        result.toolPolicyOk = blocked.length === 0
 
-      if (allowlist) {
-        const group = toolsets.find(entry => isPlainObject(entry) && entry.enabled === true && entry.name === toolset)
+        // Names only, so the owner can see which toolsets to switch off on the host. Never tool payloads.
+        result.blockedToolsets = blocked
+          .map(group => (isPlainObject(group) && typeof group.name === 'string' ? group.name.slice(0, 64) : '(unnamed)'))
+          .slice(0, 40)
 
-        const actual = new Set(
-          Array.isArray(group?.tools) ? group.tools.map(tool => stripToolsetPrefix(toolName(tool), toolset)) : []
-        )
+        if (allowlist) {
+          const group = toolsets.find(entry => isPlainObject(entry) && entry.enabled === true && entry.name === toolset)
 
-        result.allowlistMatches = actual.size === allowlist.length && allowlist.every(tool => actual.has(tool))
+          const actual = new Set(
+            Array.isArray(group?.tools) ? group.tools.map(tool => stripToolsetPrefix(toolName(tool), toolset)) : []
+          )
+
+          result.allowlistMatches = actual.size === allowlist.length && allowlist.every(tool => actual.has(tool))
+        }
+      } else {
+        const extraBlocked = []
+        let configActual = new Set()
+        const profileCfg = readProfileCfg(target.profile)
+
+        if (!profileCfg || !Array.isArray(profileCfg.apiServerToolsets)) {
+          extraBlocked.push('(profile-config)')
+        } else {
+          const servers = isPlainObject(profileCfg.mcpServers) ? profileCfg.mcpServers : {}
+          const apiList = profileCfg.apiServerToolsets.map(entry =>
+            entry.startsWith('mcp-') && !(entry in servers) && entry.slice(4) in servers ? entry.slice(4) : entry
+          )
+          const activeMcp =
+            apiList.length === 0 || apiList.includes('no_mcp')
+              ? []
+              : Object.keys(servers).filter(name => servers[name]?.enabled !== false && apiList.includes(name))
+
+          if (toolPolicy === 'read_safe_write') {
+            for (const name of activeMcp) {
+              if (name !== toolset) extraBlocked.push(name)
+            }
+
+            for (const entry of apiList) {
+              if (entry !== 'no_mcp' && entry !== toolset && !readOnlyToolAllowlist.has(entry)) {
+                extraBlocked.push(entry)
+              }
+            }
+
+            if (activeMcp.includes(toolset)) {
+              const srv = servers[toolset]
+              const validUrl =
+                typeof srv?.url === 'string' && /^(https:\/\/|http:\/\/(127\.0\.0\.1|localhost)(:|\/))/.test(srv.url)
+              const hasInclude = Array.isArray(srv?.toolsInclude)
+              const allSafe =
+                hasInclude && srv.toolsInclude.every(tool => safeToolAllowlist.has(stripToolsetPrefix(tool, toolset)))
+
+              if (!validUrl || !hasInclude || !allSafe) {
+                extraBlocked.push(toolset)
+              } else {
+                configActual = new Set(srv.toolsInclude.map(tool => stripToolsetPrefix(tool, toolset)))
+              }
+            }
+          } else if (toolPolicy === 'read_only_tools') {
+            for (const name of activeMcp) extraBlocked.push(name)
+            for (const entry of apiList) {
+              if (entry !== 'no_mcp' && !readOnlyToolAllowlist.has(entry)) extraBlocked.push(entry)
+            }
+          } else {
+            for (const name of activeMcp) extraBlocked.push(name)
+            for (const entry of apiList) {
+              if (entry !== 'no_mcp') extraBlocked.push(entry)
+            }
+          }
+        }
+
+        const blockedNames = [
+          ...blocked.map(group =>
+            isPlainObject(group) && typeof group.name === 'string' ? group.name.slice(0, 64) : '(unnamed)'
+          ),
+          ...extraBlocked.map(name => String(name).slice(0, 64))
+        ]
+
+        result.blockedToolsets = [...new Set(blockedNames)].slice(0, 40)
+        result.toolPolicyOk = result.blockedToolsets.length === 0
+
+        if (allowlist) {
+          result.allowlistMatches =
+            result.toolPolicyOk && configActual.size === allowlist.length && allowlist.every(tool => configActual.has(tool))
+        }
       }
 
       return result

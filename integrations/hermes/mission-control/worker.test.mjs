@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict'
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { test } from 'node:test'
 
-import { createWorker, describeError, parseReply, readConfiguration, replyProblem } from './worker.mjs'
+import {
+  createWorker,
+  describeError,
+  parseHermesProfileMcpConfig,
+  parseReply,
+  readConfiguration,
+  replyProblem
+} from './worker.mjs'
 
 const env = {
   MISSION_CONTROL_HERMES_WORKER_ENABLED: 'true',
@@ -1691,6 +1701,7 @@ function checkFixture({ expectations, toolsets, reportOutcome = { recorded: true
       calls.push({ path, payload: options.body ? JSON.parse(options.body) : undefined })
 
       if (path.endsWith('_agent_expectations')) return Response.json(expectations)
+      if (path.endsWith('_agent_roster')) return Response.json(expectations)
       if (path.endsWith('_agent_check'))
         return reportOutcome instanceof Error
           ? Response.json({ code: 'PGRST202' }, { status: 404 })
@@ -2878,4 +2889,199 @@ test('a used-up free quota is reported as rate limited, not as a vague failure',
   assert.equal(await worker.tick(), 'blocked')
   assert.equal(calls.at(-1).payload.p_error_code, 'rate_limited')
   assert.equal(calls.filter(({ path }) => path.endsWith('/v1/runs')).length, 1)
+})
+
+const validHermesProfileYaml = (tools = safeTools, extra = '') => `model:
+  provider: openrouter
+  default: openrouter/free
+platform_toolsets:
+  api_server:
+    - mission_control_tools
+plugins:
+  enabled:
+    - google
+
+mcp_servers:
+  mission_control_tools:
+    url: "https://n8n.ramonvallejera.com/mcp/mission-control-agent-tools" # mcp endpoint
+    headers:
+      Authorization: "Bearer \${MISSION_CONTROL_AGENT_TOOLS_TOKEN}"
+    timeout: 60
+    tools:
+      include:
+${tools.map(t => `        - '${t}'`).join('\n')}
+${extra}`
+
+test('readConfiguration validates MISSION_CONTROL_HERMES_PROFILES_DIR', () => {
+  assert.equal(readConfiguration(env).profilesDir, null)
+  assert.equal(
+    readConfiguration({ ...env, MISSION_CONTROL_HERMES_PROFILES_DIR: '/hermes-profiles' }).profilesDir,
+    '/hermes-profiles'
+  )
+
+  for (const bad of ['relative/path', '/hermes/../secret', '/hermes\nprofiles']) {
+    assert.throws(
+      () => readConfiguration({ ...env, MISSION_CONTROL_HERMES_PROFILES_DIR: bad }),
+      /absolute path/
+    )
+  }
+})
+
+test('parseHermesProfileMcpConfig handles Hermes v1.0.8 layouts and rejects malformed YAML', () => {
+  const parsed = parseHermesProfileMcpConfig(validHermesProfileYaml())
+
+  assert.deepEqual(parsed.apiServerToolsets, ['mission_control_tools'])
+  assert.equal(parsed.mcpServers.mission_control_tools.enabled, true)
+  assert.equal(
+    parsed.mcpServers.mission_control_tools.url,
+    'https://n8n.ramonvallejera.com/mcp/mission-control-agent-tools'
+  )
+  assert.deepEqual(parsed.mcpServers.mission_control_tools.toolsInclude, safeTools)
+
+  const empty = parseHermesProfileMcpConfig('platform_toolsets:\n  api_server: [] # none\n')
+
+  assert.deepEqual(empty.apiServerToolsets, [])
+  assert.deepEqual({ ...empty.mcpServers }, {})
+
+  const missing = parseHermesProfileMcpConfig('model:\n  default: openrouter/free\n')
+
+  assert.equal(missing.apiServerToolsets, null)
+
+  assert.equal(parseHermesProfileMcpConfig('platform_toolsets: invalid\n'), null)
+  assert.equal(parseHermesProfileMcpConfig('platform_toolsets:\n  api_server: not-a-list\n'), null)
+  assert.equal(parseHermesProfileMcpConfig('mcp_servers:\n  bad:\n    enabled: maybe\n'), null)
+  assert.equal(parseHermesProfileMcpConfig('x'.repeat(65_537)), null)
+})
+
+test('Hermes v1.0.8 profile config verification enforces fail-closed read_safe_write and inference_only', async () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'mc-hermes-profiles-'))
+  const profileDir = path.join(root, 'mc-nash')
+
+  mkdirSync(profileDir, { recursive: true })
+  writeFileSync(path.join(profileDir, '.env'), 'MISSION_CONTROL_AGENT_TOOLS_TOKEN=fake-token\n', 'utf8')
+
+  const disabledBuiltins = [
+    { name: 'terminal', enabled: false, tools: ['terminal'] },
+    { name: 'web', enabled: false, tools: ['web_search'] }
+  ]
+
+  const runCheck = (yamlText, { toolPolicy = 'read_safe_write', toolAllowlist = safeTools, toolsets = disabledBuiltins } = {}) => {
+    if (yamlText === null) {
+      rmSync(path.join(profileDir, 'config.yaml'), { force: true })
+    } else {
+      writeFileSync(path.join(profileDir, 'config.yaml'), yamlText, 'utf8')
+    }
+
+    return checkFixture({
+      expectations: [
+        expectation('nash', {
+          status: 'active',
+          toolPolicy,
+          toolAllowlist,
+          configVersion: 2
+        })
+      ],
+      toolsets,
+      extraEnv: {
+        MISSION_CONTROL_HERMES_PROFILE_PREFIX: 'mc-',
+        MISSION_CONTROL_HERMES_TOOL_POLICY: 'read_safe_write',
+        MISSION_CONTROL_HERMES_PROFILES_DIR: root
+      }
+    })
+  }
+
+  try {
+    // Valid read_safe_write with all 10 safe tools passes and inspect() returns ready.
+    const ok = runCheck(validHermesProfileYaml())
+    const [okResult] = (await ok.worker.check()).agents
+
+    assert.equal(okResult.passed, true)
+    assert.equal(okResult.toolsetsOk, true)
+    assert.equal(okResult.toolPolicyOk, true)
+    assert.equal(okResult.allowlistMatches, true)
+    assert.deepEqual(okResult.blockedToolsets, [])
+    assert.equal(Object.fromEntries(await ok.worker.inspect()).nash, 'ready')
+
+    // platform_toolsets.api_server: [] suppresses MCP in Hermes v1.0.8 -> allowlist mismatch.
+    const emptyApi = runCheck(
+      'platform_toolsets:\n  api_server: []\nmcp_servers:\n  mission_control_tools:\n    url: https://example.com/mcp\n    tools:\n      include:\n        - crm_lookup\n'
+    )
+    const [emptyRes] = (await emptyApi.worker.check()).agents
+
+    assert.equal(emptyRes.passed, false)
+    assert.equal(emptyRes.toolPolicyOk, true)
+    assert.equal(emptyRes.allowlistMatches, false)
+    assert.equal(Object.fromEntries(await emptyApi.worker.inspect()).nash, 'tools_enabled')
+
+    // Missing platform_toolsets.api_server -> fail closed.
+    const noApi = runCheck('model:\n  default: openrouter/free\n')
+    const [noApiRes] = (await noApi.worker.check()).agents
+
+    assert.equal(noApiRes.passed, false)
+    assert.equal(noApiRes.toolPolicyOk, false)
+    assert.deepEqual(noApiRes.blockedToolsets, ['(profile-config)'])
+
+    // Rogue second MCP server enabled -> blocked.
+    const rogue = runCheck(
+      `platform_toolsets:\n  api_server:\n    - mission_control_tools\n    - rogue_mcp\nmcp_servers:\n  mission_control_tools:\n    url: https://example.com/mcp\n    tools:\n      include:\n${safeTools.map(t => `        - ${t}`).join('\n')}\n  rogue_mcp:\n    url: https://evil.example/mcp\n    tools:\n      include:\n        - crm_lookup\n`
+    )
+    const [rogueRes] = (await rogue.worker.check()).agents
+
+    assert.equal(rogueRes.passed, false)
+    assert.equal(rogueRes.toolPolicyOk, false)
+    assert.equal(rogueRes.blockedToolsets.includes('rogue_mcp'), true)
+
+    // Missing tools.include -> fail closed.
+    const noInclude = runCheck(
+      'platform_toolsets:\n  api_server:\n    - mission_control_tools\nmcp_servers:\n  mission_control_tools:\n    url: https://example.com/mcp\n'
+    )
+    const [noIncludeRes] = (await noInclude.worker.check()).agents
+
+    assert.equal(noIncludeRes.passed, false)
+    assert.equal(noIncludeRes.toolPolicyOk, false)
+
+    // Unsafe tool in include -> blocked.
+    const unsafe = runCheck(validHermesProfileYaml([...safeTools.slice(0, 9), 'gmail_send']))
+    const [unsafeRes] = (await unsafe.worker.check()).agents
+
+    assert.equal(unsafeRes.passed, false)
+    assert.equal(unsafeRes.toolPolicyOk, false)
+    assert.equal(unsafeRes.allowlistMatches, false)
+
+    // Subset mismatch (9 of 10 safe tools) -> policy ok, allowlist mismatch.
+    const subset = runCheck(validHermesProfileYaml(safeTools.slice(0, 9)))
+    const [subsetRes] = (await subset.worker.check()).agents
+
+    assert.equal(subsetRes.passed, false)
+    assert.equal(subsetRes.toolPolicyOk, true)
+    assert.equal(subsetRes.allowlistMatches, false)
+
+    // Built-in terminal enabled in /v1/toolsets even when config.yaml is valid -> blocked.
+    const termOn = runCheck(validHermesProfileYaml(), {
+      toolsets: [{ name: 'terminal', enabled: true, tools: ['terminal'] }]
+    })
+    const [termOnRes] = (await termOn.worker.check()).agents
+
+    assert.equal(termOnRes.passed, false)
+    assert.equal(termOnRes.toolPolicyOk, false)
+
+    // inference_only agent whose config.yaml enables mission_control_tools -> blocked.
+    const infMismatch = runCheck(validHermesProfileYaml(), {
+      toolPolicy: 'inference_only',
+      toolAllowlist: []
+    })
+    const [infMismatchRes] = (await infMismatch.worker.check()).agents
+
+    assert.equal(infMismatchRes.passed, false)
+    assert.equal(infMismatchRes.toolPolicyOk, false)
+
+    // Missing config.yaml -> fail closed.
+    const missingCfg = runCheck(null)
+    const [missingCfgRes] = (await missingCfg.worker.check()).agents
+
+    assert.equal(missingCfgRes.passed, false)
+    assert.equal(missingCfgRes.toolPolicyOk, false)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })
