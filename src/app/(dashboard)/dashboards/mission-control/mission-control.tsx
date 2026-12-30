@@ -435,7 +435,7 @@ function MissionShellInner({
                 >
                   <span>
                     <strong>Client Desk</strong>
-                    <small>Projects, Playbook, ROI &amp; Ideas</small>
+                    <small>Projects, Playbook, Board, ROI &amp; Ideas</small>
                   </span>
                 </a>
                 <Link role='menuitem' href='/dashboards' onClick={() => setBrandMenuOpen(false)}>
