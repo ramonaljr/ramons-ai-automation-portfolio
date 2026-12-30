@@ -59,8 +59,6 @@ export async function GET() {
     <link>${abs('/blog')}</link>
     <description>Working notes on n8n, Zapier and Make — architecture decisions, failure modes, and what holds up in production.</description>
     <language>en-us</language>
-    <managingEditor>${PROFILE.email} (${escapeXml(PROFILE.name)})</managingEditor>
-    <webMaster>${PROFILE.email} (${escapeXml(PROFILE.name)})</webMaster>
     <atom:link href="${abs('/blog/rss.xml')}" rel="self" type="application/rss+xml" />
 ${latest ? `    <lastBuildDate>${new Date(latest).toUTCString()}</lastBuildDate>` : ''}
     <generator>${SITE_URL}</generator>

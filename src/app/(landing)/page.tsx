@@ -34,7 +34,6 @@ const jsonLd = {
       name: PROFILE.name,
       alternateName: [PROFILE.legalName, PROFILE.shortName],
       jobTitle: PROFILE.title,
-      email: `mailto:${PROFILE.email}`,
       url: SITE_URL,
       image: abs('/images/landing/ramon-portrait.webp'),
       hasCredential: PROFILE.credential,
@@ -59,7 +58,6 @@ const jsonLd = {
       description:
         'Production automation built on n8n, Zapier and Make, with LLM integrations, RAG knowledge systems and AI voice agents.',
       url: SITE_URL,
-      email: `mailto:${PROFILE.email}`,
       areaServed: 'Worldwide',
       provider: { '@id': `${SITE_URL}#person` },
       hasOfferCatalog: {

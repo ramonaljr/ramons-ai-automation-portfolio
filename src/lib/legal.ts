@@ -1,5 +1,8 @@
 import { PROFILE } from '@/lib/portfolio'
 
+// Only the privacy and terms pages show this address. Everywhere else books through Calendly.
+const LEGAL_EMAIL = 'ramonvallejerajr@gmail.com'
+
 /**
  * Copy for /privacy and /terms, in Markdown for `LegalPage`.
  *
@@ -21,7 +24,7 @@ export const PRIVACY = {
   body: `
 ## Who I am
 
-This site belongs to ${PROFILE.legalName}, an independent automation specialist based in the ${PROFILE.location}. I am the one responsible for the personal information described here. You can reach me at [${PROFILE.email}](mailto:${PROFILE.email}).
+This site belongs to ${PROFILE.legalName}, an independent automation specialist based in the ${PROFILE.location}. I am the one responsible for the personal information described here. You can reach me at [${LEGAL_EMAIL}](mailto:${LEGAL_EMAIL}).
 
 ## What I collect
 
@@ -76,7 +79,7 @@ Messages and booking details stay in my email and calendar for as long as we are
 
 ## Your rights
 
-Under the Philippine Data Privacy Act of 2012, and similar laws where you live, you can ask me to show you the information I hold about you, correct it, delete it or stop using it. Email [${PROFILE.email}](mailto:${PROFILE.email}) and I will reply within 30 days. If you are not satisfied with my answer, you can complain to the [National Privacy Commission](https://privacy.gov.ph) or your local data protection authority.
+Under the Philippine Data Privacy Act of 2012, and similar laws where you live, you can ask me to show you the information I hold about you, correct it, delete it or stop using it. Email [${LEGAL_EMAIL}](mailto:${LEGAL_EMAIL}) and I will reply within 30 days. If you are not satisfied with my answer, you can complain to the [National Privacy Commission](https://privacy.gov.ph) or your local data protection authority.
 
 ## Children
 
@@ -139,6 +142,6 @@ I may update these terms from time to time. The date at the top shows when they 
 
 ## Contact
 
-Questions about these terms go to [${PROFILE.email}](mailto:${PROFILE.email}).
+Questions about these terms go to [${LEGAL_EMAIL}](mailto:${LEGAL_EMAIL}).
 `
 }

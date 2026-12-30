@@ -24,15 +24,15 @@ import { PROFILE } from '@/lib/portfolio'
 import { cn } from '@/lib/utils'
 
 /**
- * Every failure toast offers email, the one route to Ramon that does not run
+ * Every failure toast offers Calendly, a route to Ramon that does not run
  * through n8n, so a visitor is never told to retry a form that cannot work.
  */
-const EMAIL_FALLBACK = {
+const CALENDLY_FALLBACK = {
   duration: 12_000,
   action: {
-    label: 'Email me',
+    label: 'Open Calendly',
     onClick: () => {
-      window.location.href = `mailto:${PROFILE.email}`
+      window.location.href = PROFILE.calendly
     }
   }
 }
@@ -173,12 +173,12 @@ const ContactForm = ({ className }: ContactFormProps) => {
 
       toast.error(
         res.status === 503
-          ? `Cannot reach the booking service right now. Please email me at ${PROFILE.email}.`
-          : `Something went wrong sending that. Please try again, or email me at ${PROFILE.email}.`,
-        EMAIL_FALLBACK
+          ? 'Cannot reach the booking service right now. Please book on Calendly instead.'
+          : 'Something went wrong sending that. Please try again, or book on Calendly.',
+        CALENDLY_FALLBACK
       )
     } catch {
-      toast.error(`Network error. Please try again, or email me at ${PROFILE.email}.`, EMAIL_FALLBACK)
+      toast.error('Network error. Please try again, or book on Calendly.', CALENDLY_FALLBACK)
     } finally {
       setPending(false)
     }

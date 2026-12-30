@@ -114,9 +114,14 @@ const ContactUsPage = async () => {
                   <div className='contact-reach'>
                     <p className='contact-next'>
                       <i aria-hidden='true' />
-                      Rather write first?{' '}
-                      <a href={`mailto:${PROFILE.email}`} className='contact-next-link tap-area'>
-                        {PROFILE.email}
+                      Rather book in a new tab?{' '}
+                      <a
+                        href={PROFILE.calendly}
+                        target='_blank'
+                        rel='noopener noreferrer'
+                        className='contact-next-link tap-area'
+                      >
+                        Open Calendly
                         <ArrowRight />
                       </a>
                     </p>
