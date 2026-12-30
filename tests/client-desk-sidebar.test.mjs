@@ -29,8 +29,8 @@ test('Client Desk renders skip link and collapsible sidebar shell', () => {
   assert.match(html, /id="sb-delbtn"/)
 })
 
-test('Client Desk sidebar has all 4 groups and all 10 data-tab links', () => {
-  for (const label of ['Workspace', 'Delivery', 'Toolkit', 'Connected']) {
+test('Client Desk sidebar has all 3 nav groups and all 10 data-tab links', () => {
+  for (const label of ['Workspace', 'Delivery', 'Toolkit']) {
     assert.match(html, new RegExp(`<span class="sb-glbl">${label}<\\/span>`))
   }
 
@@ -78,12 +78,23 @@ test('Brand switcher menu includes complete destinations and keyboard menu roles
   assert.match(dd, /data-signout/)
 })
 
+test('Client Desk matches Mission Control floating layout with true frosted glass and dark pulse footer', () => {
+  assert.match(html, /\.app-shell\{display:grid;grid-template-columns:var\(--sb-w\) minmax\(0,1fr\);gap:18px/)
+  assert.match(html, /class="sb-pulse" id="sb-client"/)
+  assert.match(html, /id="sb-stat-clients"/)
+  assert.match(html, /id="sb-stat-tasks"/)
+  assert.match(html, /<header class="top" id="desk-top">[\s\S]*?id="cmd-trigger"/)
+  assert.match(html, /class="sb-pulse-desk"/)
+  assert.match(html, /html\.walled :is\(\.desk-aside,\.top,\.mob-bar,\.card/)
+  assert.match(html, /backdrop-filter:var\(--gf\)/)
+})
+
 test('Client Desk includes command palette, theme toggle, exit-door sign out, and mobile bottom bar', () => {
   assert.match(html, /<dialog id="cmddlg" class="cmd-dlg" aria-label="Command palette">/)
   assert.match(html, /id="cmd-q"/)
   assert.match(html, /id="cmd-list"/)
   assert.match(html, /id="themebtn"/)
-  assert.match(html, /<button type="button" id="lockbtn"[^>]*>[\s\S]*?<use href="#i-out"\/>/)
+  assert.match(html, /<button[^>]*id="lockbtn"[^>]*>[\s\S]*?<use href="#i-out"\/>/)
   assert.doesNotMatch(html, /<symbol id="i-ld"/)
   assert.match(html, /<nav class="mob-bar" id="mob-bar" aria-label="Primary mobile navigation">/)
   assert.match(html, /id="mob-bar-menu"/)
