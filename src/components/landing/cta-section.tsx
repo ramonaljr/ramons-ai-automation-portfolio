@@ -51,10 +51,12 @@ export function CtaSection({
             </span>
           </a>
           <a
-            href={`mailto:${PROFILE.email}`}
+            href={PROFILE.calendly}
+            target='_blank'
+            rel='noopener noreferrer'
             className='border-rule text-ink-2 hover:border-rule-strong hover:bg-ink/3 hover:text-ink inline-flex items-center rounded-full border px-5 py-3 text-[13px] tracking-wide transition-[color,background-color,border-color] duration-200'
           >
-            {PROFILE.email}
+            Book on Calendly
           </a>
         </div>
       </div>

@@ -147,8 +147,8 @@ export function SiteFooter() {
             <a href={onLanding ? '#contact' : '/contact'} className='footer-cta'>
               Book a free call <span aria-hidden='true'>→</span>
             </a>
-            <a href={`mailto:${PROFILE.email}`} className='footer-mail'>
-              {PROFILE.email}
+            <a href={PROFILE.calendly} target='_blank' rel='noopener noreferrer' className='footer-mail'>
+              Book on Calendly
             </a>
           </motion.div>
         </motion.div>

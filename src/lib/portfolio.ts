@@ -23,7 +23,6 @@ export const PROFILE = {
   audience: 'teams buried in repetitive work',
   credential: 'MBA',
   location: 'Philippines',
-  email: 'ramonvallejerajr@gmail.com',
   socials: [
     { label: 'GitHub', href: 'https://github.com/ramonaljr' },
     { label: 'LinkedIn', href: 'https://www.linkedin.com/in/ramon-vallejera-jr-mba-6976a3115' },

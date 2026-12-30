@@ -2,15 +2,15 @@
 
 import { useEffect, useRef, useState } from 'react'
 
-import { ArrowUp, ArrowUpRight, CalendarDays, Mail, X } from 'lucide-react'
+import { ArrowUp, ArrowUpRight, CalendarDays, X } from 'lucide-react'
 
 import { PROFILE } from '@/lib/portfolio'
 
 import { BrandMark } from '@/components/landing/brand-mark'
 import { DISPLAY_FONT, ICON_STROKE } from '@/components/landing/motion'
 
-// `error` marks the fallback reply, so it can carry the email and booking
-// links as buttons instead of leaving them buried in a sentence.
+// `error` marks the fallback reply, so it can carry the booking
+// link as a button instead of leaving them buried in a sentence.
 type Message = { id: number; role: 'user' | 'bot'; text: string; kind?: 'error' }
 
 // Deliberately not a list of platform names: it went stale the moment a
@@ -254,7 +254,7 @@ export function ChatWidget() {
           id: nextId.current++,
           role: 'bot',
           kind: 'error',
-          text: `I can't reach my backend right now. Email ${PROFILE.email} or book a free call from the contact section and Ramon will pick it up directly.`
+          text: "I can't reach my backend right now. Book a free call and Ramon will pick it up directly."
         }
       ])
     } finally {
@@ -372,16 +372,11 @@ export function ChatWidget() {
                 The assistant is offline right now.
               </h2>
               <p className='text-ink-3 mt-3 text-[14px] leading-relaxed'>
-                You can still reach me directly by email or by booking a call.
+                You can still reach me directly by booking a call.
               </p>
             </div>
             <div className='px-3 pb-3'>
-              <a href={`mailto:${PROFILE.email}`} className='chat-row group'>
-                <Mail size={16} strokeWidth={ICON_STROKE} className='text-accent' aria-hidden='true' />
-                Email Ramon
-                <ArrowUpRight size={16} strokeWidth={ICON_STROKE} className='chat-row-arrow' aria-hidden='true' />
-              </a>
-              <a href='#contact' onClick={() => setOpen(false)} className='chat-row group'>
+              <a href={PROFILE.calendly} target='_blank' rel='noopener noreferrer' className='chat-row group'>
                 <CalendarDays size={16} strokeWidth={ICON_STROKE} className='text-accent' aria-hidden='true' />
                 Book a free call
                 <ArrowUpRight size={16} strokeWidth={ICON_STROKE} className='chat-row-arrow' aria-hidden='true' />
@@ -423,11 +418,7 @@ export function ChatWidget() {
                   </p>
                   {m.kind === 'error' && (
                     <div className='mt-3 flex flex-wrap gap-2'>
-                      <a href={`mailto:${PROFILE.email}`} className='chat-chip'>
-                        <Mail size={13} strokeWidth={ICON_STROKE} aria-hidden='true' />
-                        Email Ramon
-                      </a>
-                      <a href='#contact' onClick={() => setOpen(false)} className='chat-chip'>
+                      <a href={PROFILE.calendly} target='_blank' rel='noopener noreferrer' className='chat-chip'>
                         <CalendarDays size={13} strokeWidth={ICON_STROKE} aria-hidden='true' />
                         Book a free call
                       </a>

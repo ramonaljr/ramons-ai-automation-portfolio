@@ -93,7 +93,7 @@ Pricing is fixed per project and scope (no hourly billing, no published rate car
 
 - [Book a free 30-minute call](${abs('/#contact')}): no charge. Separate from the paid Automation Audit. Live calendar on the site; bookable 09:00–11:00 and 13:00–17:00 Asia/Manila, Monday to Friday.
 - [Contact form](${abs('/contact')})
-- Email: ${PROFILE.email}
+- Calendly: ${PROFILE.calendly}
 ${PROFILE.socials.map(s => `- ${s.label}: ${s.href}`).join('\n')}
 
 ## Optional

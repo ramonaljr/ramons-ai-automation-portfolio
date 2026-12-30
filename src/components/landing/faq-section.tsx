@@ -91,15 +91,17 @@ export function FaqSection({ essentialOnly = false }: { essentialOnly?: boolean 
               </a>
             )}
 
-            {/* Points to email while the assistant is unreachable, rather than
+            {/* Points to Calendly while the assistant is unreachable, rather than
                 opening a chat that can only say so. */}
             <div className='faq-more'>
               {chatAvailable === false ? (
                 <>
                   <p>
-                    <strong>Still have a question?</strong> Email me and I&apos;ll answer it directly, within 24 hours.
+                    <strong>Still have a question?</strong> Book a free call and I&apos;ll answer it directly.
                   </p>
-                  <a href={`mailto:${PROFILE.email}`}>Email me</a>
+                  <a href={PROFILE.calendly} target='_blank' rel='noopener noreferrer'>
+                    Book on Calendly
+                  </a>
                 </>
               ) : (
                 <>

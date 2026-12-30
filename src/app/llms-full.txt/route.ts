@@ -209,7 +209,6 @@ ${writingSection}
 - Concise index: ${abs('/llms.txt')}
 - Book a free 30-minute call: ${PROFILE.calendly} (also on ${abs('/#contact')}, bookable 09:00–11:00 and 13:00–17:00 Asia/Manila, Monday to Friday)
 - Contact form: ${abs('/contact')}
-- Email: ${PROFILE.email}
 - CV (PDF): ${abs(PROFILE.cv)}
 - Full article RSS feed: ${abs('/blog/rss.xml')}
 - Sitemap: ${abs('/sitemap.xml')}
