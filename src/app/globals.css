@@ -2838,79 +2838,90 @@ a.work-aux-link:hover {
 }
 
 /* ── Hero mountain (HeroBackdrop) ────────────────────────────────────────
-   Real Fuji footage in the autumn scene, hero only, between the headline and
-   the white tree. It sits over the tone and veil, so the haze does not fade
-   it, and under the branches and leaves. */
+   A cut-out Fuji photograph and a cut-out cherry tree, hero only. They sit
+   over the tone and veil, so the haze does not fade them, and under the
+   falling petals. The files fade their own edges; no mask on wide screens, so
+   the ridge and the blossom stay sharp. */
 .hero-backdrop {
   pointer-events: none;
-  /* A soft oval around the summit: the peak and its snowfield stay sharp,
-     the footage's sky and forest melt into the haze, and the white tree to
-     the right keeps its own space. */
-  -webkit-mask-image: radial-gradient(ellipse 33% 26% at 50% 22%, #000 38%, transparent 100%);
-  mask-image: radial-gradient(ellipse 33% 26% at 50% 22%, #000 38%, transparent 100%);
 }
 
-.hero-backdrop-media {
-  transform: scale(1.08);
-  transform-origin: 54% 20%;
+/* The summit is at 47% of the file, 3% down. On wide screens it stands over
+   the headline, clear of the header and of the cherry tree. */
+.hero-backdrop-peak {
+  position: absolute;
+  top: 5.25rem;
+  left: 43%;
+  width: 84vw;
+  max-width: none;
+  height: auto;
+  transform: translateX(-47%) scale(1.05);
+  transform-origin: 47% 0%;
   transition: transform 2.6s var(--ease-entrance);
 }
 
-.hero-backdrop-media img,
-.hero-backdrop-video {
-  object-position: 56% 30%;
-}
-
 /* Settles from a slight push-in as the intro hands over to the hero. */
-.hero-backdrop[data-ready] .hero-backdrop-media {
-  transform: scale(1);
+.hero-backdrop[data-ready] .hero-backdrop-peak {
+  transform: translateX(-47%);
 }
 
-/* The still stays underneath until the footage is actually rolling, so a
-   slow first frame never flashes the scene behind it. */
-.hero-backdrop-video {
-  opacity: 0;
-  transition: opacity 0.8s var(--ease-standard);
+@media (max-width: 1023px) {
+  .hero-backdrop-peak {
+    left: 40%;
+    width: 130vw;
+  }
 }
 
-.hero-backdrop-video[data-playing] {
-  opacity: 1;
+/* The tree stands behind the portrait, so its trunk runs down behind the head
+   and the blossom frames it. */
+.hero-backdrop-cherry {
+  position: absolute;
+  top: 2.25rem;
+  left: 51%;
+  width: 49vw;
+  max-width: none;
+  height: auto;
 }
 
-/* Dark theme: a dusk peak, dimmed enough to sit in the dark scene. */
-.dark .hero-backdrop-media {
+/* No portrait to stand behind here: only the crown shows, reaching in from
+   the top right corner. */
+@media (max-width: 1023px) {
+  .hero-backdrop-cherry {
+    top: 3rem;
+    right: -16vw;
+    left: auto;
+    width: 70vw;
+    -webkit-mask-image: linear-gradient(#000 45%, transparent 78%);
+    mask-image: linear-gradient(#000 45%, transparent 78%);
+  }
+}
+
+@media (max-width: 767px) {
+  .hero-backdrop-cherry {
+    right: -30vw;
+    width: 80vw;
+  }
+}
+
+/* Phones: smaller, so the base has faded out before the name and title. */
+@media (max-width: 767px) {
+  .hero-backdrop-peak {
+    left: 44%;
+    width: 118vw;
+  }
+}
+
+/* Dark theme: a dusk scene, dimmed enough to sit in the dark scene. */
+.dark .hero-backdrop-peak,
+.dark .hero-backdrop-cherry {
   filter: brightness(0.8) saturate(0.85);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero-backdrop-media {
-    transform: none;
+  .hero-backdrop-peak {
+    transform: translateX(-47%);
     transition: none;
   }
-}
-
-/* The blossom tree's own layer. It arrives a moment after the mountain, so it
-   fades up rather than popping in. The screen blend needs something light to
-   lighten: the sticky frame around this layer is its own transparent group, so
-   without the ground here the video met nothing and painted as plain dark
-   footage behind the headline. `isolation` keeps the blend inside this layer
-   for the whole fade, so nothing jumps when the fade ends. */
-.blossom-story-tree {
-  isolation: isolate;
-  background: var(--scene-ground);
-  opacity: 0;
-  transition: opacity 1.2s var(--ease-standard);
-}
-
-.blossom-story-tree[data-visible] {
-  opacity: 1;
-}
-
-.blossom-story-video {
-  object-position: 68% 52%;
-  mix-blend-mode: screen;
-  filter: grayscale(1) contrast(1.06) brightness(0.92);
-  will-change: transform;
 }
 
 .blossom-story-tone {
@@ -2992,7 +3003,6 @@ a.work-aux-link:hover {
    of the viewport. `warm` is the base grade above; the others shift it.
    The tone layer recolours everything beneath it, so the muted grade has to
    fade that layer too — desaturating the video alone would be undone by it. */
-.blossom-story-video,
 .blossom-story-tone,
 .blossom-story-foreground {
   transition:
@@ -3000,16 +3010,13 @@ a.work-aux-link:hover {
     opacity 1.4s var(--ease-standard);
 }
 
-.blossom-story-background[data-mood='golden'] .blossom-story-video {
-  filter: grayscale(0.55) sepia(0.25) contrast(1.06) brightness(0.96);
-}
-
+/* The hero has the mountain and the cherry tree; the autumn branches wait for
+   the close. */
 .blossom-story-background[data-mood='golden'] .blossom-story-foreground {
-  filter: saturate(1) contrast(1.04) drop-shadow(0 18px 28px oklch(0.22 0.018 255 / 0.22));
+  opacity: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .blossom-story-video,
   .blossom-story-tone,
   .blossom-story-foreground {
     transition: none;
@@ -3291,11 +3298,6 @@ a.work-aux-link:hover {
 }
 
 @media (max-width: 767px) {
-  .blossom-story-video {
-    object-position: 72% 50%;
-    opacity: 0.36 !important;
-  }
-
   .blossom-story-veil {
     background:
       linear-gradient(90deg, color-mix(in oklab, var(--ground) 64%, transparent), color-mix(in oklab, var(--ground) 22%, transparent)),
@@ -3303,11 +3305,6 @@ a.work-aux-link:hover {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .blossom-story-video {
-    transform: none !important;
-  }
-}
 /* ── Services: a picker and a board ──────────────────────────────────────
    The seven services as a list; the selected one as three steps on a process
    board in the Selected Work maps' language, with its copy underneath. Side
@@ -5164,17 +5161,12 @@ div#experience.about-journey {
   opacity: 0.4;
 }
 
-/* The close: at the booking form the branches, the leaves and their warm
-   glow come back, so the page ends on the scene it opened with. The video
-   stays out; moving footage behind a form is a distraction. Its opacity is
-   written inline by the scroll motion, hence the !important. */
-.blossom-story-root[data-scene='close'] .blossom-story-video {
-  opacity: 0 !important;
-}
-
-/* The tree layer carries its own ground, so it steps aside with the video. */
-.blossom-story-root[data-scene='close'] .blossom-story-tree {
-  opacity: 0;
+/* The close: at the booking form the autumn branches, the leaves and their
+   warm glow frame the end of the page. */
+/* The scroll fade has already taken the hero's mountain and tree away by here,
+   except under reduced motion, where nothing fades. */
+.blossom-story-root[data-scene='close'] .hero-backdrop {
+  visibility: hidden;
 }
 
 .blossom-story-root[data-scene='close'] .blossom-story-foreground {

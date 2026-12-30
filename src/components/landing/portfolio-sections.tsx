@@ -112,7 +112,7 @@ export function PortfolioSections({ caseStudies, posts }: { caseStudies: CaseStu
           <ProofStrip systemCount={caseStudies.length} />
         </div>
 
-        <ParticleField className='z-[25]' />
+        <ParticleField blossom className='z-[25]' />
 
         <div className='relative z-30'>
           <div className='story-content relative'>

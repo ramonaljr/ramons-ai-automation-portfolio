@@ -33,7 +33,19 @@ const GUST_HOLD = 0.5
 const GUST_FALL = 2.5
 const GUST_SPEED = 70
 
-type Shape = 'maple' | 'ovate'
+/** Cherry petals are smaller than leaves, whatever depth they fall at. */
+const PETAL_SCALE = 0.62
+
+/** Blossom pinks, a shade deeper than the tree's so they show on the haze. */
+const PETAL_TONES: readonly Rgb[] = [
+  [240, 164, 186],
+  [247, 188, 204],
+  [232, 146, 172]
+]
+
+type Shape = 'maple' | 'ovate' | 'petal'
+
+type Faces = { front: HTMLCanvasElement; back: HTMLCanvasElement }
 
 type Leaf = {
   layer: number
@@ -53,8 +65,13 @@ type Leaf = {
 
   /** Which way the scroll stir throws this leaf. */
   scatter: number
-  front: HTMLCanvasElement
-  back: HTMLCanvasElement
+  leaf: Faces
+
+  /** Set only where the field can blossom. */
+  petal: Faces | null
+
+  /** Which of the two it is falling as now. */
+  asPetal: boolean
 }
 
 /** Traces a leaf pointing up, tip at -len/2, stem below the base. */
@@ -68,6 +85,18 @@ function traceLeaf(ctx: CanvasRenderingContext2D, shape: Shape, len: number) {
     ctx.moveTo(0, -r)
     ctx.bezierCurveTo(r * 0.52, -r * 0.55, r * 0.62, r * 0.28, 0, r * 0.7)
     ctx.bezierCurveTo(-r * 0.62, r * 0.28, -r * 0.52, -r * 0.55, 0, -r)
+    ctx.closePath()
+
+    return
+  }
+
+  if (shape === 'petal') {
+    // Cherry: narrow at the base, broad and notched at the tip.
+    ctx.moveTo(0, r)
+    ctx.bezierCurveTo(-r * 0.5, r * 0.55, -r * 0.95, -r * 0.45, -r * 0.3, -r * 0.94)
+    ctx.quadraticCurveTo(-r * 0.1, -r * 0.92, 0, -r * 0.66)
+    ctx.quadraticCurveTo(r * 0.1, -r * 0.92, r * 0.3, -r * 0.94)
+    ctx.bezierCurveTo(r * 0.95, -r * 0.45, r * 0.5, r * 0.55, 0, r)
     ctx.closePath()
 
     return
@@ -122,8 +151,13 @@ function traceLeaf(ctx: CanvasRenderingContext2D, shape: Shape, len: number) {
  * Each leaf is simulated rather than computed from the clock, so wind can
  * act on it: a gust sweeps the field sideways every few seconds, and a fast
  * scroll stirs the leaves, which settle again when the page stops.
+ *
+ * With `blossom`, they fall as cherry petals while the homepage shows its
+ * opening scene (`data-scene`, written by BlossomStoryBackground) and as
+ * leaves after it. Each one changes as it turns edge-on, where it is a sliver
+ * and the swap cannot be seen.
  */
-export function ParticleField({ className = '' }: { className?: string }) {
+export function ParticleField({ className = '', blossom = false }: { className?: string; blossom?: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
@@ -149,6 +183,11 @@ export function ParticleField({ className = '' }: { className?: string }) {
     let raf = 0
     let running = false
     let dark = detectDark()
+
+    const scene = blossom ? wrap.closest<HTMLElement>('.blossom-story-root') : null
+
+    // No scene written yet is the top of the page, before the first measure.
+    const blossoming = () => scene !== null && (scene.dataset.scene ?? 'golden') === 'golden'
 
     const seeded = (seed: number) => {
       const value = Math.sin(seed * 91.733) * 43758.5453
@@ -207,6 +246,20 @@ export function ParticleField({ className = '' }: { className?: string }) {
       g.translate(size / 2, size / 2)
 
       const paint = () => {
+        if (shape === 'petal') {
+          traceLeaf(g, shape, SPRITE_LENGTH)
+
+          // Paler at the tip, deepest where it joined the flower.
+          const blush = g.createLinearGradient(0, -r, 0, r)
+
+          blush.addColorStop(0, `rgb(${tint.map(c => Math.min(255, c + 14)).join(',')})`)
+          blush.addColorStop(1, `rgb(${tint.map(c => Math.round(c * 0.88)).join(',')})`)
+          g.fillStyle = blush
+          g.fill()
+
+          return
+        }
+
         // Stem.
         g.beginPath()
         g.moveTo(0, r * (shape === 'ovate' ? 0.66 : 0.3))
@@ -306,6 +359,7 @@ export function ParticleField({ className = '' }: { className?: string }) {
           // Far leaves are always elm: at that size a maple reads as a star.
           const mapleOdds = color[0] > 170 && color[1] < 100 ? 0.75 : color[1] > 140 ? 0.3 : 0.5
           const shape: Shape = depth && roll(2) < mapleOdds ? 'maple' : 'ovate'
+          const pink = PETAL_TONES[Math.floor(roll(1) * PETAL_TONES.length)]
 
           return {
             layer: depth,
@@ -323,8 +377,12 @@ export function ParticleField({ className = '' }: { className?: string }) {
             flip: roll(14) * Math.PI * 2,
             flipRate: 0.5 + roll(15) * 1.1,
             scatter: roll(16) < 0.5 ? -1 : 1,
-            front: sprite(shape, color, layer.blur, false),
-            back: sprite(shape, color, layer.blur, true)
+            leaf: { front: sprite(shape, color, layer.blur, false), back: sprite(shape, color, layer.blur, true) },
+            petal: scene && {
+              front: sprite('petal', pink, layer.blur, false),
+              back: sprite('petal', pink, layer.blur, true)
+            },
+            asPetal: blossoming()
           }
         })
       )
@@ -418,6 +476,7 @@ export function ParticleField({ className = '' }: { className?: string }) {
       const breeze = 5 + g * GUST_SPEED * gustDir
       const span = h + WRAP * 2
       const across = w + WRAP * 2
+      const petals = blossoming()
 
       for (const leaf of leaves) {
         const layer = LAYERS[leaf.layer]
@@ -427,7 +486,13 @@ export function ParticleField({ className = '' }: { className?: string }) {
         // Gusts lift a little; the page sliding past moves near leaves most.
         leaf.y += leaf.fall * (1 - g * 0.18) * dt - moved * layer.parallax
         leaf.rot += leaf.spinRate * (1 + g * 2.2 + stir * 3) * dt
+
+        const facing = Math.cos(leaf.flip) >= 0
+
         leaf.flip += leaf.flipRate * (1 + g * 1.6 + stir * 2.6) * dt
+
+        // Edge-on this frame: the moment to change between leaf and petal.
+        if (leaf.asPetal !== petals && facing !== Math.cos(leaf.flip) >= 0) leaf.asPetal = petals
 
         if (leaf.y > h + WRAP) leaf.y -= span
         else if (leaf.y < -WRAP) leaf.y += span
@@ -450,11 +515,13 @@ export function ParticleField({ className = '' }: { className?: string }) {
         if (fade <= 0) continue
 
         const turn = Math.cos(leaf.flip)
-        const face = turn >= 0 ? leaf.front : leaf.back
+        const petal = leaf.asPetal ? leaf.petal : null
+        const faces = petal ?? leaf.leaf
+        const face = turn >= 0 ? faces.front : faces.back
 
         // Edge-on, a leaf is a sliver; keep a hairline so it never vanishes.
         const squash = Math.sign(turn || 1) * Math.max(0.08, Math.abs(turn))
-        const scale = (leaf.size * 3) / SPRITE_LENGTH
+        const scale = ((leaf.size * 3) / SPRITE_LENGTH) * (petal ? PETAL_SCALE : 1)
         const cos = Math.cos(leaf.rot) * scale
         const sin = Math.sin(leaf.rot) * scale
 
@@ -542,6 +609,17 @@ export function ParticleField({ className = '' }: { className?: string }) {
 
     document.addEventListener('visibilitychange', onVisibility)
 
+    // Reduced motion draws one still frame and nothing turns edge-on, so a
+    // scene change swaps every petal at once and draws the still again.
+    const sceneObserver = new MutationObserver(() => {
+      const petals = blossoming()
+
+      for (const leaf of leaves) leaf.asPetal = petals
+      draw()
+    })
+
+    if (reduced && scene) sceneObserver.observe(scene, { attributes: true, attributeFilter: ['data-scene'] })
+
     const themeObserver = new MutationObserver(onThemeChange)
 
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-covered'] })
@@ -551,11 +629,12 @@ export function ParticleField({ className = '' }: { className?: string }) {
       io.disconnect()
       ro.disconnect()
       themeObserver.disconnect()
+      sceneObserver.disconnect()
       document.removeEventListener('visibilitychange', onVisibility)
       window.removeEventListener('scroll', onScroll)
       wrap.classList.remove('is-canvas-ready')
     }
-  }, [])
+  }, [blossom])
 
   return (
     <div
