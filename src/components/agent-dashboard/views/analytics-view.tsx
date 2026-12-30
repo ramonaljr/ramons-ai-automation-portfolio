@@ -1,11 +1,11 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type CSSProperties } from 'react'
 
 import { motion, useReducedMotion } from 'motion/react'
 
 import { sumValues, useDataset } from '../dataset-context'
-import { KpiCard, PageHeader, PillTabs, Ring, Sparkline } from '../ui'
+import { BadgePill, KpiCard, PageHeader, PillTabs, Ring, Sparkline } from '../ui'
 
 type Timeframe = '7d' | '14d'
 
@@ -425,6 +425,44 @@ export function AnalyticsView() {
           </p>
         </section>
       </div>
+
+      <section className="bfs-card overflow-hidden">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2>Deterministic Rule Eval Scorecard</h2>
+            <p className="text-[0.86rem] text-[var(--bfs-text)]">
+              Pass rates across fixed rule checks executed before owner approval.
+            </p>
+          </div>
+          <BadgePill tone="g">100% deterministic</BadgePill>
+        </div>
+        <div className="bfs-tbl" style={{ '--c': '1.5fr 1fr .8fr .7fr .8fr 1.6fr' } as CSSProperties}>
+          <div className="bfs-tr bfs-th">
+            <span>Rule Check</span>
+            <span>Department</span>
+            <span>Passed / Total</span>
+            <span>Pass Rate</span>
+            <span>Caught</span>
+            <span>Note</span>
+          </div>
+          {dataset.brain.evalMetrics.map(metric => {
+            const pct = Math.round((metric.passed / Math.max(metric.total, 1)) * 100)
+
+            return (
+              <div key={metric.id} className="bfs-tr">
+                <b className="text-[0.88rem] text-[var(--bfs-ink)]">{metric.ruleName}</b>
+                <span className="bfs-x">{metric.deptName}</span>
+                <span className="bfs-x bfs-tn">
+                  {metric.passed} / {metric.total}
+                </span>
+                <BadgePill tone="g">{pct}%</BadgePill>
+                <span className="bfs-x bfs-tn">{metric.caughtBeforeApproval}</span>
+                <span className="bfs-x">{metric.note}</span>
+              </div>
+            )
+          })}
+        </div>
+      </section>
     </div>
   )
 }

@@ -9,6 +9,7 @@ import {
   Bell,
   Check,
   FileText,
+  OctagonAlert,
   PanelLeft,
   RotateCcw,
   Search,
@@ -26,6 +27,7 @@ import { AgentsView } from './views/agents-view'
 import { AnalyticsView } from './views/analytics-view'
 import { AuditView } from './views/audit-view'
 import { AutosView } from './views/autos-view'
+import { BrainView } from './views/brain-view'
 import { ChatView } from './views/chat-view'
 import { HomeView } from './views/home-view'
 import { KanbanView } from './views/kanban-view'
@@ -49,6 +51,8 @@ function renderView(view: DashboardView): ReactNode {
       return <HomeView />
     case 'agents':
       return <AgentsView />
+    case 'brain':
+      return <BrainView />
     case 'chat':
       return <ChatView />
     case 'flows':
@@ -97,6 +101,9 @@ function DashboardShellInner() {
     view,
     unreadCount,
     pendingApprovalCount,
+    pendingProposedCount,
+    emergencyPaused,
+    toggleEmergencyPause,
     queuedTasks,
     chatThreads,
     approvedIds,
@@ -341,6 +348,15 @@ function DashboardShellInner() {
                           {unreadCount}
                         </span>
                       )}
+                      {item.showProposedBadge && pendingProposedCount > 0 && (
+                        <span
+                          className="bfs-nav-badge"
+                          data-n={pendingProposedCount}
+                          aria-label={`${pendingProposedCount} proposed memories waiting review`}
+                        >
+                          {pendingProposedCount}
+                        </span>
+                      )}
                     </button>
                   )
                 })}
@@ -464,6 +480,25 @@ function DashboardShellInner() {
           </div>
 
           <main className="bfs-main" id="bfs-main-content">
+            {emergencyPaused && (
+              <div
+                role="alert"
+                className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm"
+                style={{
+                  background: 'var(--bfs-bad-bg, #fde2de)',
+                  borderColor: 'var(--bfs-bad-border, #e58e80)',
+                  color: 'var(--bfs-bad, #9f2d20)'
+                }}
+              >
+                <span className="flex items-center gap-2 font-medium">
+                  <OctagonAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  Emergency Pause active: all AI agents are paused while fixed safety checks stay online.
+                </span>
+                <button type="button" className="bfs-sm" onClick={toggleEmergencyPause}>
+                  Resume agents
+                </button>
+              </div>
+            )}
             <motion.div
               key={view}
               initial={reduced ? false : { opacity: 0.01, y: 6 }}

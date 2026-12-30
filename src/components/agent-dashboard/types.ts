@@ -5,6 +5,7 @@ export type { AgentRun, HandOff, HandOffCheck, IconName, Place, PlaceState }
 export type DashboardView =
   | 'home'
   | 'agents'
+  | 'brain'
   | 'chat'
   | 'flows'
   | 'kanban'
@@ -77,6 +78,7 @@ export type NavItem = {
   icon: string
   count?: number
   showUnreadBadge?: boolean
+  showProposedBadge?: boolean
 }
 
 export type NavGroup = {
@@ -258,6 +260,14 @@ export type DashboardStoreValue = {
   toast: string | null
   unreadCount: number
   pendingApprovalCount: number
+  ownerRules: OwnerRuleItem[]
+  learnedMemories: MemoryFact[]
+  proposedMemories: ProposedMemory[]
+  pendingProposedCount: number
+  pausedSchedules: Set<string>
+  scheduleLastRun: Record<string, string>
+  emergencyPaused: boolean
+  governanceState: Record<string, boolean>
   goView: (view: DashboardView) => void
   openSwarm: (deptSlug: string) => void
   openTaskCanvas: (taskId: string, mode?: TaskStartMode) => void
@@ -277,9 +287,118 @@ export type DashboardStoreValue = {
   updateTeamAccess: (id: string, access: string) => void
   updateSettings: (partial: Partial<DashboardSettings>) => void
   saveSettings: () => void
+  addOwnerRule: (title: string, rule: string, category: string) => void
+  updateOwnerRule: (id: string, rule: string) => void
+  removeOwnerRule: (id: string) => void
+  addLearnedMemory: (text: string, scope: string) => void
+  removeLearnedMemory: (id: string) => void
+  approveProposedMemory: (id: string) => void
+  rejectProposedMemory: (id: string) => void
+  toggleSchedule: (id: string) => void
+  runScheduleNow: (id: string) => void
+  toggleEmergencyPause: () => void
+  toggleGovernanceSwitch: (id: string) => void
   resetDemo: () => void
   showToast: (msg: string) => void
   clearToast: () => void
+}
+
+export type OwnerRuleItem = {
+  id: string
+  title: string
+  rule: string
+  category: string
+  locked?: boolean
+}
+
+export type ClientIndexRecord = {
+  id: string
+  name: string
+  tag: string
+  summary: string
+  preference: string
+  updatedAt: string
+}
+
+export type AlreadyReportedItem = {
+  id: string
+  eventKey: string
+  summary: string
+  reportedBy: string
+  reportedAt: string
+  status: 'Sent' | 'Held' | 'Logged'
+}
+
+export type MemoryFact = {
+  id: string
+  text: string
+  scope: string
+  sourceRole: string
+  savedAt: string
+  confidence: 'Verified' | 'Approved' | 'Pinned'
+}
+
+export type ProposedMemory = {
+  id: string
+  text: string
+  scope: string
+  sourceRole: string
+  reason: string
+  proposedAt: string
+}
+
+export type ScheduleItem = {
+  id: string
+  name: string
+  cadence: string
+  cron: string
+  does: string
+  deptSlug: string
+  nextRun: string
+  lastRun: string
+  activeByDefault: boolean
+}
+
+export type GovernanceSwitch = {
+  id: string
+  label: string
+  description: string
+  scope: string
+  defaultOn: boolean
+  locked?: boolean
+}
+
+export type EvalMetric = {
+  id: string
+  ruleName: string
+  deptName: string
+  passed: number
+  total: number
+  caughtBeforeApproval: number
+  note: string
+}
+
+export type AskTeamPreset = {
+  id: string
+  question: string
+  answeredBy: string
+  answer: string
+  citedLayers: string[]
+  ruleChecks: string[]
+  relatedTaskId?: string
+}
+
+export type DemoBrainPack = {
+  summary: string
+  ownerRules: OwnerRuleItem[]
+  clientIndex: ClientIndexRecord[]
+  alreadyReported: AlreadyReportedItem[]
+  learnedMemories: MemoryFact[]
+  proposedMemories: ProposedMemory[]
+  schedules: ScheduleItem[]
+  governanceSwitches: GovernanceSwitch[]
+  evalMetrics: EvalMetric[]
+  askPresets: AskTeamPreset[]
 }
 
 export type BusyStripItem = {
@@ -547,5 +666,6 @@ export type DashboardDataset = {
   messageChannels: MessageChannelItem[]
   avgStepTimes: AvgStepTimeItem[]
   navGroups: NavGroup[]
+  brain: DemoBrainPack
   copy: DashboardCopy
 }

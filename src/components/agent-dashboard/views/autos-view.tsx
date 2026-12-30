@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 
-import { LoaderCircle, Play, Plus } from 'lucide-react'
+import { Clock, LoaderCircle, Play, Plus } from 'lucide-react'
 import { useReducedMotion } from 'motion/react'
 
 import { sumValues, useDataset } from '../dataset-context'
@@ -12,6 +12,7 @@ import {
   EmptyNotice,
   KpiCard,
   PageHeader,
+  PillTabs,
   Ring,
   RunIcon,
   SearchField,
@@ -19,12 +20,24 @@ import {
   ToggleSwitch
 } from '../ui'
 
+type AutosTab = 'rules' | 'schedules'
+
 export function AutosView() {
   const dataset = useDataset()
 
-  const { pausedAutos, automationLastRun, toggleAutomation, recordAutomationRun, showToast } =
-    useDashboard()
+  const {
+    pausedAutos,
+    automationLastRun,
+    toggleAutomation,
+    recordAutomationRun,
+    pausedSchedules,
+    scheduleLastRun,
+    toggleSchedule,
+    runScheduleNow,
+    showToast
+  } = useDashboard()
 
+  const [tab, setTab] = useState<AutosTab>('rules')
   const [query, setQuery] = useState('')
   const [runningNames, setRunningNames] = useState<Set<string>>(() => new Set())
   const timers = useRef<ReturnType<typeof setTimeout>[]>([])
@@ -159,73 +172,141 @@ export function AutosView() {
         <KpiCard title="Last run" value={latestRun.time} detail={latestRun.label} />
       </div>
 
-      <div className="bfs-tools">
-        <SearchField value={query} onChange={setQuery} placeholder="Search automations" />
+      <div className="bfs-tools flex-wrap">
+        <PillTabs
+          options={[
+            { id: 'rules' as const, label: `Event-Driven Rules (${dataset.automations.length})` },
+            { id: 'schedules' as const, label: `Always-On Schedules (${dataset.brain.schedules.length})` }
+          ]}
+          value={tab}
+          onChange={setTab}
+          layoutId={`bfs-autos-tab-${dataset.id}`}
+          ariaLabel="Automation mode"
+        />
+        {tab === 'rules' && (
+          <SearchField value={query} onChange={setQuery} placeholder="Search automations" />
+        )}
       </div>
 
-      <section className="bfs-card overflow-hidden">
-        {filtered.length === 0 ? (
-          <EmptyNotice text="Nothing matches that." />
-        ) : (
-          <div className="bfs-tbl" style={{ '--c': '1.5fr 1.9fr .7fr .9fr auto' } as CSSProperties}>
-            <div className="bfs-tr bfs-th">
-              <span>When this happens</span>
-              <span>It does this</span>
-              <span>Status</span>
-              <span>Last run</span>
-              <span>On or off</span>
-            </div>
-            {filtered.map(auto => {
-              const meta = dataset.automationMeta[auto.name]
-              const paused = pausedAutos.has(auto.name)
-              const running = runningNames.has(auto.name)
-              const lastRunText = automationLastRun[auto.name] ?? meta?.lastRun ?? 'Today'
+      {tab === 'rules' ? (
+        <section className="bfs-card overflow-hidden">
+          {filtered.length === 0 ? (
+            <EmptyNotice text="Nothing matches that." />
+          ) : (
+            <div className="bfs-tbl" style={{ '--c': '1.5fr 1.9fr .7fr .9fr auto' } as CSSProperties}>
+              <div className="bfs-tr bfs-th">
+                <span>When this happens</span>
+                <span>It does this</span>
+                <span>Status</span>
+                <span>Last run</span>
+                <span>On or off</span>
+              </div>
+              {filtered.map(auto => {
+                const meta = dataset.automationMeta[auto.name]
+                const paused = pausedAutos.has(auto.name)
+                const running = runningNames.has(auto.name)
+                const lastRunText = automationLastRun[auto.name] ?? meta?.lastRun ?? 'Today'
 
-              return (
-                <div key={auto.id} className="bfs-tr">
-                  <div className="bfs-who">
-                    <span className="bfs-ic bfs-ic-soft">
-                      <RunIcon name={auto.icon} />
-                    </span>
-                    <span className="bfs-mid">
-                      <b>{auto.name}</b>
-                      <span>{meta?.trigger ?? auto.does}</span>
+                return (
+                  <div key={auto.id} className="bfs-tr">
+                    <div className="bfs-who">
+                      <span className="bfs-ic bfs-ic-soft">
+                        <RunIcon name={auto.icon} />
+                      </span>
+                      <span className="bfs-mid">
+                        <b>{auto.name}</b>
+                        <span>{meta?.trigger ?? auto.does}</span>
+                      </span>
+                    </div>
+                    <span className="bfs-x">{meta?.does ?? auto.does}</span>
+                    <BadgePill tone={paused ? 'n' : 'g'}>{paused ? 'Paused' : 'Active'}</BadgePill>
+                    <span className="bfs-x bfs-tn">{lastRunText}</span>
+                    <span className="bfs-ctl">
+                      <ToggleSwitch
+                        label={`Toggle ${auto.name}`}
+                        checked={!paused}
+                        onToggle={() => toggleAutomation(auto.name)}
+                      />
+                      <button
+                        type="button"
+                        className={`bfs-sm ${running ? 'bfs-spin opacity-70' : ''}`}
+                        disabled={running}
+                        onClick={() => handleSampleRun(auto.name)}
+                      >
+                        {running ? (
+                          <>
+                            <LoaderCircle aria-hidden="true" />
+                            Running
+                          </>
+                        ) : (
+                          <>
+                            <Play aria-hidden="true" />
+                            Run
+                          </>
+                        )}
+                      </button>
                     </span>
                   </div>
-                  <span className="bfs-x">{meta?.does ?? auto.does}</span>
+                )
+              })}
+            </div>
+          )}
+        </section>
+      ) : (
+        <section className="bfs-card overflow-hidden">
+          <div className="bfs-tbl" style={{ '--c': '1.4fr 1.8fr .7fr .95fr auto' } as CSSProperties}>
+            <div className="bfs-tr bfs-th">
+              <span>Schedule</span>
+              <span>What it runs</span>
+              <span>Status</span>
+              <span>Next / Last</span>
+              <span>On or off</span>
+            </div>
+            {dataset.brain.schedules.map(schedule => {
+              const paused = pausedSchedules.has(schedule.id)
+              const lastRunText = scheduleLastRun[schedule.id] ?? schedule.lastRun
+
+              return (
+                <div key={schedule.id} className="bfs-tr">
+                  <div className="bfs-who">
+                    <span className="bfs-ic bfs-ic-soft">
+                      <Clock aria-hidden="true" />
+                    </span>
+                    <span className="bfs-mid">
+                      <b>{schedule.name}</b>
+                      <span>
+                        {schedule.cadence} · <code>{schedule.cron}</code>
+                      </span>
+                    </span>
+                  </div>
+                  <span className="bfs-x">{schedule.does}</span>
                   <BadgePill tone={paused ? 'n' : 'g'}>{paused ? 'Paused' : 'Active'}</BadgePill>
-                  <span className="bfs-x bfs-tn">{lastRunText}</span>
+                  <span className="bfs-x bfs-tn">
+                    {schedule.nextRun}
+                    <br />
+                    <small className="text-[var(--bfs-text-muted)]">Last: {lastRunText}</small>
+                  </span>
                   <span className="bfs-ctl">
                     <ToggleSwitch
-                      label={`Toggle ${auto.name}`}
+                      label={`Toggle ${schedule.name}`}
                       checked={!paused}
-                      onToggle={() => toggleAutomation(auto.name)}
+                      onToggle={() => toggleSchedule(schedule.id)}
                     />
                     <button
                       type="button"
-                      className={`bfs-sm ${running ? 'bfs-spin opacity-70' : ''}`}
-                      disabled={running}
-                      onClick={() => handleSampleRun(auto.name)}
+                      className="bfs-sm"
+                      onClick={() => runScheduleNow(schedule.id)}
                     >
-                      {running ? (
-                        <>
-                          <LoaderCircle aria-hidden="true" />
-                          Running
-                        </>
-                      ) : (
-                        <>
-                          <Play aria-hidden="true" />
-                          Run
-                        </>
-                      )}
+                      <Play aria-hidden="true" />
+                      Run now
                     </button>
                   </span>
                 </div>
               )
             })}
           </div>
-        )}
-      </section>
+        </section>
+      )}
     </div>
   )
 }

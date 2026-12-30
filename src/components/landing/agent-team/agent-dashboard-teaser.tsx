@@ -713,9 +713,9 @@ export function AgentDashboardTeaser({
           : 'Prices, parts, permits, and dates'
     },
     {
-      value: '14',
+      value: '15',
       label: 'Dashboard pages',
-      note: 'Swarms, n8n canvases, tasks, inbox'
+      note: 'Brain, swarms, schedules, governance'
     }
   ]
 

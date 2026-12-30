@@ -1,3 +1,4 @@
+import { BRIGHTFOLD_BRAIN } from './brightfold-brain'
 import {
   ACTIVITY_FEED,
   AI_AGENTS,
@@ -44,7 +45,7 @@ import type { DashboardDataset } from './types'
 
 export const BRIGHTFOLD_DATASET: DashboardDataset = {
   id: 'brightfold',
-  storageKey: 'bfs-demo-v2',
+  storageKey: 'bfs-demo-v3',
   themeClass: '',
   brandName: 'Brightfold Solar',
   brandSubtitle: `All 5 departments ready: Sales, Operations, Finance, Marketing, and Customer care (${BUILT_ROLES_COUNT} of ${PLANNED_TOTAL_ROLES} roles).`,
@@ -177,6 +178,7 @@ export const BRIGHTFOLD_DATASET: DashboardDataset = {
   messageChannels: MESSAGE_CHANNELS,
   avgStepTimes: AVG_STEP_TIMES,
   navGroups: NAV_GROUPS,
+  brain: BRIGHTFOLD_BRAIN,
   copy: {
     home: {
       description: `Here is how Brightfold Solar's week is going across all ${STAGE1_RUNS.length} departments (${BUILT_ROLES_COUNT} sample roles: ${ROLE_COUNTS.ai} AI agents, ${ROLE_COUNTS.automation} automations).`,

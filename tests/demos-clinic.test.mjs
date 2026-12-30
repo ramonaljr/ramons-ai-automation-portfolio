@@ -160,6 +160,7 @@ test('zero "20 AI agents" phrasing and 3-way domain purity across clinic files',
 
   const filesToCheck = [
     CLINIC_DATA_FILE,
+    'src/components/agent-dashboard/clinic-brain.ts',
     ...readdirSync(RUN_DIR).map(file => `${RUN_DIR}/${file}`),
     ...readdirSync(ROLE_DIR).map(file => `${ROLE_DIR}/${file}`),
     ...N8N_DIRS.flatMap(dir =>

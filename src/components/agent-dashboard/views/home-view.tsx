@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 
-import { ArrowRight, ChevronDown, Play, Plus } from 'lucide-react'
+import { ArrowRight, Brain, ChevronDown, Play, Plus } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 
 import { gradeForDatasetScore, sumValues, useDataset } from '../dataset-context'
@@ -175,6 +175,14 @@ export function HomeView() {
         actions={
           <div className="bfs-hd">
             <span className="bfs-tag">Sample data</span>
+            <button
+              type="button"
+              className="bfs-btn bfs-btn-ghost"
+              onClick={() => goView('brain')}
+            >
+              <Brain aria-hidden="true" />
+              Brain &amp; Ask AI
+            </button>
             <button
               type="button"
               className="bfs-btn bfs-btn-ghost"

@@ -256,6 +256,10 @@ test('ACCOUNTING_DATASET role references match the 5 runs and secondary task run
       }
     }
 
+    if (path === './accounting-brain') {
+      return load('src/components/agent-dashboard/accounting-brain.ts', loadModule)
+    }
+
     if (path === '@/lib/agent-run') {
       return { countRoles, runProblems, ICON_NAMES }
     }
@@ -264,6 +268,24 @@ test('ACCOUNTING_DATASET role references match the 5 runs and secondary task run
   }
 
   const { ACCOUNTING_DATASET } = load('src/components/agent-dashboard/accounting-data.ts', loadModule)
+
+  assert.ok(ACCOUNTING_DATASET.brain.ownerRules.length >= 3, 'Expected Brain owner rules')
+  assert.ok(ACCOUNTING_DATASET.brain.clientIndex.length >= 3, 'Expected Brain client index')
+  assert.ok(ACCOUNTING_DATASET.brain.alreadyReported.length >= 3, 'Expected Brain already reported log')
+  assert.ok(ACCOUNTING_DATASET.brain.learnedMemories.length >= 3, 'Expected Brain learned memories')
+  assert.ok(ACCOUNTING_DATASET.brain.proposedMemories.length >= 2, 'Expected Brain proposed memories')
+  assert.ok(ACCOUNTING_DATASET.brain.schedules.length >= 4, 'Expected Always-On schedules')
+  assert.ok(ACCOUNTING_DATASET.brain.governanceSwitches.length >= 4, 'Expected governance switches')
+  assert.ok(ACCOUNTING_DATASET.brain.evalMetrics.length >= 5, 'Expected rule eval scorecard metrics')
+  assert.ok(ACCOUNTING_DATASET.brain.askPresets.length >= 3, 'Expected Ask AI Team presets')
+
+  const brainFile = readFileSync('src/components/agent-dashboard/accounting-brain.ts', 'utf8')
+
+  assert.ok(!brainFile.includes('\u2014'), 'Found em dash in accounting-brain.ts')
+
+  for (const leaked of ['Brightfold', 'Kalinaw', 'VAO']) {
+    assert.ok(!brainFile.includes(leaked), `Domain leak "${leaked}" found in accounting-brain.ts`)
+  }
 
   for (const task of ACCOUNTING_DATASET.taskRuns) {
     assert.deepEqual(runProblems(stripDraft(task.run)), [], `taskRun "${task.id}" failed runProblems()`)

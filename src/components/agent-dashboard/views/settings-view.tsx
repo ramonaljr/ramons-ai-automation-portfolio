@@ -12,13 +12,24 @@ type SettingsTab = 'gen' | 'ai' | 'safe'
 
 export function SettingsView() {
   const dataset = useDataset()
-  const { settings, updateSettings, saveSettings, showToast } = useDashboard()
+
+  const {
+    settings,
+    updateSettings,
+    saveSettings,
+    emergencyPaused,
+    toggleEmergencyPause,
+    governanceState,
+    toggleGovernanceSwitch,
+    showToast
+  } = useDashboard()
+
   const [tab, setTab] = useState<SettingsTab>('gen')
 
   const options = [
     { id: 'gen' as const, label: 'General' },
     { id: 'ai' as const, label: 'AI models' },
-    { id: 'safe' as const, label: 'Safety' }
+    { id: 'safe' as const, label: 'Safety & Governance' }
   ]
 
   const lockedToast = () => showToast('This safety rule always stays on.')
@@ -183,58 +194,112 @@ export function SettingsView() {
       )}
 
       {tab === 'safe' && (
-        <div className="bfs-two bfs-set">
-          <section className="bfs-card">
-            <h2>Always on</h2>
+        <div className="space-y-5">
+          <section className="bfs-card space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2>Emergency Kill-Switch &amp; Tool Governance</h2>
+                <p className="text-[0.84rem] text-[var(--bfs-text)]">
+                  Pause all AI agents in one click or control individual safety guardrails. Locked rules cannot be turned off.
+                </p>
+              </div>
+              <BadgePill tone={emergencyPaused ? 'w' : 'g'}>
+                {emergencyPaused ? 'Paused' : 'Online'}
+              </BadgePill>
+            </div>
+
             <div className="bfs-opt">
               <span className="bfs-mid">
-                <b>Ask before sending</b>
-                <span>Nothing goes out without your yes</span>
+                <b>Emergency Pause All AI Agents</b>
+                <span>Immediately halts AI drafting across all departments while keeping deterministic safety checks online</span>
               </span>
               <ToggleSwitch
-                label="Ask before sending"
-                checked
-                locked
-                onToggle={lockedToast}
+                label="Emergency Pause All AI Agents"
+                checked={emergencyPaused}
+                onToggle={toggleEmergencyPause}
               />
             </div>
-            <div className="bfs-opt">
-              <span className="bfs-mid">
-                <b>{dataset.copy.settings.safetyCheckTitle}</b>
-                <span>{dataset.copy.settings.safetyCheckDesc}</span>
-              </span>
-              <ToggleSwitch
-                label={dataset.copy.settings.safetyCheckTitle}
-                checked
-                locked
-                onToggle={lockedToast}
-              />
+
+            <div className="divide-y divide-[var(--bfs-hair)] border-t border-[var(--bfs-hair)]">
+              {dataset.brain.governanceSwitches.map(sw => {
+                const isOn = Boolean(governanceState[sw.id])
+
+                return (
+                  <div key={sw.id} className="bfs-opt">
+                    <span className="bfs-mid">
+                      <b className="inline-flex flex-wrap items-center gap-2">
+                        {sw.label}
+                        <BadgePill tone={sw.locked ? 'w' : 'n'}>
+                          {sw.locked ? 'Locked' : sw.scope}
+                        </BadgePill>
+                      </b>
+                      <span>{sw.description}</span>
+                    </span>
+                    <ToggleSwitch
+                      label={sw.label}
+                      checked={sw.locked ? true : isOn}
+                      locked={sw.locked}
+                      onToggle={() => toggleGovernanceSwitch(sw.id)}
+                    />
+                  </div>
+                )
+              })}
             </div>
           </section>
 
-          <section className="bfs-card">
-            <h2>Limits</h2>
-            <label className="bfs-fld">
-              <span>Send work back at most</span>
-              <select
-                value={settings.maxSendBacks}
-                onChange={event => updateSettings({ maxSendBacks: event.target.value })}
-              >
-                <option>2 times, then ask you</option>
-                <option>1 time, then ask you</option>
-              </select>
-            </label>
-            <label className="bfs-fld">
-              <span>Wait for your answer</span>
-              <select
-                value={settings.waitDays}
-                onChange={event => updateSettings({ waitDays: event.target.value })}
-              >
-                <option>2 days</option>
-                <option>1 day</option>
-              </select>
-            </label>
-          </section>
+          <div className="bfs-two bfs-set">
+            <section className="bfs-card">
+              <h2>Always on</h2>
+              <div className="bfs-opt">
+                <span className="bfs-mid">
+                  <b>Ask before sending</b>
+                  <span>Nothing goes out without your yes</span>
+                </span>
+                <ToggleSwitch
+                  label="Ask before sending"
+                  checked
+                  locked
+                  onToggle={lockedToast}
+                />
+              </div>
+              <div className="bfs-opt">
+                <span className="bfs-mid">
+                  <b>{dataset.copy.settings.safetyCheckTitle}</b>
+                  <span>{dataset.copy.settings.safetyCheckDesc}</span>
+                </span>
+                <ToggleSwitch
+                  label={dataset.copy.settings.safetyCheckTitle}
+                  checked
+                  locked
+                  onToggle={lockedToast}
+                />
+              </div>
+            </section>
+
+            <section className="bfs-card">
+              <h2>Limits</h2>
+              <label className="bfs-fld">
+                <span>Send work back at most</span>
+                <select
+                  value={settings.maxSendBacks}
+                  onChange={event => updateSettings({ maxSendBacks: event.target.value })}
+                >
+                  <option>2 times, then ask you</option>
+                  <option>1 time, then ask you</option>
+                </select>
+              </label>
+              <label className="bfs-fld">
+                <span>Wait for your answer</span>
+                <select
+                  value={settings.waitDays}
+                  onChange={event => updateSettings({ waitDays: event.target.value })}
+                >
+                  <option>2 days</option>
+                  <option>1 day</option>
+                </select>
+              </label>
+            </section>
+          </div>
         </div>
       )}
     </div>

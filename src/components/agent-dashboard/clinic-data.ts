@@ -1,6 +1,8 @@
 import { CLINIC_RUNS } from '@/content/clinic-runs'
 import { countRoles, type AgentRun } from '@/lib/agent-run'
 
+import { CLINIC_BRAIN } from './clinic-brain'
+
 import type {
   ActivityItem,
   AutomationMeta,
@@ -1579,6 +1581,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { id: 'home', label: 'Dashboard', icon: 'LayoutDashboard' },
       { id: 'agents', label: 'AI Agents', icon: 'Bot', count: AI_AGENTS.length },
+      { id: 'brain', label: 'Brain & Memory', icon: 'Brain', showProposedBadge: true },
       { id: 'chat', label: 'Conversations', icon: 'MessagesSquare', count: INITIAL_CHAT_THREADS.length },
       { id: 'flows', label: 'Workflows', icon: 'Workflow' },
       { id: 'kanban', label: 'Task Board', icon: 'SquareKanban' },
@@ -1610,7 +1613,7 @@ const NAV_GROUPS: NavGroup[] = [
 
 export const CLINIC_DATASET: DashboardDataset = {
   id: 'kalinaw-clinic',
-  storageKey: 'kdc-demo-v1',
+  storageKey: 'kdc-demo-v2',
   themeClass: 'clinic-theme',
   brandName: 'Kalinaw Clinic',
   brandSubtitle: 'Dental & Aesthetics · BGC',
@@ -1752,6 +1755,7 @@ export const CLINIC_DATASET: DashboardDataset = {
   messageChannels: MESSAGE_CHANNELS,
   avgStepTimes: AVG_STEP_TIMES,
   navGroups: NAV_GROUPS,
+  brain: CLINIC_BRAIN,
   copy: {
     home: {
       description: `Here is how Kalinaw Dental & Aesthetics' week is going across all ${RUNS.length} clinic departments (${BUILT_ROLES_COUNT} roles: ${ROLE_COUNTS.ai} AI agents and ${ROLE_COUNTS.automation} automations).`,

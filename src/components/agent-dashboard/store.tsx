@@ -18,8 +18,11 @@ import type {
   DashboardStoreValue,
   DashboardView,
   KanbanTask,
+  MemoryFact,
   NewRequestInput,
   NotificationItem,
+  OwnerRuleItem,
+  ProposedMemory,
   TaskStartMode,
   TeamMember
 } from './types'
@@ -75,6 +78,13 @@ type PersistedState = {
   teamMembers?: TeamMember[]
   settings?: DashboardSettings
   sessionAuditEvents?: AuditRow[]
+  ownerRules?: OwnerRuleItem[]
+  learnedMemories?: MemoryFact[]
+  proposedMemories?: ProposedMemory[]
+  pausedSchedules?: string[]
+  scheduleLastRun?: Record<string, string>
+  emergencyPaused?: boolean
+  governanceState?: Record<string, boolean>
 }
 
 function readPersisted(storageKey: string): PersistedState | null {
@@ -159,6 +169,24 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>(() => dataset.initialTeamMembers)
   const [settings, setSettings] = useState<DashboardSettings>(() => dataset.initialSettings)
   const [sessionAuditEvents, setSessionAuditEvents] = useState<AuditRow[]>([])
+  const [ownerRules, setOwnerRules] = useState<OwnerRuleItem[]>(() => dataset.brain.ownerRules)
+  const [learnedMemories, setLearnedMemories] = useState<MemoryFact[]>(() => dataset.brain.learnedMemories)
+  const [proposedMemories, setProposedMemories] = useState<ProposedMemory[]>(() => dataset.brain.proposedMemories)
+
+  const [pausedSchedules, setPausedSchedules] = useState<Set<string>>(
+    () => new Set(dataset.brain.schedules.filter(s => !s.activeByDefault).map(s => s.id))
+  )
+
+  const [scheduleLastRun, setScheduleLastRun] = useState<Record<string, string>>(() =>
+    Object.fromEntries(dataset.brain.schedules.map(s => [s.id, s.lastRun]))
+  )
+
+  const [emergencyPaused, setEmergencyPaused] = useState(false)
+
+  const [governanceState, setGovernanceState] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(dataset.brain.governanceSwitches.map(sw => [sw.id, sw.defaultOn]))
+  )
+
   const [toast, setToast] = useState<string | null>(null)
 
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -269,6 +297,40 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
         if (Array.isArray(saved.sessionAuditEvents)) {
           setSessionAuditEvents(saved.sessionAuditEvents)
         }
+
+        if (Array.isArray(saved.ownerRules) && saved.ownerRules.length) {
+          setOwnerRules(saved.ownerRules)
+        }
+
+        if (Array.isArray(saved.learnedMemories)) {
+          setLearnedMemories(saved.learnedMemories)
+        }
+
+        if (Array.isArray(saved.proposedMemories)) {
+          setProposedMemories(saved.proposedMemories)
+        }
+
+        if (Array.isArray(saved.pausedSchedules)) {
+          setPausedSchedules(new Set(saved.pausedSchedules))
+        }
+
+        if (saved.scheduleLastRun && typeof saved.scheduleLastRun === 'object') {
+          setScheduleLastRun({
+            ...Object.fromEntries(dataset.brain.schedules.map(s => [s.id, s.lastRun])),
+            ...saved.scheduleLastRun
+          })
+        }
+
+        if (typeof saved.emergencyPaused === 'boolean') {
+          setEmergencyPaused(saved.emergencyPaused)
+        }
+
+        if (saved.governanceState && typeof saved.governanceState === 'object') {
+          setGovernanceState({
+            ...Object.fromEntries(dataset.brain.governanceSwitches.map(sw => [sw.id, sw.defaultOn])),
+            ...saved.governanceState
+          })
+        }
       }
 
       hydratedRef.current = true
@@ -321,7 +383,15 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('hashchange', syncHashOnly)
       window.removeEventListener('message', onMessage)
     }
-  }, [applyParsedHash, dataset.initialSettings, dataset.storageKey, defaultAutomationLastRun, parseHash])
+  }, [
+    applyParsedHash,
+    dataset.brain.governanceSwitches,
+    dataset.brain.schedules,
+    dataset.initialSettings,
+    dataset.storageKey,
+    defaultAutomationLastRun,
+    parseHash
+  ])
 
   useEffect(() => {
     if (!hydratedRef.current || typeof window === 'undefined') return
@@ -338,7 +408,14 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       connectedIntegrations: [...connectedIntegrations],
       teamMembers,
       settings,
-      sessionAuditEvents
+      sessionAuditEvents,
+      ownerRules,
+      learnedMemories,
+      proposedMemories,
+      pausedSchedules: [...pausedSchedules],
+      scheduleLastRun,
+      emergencyPaused,
+      governanceState
     }
 
     try {
@@ -359,7 +436,14 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     connectedIntegrations,
     teamMembers,
     settings,
-    sessionAuditEvents
+    sessionAuditEvents,
+    ownerRules,
+    learnedMemories,
+    proposedMemories,
+    pausedSchedules,
+    scheduleLastRun,
+    emergencyPaused,
+    governanceState
   ])
 
   const goView = useCallback((nextView: DashboardView) => {
@@ -863,6 +947,295 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     showToast('Settings saved in your browser for this sample.')
   }, [appendAudit, dataset, settings.companyName, showToast])
 
+  const addOwnerRule = useCallback(
+    (title: string, rule: string, category: string) => {
+      const cleanTitle = title.trim()
+      const cleanRule = rule.trim()
+
+      if (!cleanTitle || !cleanRule) return
+
+      const item: OwnerRuleItem = {
+        id: `rule-${Date.now()}`,
+        title: cleanTitle,
+        rule: cleanRule,
+        category: category.trim() || 'Policy'
+      }
+
+      setOwnerRules(prev => [item, ...prev])
+      appendAudit({
+        actorName: dataset.ownerDisplayName,
+        actorKind: 'person',
+        actorIcon: 'shield',
+        title: `Added owner rule: ${cleanTitle}`,
+        deptSlug: dataset.defaultDeptSlug,
+        deptName: deptDisplayName(dataset, dataset.defaultDeptSlug),
+        resultLabel: 'Done',
+        resultTone: 'g'
+      })
+      showToast('Owner rule saved to Brain Layer 1.')
+    },
+    [appendAudit, dataset, showToast]
+  )
+
+  const updateOwnerRule = useCallback(
+    (id: string, rule: string) => {
+      const clean = rule.trim()
+
+      if (!clean) return
+
+      const existing = ownerRules.find(item => item.id === id)
+
+      if (!existing || existing.locked) {
+        showToast('This safety rule stays locked.')
+
+        return
+      }
+
+      setOwnerRules(prev => prev.map(item => (item.id === id ? { ...item, rule: clean } : item)))
+      showToast('Owner rule updated in Brain Layer 1.')
+    },
+    [ownerRules, showToast]
+  )
+
+  const removeOwnerRule = useCallback(
+    (id: string) => {
+      const existing = ownerRules.find(item => item.id === id)
+
+      if (!existing || existing.locked) {
+        showToast('Locked safety rules cannot be removed.')
+
+        return
+      }
+
+      setOwnerRules(prev => prev.filter(item => item.id !== id))
+      appendAudit({
+        actorName: dataset.ownerDisplayName,
+        actorKind: 'person',
+        actorIcon: 'shield',
+        title: `Removed owner rule: ${existing.title}`,
+        deptSlug: dataset.defaultDeptSlug,
+        deptName: deptDisplayName(dataset, dataset.defaultDeptSlug),
+        resultLabel: 'Done',
+        resultTone: 'k'
+      })
+      showToast('Owner rule removed.')
+    },
+    [appendAudit, dataset, ownerRules, showToast]
+  )
+
+  const addLearnedMemory = useCallback(
+    (text: string, scope: string) => {
+      const clean = text.trim()
+
+      if (!clean) return
+
+      const item: MemoryFact = {
+        id: `mem-${Date.now()}`,
+        text: clean,
+        scope: scope.trim() || 'Workspace',
+        sourceRole: dataset.ownerDisplayName,
+        savedAt: 'Just now',
+        confidence: 'Pinned'
+      }
+
+      setLearnedMemories(prev => [item, ...prev])
+      appendAudit({
+        actorName: dataset.ownerDisplayName,
+        actorKind: 'person',
+        actorIcon: 'book',
+        title: `Pinned memory: ${clean.slice(0, 64)}`,
+        deptSlug: dataset.defaultDeptSlug,
+        deptName: deptDisplayName(dataset, dataset.defaultDeptSlug),
+        resultLabel: 'Done',
+        resultTone: 'g'
+      })
+      showToast('Saved to Brain Learned Memories.')
+    },
+    [appendAudit, dataset, showToast]
+  )
+
+  const removeLearnedMemory = useCallback(
+    (id: string) => {
+      const existing = learnedMemories.find(item => item.id === id)
+
+      setLearnedMemories(prev => prev.filter(item => item.id !== id))
+
+      if (existing) {
+        appendAudit({
+          actorName: dataset.ownerDisplayName,
+          actorKind: 'person',
+          actorIcon: 'book',
+          title: `Forgot memory: ${existing.text.slice(0, 64)}`,
+          deptSlug: dataset.defaultDeptSlug,
+          deptName: deptDisplayName(dataset, dataset.defaultDeptSlug),
+          resultLabel: 'Done',
+          resultTone: 'k'
+        })
+      }
+
+      showToast('Memory removed from Brain.')
+    },
+    [appendAudit, dataset, learnedMemories, showToast]
+  )
+
+  const approveProposedMemory = useCallback(
+    (id: string) => {
+      const target = proposedMemories.find(item => item.id === id)
+
+      if (!target) return
+
+      const promoted: MemoryFact = {
+        id: `mem-${Date.now()}`,
+        text: target.text,
+        scope: target.scope,
+        sourceRole: target.sourceRole,
+        savedAt: 'Just now',
+        confidence: 'Approved'
+      }
+
+      setProposedMemories(prev => prev.filter(item => item.id !== id))
+      setLearnedMemories(prev => [promoted, ...prev])
+      appendAudit({
+        actorName: dataset.ownerDisplayName,
+        actorKind: 'person',
+        actorIcon: 'approve',
+        title: `Promoted proposed memory: ${target.text.slice(0, 60)}`,
+        deptSlug: dataset.defaultDeptSlug,
+        deptName: deptDisplayName(dataset, dataset.defaultDeptSlug),
+        resultLabel: 'Done',
+        resultTone: 'g'
+      })
+      showToast('Proposed memory promoted to Brain.')
+    },
+    [appendAudit, dataset, proposedMemories, showToast]
+  )
+
+  const rejectProposedMemory = useCallback(
+    (id: string) => {
+      const target = proposedMemories.find(item => item.id === id)
+
+      if (!target) return
+
+      setProposedMemories(prev => prev.filter(item => item.id !== id))
+      appendAudit({
+        actorName: dataset.ownerDisplayName,
+        actorKind: 'person',
+        actorIcon: 'shield',
+        title: `Rejected proposed memory: ${target.text.slice(0, 60)}`,
+        deptSlug: dataset.defaultDeptSlug,
+        deptName: deptDisplayName(dataset, dataset.defaultDeptSlug),
+        resultLabel: 'Sent back',
+        resultTone: 'k'
+      })
+      showToast('Proposed memory dismissed.')
+    },
+    [appendAudit, dataset, proposedMemories, showToast]
+  )
+
+  const toggleSchedule = useCallback(
+    (id: string) => {
+      const sched = dataset.brain.schedules.find(item => item.id === id)
+
+      if (!sched) return
+
+      const currentlyPaused = pausedSchedules.has(id)
+
+      setPausedSchedules(prev => {
+        const next = new Set(prev)
+
+        if (next.has(id)) next.delete(id)
+        else next.add(id)
+
+        return next
+      })
+      appendAudit({
+        actorName: dataset.ownerDisplayName,
+        actorKind: 'person',
+        actorIcon: 'schedule',
+        title: `${currentlyPaused ? 'Resumed' : 'Paused'} schedule: ${sched.name}`,
+        deptSlug: sched.deptSlug,
+        deptName: deptDisplayName(dataset, sched.deptSlug),
+        resultLabel: 'Done',
+        resultTone: currentlyPaused ? 'g' : 'k'
+      })
+      showToast(`${sched.name} ${currentlyPaused ? 'resumed' : 'paused'}.`)
+    },
+    [appendAudit, dataset, pausedSchedules, showToast]
+  )
+
+  const runScheduleNow = useCallback(
+    (id: string) => {
+      const sched = dataset.brain.schedules.find(item => item.id === id)
+
+      if (!sched) return
+
+      setScheduleLastRun(prev => ({ ...prev, [id]: 'Just now' }))
+      appendAudit({
+        actorName: sched.name,
+        actorKind: 'automation',
+        actorIcon: 'schedule',
+        title: `Sample schedule ran: ${sched.name}`,
+        deptSlug: sched.deptSlug,
+        deptName: deptDisplayName(dataset, sched.deptSlug),
+        resultLabel: 'Done',
+        resultTone: 'g'
+      })
+      showToast(`${sched.name} ran in sample mode.`)
+    },
+    [appendAudit, dataset, showToast]
+  )
+
+  const toggleEmergencyPause = useCallback(() => {
+    const nextState = !emergencyPaused
+
+    setEmergencyPaused(nextState)
+    appendAudit({
+      actorName: dataset.ownerDisplayName,
+      actorKind: 'person',
+      actorIcon: 'shield',
+      title: nextState ? 'Activated Emergency Pause on all AI agents' : 'Resumed AI agents from Emergency Pause',
+      deptSlug: dataset.defaultDeptSlug,
+      deptName: deptDisplayName(dataset, dataset.defaultDeptSlug),
+      resultLabel: nextState ? 'To owner' : 'Done',
+      resultTone: nextState ? 'w' : 'g'
+    })
+    showToast(
+      nextState
+        ? 'Emergency Pause active: AI agents paused, safety checks online.'
+        : 'AI agents resumed.'
+    )
+  }, [appendAudit, dataset, emergencyPaused, showToast])
+
+  const toggleGovernanceSwitch = useCallback(
+    (id: string) => {
+      const sw = dataset.brain.governanceSwitches.find(item => item.id === id)
+
+      if (!sw) return
+
+      if (sw.locked) {
+        showToast('This safety guardrail stays locked on.')
+
+        return
+      }
+
+      const nextOn = !governanceState[id]
+
+      setGovernanceState(prev => ({ ...prev, [id]: nextOn }))
+      appendAudit({
+        actorName: dataset.ownerDisplayName,
+        actorKind: 'person',
+        actorIcon: 'shield',
+        title: `${nextOn ? 'Enabled' : 'Disabled'} governance switch: ${sw.label}`,
+        deptSlug: dataset.defaultDeptSlug,
+        deptName: deptDisplayName(dataset, dataset.defaultDeptSlug),
+        resultLabel: 'Done',
+        resultTone: nextOn ? 'g' : 'k'
+      })
+      showToast(`${sw.label} turned ${nextOn ? 'on' : 'off'}.`)
+    },
+    [appendAudit, dataset, governanceState, showToast]
+  )
+
   const resetDemo = useCallback(() => {
     setApprovedIds(new Set(dataset.initialApprovedIds))
     setReadNoteIds(new Set())
@@ -873,6 +1246,13 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     setTakeoverChatIds(new Set())
     setPausedAutos(new Set())
     setAutomationLastRun(defaultAutomationLastRun())
+    setOwnerRules(dataset.brain.ownerRules)
+    setLearnedMemories(dataset.brain.learnedMemories)
+    setProposedMemories(dataset.brain.proposedMemories)
+    setPausedSchedules(new Set(dataset.brain.schedules.filter(s => !s.activeByDefault).map(s => s.id)))
+    setScheduleLastRun(Object.fromEntries(dataset.brain.schedules.map(s => [s.id, s.lastRun])))
+    setEmergencyPaused(false)
+    setGovernanceState(Object.fromEntries(dataset.brain.governanceSwitches.map(sw => [sw.id, sw.defaultOn])))
     setConnectedIntegrations(defaultConnectedIds())
     setTeamMembers(dataset.initialTeamMembers)
     setSettings(dataset.initialSettings)
@@ -903,6 +1283,8 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     }).length
   }, [approvedIds, notifications, readNoteIds])
 
+  const pendingProposedCount = proposedMemories.length
+
   const value = useMemo<DashboardStoreValue>(
     () => ({
       view,
@@ -925,6 +1307,14 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       toast,
       unreadCount,
       pendingApprovalCount,
+      ownerRules,
+      learnedMemories,
+      proposedMemories,
+      pendingProposedCount,
+      pausedSchedules,
+      scheduleLastRun,
+      emergencyPaused,
+      governanceState,
       goView,
       openSwarm,
       openTaskCanvas,
@@ -944,6 +1334,17 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       updateTeamAccess,
       updateSettings,
       saveSettings,
+      addOwnerRule,
+      updateOwnerRule,
+      removeOwnerRule,
+      addLearnedMemory,
+      removeLearnedMemory,
+      approveProposedMemory,
+      rejectProposedMemory,
+      toggleSchedule,
+      runScheduleNow,
+      toggleEmergencyPause,
+      toggleGovernanceSwitch,
       resetDemo,
       showToast,
       clearToast
@@ -969,6 +1370,14 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       toast,
       unreadCount,
       pendingApprovalCount,
+      ownerRules,
+      learnedMemories,
+      proposedMemories,
+      pendingProposedCount,
+      pausedSchedules,
+      scheduleLastRun,
+      emergencyPaused,
+      governanceState,
       goView,
       openSwarm,
       openTaskCanvas,
@@ -988,6 +1397,17 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       updateTeamAccess,
       updateSettings,
       saveSettings,
+      addOwnerRule,
+      updateOwnerRule,
+      removeOwnerRule,
+      addLearnedMemory,
+      removeLearnedMemory,
+      approveProposedMemory,
+      rejectProposedMemory,
+      toggleSchedule,
+      runScheduleNow,
+      toggleEmergencyPause,
+      toggleGovernanceSwitch,
       resetDemo,
       showToast,
       clearToast

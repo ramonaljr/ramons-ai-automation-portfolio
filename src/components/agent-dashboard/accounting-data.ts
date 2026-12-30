@@ -1,6 +1,8 @@
 import { ACCOUNTING_RUNS } from '@/content/accounting-runs'
 import { countRoles, type AgentRun } from '@/lib/agent-run'
 
+import { ACCOUNTING_BRAIN } from './accounting-brain'
+
 import type {
   ActivityItem,
   AutomationMeta,
@@ -2212,6 +2214,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { id: 'home', label: 'Dashboard', icon: 'LayoutDashboard' },
       { id: 'agents', label: 'AI Agents', icon: 'Bot', count: AI_AGENTS.length },
+      { id: 'brain', label: 'Brain & Memory', icon: 'Brain', showProposedBadge: true },
       { id: 'chat', label: 'Conversations', icon: 'MessagesSquare', count: INITIAL_CHAT_THREADS.length },
       { id: 'flows', label: 'Workflows', icon: 'Workflow' },
       { id: 'kanban', label: 'Task Board', icon: 'SquareKanban' },
@@ -2243,7 +2246,7 @@ const NAV_GROUPS: NavGroup[] = [
 
 export const ACCOUNTING_DATASET: DashboardDataset = {
   id: 'alder-finch',
-  storageKey: 'afa-demo-v2',
+  storageKey: 'afa-demo-v3',
   themeClass: 'afa-theme',
   brandName: 'Alder & Finch',
   brandSubtitle: `All 6 departments ready: Onboarding, Bookkeeping, FS, Taxation, Period-End Close & BIR, and Advisory (${BUILT_ROLES_COUNT} of ${PLANNED_TOTAL_ROLES} roles).`,
@@ -2386,6 +2389,7 @@ export const ACCOUNTING_DATASET: DashboardDataset = {
   messageChannels: MESSAGE_CHANNELS,
   avgStepTimes: AVG_STEP_TIMES,
   navGroups: NAV_GROUPS,
+  brain: ACCOUNTING_BRAIN,
   copy: {
     home: {
       description: `Here is how Alder & Finch Accounting's week is going across all ${SANITIZED_RUNS.length} Philippine PFRS & BIR departments (${BUILT_ROLES_COUNT} sample roles: ${ROLE_COUNTS.ai} AI agents, ${ROLE_COUNTS.automation} automations).`,

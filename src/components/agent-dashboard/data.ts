@@ -65,6 +65,7 @@ export const UPCOMING_AGENTS_LIST: { name: string; deptName: string; does: strin
 export const ALL_VIEWS: DashboardView[] = [
   'home',
   'agents',
+  'brain',
   'chat',
   'flows',
   'kanban',
@@ -1787,6 +1788,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { id: 'home', label: 'Dashboard', icon: 'LayoutDashboard' },
       { id: 'agents', label: 'AI Agents', icon: 'Bot', count: AI_AGENTS.length },
+      { id: 'brain', label: 'Brain & Memory', icon: 'Brain', showProposedBadge: true },
       { id: 'chat', label: 'Conversations', icon: 'MessagesSquare', count: INITIAL_CHAT_THREADS.length },
       { id: 'flows', label: 'Workflows', icon: 'Workflow' },
       { id: 'kanban', label: 'Task Board', icon: 'SquareKanban' },
