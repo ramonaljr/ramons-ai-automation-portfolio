@@ -195,6 +195,48 @@ export function CaseStudyModal({
    */
   if (typeof document === 'undefined') return null
 
+  const tags = (
+    <>
+      {/* One label, not a claim and its own contradiction: this said
+          "CASE STUDY" while a SAMPLE badge sat three chips along. */}
+      <span className='text-ink-3 font-mono text-xs tracking-[0.2em] uppercase'>
+        {study.sample ? 'Demo project' : study.sampleClient ? 'Sample client build' : 'Case study'}
+      </span>
+      {study.platform && (
+        <span className='border-rule-strong bg-ink/4 text-ink-2 rounded-full border px-2.5 py-0.5 font-mono text-xs'>
+          {study.platform}
+        </span>
+      )}
+      {study.categories?.map(c => (
+        <span key={c} className='border-rule text-ink-2 rounded-full border px-2.5 py-0.5 font-mono text-xs'>
+          {c}
+        </span>
+      ))}
+      {study.speed && (
+        <span className='badge badge-accent'>
+          <Ico d={study.speedKind === 'throughput' ? P.stack : P.bolt} size={11} />
+          {study.speed}
+        </span>
+      )}
+    </>
+  )
+
+  // These pointed somewhere plausible when empty: "Walkthrough" led to the
+  // case-study page and "Source" to a GitHub profile rather than a repo, so
+  // both promised something that did not exist. They now sit inert until the
+  // frontmatter carries a real URL. A film hosted here plays in the dialog
+  // instead of opening a tab.
+  const links = (
+    <>
+      {hasWalkthrough || hasFilm ? (
+        <WorkLink label='Walkthrough' icon={<VideoIcon size={13} />} onClick={watch} />
+      ) : (
+        <WorkLink href={linkOf(study.videoUrl)} label='Walkthrough' icon={<VideoIcon size={13} />} />
+      )}
+      <WorkLink href={linkOf(study.repoUrl)} label='Source' icon={<GitHubIcon size={13} />} />
+    </>
+  )
+
   // No backdrop blur: the panel fills the window, so it would never show, and
   // under a live film Chrome re-blurred the whole page on every repaint of the
   // film's ink, eight a second, flashing the page through on a Mac.
@@ -216,38 +258,18 @@ export function CaseStudyModal({
         {/* ── Modal Top Header (Fixed inside modal) ────────────────────────── */}
         <div
           className={`border-rule bg-surface-raised relative border-b px-[max(1.5rem,calc((100%-90rem)/2))] transition-[padding] duration-300 motion-reduce:transition-none sm:px-[max(2rem,calc((100%-90rem)/2))] ${
-            compact ? 'py-3 sm:py-3.5' : 'pt-6 pb-5 sm:pt-8'
+            compact ? 'py-3 sm:py-3.5' : 'max-sm:py-4 sm:pt-8 sm:pb-5'
           }`}
         >
-          {/* Tags: folded away with the description once the body scrolls. */}
+          {/* Tags: folded away with the description once the body scrolls. A
+              phone has no height to spare, so there both open the body below
+              and scroll away with it. */}
           <div
-            className={`${FOLD} ${compact ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr]'}`}
+            className={`${FOLD} max-sm:hidden ${compact ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr]'}`}
             aria-hidden={compact || undefined}
           >
             <div className='min-h-0 overflow-hidden'>
-              <div className='mb-3 flex flex-wrap items-center gap-2 pr-12'>
-                {/* One label, not a claim and its own contradiction: this said
-                "CASE STUDY" while a SAMPLE badge sat three chips along. */}
-                <span className='text-ink-3 font-mono text-xs tracking-[0.2em] uppercase'>
-                  {study.sample ? 'Demo project' : study.sampleClient ? 'Sample client build' : 'Case study'}
-                </span>
-                {study.platform && (
-                  <span className='border-rule-strong bg-ink/4 text-ink-2 rounded-full border px-2.5 py-0.5 font-mono text-xs'>
-                    {study.platform}
-                  </span>
-                )}
-                {study.categories?.map(c => (
-                  <span key={c} className='border-rule text-ink-2 rounded-full border px-2.5 py-0.5 font-mono text-xs'>
-                    {c}
-                  </span>
-                ))}
-                {study.speed && (
-                  <span className='badge badge-accent'>
-                    <Ico d={study.speedKind === 'throughput' ? P.stack : P.bolt} size={11} />
-                    {study.speed}
-                  </span>
-                )}
-              </div>
+              <div className='mb-3 flex flex-wrap items-center gap-2 pr-12'>{tags}</div>
             </div>
           </div>
 
@@ -255,7 +277,7 @@ export function CaseStudyModal({
           <h2
             id='modal-case-study-title'
             className={`text-ink pr-12 leading-snug font-light tracking-tight transition-[font-size] duration-300 motion-reduce:transition-none ${
-              compact ? 'text-lg sm:text-xl' : 'text-2xl sm:text-3xl lg:text-[34px]'
+              compact ? 'text-lg sm:text-xl' : 'text-xl sm:text-3xl lg:text-[34px]'
             }`}
             style={{ fontFamily: DISPLAY_FONT }}
           >
@@ -264,7 +286,7 @@ export function CaseStudyModal({
 
           {/* Description */}
           {study.description && (
-            <div className={`${FOLD} ${compact ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr]'}`}>
+            <div className={`${FOLD} max-sm:hidden ${compact ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr]'}`}>
               <div className='min-h-0 overflow-hidden'>
                 <p className='text-ink-2 mt-2 max-w-2xl text-[14.5px] leading-relaxed'>{study.description}</p>
               </div>
@@ -277,7 +299,7 @@ export function CaseStudyModal({
             onClick={onClose}
             aria-label='Close dialog'
             className={`border-rule bg-ink/3 text-ink-2 hover:text-ink hover:bg-ink/8 hover:border-rule-strong absolute right-5 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border transition-[color,background-color,border-color] duration-200 sm:right-7 ${
-              compact ? 'top-1/2 -translate-y-1/2' : 'top-5 sm:top-7'
+              compact ? 'top-1/2 -translate-y-1/2' : 'top-4 sm:top-7'
             }`}
           >
             <Ico d={P.close} size={15} />
@@ -290,6 +312,12 @@ export function CaseStudyModal({
           onScroll={onBodyScroll}
           className='flex-1 space-y-8 overflow-y-auto bg-[#FAF9F6] px-[max(1.5rem,calc((100%-90rem)/2))] py-6 sm:px-[max(2rem,calc((100%-90rem)/2))] sm:py-8'
         >
+          <div className='sm:hidden'>
+            <div className='flex flex-wrap items-center gap-2'>{tags}</div>
+            {study.description && <p className='text-ink-2 mt-3 text-[14.5px] leading-relaxed'>{study.description}</p>}
+            <div className='mt-4 flex flex-wrap items-center gap-2'>{links}</div>
+          </div>
+
           {/* 1. Video Walkthrough leads at the top when present; otherwise Film | Workflow leads. */}
           {hasWalkthrough ? (
             <WorkWalkthrough study={study} autoplay={playWalkthrough} />
@@ -448,20 +476,8 @@ export function CaseStudyModal({
         </div>
 
         {/* ── Modal Pinned Footer Actions ──────────────────────────────────── */}
-        <div className='border-rule bg-surface-raised flex flex-wrap items-center justify-between gap-3 border-t px-[max(1.5rem,calc((100%-90rem)/2))] py-4 sm:px-[max(2rem,calc((100%-90rem)/2))]'>
-          {/* These pointed somewhere plausible when empty — "Walkthrough" led
-              to the case-study page and "Source" to a GitHub profile rather
-              than a repo, so both promised something that did not exist. They
-              now sit inert until the frontmatter carries a real URL. A film
-              hosted here plays in the dialog instead of opening a tab. */}
-          <div className='flex flex-wrap items-center gap-2'>
-            {hasWalkthrough || hasFilm ? (
-              <WorkLink label='Walkthrough' icon={<VideoIcon size={13} />} onClick={watch} />
-            ) : (
-              <WorkLink href={linkOf(study.videoUrl)} label='Walkthrough' icon={<VideoIcon size={13} />} />
-            )}
-            <WorkLink href={linkOf(study.repoUrl)} label='Source' icon={<GitHubIcon size={13} />} />
-          </div>
+        <div className='border-rule bg-surface-raised flex flex-wrap items-center justify-between gap-3 border-t px-[max(1.5rem,calc((100%-90rem)/2))] py-3 sm:py-4 sm:px-[max(2rem,calc((100%-90rem)/2))]'>
+          <div className='flex flex-wrap items-center gap-2 max-sm:hidden'>{links}</div>
 
           {/* On a phone this row takes the full width, one line each: the
               link's long label wrapped to two lines beside a two-line button. */}

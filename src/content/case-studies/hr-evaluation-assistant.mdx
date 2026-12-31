@@ -25,8 +25,8 @@ canvasLabel: 'Process map'
 canvasTheme: 'light'
 logicSummary: 'Application form → CV filed and scored against the role → shortlist or decline → role-specific questions → personal invite → interview booked → screening questions for the interviewer.'
 keyOutcome:
-  value: '5'
-  label: 'Hiring stages automated'
+  value: '100%'
+  label: 'Applicants screened for the job'
 integrations: ['n8n', 'Airtable', 'Gmail', 'Google Drive', 'Google Calendar', 'Groq', 'OpenAI']
 problem: 'Every application meant opening a CV, comparing it with the job post and deciding by hand. Good applicants waited days for a reply, shortlisted ones got generic emails, interviews took rounds of back-and-forth to schedule, and interviewers walked in without questions prepared for the person in front of them.'
 solution: 'Built an n8n workflow with five AI steps. The application form saves the CV to Google Drive and the applicant to Airtable, AI reads the CV against the matching job posting and shortlists or declines, shortlisted applicants answer questions written for that role, AI writes a personal interview invite sent from Gmail, AI proposes an interview time that the workflow confirms is free before booking it in Google Calendar, and AI prepares screening questions for the interviewer.'

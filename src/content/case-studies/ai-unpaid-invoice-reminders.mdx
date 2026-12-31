@@ -22,8 +22,9 @@ canvasLabel: 'Process map'
 canvasTheme: 'light'
 logicSummary: 'Daily check → unpaid invoices from QuickBooks → customer context and reminder history → policy rules decide who to remind → AI writes the email → sent and recorded → replies read by AI → dispute stops reminders.'
 keyOutcome:
-  value: '0'
-  label: 'Reminders during a dispute'
+  value: '57 s'
+  label: '15 reminders written and sent'
+  tested: true
 integrations: ['n8n', 'QuickBooks', 'Pipedrive', 'PostgreSQL', 'Gmail', 'Slack', 'Airtable', 'OpenAI']
 problem: 'Chasing unpaid invoices was manual and inconsistent. Reminders went out too often or not at all, customers who had disputed an invoice or promised a date kept getting chased, and replies sat unread while the next reminder went out.'
 solution: 'Built an n8n workflow that runs every morning. It pulls unpaid invoices from QuickBooks, client context from Pipedrive and reminder history from Postgres, and fixed policy rules decide who gets reminded and how firmly. AI writes each email within the approved policy. Customer replies are read by AI and routed: a dispute stops all reminders until a person clears it, and promises, payments, copy requests and wrong contacts each set the next step.'

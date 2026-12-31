@@ -24,7 +24,7 @@ export type RunLog = {
   steps: RunStep[]
   ranOn?: string
 
-  /** Seconds, trigger to last step. */
+  /** Seconds, trigger to the end of the run, which can be after the last step listed. */
   total?: number
 
   /** What one run handled, e.g. "3 orders". */

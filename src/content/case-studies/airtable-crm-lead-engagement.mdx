@@ -22,8 +22,8 @@ canvasLabel: 'Process map'
 canvasTheme: 'light'
 logicSummary: 'Airtable stage change → only new, unhandled stages → claim the stage → Paths: Ready to Start folder and task, No Response or Quoted follow-up and 2-day nudge, Approved AI welcome, Paid and Closed AI thank-you → failed steps retry once, then alert.'
 keyOutcome:
-  value: '5'
-  label: 'Pipeline stages automated'
+  value: '2 days'
+  label: 'Until quiet leads get a nudge'
 integrations: ['Zapier', 'Airtable', 'Gmail', 'Google Drive']
 problem: 'Every client sat on a pipeline board, but each stage still needed someone to remember the next step. Folders were made late, follow-ups were forgotten, quotes went quiet, and welcome and thank-you emails depended on whoever had time.'
 solution: 'Built a Zapier workflow that runs when a lead changes stage in Airtable. It continues only for a stage it has not handled, claims that stage so it runs once, then splits into Paths: a Drive folder and a content task for Ready to Start, a follow-up and a two-day nudge for No Response and Quoted, and AI-written welcome and thank-you emails for Approved and Paid and Closed. Every action is written to the lead log, and a failed step is retried before anyone is alerted.'

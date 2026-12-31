@@ -24,8 +24,9 @@ canvasLabel: 'Process map'
 canvasTheme: 'light'
 logicSummary: 'Customer messages on WhatsApp → agent searches the store policies and looks up the order or stock → answers in a few sentences → refunds go to a person in Slack, and the decision is emailed to the customer → an upset customer becomes a live chat in a Slack thread → every conversation is logged.'
 keyOutcome:
-  value: '24/7'
-  label: 'Customers answered'
+  value: '12 s'
+  label: 'Question to sent answer'
+  tested: true
 integrations: ['n8n', 'WhatsApp', 'OpenAI', 'Airtable', 'Slack', 'Gmail', 'Google Drive']
 problem: 'A small online store answered every support message by hand: where is my order, can I return this, does this boot run small. The same few questions took most of the day, replies slowed down when the team was busy, and nothing came back at night or at weekends.'
 solution: 'Built an n8n support agent on WhatsApp, using OpenAI, that answers only from the store policies document and the real order and stock records in Airtable. A new chat starts with a greeting that asks for the customer name, email and order number, and routine questions go to a smaller, cheaper model while refunds, complaints and anything risky go to the full model. It asks for the order number and email before sharing anything about an order. Anything involving money, and any upset or unusual case, goes to a person in Slack instead of being promised in the chat. A handed-over customer keeps chatting on WhatsApp while the team replies from a Slack thread.'

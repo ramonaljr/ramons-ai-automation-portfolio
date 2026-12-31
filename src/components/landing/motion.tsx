@@ -9,7 +9,6 @@ import { ArrowRight as LucideArrowRight, ArrowUpRight } from 'lucide-react'
 import {
   cinematicSpring,
   CONTAINER,
-  countupSpring,
   DISPLAY_FONT,
   DURATION,
   EASE_CSS,
@@ -23,7 +22,6 @@ import {
 export {
   cinematicSpring,
   CONTAINER,
-  countupSpring,
   DISPLAY_FONT,
   DURATION,
   EASE_CSS,
