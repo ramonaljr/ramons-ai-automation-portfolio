@@ -526,6 +526,11 @@
   padding-bottom: 1.25rem;
 }
 
+/* The stage already leaves room for the site menu above its filters. */
+.wk-pan-stage .work-toolbar {
+  margin-top: 0.75rem;
+}
+
 .wk-pan-stage--static {
   position: relative;
   height: auto;
@@ -562,14 +567,15 @@
   gap: 1.25rem;
   width: max-content;
   margin: 0;
-  padding: 0 max(1.5rem, calc((100vw - 1400px) / 2 + 5rem));
+  /* The first card starts on the same edge as the heading and the filters. */
+  padding: 0 max(5rem, calc((100vw - 1400px) / 2));
   list-style: none;
   will-change: transform;
 }
 
 @media (min-width: 1536px) {
   .wk-pan-rail {
-    padding-inline: max(2rem, calc((100vw - 1600px) / 2 + 5rem));
+    padding-inline: max(5rem, calc((100vw - 1600px) / 2));
   }
 }
 
@@ -583,7 +589,7 @@
    calc is the room above (nav, toolbar, progress line) and below the cards. */
 .wk-card--rail {
   flex: 0 0 clamp(22rem, 30vw, 27rem);
-  height: min(41rem, 100svh - 13.4rem);
+  height: min(41rem, 100svh - 11.75rem);
   padding: 1.1rem 1.2rem;
 }
 
@@ -768,7 +774,7 @@
   display: none;
 }
 
-.wk-panel-pad:has(> .wk-panel) {
+.wk-panel-pad {
   padding-bottom: clamp(4rem, 7vw, 6rem);
 }
 

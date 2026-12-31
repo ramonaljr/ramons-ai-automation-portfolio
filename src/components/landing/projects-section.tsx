@@ -5,13 +5,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type FocusEve
 import dynamic from 'next/dynamic'
 import { Tabs } from '@base-ui/react/tabs'
 import { ChevronLeft, ChevronRight, Columns3, LayoutGrid } from 'lucide-react'
-import {
-  motion,
-  scroll,
-  useMotionValue,
-  useMotionValueEvent,
-  useTransform
-} from 'motion/react'
+import { motion, scroll, useMotionValue, useMotionValueEvent, useTransform } from 'motion/react'
 
 import './work-cards.css'
 
@@ -37,7 +31,10 @@ import { toolNamed } from '@/lib/portfolio'
 import { formatRunDate, RUN_LOGS } from '@/lib/run-logs'
 import { SAMPLE_DEMOS } from '@/lib/sample-demos'
 
-import { AgentDashboardTeaser, warmDashboardPreviewImages } from '@/components/landing/agent-team/agent-dashboard-teaser'
+import {
+  AgentDashboardTeaser,
+  warmDashboardPreviewImages
+} from '@/components/landing/agent-team/agent-dashboard-teaser'
 import { ACCOUNTING_RUNS } from '@/content/accounting-runs'
 import { RUNS } from '@/content/agent-runs'
 import { CLINIC_RUNS } from '@/content/clinic-runs'
@@ -49,10 +46,7 @@ const WorkWebsites = dynamic(loadWebsites, {
   loading: () => (
     <div className='mt-8 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3 lg:gap-7' aria-hidden='true'>
       {[0, 1, 2].map(card => (
-        <div
-          key={card}
-          className='border-rule bg-surface-raised flex flex-col overflow-hidden rounded-2xl border'
-        >
+        <div key={card} className='border-rule bg-surface-raised flex flex-col overflow-hidden rounded-2xl border'>
           <div className='bg-surface aspect-[16/10] w-full animate-pulse' />
           <div className='space-y-3 p-6'>
             <div className='bg-surface h-3 w-24 animate-pulse rounded' />
@@ -102,10 +96,8 @@ const WORK_LABELS: Record<string, string> = {
 }
 
 const WORK_USE_CASES: Record<string, string> = {
-  'hr-evaluation-assistant':
-    'Every applicant screened against the job as they apply, then invited and booked for you.',
-  'order-stock-check':
-    'Every order checked against stock, then confirmed, flagged for restock, or held with a reason.',
+  'hr-evaluation-assistant': 'Every applicant screened against the job as they apply, then invited and booked for you.',
+  'order-stock-check': 'Every order checked against stock, then confirmed, flagged for restock, or held with a reason.',
   'ai-appointment-setter':
     'Callers book, move or cancel with an AI voice agent at any hour, and your calendar stays in step.',
   'ai-prospecting-apollo':
@@ -124,10 +116,8 @@ const WORK_USE_CASES: Record<string, string> = {
     'Label a client email once, and every attachment is named by AI, filed in Drive, logged, and confirmed to the sender.',
   'ai-customer-support-agent':
     'WhatsApp questions answered from your own policies and orders. Refunds always go to a person.',
-  'ai-content-repurposing':
-    'One article becomes drafts for LinkedIn, Facebook, X and email. You approve each one.',
-  'ai-meeting-notes-sops':
-    'Every call written up with its decisions and tasks, once a person has checked the draft.',
+  'ai-content-repurposing': 'One article becomes drafts for LinkedIn, Facebook, X and email. You approve each one.',
+  'ai-meeting-notes-sops': 'Every call written up with its decisions and tasks, once a person has checked the draft.',
   'weekly-business-report':
     'Sales, finished jobs and ad results in one short report every Monday, approved by the owner before the team sees it.',
   'ai-review-replies':
@@ -219,6 +209,9 @@ function trackSpotlight(event: PointerEvent<HTMLElement>) {
  * shorter windows, and desktops zoomed in a long way, get the grid.
  */
 const RAIL_FITS = '(min-width: 1024px) and (min-height: 620px)'
+
+/** The page's side margins, outside the container as in every other section, so swapping layouts moves nothing sideways. */
+const RAIL_GUTTER = 'px-6 md:px-12 lg:px-20'
 
 /** What the foot of the section calls each tab. */
 const WORK_TABS: { id: WorkTab; next: string }[] = [
@@ -506,7 +499,7 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
       document.removeEventListener('click', onClick)
     }
   }, [])
-  const [viewMode, setViewMode] = useState<'rail' | 'grid'>('rail')
+  const [viewMode, setViewMode] = useState<'rail' | 'grid'>('grid')
   const [isDesktop, setIsDesktop] = useState(false)
   const [metrics, setMetrics] = useState({ overflow: 0, trackHeight: 0 })
 
@@ -704,28 +697,6 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
     }
   }, [wantRail, viewMode, platform])
 
-  // A link from another page (`/#services`) is followed while the work is still
-  // the grid it first renders as. The rail is a different height, so everything
-  // below it moves and the reader was left most of a screen past the section.
-  // Once the rail has its size, land on the section again, instantly.
-  const settled = useRef(false)
-
-  useEffect(() => {
-    if (settled.current || !wantRail || measuredKey !== currentKey) return
-
-    settled.current = true
-
-    const target = document.getElementById(window.location.hash.slice(1))
-
-    // Only as the page opens: later (a window widened past 1024px, say) the
-    // reader has chosen where to be.
-    if (!target || performance.now() > 6000) return
-
-    const clearance = Number.parseFloat(getComputedStyle(target).scrollMarginTop) || 0
-
-    jumpPageTo(target.getBoundingClientRect().top + window.scrollY - clearance)
-  }, [wantRail, measuredKey, currentKey])
-
   const choosePlatform = (name: string | null) => {
     chosen.current = true
     setPlatform(name)
@@ -808,21 +779,21 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
           <div className='wk-view-toggle' role='group' aria-label='Work layout'>
             <button
               type='button'
-              aria-pressed={viewMode === 'rail'}
-              onClick={() => chooseView('rail')}
-              className='work-filter'
-            >
-              <Columns3 size={14} strokeWidth={ICON_STROKE} aria-hidden='true' />
-              Scroll rail
-            </button>
-            <button
-              type='button'
               aria-pressed={viewMode === 'grid'}
               onClick={() => chooseView('grid')}
               className='work-filter'
             >
               <LayoutGrid size={14} strokeWidth={ICON_STROKE} aria-hidden='true' />
               Grid <b>{visible.length}</b>
+            </button>
+            <button
+              type='button'
+              aria-pressed={viewMode === 'rail'}
+              onClick={() => chooseView('rail')}
+              className='work-filter'
+            >
+              <Columns3 size={14} strokeWidth={ICON_STROKE} aria-hidden='true' />
+              Scroll rail
             </button>
           </div>
         )}
@@ -914,15 +885,17 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
     >
       {wantRail ? (
         <>
-          <div className={`${CONTAINER} w-full px-6 pt-16 pb-6 md:px-12 md:pt-24 lg:px-20`}>
-            <SectionIntro
-              tag='SELECTED WORK'
-              margin=''
-              titleClassName='display-xl mt-2 max-w-[18ch] text-[clamp(2.25rem,4.4vw,4rem)]'
-              title='Business problems, designed as systems.'
-              blurb={WORK_BLURBS[tab]}
-            />
-            {tabList}
+          <div className={`${RAIL_GUTTER} pt-16 pb-6 md:pt-24`}>
+            <div className={CONTAINER}>
+              <SectionIntro
+                tag='SELECTED WORK'
+                margin=''
+                titleClassName='display-xl mt-2 max-w-[18ch] text-[clamp(2.25rem,4.4vw,4rem)]'
+                title='Business problems, designed as systems.'
+                blurb={WORK_BLURBS[tab]}
+              />
+              {tabList}
+            </div>
           </div>
 
           <Tabs.Panel ref={panelRef} value='automation' keepMounted className='wk-panel'>
@@ -936,13 +909,15 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
                 className={useRail ? 'wk-pan-stage' : 'wk-pan-stage wk-pan-stage--static'}
                 data-sc-verify-state='x:0/0'
               >
-                <div className={`${CONTAINER} w-full px-6 md:px-12 lg:px-20`}>
-                  {toolbar}
-                  {useRail && (
-                    <div className='wk-pan-progress' aria-hidden='true'>
-                      <motion.i style={{ scaleX: panProgress }} />
-                    </div>
-                  )}
+                <div className={RAIL_GUTTER}>
+                  <div className={CONTAINER}>
+                    {toolbar}
+                    {useRail && (
+                      <div className='wk-pan-progress' aria-hidden='true'>
+                        <motion.i style={{ scaleX: panProgress }} />
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 <div className='wk-pan-viewport'>
@@ -969,9 +944,11 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
               </div>
             </div>
           </Tabs.Panel>
-          <div className={`${CONTAINER} wk-panel-pad w-full px-6 md:px-12 lg:px-20`}>
-            {otherPanels}
-            {foot}
+          <div className={`${RAIL_GUTTER} wk-panel-pad`}>
+            <div className={CONTAINER}>
+              {otherPanels}
+              {foot}
+            </div>
           </div>
         </>
       ) : (

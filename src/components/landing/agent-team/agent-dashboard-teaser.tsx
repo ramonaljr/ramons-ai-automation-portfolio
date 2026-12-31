@@ -763,7 +763,7 @@ export function AgentDashboardTeaser({
       initial={reduced ? false : { opacity: 0.01, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: reduced ? 0 : 0.24, ease: [0.2, 0.8, 0.2, 1] }}
-      className={`mx-auto w-full max-w-6xl space-y-5 rounded-[28px] border p-4 transition-colors duration-200 sm:p-7 ${palette.shell}`}
+      className={`w-full space-y-5 rounded-[28px] border p-4 transition-colors duration-200 sm:p-7 ${palette.shell}`}
     >
       {/* Industry switcher */}
       {showCompanySwitcher && (
