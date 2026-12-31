@@ -220,18 +220,25 @@ for (const width of [1803, 1440, 390]) {
 
       // Side edges match the foot row, which spans the section's full column.
       await expect
-        .poll(async () => {
-          const box = await panel.boundingBox()
-          const column = await page.locator('.wk-foot-row').boundingBox()
+        .poll(() =>
+          panel.evaluate(node => {
+            const box = node.getBoundingClientRect()
+            const column = document.querySelector('.wk-foot-row')!.getBoundingClientRect()
 
-          return box && column ? Math.round(Math.abs(box.x - column.x) + Math.abs(box.width - column.width)) : -1
-        })
+            return Math.round(Math.abs(box.left - column.left) + Math.abs(box.right - column.right))
+          })
+        )
         .toBe(0)
 
-      const tabs = await page.locator('.wk-tabs').boundingBox()
-      const top = await page.locator('#portfolio .wk-panel:not([hidden]) > *').first().boundingBox()
+      // Both read in one go: the page may still be gliding.
+      const gap = await page.locator('#portfolio').evaluate(section => {
+        const tabs = section.querySelector('.wk-tabs')?.getBoundingClientRect().bottom ?? 0
+        const top = section.querySelector('.wk-panel:not([hidden]) > *')?.getBoundingClientRect().top ?? 0
 
-      expect((top?.y ?? 0) - ((tabs?.y ?? 0) + (tabs?.height ?? 0))).toBeGreaterThan(20)
+        return top - tabs
+      })
+
+      expect(gap).toBeGreaterThan(20)
     }
   })
 }
