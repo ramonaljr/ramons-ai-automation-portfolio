@@ -1,9 +1,9 @@
 'use client'
 
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 
 import { rememberDashboard } from '@/lib/dashboard-home'
+import { DASHBOARDS } from '@/lib/dashboards'
 import { getSupabase } from '@/lib/supabase'
 
 import { DashboardAccess } from './dashboard-access'
@@ -67,7 +67,8 @@ export function DashboardChooser() {
               justifyContent: 'space-between',
               alignItems: 'flex-start',
               gap: 16,
-              flexWrap: 'wrap'
+              flexWrap: 'wrap',
+              marginBottom: 28
             }}
           >
             <div>
@@ -82,7 +83,7 @@ export function DashboardChooser() {
               >
                 Private Workspaces
               </p>
-              <h1 style={{ margin: '0 0 28px', fontSize: 'clamp(28px, 4vw, 40px)', lineHeight: 1.15 }}>
+              <h1 style={{ margin: 0, fontSize: 'clamp(28px, 4vw, 40px)', lineHeight: 1.15 }}>
                 Choose a dashboard
               </h1>
             </div>
@@ -113,35 +114,17 @@ export function DashboardChooser() {
               gap: 18
             }}
           >
-            <a href='/dashboard' style={cardStyle} onClick={() => rememberDashboard('client-desk')}>
-              <div>
-                <span style={{ display: 'block', marginBottom: 8, fontSize: 22, fontWeight: 650 }}>Client Desk</span>
-                <span style={{ color: 'var(--chooser-muted)', fontSize: 14 }}>
-                  Projects, Playbook, Board, Timeline, ROI &amp; Ideas
+            {DASHBOARDS.map(({ id, name, detail, href, remember }) => (
+              <a key={id} href={href} style={cardStyle} onClick={() => remember && rememberDashboard(remember)}>
+                <div>
+                  <span style={{ display: 'block', marginBottom: 8, fontSize: 22, fontWeight: 650 }}>{name}</span>
+                  <span style={{ color: 'var(--chooser-muted)', fontSize: 14 }}>{detail}</span>
+                </div>
+                <span style={{ display: 'block', marginTop: 22, color: 'var(--chooser-accent)', fontWeight: 600 }}>
+                  Open {name} →
                 </span>
-              </div>
-              <span style={{ display: 'block', marginTop: 22, color: 'var(--chooser-accent)', fontWeight: 600 }}>
-                Open Client Desk →
-              </span>
-            </a>
-
-            <Link
-              href='/dashboards/mission-control'
-              style={cardStyle}
-              onClick={() => rememberDashboard('mission-control')}
-            >
-              <div>
-                <span style={{ display: 'block', marginBottom: 8, fontSize: 22, fontWeight: 650 }}>
-                  Mission Control
-                </span>
-                <span style={{ color: 'var(--chooser-muted)', fontSize: 14 }}>
-                  AI agents, Leads &amp; Pipeline, workflows, and live operations
-                </span>
-              </div>
-              <span style={{ display: 'block', marginTop: 22, color: 'var(--chooser-accent)', fontWeight: 600 }}>
-                Open Mission Control →
-              </span>
-            </Link>
+              </a>
+            ))}
           </nav>
         </div>
       </main>

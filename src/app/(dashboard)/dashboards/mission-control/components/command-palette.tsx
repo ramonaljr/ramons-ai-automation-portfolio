@@ -21,6 +21,8 @@ import {
 import { AnimatePresence, motion } from 'motion/react'
 
 import type { ClientDeskSnapshot } from '@/lib/client-desk/pipeline'
+import { rememberDashboard } from '@/lib/dashboard-home'
+import { DASHBOARDS } from '@/lib/dashboards'
 import type { AgentRosterEntry } from '@/lib/mission-control/agents'
 import type { Mission } from '@/lib/mission-control/missions'
 import { TOOL_REGISTRY } from '@/lib/mission-control/tool-registry'
@@ -254,6 +256,17 @@ export function CommandPalette({
           window.dispatchEvent(
             new CustomEvent(tab.view === 'agents' ? 'mc-open-agents-tab' : 'mc-open-conv-tab', { detail: tab.id })
           )
+        }
+      })),
+      ...DASHBOARDS.filter(dashboard => dashboard.id !== 'mission-control').map(dashboard => ({
+        id: `dashboard:${dashboard.id}`,
+        group: 'Pages' as const,
+        label: dashboard.name,
+        hint: 'Dashboard',
+        searchText: `${dashboard.name} ${dashboard.detail} dashboard switch`,
+        run: () => {
+          if (dashboard.remember) rememberDashboard(dashboard.remember)
+          window.location.assign(dashboard.href)
         }
       }))
     ]
