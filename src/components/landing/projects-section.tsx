@@ -5,15 +5,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type FocusEve
 import dynamic from 'next/dynamic'
 import { Tabs } from '@base-ui/react/tabs'
 import { ChevronLeft, ChevronRight, Columns3, LayoutGrid } from 'lucide-react'
-import {
-  animate,
-  motion,
-  scroll,
-  useInView as useMotionInView,
-  useMotionValue,
-  useMotionValueEvent,
-  useTransform
-} from 'motion/react'
+import { motion, scroll, useMotionValue, useMotionValueEvent, useTransform } from 'motion/react'
 
 import './work-cards.css'
 
@@ -22,7 +14,7 @@ import type { CaseStudyMetadata } from '@/lib/case-studies'
 import { SectionIntro } from '@/components/landing/section-intro'
 import {
   CONTAINER,
-  countupSpring,
+  Cta,
   DISPLAY_FONT,
   ICON_STROKE,
   SECTION_ANCHOR,
@@ -39,7 +31,10 @@ import { toolNamed } from '@/lib/portfolio'
 import { formatRunDate, RUN_LOGS } from '@/lib/run-logs'
 import { SAMPLE_DEMOS } from '@/lib/sample-demos'
 
-import { AgentDashboardTeaser, warmDashboardPreviewImages } from '@/components/landing/agent-team/agent-dashboard-teaser'
+import {
+  AgentDashboardTeaser,
+  warmDashboardPreviewImages
+} from '@/components/landing/agent-team/agent-dashboard-teaser'
 import { ACCOUNTING_RUNS } from '@/content/accounting-runs'
 import { RUNS } from '@/content/agent-runs'
 import { CLINIC_RUNS } from '@/content/clinic-runs'
@@ -51,10 +46,7 @@ const WorkWebsites = dynamic(loadWebsites, {
   loading: () => (
     <div className='mt-8 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3 lg:gap-7' aria-hidden='true'>
       {[0, 1, 2].map(card => (
-        <div
-          key={card}
-          className='border-rule bg-surface-raised flex flex-col overflow-hidden rounded-2xl border'
-        >
+        <div key={card} className='border-rule bg-surface-raised flex flex-col overflow-hidden rounded-2xl border'>
           <div className='bg-surface aspect-[16/10] w-full animate-pulse' />
           <div className='space-y-3 p-6'>
             <div className='bg-surface h-3 w-24 animate-pulse rounded' />
@@ -104,12 +96,10 @@ const WORK_LABELS: Record<string, string> = {
 }
 
 const WORK_USE_CASES: Record<string, string> = {
-  'hr-evaluation-assistant':
-    'Every applicant screened against the job the moment they apply, with tailored questions, invites and interviews booked for you.',
-  'order-stock-check':
-    'Every new order checked against stock before it is promised: confirmed and reserved, flagged for restock, or held with the customer told why.',
+  'hr-evaluation-assistant': 'Every applicant screened against the job as they apply, then invited and booked for you.',
+  'order-stock-check': 'Every order checked against stock, then confirmed, flagged for restock, or held with a reason.',
   'ai-appointment-setter':
-    'Callers book, move or cancel appointments with an AI voice agent at any hour, while Google Calendar and Airtable stay in step.',
+    'Callers book, move or cancel with an AI voice agent at any hour, and your calendar stays in step.',
   'ai-prospecting-apollo':
     'New decision-makers found, scored and researched, each with a grounded first email that waits for your approval.',
   'ai-invoice-processing-approval':
@@ -125,11 +115,9 @@ const WORK_USE_CASES: Record<string, string> = {
   'gmail-attachment-filing':
     'Label a client email once, and every attachment is named by AI, filed in Drive, logged, and confirmed to the sender.',
   'ai-customer-support-agent':
-    'Customers answered on WhatsApp at any hour from your own policies and order records, with every refund left to a person in Slack.',
-  'ai-content-repurposing':
-    'One article turned into four drafts for LinkedIn, Facebook, X and your newsletter, each one approved by you before it goes anywhere.',
-  'ai-meeting-notes-sops':
-    'Every call written up with its decisions and tasks, and every process turned into a guide, once a person has checked the draft.',
+    'WhatsApp questions answered from your own policies and orders. Refunds always go to a person.',
+  'ai-content-repurposing': 'One article becomes drafts for LinkedIn, Facebook, X and email. You approve each one.',
+  'ai-meeting-notes-sops': 'Every call written up with its decisions and tasks, once a person has checked the draft.',
   'weekly-business-report':
     'Sales, finished jobs and ad results in one short report every Monday, approved by the owner before the team sees it.',
   'ai-review-replies':
@@ -157,56 +145,6 @@ const workTags = (cs: CaseStudyMetadata) => {
 }
 
 /**
- * An outcome figure that counts up when it comes into view.
- *
- * Only plain quantities count — "100%", "92%", "4,000+", "0". A value like
- * "24/7" is a phrase, not a number, and counting to 24 before a slash would
- * read as a glitch, so anything else renders as written. Driven through a
- * motion value, so the count never re-renders React; the `countup` spring is
- * overdamped, so it settles without overshooting its own target.
- */
-function OutcomeFigure({ value, reduced }: { value: string; reduced: boolean }) {
-  const ref = useRef<HTMLElement>(null)
-  const seen = useMotionInView(ref, { once: true, amount: 0.8 })
-  const match = /^(\d[\d,]*(?:\.\d+)?)([%+]?)$/.exec(value)
-  const countable = Boolean(match) && !reduced
-  const digits = match?.[1] ?? '0'
-  const suffix = match?.[2] ?? ''
-  const target = Number(digits.replace(/,/g, ''))
-  const decimals = digits.split('.')[1]?.length ?? 0
-  const grouped = digits.includes(',')
-  const count = useMotionValue(0)
-
-  const text = useTransform(
-    count,
-    latest =>
-      `${latest.toLocaleString('en-US', {
-        minimumFractionDigits: decimals,
-        maximumFractionDigits: decimals,
-        useGrouping: grouped
-      })}${suffix}`
-  )
-
-  useEffect(() => {
-    if (!countable || !seen) return
-
-    const controls = animate(count, target, { type: 'spring', ...countupSpring })
-
-    return () => controls.stop()
-  }, [countable, seen, count, target])
-
-  if (!countable) {
-    return <strong style={{ fontFamily: DISPLAY_FONT }}>{value}</strong>
-  }
-
-  return (
-    <motion.strong ref={ref} style={{ fontFamily: DISPLAY_FONT }}>
-      {text}
-    </motion.strong>
-  )
-}
-
-/**
  * The card's last test run: when each step finished, counted from the
  * trigger (src/lib/run-logs.ts). Builds that could not be re-run show their
  * steps untimed, and the head says so rather than leaving the times out
@@ -219,23 +157,29 @@ function RunLogList({ slug, seen }: { slug: string; seen: boolean }) {
 
   const timed = log.steps.some(step => step.t !== undefined)
 
+  // Some runs keep going after the last step listed. A total above it that did
+  // not match its last time read as a mistake, so the end gets its own row.
+  const last = log.steps[log.steps.length - 1]?.t
+
+  const steps =
+    timed && log.total !== undefined && last !== undefined && log.total > last
+      ? [...log.steps, { label: 'Run finished', t: log.total }]
+      : log.steps
+
   return (
     <div className='wk-log' data-seen={seen || undefined}>
       <p className='wk-log-head'>
         {timed && log.ranOn ? (
-          <>
-            <span>
-              Test run · {formatRunDate(log.ranOn)}
-              {log.scope && ` · ${log.scope}`}
-            </span>
-            {log.total !== undefined && <b>{log.total.toFixed(1)} s</b>}
-          </>
+          <span>
+            Test run · {formatRunDate(log.ranOn)}
+            {log.scope && ` · ${log.scope}`}
+          </span>
         ) : (
           <span>How a run goes</span>
         )}
       </p>
       <ol>
-        {log.steps.map((step, index) => (
+        {steps.map((step, index) => (
           <li key={step.label} style={{ '--i': index } as CSSProperties}>
             {step.t !== undefined ? (
               <span className='wk-log-t'>{step.t.toFixed(1)} s</span>
@@ -259,6 +203,26 @@ function trackSpotlight(event: PointerEvent<HTMLElement>) {
   card.style.setProperty('--my', `${event.clientY - box.top}px`)
 }
 
+/**
+ * The rail pins one screen, so a card taller than the window can never be
+ * scrolled into view. Cards shrink to fit down to this height (work-cards.css);
+ * shorter windows, and desktops zoomed in a long way, get the grid.
+ */
+const RAIL_FITS = '(min-width: 1024px) and (min-height: 620px)'
+
+/** The page's side margins, outside the container as in every other section, so swapping layouts moves nothing sideways. */
+const RAIL_GUTTER = 'px-6 md:px-12 lg:px-20'
+
+/** What the foot of the section calls each tab. */
+const WORK_TABS: { id: WorkTab; next: string }[] = [
+  { id: 'automation', next: 'See AI automations' },
+  { id: 'websites', next: 'See websites and CRM' },
+  { id: 'agents', next: 'See multi-AI systems' }
+]
+
+/** The project's slug, kept in the browser's history entry while its dialog is open. */
+const STUDY_STATE = 'caseStudy'
+
 /** Room for the floating nav above a toolbar the page is brought back to. */
 const NAV_CLEARANCE = 96
 
@@ -275,10 +239,10 @@ type WorkCardProps = {
 }
 
 /**
- * One project, led by its result.
+ * One project: its name, then its result.
  *
- * The figure comes first and largest, because the result is what a reader is
- * weighing; the process map sits beside it as the evidence, small enough that
+ * The name says what it is, then the figure, the largest thing on the card,
+ * says what it does; the process map sits beside it as the evidence, small enough that
  * two projects share a row. The whole card is one control that opens the
  * case-study dialog, where the film, the other views, the demo run and the
  * source live. The card used to carry three of those as buttons of its own,
@@ -322,12 +286,37 @@ function WorkCard({ cs, index, dealt, reduced, allLabs, inRail, onOpen }: WorkCa
             {cs.sample && !allLabs && <span> · Demo project</span>}
           </p>
 
+          {/* The stretched hit area lives on this button, so the whole card opens
+            the dialog through one real control. */}
+          <h3 className='wk-title'>
+            <a
+              href={`/case-study/${cs.slug}`}
+              className='wk-select'
+              onClick={event => {
+                if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && event.button === 0) {
+                  event.preventDefault()
+                  onOpen()
+                }
+              }}
+            >
+              {cs.title ?? workLabel(cs)}
+            </a>
+          </h3>
+
           {outcome && (
             <p className='wk-outcome'>
-              <OutcomeFigure value={outcome.value} reduced={reduced} />
+              <strong style={{ fontFamily: DISPLAY_FONT }}>{outcome.value}</strong>
               <span>
                 {outcome.label}
-                <em>{cs.sample ? 'target outcome' : cs.sampleClient ? 'by design' : 'real build'}</em>
+                <em>
+                  {outcome.tested
+                    ? 'in a test run'
+                    : cs.sample
+                      ? 'target outcome'
+                      : cs.sampleClient
+                        ? 'by design'
+                        : 'real build'}
+                </em>
               </span>
             </p>
           )}
@@ -358,23 +347,6 @@ function WorkCard({ cs, index, dealt, reduced, allLabs, inRail, onOpen }: WorkCa
             )}
           </motion.div>
         )}
-
-        {/* The stretched hit area lives on this button, so the whole card opens
-          the dialog through one real control. */}
-        <h3 className='wk-title'>
-          <a
-            href={`/case-study/${cs.slug}`}
-            className='wk-select'
-            onClick={event => {
-              if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && event.button === 0) {
-                event.preventDefault()
-                onOpen()
-              }
-            }}
-          >
-            {cs.title ?? workLabel(cs)}
-          </a>
-        </h3>
 
         <p className='wk-summary'>{WORK_USE_CASES[cs.slug] ?? cs.description}</p>
 
@@ -456,10 +428,47 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
   const [selected, setSelected] = useState<CaseStudyMetadata | null>(null)
   const [tab, setTab] = useState<WorkTab>('automation')
 
-  const [visitedTabs, setVisitedTabs] = useState<{ websites: boolean; agents: boolean }>({
-    websites: false,
-    agents: false
-  })
+  // The dialog fills a phone's screen like a page, so Back has to close it.
+  // Opening adds a history entry for the same address; Back leaves that entry,
+  // and Forward returns to it and opens the project again.
+  const studyHref = useRef<string | null>(null)
+
+  const openStudy = (cs: CaseStudyMetadata) => {
+    // Going back to an address with a hash makes the browser jump to that
+    // anchor and drop focus, so the entry underneath gives its hash up first.
+    if (window.location.hash) {
+      window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
+    }
+
+    window.history.pushState({ ...window.history.state, [STUDY_STATE]: cs.slug }, '')
+    studyHref.current = window.location.href
+    setSelected(cs)
+  }
+
+  const closeStudy = () => {
+    setSelected(null)
+    if (window.history.state?.[STUDY_STATE]) window.history.back()
+  }
+
+  useEffect(() => {
+    const onPop = (event: PopStateEvent) => {
+      const slug = event.state?.[STUDY_STATE]
+
+      setSelected(caseStudies.find(cs => cs.slug === slug) ?? null)
+
+      // Next reads any Back as a page change and rebuilds the page, which lost
+      // the reader's place and focus. Same address means only the dialog moved,
+      // so it stops here; every other Back still reaches the router.
+      if (studyHref.current === window.location.href) event.stopImmediatePropagation()
+    }
+
+    // Capture runs ahead of the router's own listener on the same window.
+    window.addEventListener('popstate', onPop, true)
+
+    return () => window.removeEventListener('popstate', onPop, true)
+  }, [caseStudies])
+
+  const [visitedTabs, setVisitedTabs] = useState<Partial<Record<WorkTab, boolean>>>({})
 
   // A link to a tab opens it. Clicks are read as well as the address, because
   // following the same link twice does not change the address.
@@ -469,10 +478,7 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
 
       if (next) {
         setTab(next)
-
-        if (next === 'websites' || next === 'agents') {
-          setVisitedTabs(prev => (prev[next] ? prev : { ...prev, [next]: true }))
-        }
+        setVisitedTabs(prev => ({ ...prev, [next]: true }))
       }
     }
 
@@ -493,7 +499,7 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
       document.removeEventListener('click', onClick)
     }
   }, [])
-  const [viewMode, setViewMode] = useState<'rail' | 'grid'>('rail')
+  const [viewMode, setViewMode] = useState<'rail' | 'grid'>('grid')
   const [isDesktop, setIsDesktop] = useState(false)
   const [metrics, setMetrics] = useState({ overflow: 0, trackHeight: 0 })
 
@@ -502,7 +508,7 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
   const panRailRef = useRef<HTMLUListElement>(null)
 
   useEffect(() => {
-    const mq = window.matchMedia('(min-width: 1024px)')
+    const mq = window.matchMedia(RAIL_FITS)
     const sync = () => setIsDesktop(mq.matches)
 
     sync()
@@ -593,6 +599,11 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
 
   const panX = useTransform(panProgress, [0, 1], [0, -metrics.overflow])
 
+  /** Which end the rail is at, for the arrows. Changes only at the ends, so scrolling re-renders nothing. */
+  const [railEnd, setRailEnd] = useState<'start' | 'end' | null>('start')
+
+  useMotionValueEvent(panProgress, 'change', p => setRailEnd(p <= 0.002 ? 'start' : p >= 0.998 ? 'end' : null))
+
   useMotionValueEvent(panX, 'change', latest => {
     if (!useRail) return
 
@@ -601,18 +612,31 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
     panStageRef.current?.setAttribute('data-sc-verify-state', `x:${Math.round(Math.abs(latest))}/${metrics.overflow}`)
   })
 
+  // Where the last arrow press is gliding to, so a second press counts on from
+  // there instead of from the half-way point it interrupts.
+  const glide = useRef({ to: 0, at: 0 })
+
   const stepRail = (dir: -1 | 1) => {
     const track = panTrackRef.current
+    const cards = [...(panRailRef.current?.querySelectorAll<HTMLElement>('.wk-card') ?? [])]
 
-    if (!track || metrics.overflow <= 0) return
+    if (!track || cards.length === 0 || metrics.overflow <= 0) return
+
+    const now = performance.now()
+    const from = now - glide.current.at < 900 ? glide.current.to : panProgress.get() * metrics.overflow
+
+    // One stop per card, each lining a card up with the page's left edge.
+    const stops = cards.map(card => Math.min(card.offsetLeft - cards[0].offsetLeft, metrics.overflow))
+
+    const to =
+      dir === 1 ? (stops.find(x => x > from + 4) ?? metrics.overflow) : (stops.findLast(x => x < from - 4) ?? 0)
+
+    glide.current = { to, at: now }
 
     const top = track.getBoundingClientRect().top + window.scrollY
     const travel = Math.max(track.offsetHeight - window.innerHeight, 1)
-    const step = 420 / metrics.overflow
-    const current = panProgress.get()
-    const targetP = Math.min(1, Math.max(0, current + dir * step))
 
-    scrollPageTo(top + targetP * travel)
+    scrollPageTo(top + (to / metrics.overflow) * travel)
   }
 
   const onRailFocus = (event: FocusEvent<HTMLUListElement>) => {
@@ -673,28 +697,6 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
     }
   }, [wantRail, viewMode, platform])
 
-  // A link from another page (`/#services`) is followed while the work is still
-  // the grid it first renders as. The rail is a different height, so everything
-  // below it moves and the reader was left most of a screen past the section.
-  // Once the rail has its size, land on the section again, instantly.
-  const settled = useRef(false)
-
-  useEffect(() => {
-    if (settled.current || !wantRail || measuredKey !== currentKey) return
-
-    settled.current = true
-
-    const target = document.getElementById(window.location.hash.slice(1))
-
-    // Only as the page opens: later (a window widened past 1024px, say) the
-    // reader has chosen where to be.
-    if (!target || performance.now() > 6000) return
-
-    const clearance = Number.parseFloat(getComputedStyle(target).scrollMarginTop) || 0
-
-    jumpPageTo(target.getBoundingClientRect().top + window.scrollY - clearance)
-  }, [wantRail, measuredKey, currentKey])
-
   const choosePlatform = (name: string | null) => {
     chosen.current = true
     setPlatform(name)
@@ -704,6 +706,45 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
     chosen.current = true
     setViewMode(mode)
   }
+
+  // The switcher at the foot of the section sends the reader back up to the
+  // tabs, which are several screens above by then.
+  const fromFoot = useRef(false)
+
+  const switchFromFoot = (next: WorkTab) => {
+    fromFoot.current = true
+    setTab(next)
+    setVisitedTabs(prev => ({ ...prev, [next]: true }))
+  }
+
+  useEffect(() => {
+    if (!fromFoot.current) return
+
+    fromFoot.current = false
+
+    const button = document.getElementById(`work-${tab}`)
+
+    if (!button) return
+
+    const list = button.parentElement ?? button
+
+    jumpPageTo(list.getBoundingClientRect().top + window.scrollY - NAV_CLEARANCE)
+    button.focus({ preventScroll: true })
+  }, [tab])
+
+  const foot = (
+    <div className='wk-foot-row'>
+      <p>Want something like this for your business?</p>
+      <div>
+        <Cta href='#contact'>Book a free call</Cta>
+        {WORK_TABS.filter(entry => entry.id !== tab).map(entry => (
+          <button key={entry.id} type='button' className='work-filter' onClick={() => switchFromFoot(entry.id)}>
+            {entry.next}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
 
   const toolbar = (
     <div className='work-toolbar'>
@@ -738,15 +779,6 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
           <div className='wk-view-toggle' role='group' aria-label='Work layout'>
             <button
               type='button'
-              aria-pressed={viewMode === 'rail'}
-              onClick={() => chooseView('rail')}
-              className='work-filter'
-            >
-              <Columns3 size={14} strokeWidth={ICON_STROKE} aria-hidden='true' />
-              Scroll rail
-            </button>
-            <button
-              type='button'
               aria-pressed={viewMode === 'grid'}
               onClick={() => chooseView('grid')}
               className='work-filter'
@@ -754,15 +786,36 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
               <LayoutGrid size={14} strokeWidth={ICON_STROKE} aria-hidden='true' />
               Grid <b>{visible.length}</b>
             </button>
+            <button
+              type='button'
+              aria-pressed={viewMode === 'rail'}
+              onClick={() => chooseView('rail')}
+              className='work-filter'
+            >
+              <Columns3 size={14} strokeWidth={ICON_STROKE} aria-hidden='true' />
+              Scroll rail
+            </button>
           </div>
         )}
 
         {useRail && (
           <div className='wk-rail-arrows'>
-            <button type='button' className='wk-rail-arrow' aria-label='Previous project' onClick={() => stepRail(-1)}>
+            <button
+              type='button'
+              className='wk-rail-arrow'
+              aria-label='Previous project'
+              aria-disabled={railEnd === 'start'}
+              onClick={() => stepRail(-1)}
+            >
               <ChevronLeft size={15} strokeWidth={ICON_STROKE} aria-hidden='true' />
             </button>
-            <button type='button' className='wk-rail-arrow' aria-label='Next project' onClick={() => stepRail(1)}>
+            <button
+              type='button'
+              className='wk-rail-arrow'
+              aria-label='Next project'
+              aria-disabled={railEnd === 'end'}
+              onClick={() => stepRail(1)}
+            >
               <ChevronRight size={15} strokeWidth={ICON_STROKE} aria-hidden='true' />
             </button>
           </div>
@@ -809,7 +862,7 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
       <Tabs.Panel value='websites' keepMounted className='wk-panel'>
         {(tab === 'websites' || visitedTabs.websites) && <WorkWebsites />}
       </Tabs.Panel>
-      <Tabs.Panel value='agents' keepMounted className='wk-panel'>
+      <Tabs.Panel value='agents' keepMounted className='wk-panel wk-panel--agents'>
         {(tab === 'agents' || visitedTabs.agents) && (
           <AgentDashboardTeaser runs={RUNS} accountingRuns={ACCOUNTING_RUNS} clinicRuns={CLINIC_RUNS} />
         )}
@@ -824,10 +877,7 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
         const next = value as WorkTab
 
         setTab(next)
-
-        if (next === 'websites' || next === 'agents') {
-          setVisitedTabs(prev => (prev[next] ? prev : { ...prev, [next]: true }))
-        }
+        setVisitedTabs(prev => ({ ...prev, [next]: true }))
       }}
       render={<section />}
       id='portfolio'
@@ -835,15 +885,17 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
     >
       {wantRail ? (
         <>
-          <div className={`${CONTAINER} w-full px-6 pt-16 pb-6 md:px-12 md:pt-24 lg:px-20`}>
-            <SectionIntro
-              tag='SELECTED WORK'
-              margin=''
-              titleClassName='display-xl mt-2 max-w-[18ch] text-[clamp(2.25rem,4.4vw,4rem)]'
-              title='Business problems, designed as systems.'
-              blurb={WORK_BLURBS[tab]}
-            />
-            {tabList}
+          <div className={`${RAIL_GUTTER} pt-16 pb-6 md:pt-24`}>
+            <div className={CONTAINER}>
+              <SectionIntro
+                tag='SELECTED WORK'
+                margin=''
+                titleClassName='display-xl mt-2 max-w-[18ch] text-[clamp(2.25rem,4.4vw,4rem)]'
+                title='Business problems, designed as systems.'
+                blurb={WORK_BLURBS[tab]}
+              />
+              {tabList}
+            </div>
           </div>
 
           <Tabs.Panel ref={panelRef} value='automation' keepMounted className='wk-panel'>
@@ -857,13 +909,15 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
                 className={useRail ? 'wk-pan-stage' : 'wk-pan-stage wk-pan-stage--static'}
                 data-sc-verify-state='x:0/0'
               >
-                <div className={`${CONTAINER} w-full px-6 md:px-12 lg:px-20`}>
-                  {toolbar}
-                  {useRail && (
-                    <div className='wk-pan-progress' aria-hidden='true'>
-                      <motion.i style={{ scaleX: panProgress }} />
-                    </div>
-                  )}
+                <div className={RAIL_GUTTER}>
+                  <div className={CONTAINER}>
+                    {toolbar}
+                    {useRail && (
+                      <div className='wk-pan-progress' aria-hidden='true'>
+                        <motion.i style={{ scaleX: panProgress }} />
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 <div className='wk-pan-viewport'>
@@ -882,7 +936,7 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
                         reduced={reduced}
                         allLabs={allLabs}
                         inRail
-                        onOpen={() => setSelected(cs)}
+                        onOpen={() => openStudy(cs)}
                       />
                     ))}
                   </motion.ul>
@@ -890,7 +944,12 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
               </div>
             </div>
           </Tabs.Panel>
-          <div className={`${CONTAINER} wk-panel-pad w-full px-6 md:px-12 lg:px-20`}>{otherPanels}</div>
+          <div className={`${RAIL_GUTTER} wk-panel-pad`}>
+            <div className={CONTAINER}>
+              {otherPanels}
+              {foot}
+            </div>
+          </div>
         </>
       ) : (
         <div className={CONTAINER}>
@@ -906,15 +965,16 @@ export function ProjectsSection({ caseStudies }: { caseStudies: CaseStudyMetadat
           <Tabs.Panel ref={panelRef} value='automation' keepMounted className='wk-panel'>
             {toolbar}
 
-            <ProjectGrid studies={visible} reduced={reduced} allLabs={allLabs} onOpen={setSelected} />
+            <ProjectGrid studies={visible} reduced={reduced} allLabs={allLabs} onOpen={openStudy} />
           </Tabs.Panel>
           {otherPanels}
+          {foot}
         </div>
       )}
 
       {/* Keyed by project, so each open starts on its first view without
           carrying the last one's choice over. */}
-      <LazyCaseStudyModal key={selected?.slug ?? 'closed'} study={selected} onClose={() => setSelected(null)} />
+      <LazyCaseStudyModal key={selected?.slug ?? 'closed'} study={selected} onClose={closeStudy} />
     </Tabs.Root>
   )
 }

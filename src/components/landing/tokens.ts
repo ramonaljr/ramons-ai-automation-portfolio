@@ -69,9 +69,6 @@ export const cinematicSpring = { type: 'spring', damping: 30, stiffness: 100, ma
 /** Fast and responsive. UI chrome that should feel immediate. */
 export const snappySpring = { type: 'spring', damping: 25, stiffness: 200 } as const
 
-/** Slow settle, no overshoot: numbers should not bounce past their value. */
-export const countupSpring = { damping: 40, stiffness: 80, mass: 1 } as const
-
 /** The nav's active-link pill: glides rather than snaps, settles without overshoot. */
 export const pillSpring = { type: 'spring', stiffness: 520, damping: 42, mass: 0.7 } as const
 

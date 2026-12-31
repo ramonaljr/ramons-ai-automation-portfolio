@@ -554,6 +554,9 @@ function ScaledDashboardFrame({
   )
 }
 
+/** Pages in each sample dashboard: the views in agent-dashboard/types.ts (checked in tests/agent-dashboard-pages.test.mjs). */
+const DASHBOARD_PAGES = 15
+
 export function AgentDashboardTeaser({
   runs,
   accountingRuns = [],
@@ -575,6 +578,16 @@ export function AgentDashboardTeaser({
   const currentRuns = isClinic ? clinicRuns : isAccounting ? accountingRuns : runs
   const { ai, automation } = countRoles(currentRuns)
   const totalBuilt = ai + automation
+
+  const roleTotals = [runs, accountingRuns, clinicRuns].filter(list => list.length > 0).map(list => {
+    const roles = countRoles(list)
+
+    return roles.ai + roles.automation
+  })
+
+  const fewest = Math.min(...roleTotals)
+  const most = Math.max(...roleTotals)
+  const roleRange = fewest === most ? String(most) : `${fewest} to ${most}`
   const reduced = useReducedMotion()
   const tabListId = useId()
 
@@ -713,87 +726,44 @@ export function AgentDashboardTeaser({
           : 'Prices, parts, permits, and dates'
     },
     {
-      value: '15',
+      value: String(DASHBOARD_PAGES),
       label: 'Dashboard pages',
       note: 'Brain, swarms, schedules, governance'
     }
   ]
 
-  const palette = isClinic
-    ? {
-        shell: 'border-[#d4e0e4] bg-[#f3f5f8] text-[#13252a] shadow-[0_18px_48px_-30px_rgba(19,37,42,0.28)]',
-        ink: 'text-[#13252a]',
-        muted: 'text-[#4b5d63]',
-        brandPill: 'bg-[#0f766e] text-white',
-        samplePill: 'bg-white text-[#4b5d63] shadow-[0_0_0_1px_#e2e8ec]',
-        safePill: 'bg-[#e3f5f1] text-[#0b5a54]',
-        primaryBtn: 'bg-[#13252a] text-white hover:bg-[#1d3840] focus-visible:outline-[#13252a]',
-        accentBtn: 'bg-[#c6ece5] text-[#13252a] hover:bg-[#b1e4da] focus-visible:outline-[#0f766e]',
-        statCard: 'border-[#d4e0e4] bg-white shadow-[0_1px_2px_rgba(19,37,42,0.05)]',
-        tabBar: 'border-[#d4e0e4] bg-[#e0e8ea]',
-        tabInactive: 'text-[#4b5d63] hover:text-[#13252a]',
-        accentIcon: 'text-[#c85a32]',
-        chrome: 'border-[#e2e8ec] bg-[#f8fafb]',
-        chromeBorder: 'border-[#d4e0e4]',
-        urlPill: 'border-[#e2e8ec] bg-white text-[#4b5d63]',
-        modeTrack: 'border-[#d4e0e4] bg-[#edf2f4]',
-        modeActive: 'bg-[#13252a] text-[#c6ece5]',
-        linkBtn: 'border-[#d4e0e4] bg-white text-[#13252a] hover:bg-[#f0f6f5]',
-        deptCard: 'border-[#e2e8ec] bg-white hover:border-[#c4d0d6] hover:shadow-[0_12px_24px_-18px_rgba(19,37,42,0.35)]',
-        noticeBox: 'border-[#e2e8ec] bg-white/85 text-[#4b5d63]'
-      }
-    : isAccounting
-      ? {
-          shell: 'border-[#d8dfe8] bg-[#f3f5f8] text-[#1c2430] shadow-[0_18px_48px_-30px_rgba(28,36,48,0.28)]',
-          ink: 'text-[#1c2430]',
-          muted: 'text-[#525d6e]',
-          brandPill: 'bg-[#1c2430] text-[#f4cbbd]',
-          samplePill: 'bg-white text-[#525d6e] shadow-[0_0_0_1px_#e5e9ef]',
-          safePill: 'bg-[#e2f5ea] text-[#166534]',
-          primaryBtn: 'bg-[#1c2430] text-white hover:bg-[#2b3648] focus-visible:outline-[#1c2430]',
-          accentBtn: 'bg-[#f4cbbd] text-[#1c2430] hover:bg-[#f0beac] focus-visible:outline-[#1c2430]',
-          statCard: 'border-[#d8dfe8] bg-white shadow-[0_1px_2px_rgba(28,36,48,0.05)]',
-          tabBar: 'border-[#d8dfe8] bg-[#e4e8ef]',
-          tabInactive: 'text-[#525d6e] hover:text-[#1c2430]',
-          accentIcon: 'text-[#b8522e]',
-          chrome: 'border-[#e5e9ef] bg-[#f8fafc]',
-          chromeBorder: 'border-[#d8dfe8]',
-          urlPill: 'border-[#e5e9ef] bg-white text-[#525d6e]',
-          modeTrack: 'border-[#d8dfe8] bg-[#eef1f5]',
-          modeActive: 'bg-[#1c2430] text-[#f4cbbd]',
-          linkBtn: 'border-[#d8dfe8] bg-white text-[#1c2430] hover:bg-[#f3f5f8]',
-          deptCard: 'border-[#e5e9ef] bg-white hover:border-[#cbd2dc] hover:shadow-[0_12px_24px_-18px_rgba(28,36,48,0.35)]',
-          noticeBox: 'border-[#e5e9ef] bg-white/85 text-[#525d6e]'
-        }
-      : {
-          shell: 'border-[#e5e2d9] bg-[#f1f0eb] text-[#252523] shadow-[0_18px_48px_-30px_rgba(37,37,35,0.28)]',
-          ink: 'text-[#252523]',
-          muted: 'text-[#66645e]',
-          brandPill: 'bg-[#252523] text-[#d0ee7e]',
-          samplePill: 'bg-white text-[#66645e] shadow-[0_0_0_1px_#e9e7e1]',
-          safePill: 'bg-[#e4f3e5] text-[#2c6b39]',
-          primaryBtn: 'bg-[#252523] text-white hover:bg-[#3d3c39] focus-visible:outline-[#252523]',
-          accentBtn: 'bg-[#d0ee7e] text-[#252523] hover:bg-[#c5e669] focus-visible:outline-[#252523]',
-          statCard: 'border-[#e5e2d9] bg-white shadow-[0_1px_2px_rgba(37,37,35,0.04)]',
-          tabBar: 'border-[#e2dfd7] bg-[#e7e5de]',
-          tabInactive: 'text-[#5c5a54] hover:text-[#252523]',
-          accentIcon: 'text-[#93a955]',
-          chrome: 'border-[#e5e2d9] bg-[#f8f7f3]',
-          chromeBorder: 'border-[#dcd9d0]',
-          urlPill: 'border-[#e5e2d9] bg-white text-[#5c5a54]',
-          modeTrack: 'border-[#e2dfd7] bg-[#efeee9]',
-          modeActive: 'bg-[#252523] text-[#d0ee7e]',
-          linkBtn: 'border-[#dcd9d0] bg-white text-[#252523] hover:bg-[#f1f0eb]',
-          deptCard: 'border-[#e5e2d9] bg-white hover:border-[#cfccc4] hover:shadow-[0_12px_24px_-18px_rgba(37,37,35,0.35)]',
-          noticeBox: 'border-[#e5e2d9] bg-white/80 text-[#66645e]'
-        }
+  // The page's own colours for everything around the frame. Each company keeps
+  // its brand inside its dashboard, where it belongs.
+  const palette = {
+    shell: 'border-rule bg-surface text-ink',
+    ink: 'text-ink',
+    muted: 'text-ink-3',
+    brandPill: 'bg-ink text-ground',
+    samplePill: 'border-rule bg-surface-raised text-ink-2 border',
+    safePill: 'border-rule bg-surface-raised text-ink-2 border',
+    primaryBtn: 'bg-ink text-ground hover:bg-ink/90 focus-visible:outline-[var(--accent)]',
+    accentBtn:
+      'border-rule-strong bg-surface-raised text-ink hover:bg-ink/4 border focus-visible:outline-[var(--accent)]',
+    statCard: 'border-rule bg-surface-raised',
+    tabBar: 'border-rule bg-ink/4',
+    tabInactive: 'text-ink-2 hover:text-ink',
+    accentIcon: 'text-accent',
+    chrome: 'border-rule bg-ground',
+    chromeBorder: 'border-rule-strong',
+    urlPill: 'border-rule bg-surface-raised text-ink-3',
+    modeTrack: 'border-rule bg-ink/4',
+    modeActive: 'bg-ink text-ground',
+    linkBtn: 'border-rule-strong bg-surface-raised text-ink hover:bg-ink/4',
+    deptCard: 'border-rule bg-surface-raised hover:border-rule-strong',
+    noticeBox: 'border-rule bg-surface-raised text-ink-3'
+  }
 
   return (
     <motion.div
       initial={reduced ? false : { opacity: 0.01, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: reduced ? 0 : 0.24, ease: [0.2, 0.8, 0.2, 1] }}
-      className={`mx-auto w-full max-w-6xl space-y-5 rounded-[28px] border p-4 transition-colors duration-200 sm:p-7 ${palette.shell}`}
+      className={`w-full space-y-5 rounded-[28px] border p-4 transition-colors duration-200 sm:p-7 ${palette.shell}`}
     >
       {/* Industry switcher */}
       {showCompanySwitcher && (
@@ -810,7 +780,7 @@ export function AgentDashboardTeaser({
               onClick={() => handleSelectCompany('brightfold')}
               className={`inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-2 rounded-xl px-3.5 text-xs font-medium whitespace-nowrap transition-colors sm:justify-start sm:rounded-full sm:px-4 sm:text-[0.83rem] ${
                 activeCompany === 'brightfold'
-                  ? 'bg-[#252523] text-[#d0ee7e] shadow-[0_1px_3px_rgba(37,37,35,0.18)]'
+                  ? 'bg-ink text-ground'
                   : palette.tabInactive
               }`}
             >
@@ -825,7 +795,7 @@ export function AgentDashboardTeaser({
                 onClick={() => handleSelectCompany('alder-finch')}
                 className={`inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-2 rounded-xl px-3.5 text-xs font-medium whitespace-nowrap transition-colors sm:justify-start sm:rounded-full sm:px-4 sm:text-[0.83rem] ${
                   isAccounting
-                    ? 'bg-[#1c2430] text-[#f4cbbd] shadow-[0_1px_3px_rgba(28,36,48,0.18)]'
+                    ? 'bg-ink text-ground'
                     : palette.tabInactive
                 }`}
               >
@@ -841,7 +811,7 @@ export function AgentDashboardTeaser({
                 onClick={() => handleSelectCompany('kalinaw-clinic')}
                 className={`inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-2 rounded-xl px-3.5 text-xs font-medium whitespace-nowrap transition-colors sm:justify-start sm:rounded-full sm:px-4 sm:text-[0.83rem] ${
                   isClinic
-                    ? 'bg-[#0f766e] text-white shadow-[0_1px_3px_rgba(19,37,42,0.2)]'
+                    ? 'bg-ink text-ground'
                     : palette.tabInactive
                 }`}
               >
@@ -851,7 +821,7 @@ export function AgentDashboardTeaser({
             )}
           </div>
           <span className={`text-xs whitespace-nowrap ${palette.muted}`}>
-            {companyCount} sample industries · 20 roles each
+            {companyCount} sample industries · {roleRange} roles each
           </span>
         </div>
       )}
@@ -900,10 +870,10 @@ export function AgentDashboardTeaser({
             </h3>
             <p className={`max-w-[64ch] text-[0.95rem] leading-relaxed ${palette.muted}`}>
               {isClinic
-                ? 'Sample BGC dental and aesthetics clinic setup covering patient triage, sterilization-buffered scheduling, HMO billing, aftercare recall, and expiry-checked inventory across all 14 views.'
+                ? `Sample BGC dental and aesthetics clinic setup covering patient triage, sterilization-buffered scheduling, HMO billing, aftercare recall, and expiry-checked inventory across all ${DASHBOARD_PAGES} views.`
                 : isAccounting
-                  ? 'Sample Philippine PFRS & BIR setup for Harbourline Roasters Inc. using Peso (₱) schedules, deterministic BIR checks, and Managing Partner sign-off across all 14 views.'
-                  : 'Built by an AI Automation Specialist as a sample residential solar setup. Preview six screens below or switch to live mode to click through all 14 dashboard pages right here.'}
+                  ? `Sample Philippine PFRS & BIR setup for Harbourline Roasters Inc. using Peso (₱) schedules, deterministic BIR checks, and Managing Partner sign-off across all ${DASHBOARD_PAGES} views.`
+                  : `Built by an AI Automation Specialist as a sample residential solar setup. Preview six screens below or switch to live mode to click through all ${DASHBOARD_PAGES} dashboard pages right here.`}
             </p>
           </div>
         </div>
@@ -994,7 +964,7 @@ export function AgentDashboardTeaser({
 
         <span className={`hidden items-center gap-1.5 text-xs sm:inline-flex ${palette.muted}`}>
           <Bot className={`h-3.5 w-3.5 ${palette.accentIcon}`} aria-hidden="true" />
-          {liveMode ? 'Interactive mode active' : '6 crisp preview views · 14 pages live'}
+          {liveMode ? 'Interactive mode active' : `6 previews · ${DASHBOARD_PAGES} pages live`}
         </span>
       </div>
 
@@ -1118,18 +1088,10 @@ export function AgentDashboardTeaser({
             <>
               {!activeLoaded && lastLoadedId !== null && (
                 <div
-                  className={`pointer-events-none absolute top-3 right-3 z-20 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-medium text-white shadow-sm backdrop-blur-sm sm:top-4 sm:right-4 ${
-                    isClinic
-                      ? 'bg-[#13252a]/90'
-                      : isAccounting
-                        ? 'bg-[#1c2430]/90'
-                        : 'bg-[#252523]/90'
-                  }`}
+                  className={`pointer-events-none absolute top-3 right-3 z-20 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-medium text-white shadow-sm backdrop-blur-sm sm:top-4 sm:right-4 bg-ink/90`}
                 >
                   <Loader2
-                    className={`h-3 w-3 animate-spin ${
-                      isClinic ? 'text-[#c6ece5]' : isAccounting ? 'text-[#f4cbbd]' : 'text-[#d0ee7e]'
-                    }`}
+                    className={`h-3 w-3 animate-spin`}
                     aria-hidden="true"
                   />
                   Loading {activeTab.shortLabel}...
@@ -1139,18 +1101,10 @@ export function AgentDashboardTeaser({
               <button
                 type="button"
                 onClick={() => setLiveMode(true)}
-                className={`z-20 hidden cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-xs font-medium text-white shadow-[0_14px_30px_-14px_rgba(0,0,0,0.65)] transition-transform hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-offset-2 sm:absolute sm:right-4 sm:bottom-4 sm:inline-flex ${
-                  isClinic
-                    ? 'bg-[#13252a] hover:bg-[#1d3840] focus-visible:outline-[#13252a]'
-                    : isAccounting
-                      ? 'bg-[#1c2430] hover:bg-[#2b3648] focus-visible:outline-[#1c2430]'
-                      : 'bg-[#252523] hover:bg-[#3a3936] focus-visible:outline-[#252523]'
-                }`}
+                className={`z-20 hidden cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-xs font-medium text-white shadow-[0_14px_30px_-14px_rgba(0,0,0,0.65)] transition-transform hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-offset-2 sm:absolute sm:right-4 sm:bottom-4 sm:inline-flex bg-ink hover:bg-ink/90 focus-visible:outline-[var(--accent)]`}
               >
                 <Play
-                  className={`h-3.5 w-3.5 ${
-                    isClinic ? 'text-[#c6ece5]' : isAccounting ? 'text-[#f4cbbd]' : 'text-[#d0ee7e]'
-                  }`}
+                  className={`h-3.5 w-3.5`}
                   aria-hidden="true"
                 />
                 Try live inside frame
@@ -1161,9 +1115,7 @@ export function AgentDashboardTeaser({
 
         {/* Caption & Action Bar */}
         <div
-          className={`flex flex-col gap-3 border-t bg-white px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5 ${
-            isClinic ? 'border-[#e2e8ec]' : isAccounting ? 'border-[#e5e9ef]' : 'border-[#e5e2d9]'
-          }`}
+          className={`flex flex-col gap-3 border-t bg-white px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5 border-rule`}
         >
           <div className="min-w-0">
             <p className={`text-[0.98rem] font-medium ${palette.ink}`}>{activeTab.title}</p>
@@ -1217,7 +1169,7 @@ export function AgentDashboardTeaser({
                 </span>
               </span>
               <ArrowUpRight
-                className="h-3.5 w-3.5 shrink-0 text-[#9c9991] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-current"
+                className="h-3.5 w-3.5 shrink-0 text-ink-3 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-current"
                 aria-hidden="true"
               />
             </Link>

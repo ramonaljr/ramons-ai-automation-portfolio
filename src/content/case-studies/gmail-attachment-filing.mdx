@@ -23,7 +23,7 @@ canvasTheme: 'light'
 logicSummary: 'Every 15 minutes → emails labelled To File → keep real attachments → Gemini names each file → Drive upload → Sheets log → one receipt to the sender.'
 keyOutcome:
   value: '15 min'
-  label: 'Inbox check'
+  label: 'Longest wait before files are saved'
 integrations: ['Make', 'Gmail', 'Gemini', 'Google Drive', 'Google Sheets']
 problem: 'Clients emailed receipts, statements and scans every day. Someone downloaded each attachment by hand, saved it under names like scan001.pdf, and nobody could say later what had arrived, from whom, or where it went.'
 solution: 'Built a Make scenario that checks Gmail every 15 minutes for emails labelled To File. It keeps only real attachments, has Gemini read each file and give it a short, descriptive name, saves it to the client documents folder in Google Drive, logs it in Google Sheets, and sends the sender one receipt listing every file saved.'

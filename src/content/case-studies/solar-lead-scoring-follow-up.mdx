@@ -23,8 +23,9 @@ canvasLabel: 'Process map'
 canvasTheme: 'light'
 logicSummary: 'Website form → instant reply → check for existing lead → AI reads the enquiry → rule-based score → assign rep → personal reply → Slack alert → manager steps in after 15 working minutes.'
 keyOutcome:
-  value: '15 min'
-  label: 'Follow-up deadline'
+  value: '17 s'
+  label: 'Enquiry to personal reply'
+  tested: true
 integrations: ['n8n', 'Airtable', 'Gmail', 'Slack', 'OpenAI']
 problem: 'Website enquiries landed in an inbox and waited. Good leads went cold before anyone called, reps were assigned unevenly, existing customers and repeat enquiries were treated as new, and nobody noticed when a lead was never followed up.'
 solution: 'Built an n8n workflow that replies to the website form in under a second, checks Airtable for existing customers and repeat enquiries, has AI read the message, scores the lead by fixed rules, assigns the next rep for that lead type, sends a personal reply and alerts the rep in Slack. A check every 5 minutes hands any lead not followed up within 15 working minutes to the sales manager. Leads that arrive overnight or at the weekend are due at 08:15 the next working morning.'

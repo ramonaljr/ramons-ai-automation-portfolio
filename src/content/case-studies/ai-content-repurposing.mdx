@@ -23,7 +23,7 @@ canvasTheme: 'light'
 logicSummary: 'New link in the sheet → skip it if used before → read the article → AI writes 4 drafts → a person approves in the sheet → posts to Buffer, newsletter to a Gmail draft.'
 keyOutcome:
   value: '4'
-  label: 'Drafts from one article'
+  label: 'Drafts to approve from one article'
 integrations: ['n8n', 'Google Sheets', 'OpenAI', 'Buffer', 'Gmail', 'Slack']
 problem: 'The team wrote useful articles, but turning each one into posts for every channel took time they did not have. Most articles were shared once and then forgotten.'
 solution: 'Built an n8n workflow that checks a Google Sheet every 15 minutes for new links or text. It reads the article, and AI writes four drafts using only what the source says. The drafts wait in the sheet until a person edits and approves them. Approved social posts go to Buffer with their date, and the newsletter becomes a Gmail draft. Links used before are skipped, and Slack gets a message when drafts are ready or a step fails.'

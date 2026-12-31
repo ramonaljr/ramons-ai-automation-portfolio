@@ -287,6 +287,10 @@ async function main() {
 
 
     // Selected Work lateral pan rail check
+    // The projects open as a grid; the rail is the other choice.
+    await dPage.getByRole('button', { name: 'Scroll rail' }).click()
+    await dPage.waitForTimeout(500)
+
     const panMetrics = await dPage.evaluate(async () => {
       const track = document.querySelector('.wk-pan-track')
       const stage = document.querySelector('.wk-pan-stage')

@@ -22,8 +22,8 @@ canvasLabel: 'Process map'
 canvasTheme: 'light'
 logicSummary: 'Transcript in a Drive folder → skip it if used before → AI writes the notes → a person edits and approves → Google Doc, Slack summary and one ClickUp task per action.'
 keyOutcome:
-  value: '1'
-  label: 'Approval before anything is shared'
+  value: '100%'
+  label: 'Drafts checked by a person'
 integrations: ['Zapier', 'Google Drive', 'Google Docs', 'Google Sheets', 'ClickUp', 'Slack']
 problem: 'After every client call, someone had to write up the notes, work out who promised what, and type the tasks into ClickUp. The way the team did its jobs was never written down, so every new person had to ask.'
 solution: 'Built three Zaps. The first turns a call transcript dropped into a Drive folder into a summary, the decisions, and action items with owners and due dates. The second turns a spoken explanation of a process into a step-by-step guide. In both, a person edits and approves the draft before the Google Doc and ClickUp tasks are created and the summary is posted in Slack. The third sends a Slack alert when a step fails.'

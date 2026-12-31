@@ -87,7 +87,9 @@ export type CaseStudyMetadata = {
 
   /** One-line trigger-to-outcome summary. */
   logicSummary?: string
-  keyOutcome?: { value: string; label: string }
+
+  /** `tested`: the value was measured in a test run, not set by the design. */
+  keyOutcome?: { value: string; label: string; tested?: boolean }
   integrations?: string[]
   problem?: string
   solution?: string

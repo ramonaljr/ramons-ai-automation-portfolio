@@ -22,8 +22,9 @@ canvasLabel: 'Process map'
 canvasTheme: 'light'
 logicSummary: 'Request form → Apollo search → skip known prospects → enrich → rule-based score → AI researches the website and drafts an email → review sheet → approved prospects into Pipedrive.'
 keyOutcome:
-  value: '0'
-  label: 'Emails sent without review'
+  value: '13 s'
+  label: 'Prospect to email ready to review'
+  tested: true
 integrations: ['n8n', 'Apollo', 'Pipedrive', 'Google Sheets', 'Slack', 'OpenAI']
 problem: 'Outbound prospecting meant searching for contacts by hand, checking whether they had been contacted before, reading each company website and writing every first email from scratch. Apollo credits were spent on poor-fit contacts, and the same people were easily contacted twice.'
 solution: 'Built an n8n workflow where the sales team fills in one form. Apollo finds matching decision-makers, anyone already in the prospects sheet is skipped, the best are enriched and scored by fixed rules, AI reads each company website and drafts a grounded first email, and everything waits in a Google Sheet for the team to approve. Every 15 minutes, approved prospects are added to Pipedrive with the research pinned to a new deal.'

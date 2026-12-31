@@ -131,11 +131,21 @@
   width: 100%;
   max-width: 30rem;
   margin-block: 0.4rem;
+  container-type: inline-size;
 }
 
 @media (min-width: 64rem) {
   .eng-fig {
     max-width: none;
+  }
+}
+
+/* Under 400px the scenes switch to their taller drawing (SHEET_COMPACT in
+   scene.tsx). The empty frame holds that shape too, or the section grows as
+   the scenes arrive and pushes everything below it down. */
+@container (max-width: 399px) {
+  .eng-fig .ps-frame:empty {
+    aspect-ratio: 360 / 440;
   }
 }
 

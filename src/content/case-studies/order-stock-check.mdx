@@ -22,8 +22,9 @@ canvasLabel: 'Process map'
 canvasTheme: 'light'
 logicSummary: 'Every 15 minutes → orders marked New → look up stock → Router: confirm and reserve, alert Slack below the reorder level, or hold the order and tell the customer.'
 keyOutcome:
-  value: '3'
-  label: 'Stock outcomes routed'
+  value: '1.5 s'
+  label: '3 orders checked and answered'
+  tested: true
 integrations: ['Make', 'Google Sheets', 'Gmail', 'Slack']
 problem: 'Orders were confirmed before anyone checked the shelf. Popular items sold out without warning, customers were promised products that were not there, and the first sign of low stock was an order that could not be filled.'
 solution: 'Built a Make scenario that checks the order sheet every 15 minutes for new orders and looks up each product in the inventory sheet. A Router sends every order down the right path: confirm it, reserve the stock and email the customer; alert operations in Slack when stock falls below its reorder level; or put the order on hold, email the customer about the delay and alert operations.'

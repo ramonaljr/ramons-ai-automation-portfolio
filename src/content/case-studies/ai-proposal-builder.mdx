@@ -22,8 +22,9 @@ canvasLabel: 'Process map'
 canvasTheme: 'light'
 logicSummary: 'Notes in a form → AI picks the items → prices from the price list → three options added up → Google Doc → the owner approves in Slack → totals checked again → PDF in a Gmail draft.'
 keyOutcome:
-  value: '3'
-  label: 'Priced options in each proposal'
+  value: '1 min'
+  label: 'Visit notes to finished proposal'
+  tested: true
 integrations: ['n8n', 'OpenAI', 'Google Sheets', 'Google Docs', 'Slack', 'Gmail']
 problem: 'Every site visit ended with a page of rough notes, and turning them into a proposal took an evening. Clients waited, and some had chosen another company by the time the price arrived.'
 solution: 'Built an n8n workflow that starts with a short form. AI reads the notes, writes the summary, the work and the timeline, and picks items from the price list. Fixed rules look up each price and add up three options. The finished proposal waits in Google Docs, and Slack shows the owner the totals and what to check first. The owner can change anything and approve it. The totals are added up once more, then the PDF goes into a Gmail draft for a person to send.'
