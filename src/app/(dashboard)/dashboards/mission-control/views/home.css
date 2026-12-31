@@ -115,6 +115,12 @@
   padding-right: 118px;
 }
 
+/* The line under each number is the useful half ("0 due today"), so it wraps instead of being cut off. */
+.mc.mc-v2 .mc-home-stat-slot .truncate {
+  overflow: visible;
+  white-space: normal;
+}
+
 .mc.mc-v2 .mc-home-stat-jump {
   position: absolute;
   top: 16px;

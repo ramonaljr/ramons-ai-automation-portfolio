@@ -207,7 +207,7 @@
   padding: 10px 14px;
   border: 1px solid color-mix(in srgb, var(--mc-bad) 35%, var(--mc-hair));
   border-radius: 14px;
-  background: var(--mc-bad-soft);
+  background: linear-gradient(var(--mc-bad-soft) 0 0), var(--mc-surface);
   color: var(--mc-bad);
   font-size: 0.84rem;
 }

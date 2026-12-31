@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from 'react'
 
 import { ArrowRight, LayoutGrid, Table2 } from 'lucide-react'
 
-import { computeAgentOsSummary, relativeTimeShort } from '@/lib/mission-control/agentos-metrics'
+import { agentHeadcount, computeAgentOsSummary, relativeTimeShort } from '@/lib/mission-control/agentos-metrics'
+import { visibleRoster } from '@/lib/mission-control/agents'
 import type { MissionControlOverview } from '@/lib/mission-control/types'
 import type { View } from '@/lib/mission-control/views'
 
@@ -82,6 +83,8 @@ export function AgentsView({
     [missionsData, runtime, overview, roster]
   )
 
+  const headcount = agentHeadcount(summary, roster)
+
   const departments = useMemo(
     () => Array.from(new Set(roster.map(agent => agent.department).filter(Boolean))).sort((a, b) => a.localeCompare(b)),
     [roster]
@@ -104,7 +107,8 @@ export function AgentsView({
   }, [deptFilter, query, roster])
 
   const kpis = useMemo(() => {
-    const total = roster.length
+    // Retired agents are history, so they are named below the total and never counted in it.
+    const total = visibleRoster(roster).length
     const active = roster.filter(agent => agent.status === 'active').length
 
     const pausedOrDraft = roster.filter(
@@ -188,7 +192,7 @@ export function AgentsView({
           <span className='mc-v2-kpi-label'>Active</span>
           <strong className='mc-v2-kpi-value'>{kpis.active}</strong>
           <span className='mc-v2-kpi-meta'>
-            {summary.activeAgents > 0 ? `${summary.activeAgents} running now` : 'Ready for assignments'}
+            {headcount.busy > 0 ? `${headcount.busy} running now` : 'Ready for assignments'}
           </span>
         </article>
         <article className='mc-v2-kpi'>
