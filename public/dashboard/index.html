@@ -185,7 +185,6 @@ html.sb-min #sb-toggle svg.i{transform:rotate(180deg)}
 .top-cta{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border:0;border-radius:999px;background:var(--ink);color:var(--bg);font-size:13.5px;font-weight:600;cursor:pointer;white-space:nowrap;transition:opacity .15s,transform .15s}
 .top-cta:hover{opacity:.9}
 .top-cta:active{transform:scale(.97)}
-#mob-menu-btn{display:none}
 .ibtn{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:12px;border:1px solid var(--line);background:var(--surface);cursor:pointer;color:var(--ink-2);flex:none;transition:background .15s,color .15s}
 .ibtn:is(:hover,:focus-visible){background:var(--hover);color:var(--ink)}
 .sweep{position:absolute;left:22px;right:22px;bottom:0;height:2px;background:linear-gradient(90deg,var(--accent),var(--accent-2));transform-origin:left;transform:scaleX(0);opacity:0}
@@ -194,7 +193,7 @@ html.sb-min #sb-toggle svg.i{transform:rotate(180deg)}
 .mob-bar{display:none;position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:40;background:color-mix(in oklab,var(--surface) 92%,transparent);backdrop-filter:blur(20px) saturate(1.4);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);padding:6px 8px;justify-content:space-around;gap:2px}
 .mob-bar a,.mob-bar button{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 4px;border:0;border-radius:13px;background:transparent;color:var(--ink-3);text-decoration:none;font-size:11px;font-weight:500;cursor:pointer;min-width:0}
 .mob-bar a svg.i,.mob-bar button svg.i{width:19px;height:19px}
-.mob-bar a[aria-current="page"]{color:var(--accent);background:var(--accent-soft);font-weight:600}
+.mob-bar a[aria-current="page"],.mob-bar:not(:has([aria-current="page"])) button{color:var(--accent);background:var(--accent-soft);font-weight:600}
 
 /* command palette */
 dialog.cmd-dlg{width:min(580px,calc(100vw - 24px));max-height:min(78dvh,560px);border-radius:20px;padding:0;overflow:hidden;border:1px solid var(--line);background:var(--surface);box-shadow:var(--shadow-lg)}
@@ -238,13 +237,10 @@ dialog.cmd-dlg{width:min(580px,calc(100vw - 24px));max-height:min(78dvh,560px);b
   html.sb-min .sb-nav a{width:auto;height:auto;padding:0 11px;justify-content:flex-start;gap:10px}
   #sb-toggle{display:none}
   #sb-mob-close{display:inline-grid}
-  #mob-menu-btn{display:inline-grid}
   .top{top:10px}
   .cmd-trig kbd{display:none}
 }
 @media (max-width:760px){
-  .mob-bar{display:flex}
-  #main{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
   .top-in{padding:8px 10px;gap:8px;flex-wrap:wrap}
   .top-left{flex:1 1 0}
   .top-right{gap:6px}
@@ -1334,6 +1330,34 @@ html.walled.nofilm .fold .hero{background:#3b2a33}
 .colmore:is(:hover,:focus-visible){background:var(--hover)}
 @media (max-width:1000px){.ov-grid{grid-template-columns:minmax(0,1fr)}.glist{columns:1}}
 @media (max-width:640px){.fold .kpis{grid-template-columns:1fr 1fr;gap:14px 0}.gitem span{white-space:normal}}
+/* ---------- button sizes ----------
+   Laptops: 32px to click. Phones and tablets: 44px to tap. */
+.sb-iconbtn{width:32px;height:32px}
+.cnum{min-width:32px;height:32px}
+.cchip,.cmore{min-height:26px}
+.tl-late-chip{min-height:32px}
+.chip:is(button,a){min-height:32px}
+.cp-dots{width:32px;height:32px}
+.pjsearch input{align-self:stretch}
+a.sub{display:inline-flex;align-items:center;min-height:32px}
+@media (max-width:900px){
+  :is(.btn,.btn.sm,.top-cta,.cmd-trig,.pjsort,.pjsearch,.addcard,.wkc,.wa,.tl-late-chip,.sb-pulse-desk,.sb-grp a,.cpick select,.filters button,.seg button,.rail button,.chip:is(button,a),a.sub,.refs :is(a,button),.plist :is(a,button),.item label,input:not([type="checkbox"],[type="radio"],[type="range"],[type="color"]),select){min-height:44px}
+  :is(.app-main,.desk-aside,dialog) :is(.ibtn,.sb-iconbtn,.cp-dots,.top-cta,.wa){width:44px;height:44px}
+  .btn.sm{min-width:44px;justify-content:center}
+  .ibtn{min-width:44px;min-height:44px}
+  .top-cta{min-width:44px}
+  .item{align-items:center}
+  .item input{width:24px;height:24px;margin:0}
+  .item label{display:flex;align-items:center}
+  .mob-bar{display:flex;max-width:560px;margin-inline:auto}
+  .mob-bar :is(a,button){min-height:50px;font-size:12px}
+  .app-main{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+}
+@media (max-width:640px){
+  /* A phone's month view: the whole day is already one button (.cnum::after), so the dots let taps through. */
+  .cnum{height:26px;min-width:26px}
+  .cchip,.cmore{min-height:0;pointer-events:none}
+}
 </style>
 </head>
 <body>
@@ -1471,7 +1495,6 @@ html.walled.nofilm .fold .hero{background:#3b2a33}
     <header class="top" id="desk-top">
       <div class="top-in">
         <div class="top-left">
-          <button class="ibtn" type="button" id="mob-menu-btn" aria-label="Open menu" aria-expanded="false" aria-controls="desk-aside"><svg class="i"><use href="#i-menu"/></svg></button>
           <button type="button" class="cmd-trig" id="cmd-trigger" aria-label="Search clients, playbook, guides, tools (Cmd+K)" title="Search or jump (⌘K)">
             <svg class="i"><use href="#i-sr"/></svg>
             <span class="lbl">Search clients, playbook, guides, tools…</span>
@@ -1738,7 +1761,7 @@ html.walled.nofilm .fold .hero{background:#3b2a33}
   <a href="#projects" data-tab="projects"><svg class="i"><use href="#i-pj"/></svg><span>Projects</span></a>
   <a href="#board" data-tab="board"><svg class="i"><use href="#i-bd"/></svg><span>Board</span></a>
   <a href="#ideas" data-tab="ideas"><svg class="i"><use href="#i-id"/></svg><span>Ideas</span></a>
-  <button type="button" id="mob-bar-menu" aria-label="Open menu"><svg class="i"><use href="#i-menu"/></svg><span>Menu</span></button>
+  <button type="button" id="mob-bar-menu" aria-label="Open menu" aria-haspopup="true" aria-controls="desk-aside"><svg class="i"><use href="#i-menu"/></svg><span>Menu</span></button>
 </nav>
 
 <dialog id="cmddlg" class="cmd-dlg" aria-label="Command palette">

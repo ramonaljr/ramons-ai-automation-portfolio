@@ -735,19 +735,6 @@
   gap: 10px;
 }
 
-.mc-v2-menu-btn {
-  display: none;
-  flex: none;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  padding: 0;
-  border: 1px solid var(--mc-hair);
-  border-radius: 12px;
-  background: var(--mc-surface);
-  color: var(--mc-ink);
-}
-
 .mc-v2-search-wrap {
   position: relative;
   flex: 1;
@@ -1992,10 +1979,6 @@
     padding: 10px;
   }
 
-  .mc-v2-menu-btn {
-    display: inline-grid;
-  }
-
   .mc-v2-fold {
     display: none;
   }
@@ -2022,17 +2005,14 @@
     width: min(272px, calc(100vw - 44px));
     height: auto;
     transform: translateX(calc(-100% - 20px));
-    transition: transform 280ms var(--mc-ease);
+    visibility: hidden;
+    transition: transform 280ms var(--mc-ease), visibility 0s 280ms;
   }
 
   .mc-v2-aside.is-open {
     transform: translateX(0);
-  }
-
-  /* The whole drawer scrolls on short phones, so Settings is never hidden behind the status card. */
-  .mc-v2-nav {
-    flex-shrink: 0;
-    overflow: visible;
+    visibility: visible;
+    transition-delay: 0s;
   }
 
   .mc-v2-pulse-stats,

@@ -122,3 +122,20 @@ test('Client Desk includes command palette, theme toggle, exit-door sign out, an
   assert.match(html, /id="mob-bar-menu"/)
   assert.match(html, /<script type="application\/octet-stream" id="rv-payload">/)
 })
+
+test('Client Desk shows the bottom bar wherever the sidebar is hidden, so there is always a way to the menu', () => {
+  const css = html.slice(html.indexOf('<style'), html.lastIndexOf('</style>'))
+
+
+  // The breakpoint a rule sits in is the last @media opened before it.
+  const breakpoint = rule => {
+    const at = css.indexOf(rule)
+
+    assert.ok(at > 0, `${rule} is missing`)
+
+    return css.slice(0, at).match(/@media ?\(max-width: ?(\d+)px\)(?![\s\S]*@media)/)?.[1]
+  }
+
+  assert.equal(breakpoint('.mob-bar{display:flex'), breakpoint('html.mob-open .desk-aside{'))
+  assert.match(css, /\.mob-bar:not\(:has\(\[aria-current="page"\]\)\) button\{/)
+})

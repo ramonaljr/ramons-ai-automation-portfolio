@@ -105,6 +105,9 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'settings', label: 'Settings', group: 'System', icon: Settings }
 ]
 
+// The four daily pages sit in the phone's bottom bar; every other page is under Menu.
+const BAR_ITEMS = NAV_ITEMS.filter(item => item.group === 'Today')
+
 const sidebarListeners = new Set<() => void>()
 const colorSchemeMedia = '(prefers-color-scheme: dark)'
 
@@ -567,15 +570,6 @@ function MissionShellInner({
             <div className='mc-v2-topbar-left'>
               <button
                 type='button'
-                className='mc-v2-menu-btn'
-                onClick={() => setDrawerOpen(true)}
-                aria-label='Open navigation menu'
-              >
-                <Menu size={18} aria-hidden='true' />
-              </button>
-
-              <button
-                type='button'
                 className='mc-v2-cmd-trigger'
                 onClick={() => setPaletteOpen(true)}
                 aria-label='Search missions, leads, agents, tools, or actions (Cmd+K)'
@@ -601,7 +595,7 @@ function MissionShellInner({
 
               <button
                 type='button'
-                className='mc-v2-icon-btn'
+                className='mc-v2-icon-btn mc-v2-bell'
                 onClick={openInbox}
                 aria-label={waitingCount > 0 ? `Inbox (${waitingCount} waiting)` : 'Inbox'}
                 title={waitingCount > 0 ? `${waitingCount} waiting on you` : 'Inbox'}
@@ -688,6 +682,40 @@ function MissionShellInner({
           </main>
         </div>
       </div>
+
+      <nav className='mc-v2-bar' aria-label='Main pages'>
+        {BAR_ITEMS.map(({ id, label, icon: Icon }) => {
+          const badge = badgeFor(id)
+
+          return (
+            <button
+              key={id}
+              type='button'
+              aria-current={view === id ? 'page' : undefined}
+              onClick={() => {
+                onNavigate(id)
+                setSelectedTask(null)
+              }}
+            >
+              <span className='mc-v2-bar-icon'>
+                <Icon size={20} aria-hidden='true' />
+                {badge && <span className={`mc-v2-nav-badge${badge.warn ? ' is-warn' : ''}`}>{badge.text}</span>}
+              </span>
+              {label === 'Task Board' ? 'Tasks' : label}
+            </button>
+          )
+        })}
+        <button
+          type='button'
+          className={BAR_ITEMS.some(item => item.id === view) ? undefined : 'is-active'}
+          aria-expanded={drawerOpen}
+          aria-label='Open navigation menu'
+          onClick={() => setDrawerOpen(true)}
+        >
+          <Menu size={20} aria-hidden='true' />
+          Menu
+        </button>
+      </nav>
 
       <CommandPalette
         open={paletteOpen}
