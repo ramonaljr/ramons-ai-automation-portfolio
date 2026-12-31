@@ -23,19 +23,19 @@
 
 .mc-v2 .mc-ts-banner.is-error {
   border-color: color-mix(in srgb, var(--mc-bad) 35%, var(--mc-hair));
-  background: var(--mc-bad-soft);
+  background: linear-gradient(var(--mc-bad-soft) 0 0), var(--mc-surface);
   color: var(--mc-bad);
 }
 
 .mc-v2 .mc-ts-banner.is-ok {
   border-color: color-mix(in srgb, var(--mc-ok) 35%, var(--mc-hair));
-  background: var(--mc-ok-soft);
+  background: linear-gradient(var(--mc-ok-soft) 0 0), var(--mc-surface);
   color: var(--mc-ok);
 }
 
 .mc-v2 .mc-ts-banner.is-warn {
   border-color: color-mix(in srgb, var(--mc-warn) 35%, var(--mc-hair));
-  background: var(--mc-warn-soft);
+  background: linear-gradient(var(--mc-warn-soft) 0 0), var(--mc-surface);
   color: var(--mc-warn);
 }
 
@@ -871,6 +871,15 @@
   gap: 12px;
 }
 
+/* A heading that sits between cards needs its own glass, or the wallpaper runs through the words. */
+.mc.mc-v2:not([data-wallpaper='paper']) .mc-ts-section-head {
+  padding: 14px 18px;
+  border-radius: 18px;
+  background: var(--mc-glass);
+  backdrop-filter: blur(var(--mc-gblur, 24px)) saturate(1.35);
+  box-shadow: var(--mc-glass-shadow);
+}
+
 .mc-v2 .mc-ts-runs-stack,
 .mc-v2 .mc-ts-subs-stack {
   display: grid;
@@ -975,7 +984,7 @@
 
 .mc-v2 .mc-ts-master-item.is-selected {
   border-color: var(--mc-accent);
-  background: var(--mc-accent-wash);
+  background: linear-gradient(var(--mc-accent-wash) 0 0), var(--mc-surface);
 }
 
 .mc-v2 .mc-ts-master-item.is-read {

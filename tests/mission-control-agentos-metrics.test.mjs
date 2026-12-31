@@ -26,7 +26,7 @@ function loadTs(relativePath) {
   return moduleExports
 }
 
-const { computeAgentOsSummary, formatCompactNumber, formatCountdown, relativeTimeShort } = loadTs(
+const { agentHeadcount, computeAgentOsSummary, formatCompactNumber, formatCountdown, relativeTimeShort } = loadTs(
   '../src/lib/mission-control/agentos-metrics.ts'
 )
 
@@ -498,4 +498,36 @@ test('Open blocked assignment and blocked runtime attempt on the same assignment
   const summary = computeAgentOsSummary({ missionsData, runtime, overview: null, now })
 
   assert.equal(summary.errorCount, 2) // a1 deduped with r1 (1) + r2 extra error on a2 (1)
+})
+
+test('agentHeadcount counts the registry once, whatever else the runtime reports', () => {
+  const now = Date.UTC(2026, 11, 6, 12, 0, 0)
+
+  const roster = [
+    { slug: 'scout', displayName: 'Scout', department: 'Sales', status: 'active' },
+    { slug: 'finance', displayName: 'Finance', department: 'Finance', status: 'paused' },
+    { slug: 'old', displayName: 'Old', department: 'Sales', status: 'retired' }
+  ]
+
+  const runtime = {
+    status: 'current',
+    lastPollAt: null,
+    profiles: ['scout', 'finance', 'nash', 'spare'].map(profile => ({
+      profile,
+      lastCheck: 'ready',
+      active: [],
+      latest: null
+    }))
+  }
+
+  const summary = computeAgentOsSummary({ roster, runtime, now })
+
+  // The runtime knows more profiles than the registry has agents; the headline must not add them up.
+  assert.equal(summary.collectives.length, 4)
+  assert.deepEqual(agentHeadcount(summary, roster), { total: 2, online: 1, busy: 0 })
+
+  // Until the registry loads, the known agents are the best count there is.
+  const early = computeAgentOsSummary({ roster: [], now })
+
+  assert.deepEqual(agentHeadcount(early, []), { total: 10, online: 0, busy: 0 })
 })

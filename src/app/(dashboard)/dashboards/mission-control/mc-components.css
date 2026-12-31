@@ -86,7 +86,7 @@
   padding: 10px 14px;
   border-radius: var(--mc-radius-sm);
   border: 1px solid color-mix(in oklab, var(--mc-bad) 35%, transparent);
-  background: var(--mc-bad-soft);
+  background: linear-gradient(var(--mc-bad-soft) 0 0), var(--mc-surface);
   color: var(--mc-bad);
   font-size: 0.84rem;
   font-weight: 500;
@@ -418,7 +418,7 @@
 .mc.mc-v2 .mc-block-banner {
   padding: 10px 12px;
   border-radius: 12px;
-  background: var(--mc-bad-soft);
+  background: linear-gradient(var(--mc-bad-soft) 0 0), var(--mc-surface);
   color: var(--mc-bad);
   font-size: 0.82rem;
   font-weight: 500;

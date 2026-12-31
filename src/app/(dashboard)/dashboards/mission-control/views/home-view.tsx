@@ -19,7 +19,7 @@ import { RingStats } from '@/components/ui/ring-stats'
 import { StatCard } from '@/components/ui/stat-card'
 import { StatusIcon, type WorkflowStatus } from '@/components/ui/status-icon'
 import { pipelineCounts } from '@/lib/client-desk/pipeline'
-import { computeAgentOsSummary, relativeTimeShort } from '@/lib/mission-control/agentos-metrics'
+import { agentHeadcount, computeAgentOsSummary, relativeTimeShort } from '@/lib/mission-control/agentos-metrics'
 import { boardOnlyDown } from '@/lib/mission-control/connection'
 import { isOpenMission, type Mission } from '@/lib/mission-control/missions'
 
@@ -240,8 +240,7 @@ export function HomeView({ onNavigate, onOpenWorkflow, onOpenNewMission, overvie
     return { state: 'ok', label: 'Connected' }
   }, [boardDown, isChecking, runtimeState])
 
-  const onlineAgents = agentSummary.activeAgents + agentSummary.idleAgents
-  const totalAgents = agentSummary.collectives.length
+  const { online: onlineAgents, total: totalAgents, busy: busyAgents } = agentHeadcount(agentSummary, roster)
   const pipelineFollowUps = pipeline.summary ? pipeline.summary.dueToday + pipeline.summary.needsNudge : null
 
   const leaderboardAgents = useMemo(
@@ -427,7 +426,7 @@ export function HomeView({ onNavigate, onOpenWorkflow, onOpenNewMission, overvie
           <StatCard
             label='Live agents'
             value={onlineAgents}
-            comparison={`${totalAgents > 0 ? `of ${totalAgents} · ` : ''}${agentSummary.activeAgents} busy`}
+            comparison={`${totalAgents > 0 ? `of ${totalAgents} · ` : ''}${busyAgents} busy`}
           />
           <button type='button' className='mc-home-stat-jump' onClick={() => onNavigate('agents')}>
             View agents <ArrowRight size={12} aria-hidden='true' />

@@ -44,7 +44,7 @@ import {
 import { motion, MotionConfig } from 'motion/react'
 
 import { rememberDashboard } from '@/lib/dashboard-home'
-import { computeAgentOsSummary } from '@/lib/mission-control/agentos-metrics'
+import { agentHeadcount, computeAgentOsSummary } from '@/lib/mission-control/agentos-metrics'
 import { boardDownLabel, boardOnlyDown, parseWorkerPollStatus } from '@/lib/mission-control/connection'
 import type { MissionControlOverview } from '@/lib/mission-control/types'
 import {
@@ -224,8 +224,7 @@ function MissionShellInner({
   const openMissionsCount = pulse.openMissions
 
   const agentSummary = computeAgentOsSummary({ missionsData, runtime, overview, roster })
-  const onlineAgentsCount = agentSummary.activeAgents + agentSummary.idleAgents
-  const totalAgentsCount = agentSummary.collectives.length
+  const { online: onlineAgentsCount, total: totalAgentsCount } = agentHeadcount(agentSummary, roster)
   const activeRunsCount = (runtime?.profiles ?? []).reduce((sum, profile) => sum + profile.active.length, 0)
   const maxConcurrent = Math.max(1, runtime?.maxConcurrent ?? runtime?.settings?.maxConcurrent ?? 4)
   const capacityPct = Math.min(100, Math.round((activeRunsCount / maxConcurrent) * 100))

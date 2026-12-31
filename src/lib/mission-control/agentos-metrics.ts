@@ -257,6 +257,39 @@ export function actorLabel(actor: string): string {
 }
 
 /**
+ * The one agent count every page shows. The registry decides who counts; the runtime only says who is ready.
+ * Until the registry loads, the known agents stand in for it.
+ */
+export function agentHeadcount(
+  summary: Pick<AgentOsSummary, 'collectives'>,
+  roster?: AgentRosterEntry[] | null
+): { total: number; online: number; busy: number } {
+  const registry = visibleRoster(roster ?? [])
+
+  if (!registry.length) {
+    return {
+      total: summary.collectives.length,
+      online: summary.collectives.filter(c => c.status !== 'dormant').length,
+      busy: summary.collectives.filter(c => c.status === 'active').length
+    }
+  }
+
+  const statusById = new Map(summary.collectives.map(c => [c.id, c.status]))
+
+  // The runtime may report an agent under its slug or its Hermes profile name.
+  const has = (agent: AgentRosterEntry, wanted: (status?: string) => boolean) =>
+    wanted(statusById.get(agent.slug)) || wanted(statusById.get(agent.hermesProfile))
+
+  const working = registry.filter(agent => agent.status === 'active')
+
+  return {
+    total: registry.length,
+    online: working.filter(agent => has(agent, status => status === 'active' || status === 'idle')).length,
+    busy: working.filter(agent => has(agent, status => status === 'active')).length
+  }
+}
+
+/**
  * Computes AgentOS dashboard metrics from missions, runtime diagnostics, and board overview.
  */
 export function computeAgentOsSummary({

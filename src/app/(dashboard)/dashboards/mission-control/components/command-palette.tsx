@@ -24,7 +24,7 @@ import type { ClientDeskSnapshot } from '@/lib/client-desk/pipeline'
 import type { AgentRosterEntry } from '@/lib/mission-control/agents'
 import type { Mission } from '@/lib/mission-control/missions'
 import { TOOL_REGISTRY } from '@/lib/mission-control/tool-registry'
-import type { View } from '@/lib/mission-control/views'
+import type { PipelineSubTab, View } from '@/lib/mission-control/views'
 
 import type { McNavigateOptions } from '../mc-view-types'
 
@@ -55,6 +55,33 @@ function GroupIcon({ group }: { group: OmniGroup }) {
       return <Wrench size={14} aria-hidden='true' />
   }
 }
+
+// Words people type for things that live inside a page, so the page still comes up.
+const PAGE_KEYWORDS: Partial<Record<View, string>> = {
+  tasks: 'missions board kanban',
+  knowledge: 'documents sop memory layers',
+  prompts: 'agent briefs agency templates',
+  automations: 'schedules timers follow-ups n8n',
+  integrations: 'connectors webhooks n8n ingest key',
+  settings: 'appearance wallpaper runtime limits always-on routing safety workspace'
+}
+
+// Tabs that open straight from search.
+const PIPELINE_TABS: ReadonlyArray<{ id: PipelineSubTab; label: string; words: string }> = [
+  { id: 'leads', label: 'Leads inbox', words: 'new leads enquiries' },
+  { id: 'outreach', label: 'Outreach', words: 'follow-ups contacts tracker' },
+  { id: 'clients', label: 'Clients', words: 'engagements' },
+  { id: 'scorecard', label: 'Scorecard', words: 'daily numbers replies calls' },
+  { id: 'upwork', label: 'Upwork log', words: 'proposals connects bids' }
+]
+
+const EVENT_TABS: ReadonlyArray<{ view: 'agents' | 'conversations'; id: string; label: string; words: string }> = [
+  { view: 'conversations', id: 'inbox', label: 'Inbox', words: 'incoming messages' },
+  { view: 'conversations', id: 'outbox', label: 'Outbox', words: 'outgoing messages queued sent' },
+  { view: 'agents', id: 'health', label: 'Agent health', words: 'checks' },
+  { view: 'agents', id: 'capabilities', label: 'Capabilities', words: 'skills agents can do' },
+  { view: 'agents', id: 'workers', label: 'Workers', words: 'persistent worker agents' }
+]
 
 const GROUP_ORDER: OmniGroup[] = ['Quick Actions', 'Pages', 'Live Missions', 'Pipeline Leads', 'Agents', 'Tools']
 
@@ -202,9 +229,34 @@ export function CommandPalette({
       group: 'Pages',
       label: view.label,
       hint: view.group ?? 'Page',
-      searchText: `${view.label} ${view.id} ${view.group ?? ''}`,
+      searchText: `${view.label} ${view.id} ${view.group ?? ''} ${PAGE_KEYWORDS[view.id] ?? ''}`,
       run: () => onNavigate(view.id)
     }))
+
+    const tabs: OmniItem[] = [
+      ...PIPELINE_TABS.map(tab => ({
+        id: `tab:pipeline:${tab.id}`,
+        group: 'Pages' as const,
+        label: tab.label,
+        hint: 'Pipeline',
+        searchText: `${tab.label} ${tab.words}`,
+        run: () => onNavigate('pipeline', { pipelineTab: tab.id })
+      })),
+      ...EVENT_TABS.map(tab => ({
+        id: `tab:${tab.view}:${tab.id}`,
+        group: 'Pages' as const,
+        label: tab.label,
+        hint: tab.view === 'agents' ? 'Agents' : 'Conversations',
+        searchText: `${tab.label} ${tab.words}`,
+        run: () => {
+          setSessionTab(tab.view === 'agents' ? 'mc-agents-tab' : 'mc-conv-tab', tab.id)
+          onNavigate(tab.view)
+          window.dispatchEvent(
+            new CustomEvent(tab.view === 'agents' ? 'mc-open-agents-tab' : 'mc-open-conv-tab', { detail: tab.id })
+          )
+        }
+      }))
+    ]
 
     const missionItems: OmniItem[] = missions.map(mission => ({
       id: `mission:${mission.id}`,
@@ -242,7 +294,7 @@ export function CommandPalette({
       run: () => onNavigate('integrations')
     }))
 
-    return [...actions, ...pages, ...missionItems, ...leadItems, ...agentItems, ...toolItems]
+    return [...actions, ...pages, ...tabs, ...missionItems, ...leadItems, ...agentItems, ...toolItems]
   }, [views, missions, leads, roster, onNavigate, onOpenWorkflow, onOpenNewMission])
 
   const matches = useMemo(() => {
@@ -251,7 +303,7 @@ export function CommandPalette({
     if (!q) {
       return [
         ...allItems.filter(item => item.group === 'Quick Actions'),
-        ...allItems.filter(item => item.group === 'Pages').slice(0, 6),
+        ...allItems.filter(item => item.id.startsWith('page:')),
         ...allItems.filter(item => item.group === 'Live Missions').slice(0, 4),
         ...allItems.filter(item => item.group === 'Agents').slice(0, 3)
       ]
