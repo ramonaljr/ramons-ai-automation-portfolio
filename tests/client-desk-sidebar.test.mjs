@@ -21,19 +21,39 @@ test('Client Desk renders skip link and collapsible sidebar shell', () => {
   assert.match(html, /<body>\s*<a class="skip-link" href="#main">Skip to main content<\/a>/)
   assert.match(html, /<aside class="desk-aside" id="desk-aside" aria-label="Client Desk sidebar">/)
   assert.match(html, /id="sb-toggle"/)
-  assert.match(html, /id="sb-client"/)
-  assert.match(html, /id="sb-engsel"/)
-  assert.match(html, /id="sb-mbar"/)
-  assert.match(html, /id="sb-mpct"/)
-  assert.match(html, /id="sb-newbtn"/)
-  assert.match(html, /id="sb-delbtn"/)
 })
 
-test('Client Desk sidebar has all 3 nav groups and all 10 data-tab links', () => {
-  for (const label of ['Workspace', 'Delivery', 'Toolkit']) {
-    assert.match(html, new RegExp(`<span class="sb-glbl">${label}<\\/span>`))
+test('the client picker lives in the top bar, once, and never in the sidebar', () => {
+  const top = html.match(/<header class="top" id="desk-top">[\s\S]*?<\/header>/)[0]
+  const aside = html.match(/<aside class="desk-aside"[\s\S]*?<\/aside>/)[0]
+
+  for (const id of ['cpick', 'cp-sel', 'cp-pct', 'cp-new', 'cp-del', 'cp-add']) {
+    assert.match(top, new RegExp(`id="${id}"`))
+    assert.equal(html.split(`id="${id}"`).length, 2, `${id} should appear once`)
   }
 
+  assert.doesNotMatch(aside, /<select/)
+
+  // The bar has to let the client menu hang below it.
+  assert.doesNotMatch(html.match(/\n\.top\{[^}]*\}/)[0], /overflow:hidden/)
+})
+
+test('Client Desk menu is grouped into Work, This client and Library', () => {
+  const nav = html.match(/<nav class="sb-nav" id="nav"[\s\S]*?<\/nav>/)[0]
+
+  const groups = nav.split('<div class="sb-grp">').slice(1).map(group => [
+    group.match(/sb-glbl">(.*?)</)[1],
+    [...group.matchAll(/data-tab="(\w+)"/g)].map(match => match[1])
+  ])
+
+  assert.deepEqual(groups, [
+    ['Work', ['overview', 'projects', 'board', 'timeline', 'calendar']],
+    ['This client', ['playbook', 'tools']],
+    ['Library', ['ideas', 'guides', 'templates']]
+  ])
+})
+
+test('Client Desk sidebar has all 10 data-tab links and their counts', () => {
   const navMatch = html.match(/<nav class="sb-nav" id="nav"[\s\S]*?<\/nav>/)
 
   assert.ok(navMatch, 'expected #nav sidebar navigation')
@@ -82,7 +102,7 @@ test('Brand switcher menu includes complete destinations and keyboard menu roles
 
 test('Client Desk matches Mission Control floating layout with true frosted glass and dark pulse footer', () => {
   assert.match(html, /\.app-shell\{display:grid;grid-template-columns:var\(--sb-w\) minmax\(0,1fr\);gap:18px/)
-  assert.match(html, /class="sb-pulse" id="sb-client"/)
+  assert.match(html, /class="sb-pulse"/)
   assert.match(html, /id="sb-stat-clients"/)
   assert.match(html, /id="sb-stat-tasks"/)
   assert.match(html, /<header class="top" id="desk-top">[\s\S]*?id="cmd-trigger"/)
