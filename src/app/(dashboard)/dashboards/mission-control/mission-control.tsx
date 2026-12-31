@@ -7,11 +7,13 @@ import {
   useState,
   useSyncExternalStore,
   type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
   type RefObject
 } from 'react'
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { flushSync } from 'react-dom'
 import {
   ArrowUpRight,
   BarChart3,
@@ -44,6 +46,7 @@ import {
 import { motion, MotionConfig } from 'motion/react'
 
 import { rememberDashboard } from '@/lib/dashboard-home'
+import { DASHBOARDS } from '@/lib/dashboards'
 import { agentHeadcount, computeAgentOsSummary } from '@/lib/mission-control/agentos-metrics'
 import { boardDownLabel, boardOnlyDown, parseWorkerPollStatus } from '@/lib/mission-control/connection'
 import type { MissionControlOverview } from '@/lib/mission-control/types'
@@ -245,6 +248,40 @@ function MissionShellInner({
     sidebarListeners.forEach(listener => listener())
   }
 
+  const menuItems = () => [...(brandMenuRef.current?.querySelectorAll<HTMLElement>("[role^='menuitem']") ?? [])]
+
+  const openMenuByKey = (event: ReactKeyboardEvent) => {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+    event.preventDefault()
+    flushSync(() => setBrandMenuOpen(true))
+    menuItems()
+      .at(event.key === 'ArrowDown' ? 0 : -1)
+      ?.focus()
+  }
+
+  const moveInMenu = (event: ReactKeyboardEvent) => {
+    const items = menuItems()
+    const at = items.indexOf(document.activeElement as HTMLElement)
+
+    const next = {
+      ArrowDown: (at + 1) % items.length,
+      ArrowUp: (at - 1 + items.length) % items.length,
+      Home: 0,
+      End: items.length - 1
+    }[event.key]
+
+    if (next !== undefined) {
+      event.preventDefault()
+      items[next]?.focus()
+    } else if (event.key === 'Escape') {
+      // Close the menu only, not the phone drawer it sits in.
+      event.stopPropagation()
+      event.nativeEvent.stopImmediatePropagation()
+      setBrandMenuOpen(false)
+      brandMenuRef.current?.querySelector<HTMLElement>('.mc-v2-brand')?.focus()
+    }
+  }
+
   useEffect(() => {
     if (!brandMenuOpen && !drawerOpen) return
 
@@ -367,7 +404,8 @@ function MissionShellInner({
               aria-haspopup='menu'
               aria-expanded={brandMenuOpen}
               onClick={() => setBrandMenuOpen(open => !open)}
-              title='Switch workspace'
+              title='Switch dashboard'
+              onKeyDown={openMenuByKey}
             >
               <span className='mc-v2-brand-mark' aria-hidden='true'>
                 <Compass size={19} />
@@ -405,49 +443,46 @@ function MissionShellInner({
             </button>
 
             {brandMenuOpen && (
-              <div className='mc-v2-brand-drop' role='menu' aria-label='Switch dashboard'>
-                <button
-                  type='button'
-                  role='menuitemradio'
-                  aria-checked='true'
-                  className='is-active'
-                  onClick={() => {
-                    onNavigate('home')
-                    setBrandMenuOpen(false)
-                    setDrawerOpen(false)
-                  }}
-                >
-                  <span>
-                    <strong>Mission Control</strong>
-                    <small>AI agents, Pipeline &amp; operations</small>
-                  </span>
-                  <Check size={15} aria-hidden='true' />
-                </button>
-                <a
-                  role='menuitemradio'
-                  aria-checked='false'
-                  href='/dashboard'
-                  onClick={() => {
-                    rememberDashboard('client-desk')
-                    setBrandMenuOpen(false)
-                  }}
-                >
-                  <span>
-                    <strong>Client Desk</strong>
-                    <small>Projects, Playbook, Board, ROI &amp; Ideas</small>
-                  </span>
-                </a>
+              <div className='mc-v2-brand-drop' role='menu' aria-label='Switch dashboard' onKeyDown={moveInMenu}>
+                {DASHBOARDS.map(dashboard => {
+                  const current = dashboard.id === 'mission-control'
+
+                  return (
+                    <a
+                      key={dashboard.id}
+                      role='menuitemradio'
+                      aria-checked={current}
+                      className={current ? 'is-active' : undefined}
+                      href={current ? '#home' : dashboard.href}
+                      onClick={event => {
+                        setBrandMenuOpen(false)
+
+                        if (current) {
+                          event.preventDefault()
+                          onNavigate('home')
+                          setDrawerOpen(false)
+                        } else if (dashboard.remember) {
+                          rememberDashboard(dashboard.remember)
+                        }
+                      }}
+                    >
+                      <span>
+                        <strong>{dashboard.name}</strong>
+                        <small>{dashboard.detail}</small>
+                      </span>
+                      {current && <Check size={15} aria-hidden='true' />}
+                    </a>
+                  )
+                })}
                 <Link role='menuitem' href='/dashboards' onClick={() => setBrandMenuOpen(false)}>
                   <span>
                     <strong>All dashboards</strong>
-                    <small>Pick another workspace</small>
                   </span>
                   <LayoutGrid size={15} aria-hidden='true' />
                 </Link>
                 <button type='button' role='menuitem' onClick={() => void handleSignOut()}>
                   <span>
                     <strong>Sign out</strong>
-                    <small>Ends this session on this device</small>
                   </span>
                   <LogOut size={15} aria-hidden='true' />
                 </button>

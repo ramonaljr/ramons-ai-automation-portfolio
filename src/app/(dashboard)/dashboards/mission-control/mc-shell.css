@@ -335,7 +335,13 @@
   transition: background 140ms ease;
 }
 
-.mc-v2-brand-drop :is(a, button):hover {
+@media (max-width: 900px) {
+  .mc-v2-brand-drop :is(a, button) {
+    min-height: 44px;
+  }
+}
+
+.mc-v2-brand-drop :is(a, button):is(:hover, :focus-visible) {
   background: var(--mc-raised);
 }
 
@@ -622,6 +628,11 @@
 .mc-v2.mc-v2-min .mc-v2-nav-item {
   justify-content: center;
   padding: 0;
+}
+
+/* The sidebar scrolls, which would cut the wider menu off at its edge. */
+.mc-v2.mc-v2-min .mc-v2-aside:has(.mc-v2-brand-drop) {
+  overflow: visible;
 }
 
 .mc-v2.mc-v2-min .mc-v2-brand-drop {

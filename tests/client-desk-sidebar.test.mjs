@@ -73,9 +73,11 @@ test('Brand switcher menu includes complete destinations and keyboard menu roles
   assert.match(dd, /role="menuitem"/)
   assert.match(dd, /href="#overview"/)
   assert.match(dd, /href="\/dashboards\/mission-control"/)
-  assert.match(dd, /href="\/dashboards\/mission-control#pipeline"/)
   assert.match(dd, /href="\/dashboards"/)
   assert.match(dd, /data-signout/)
+
+  // Pipeline is a Mission Control page, not a dashboard: its shortcut sits at the foot of the sidebar.
+  assert.match(html, /class="sb-pulse-desk" data-brand-dest="pipeline"/)
 })
 
 test('Client Desk matches Mission Control floating layout with true frosted glass and dark pulse footer', () => {
