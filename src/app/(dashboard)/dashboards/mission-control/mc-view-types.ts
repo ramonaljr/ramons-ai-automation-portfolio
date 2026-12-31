@@ -1,15 +1,9 @@
 import type { MissionControlOverview } from '@/lib/mission-control/types'
-import type { PipelineSubTab, View } from '@/lib/mission-control/views'
+import type { RouteOptions, View, ViewTab } from '@/lib/mission-control/views'
 
 import type { useMissionAppearance } from './appearance'
 
-export type { PipelineSubTab }
-
-export type McNavigateOptions = {
-  pipelineTab?: PipelineSubTab
-  missionId?: string
-  dept?: string
-}
+export type McNavigateOptions = RouteOptions
 
 export type McShellNav = {
   onNavigate: (view: View, opts?: McNavigateOptions) => void
@@ -17,9 +11,16 @@ export type McShellNav = {
   onOpenNewMission: () => void
 }
 
-export type McViewProps = McShellNav & {
-  overview: MissionControlOverview | null
-  connection: string
-  appearance: ReturnType<typeof useMissionAppearance>['appearance']
-  reducedMotion: boolean
+/** The open tab comes from the address, so Back, reload and shared links all land on it. */
+export type McTabProps = {
+  tab: ViewTab | null
+  onTabChange: (tab: ViewTab) => void
 }
+
+export type McViewProps = McShellNav &
+  McTabProps & {
+    overview: MissionControlOverview | null
+    connection: string
+    appearance: ReturnType<typeof useMissionAppearance>['appearance']
+    reducedMotion: boolean
+  }

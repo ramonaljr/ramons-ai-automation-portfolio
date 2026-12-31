@@ -142,9 +142,9 @@ ssh root@189.31.32.41 'cat /root/mission-control/secrets/agent-tools-mcp.token'
    - Token: contents of `/root/mission-control/secrets/agent-tools-mcp.token`
    - Import `integrations/n8n/mission-control/agent-tools-mcp-v1.json`, set the runner workflow ID on all 10 tool nodes, and bind this Bearer Auth credential on the **Agent Tools MCP Server** trigger. Save.
 
-### 3c. Create Intake Keys in Mission Control Integrations
+### 3c. Create Intake Keys in Mission Control Connections
 
-In Mission Control → **Integrations → Intake keys**:
+In Mission Control → **Connections → Intake keys**:
 1. Create an **`outbox`** intake key (shown once). Save it in n8n as **Bearer Auth** credential **`Mission Control Outbox Intake Bearer`** and bind on `Claim urgent`, `Claim digest`, `Mark urgent`, `Mark digest` in `outbox-dispatcher-v1.json` (plus bind your Slack API credential on `Post urgent to Slack` and `Post digest to Slack`).
 2. Create an **`incident`** intake key (shown once). Save it in n8n as **Bearer Auth** credential **`Mission Control Incident Intake Bearer`** and bind on `n8n-error-to-incident-v2.json`.
 3. *(Optional)* Create a **`support`** intake key if enabling `client-email-to-inbox-v1.json`.
@@ -220,16 +220,16 @@ Also ensure the existing auth/database vars remain set:
 Run through all 11 checks on `https://ramonvallejera.com/dashboards/mission-control` after the Vercel deploy finishes:
 
 - [ ] **1. Shell & Hermes Status:** Topbar pill and sidebar pulse footer read **Connected** (not Stale / Paused / Offline), and switching themes (`Paper`, `Dark`, `Obsidian`) keeps full readability.
-- [ ] **2. Ask Hermes Q&A + Plan (`#conversations`):** Send a short `Quick Answer` (`direct_answer`) prompt and confirm live SSE streaming + completion; send a `Plan Mission` (`custom_mission`) prompt and verify the plan link opens in `#workflows`.
+- [ ] **2. Ask Hermes Q&A + Plan (`#hermes`):** Send a short `Quick Answer` (`direct_answer`) prompt and confirm live SSE streaming + completion; send a `Plan Mission` (`custom_mission`) prompt and verify the plan link opens in `#workflows`.
 - [ ] **3. Governance Kill-Switch Dry Check (`#agents` → `Governance & Capital`):** Open Governance, inspect current policy & kill-switch state, and verify dry-check/toggle controls respond cleanly (restore to active/unpaused if tested).
-- [ ] **4. Tool Switches (`#integrations` / Tools):** Verify agent tools show **Connected** (driven by `lastCheck === 'ready'` and `toolsOk !== false`). Toggle one harmless sandbox tool off and back on; verify persistence on reload.
+- [ ] **4. Tool Switches (`#connections/tools`):** Verify agent tools show **Connected** (driven by `lastCheck === 'ready'` and `toolsOk !== false`). Toggle one harmless sandbox tool off and back on; verify persistence on reload.
 - [ ] **5. Pipeline Kickoff + Deal Mission (`#pipeline`):** Confirm Pipeline loads leads/outreach/clients without duplicate network errors; open a deal-mission trigger (`Lead review` or `Pre-call brief`) and confirm the single shell `CreateMissionModal` opens pre-filled. Test `Start kickoff` navigates to the new mission ID cleanly.
-- [ ] **6. Approvals Confirm-Code (`#conversations` → Approvals):** Confirm staged connector actions show channel icons, email preview card, and `Verify / Reconcile` for dispatching/needs-review items; verify high-risk actions (`invoice_draft`, `contract_send`) enforce the expiring 6-character confirm code.
-- [ ] **7. Notifications Inline Triage (`#notifications`):** Verify waiting-on-you items render with inline actions and clear immediately when resolved or dismissed.
-- [ ] **8. Batched Audit Log (`#audit`):** Confirm recent `mc_tool_calls` load in a single batched request (`GET /api/mission-control/tool-calls?limit=150`) with zero per-mission N+1 waterfall.
+- [ ] **6. Approvals Confirm-Code (`#inbox/approvals`):** Confirm staged connector actions show channel icons, email preview card, and `Verify / Reconcile` for dispatching/needs-review items; verify high-risk actions (`invoice_draft`, `contract_send`) enforce the expiring 6-character confirm code.
+- [ ] **7. Inbox Alerts Inline Triage (`#inbox`):** Verify waiting-on-you items render with inline actions and clear immediately when resolved or dismissed.
+- [ ] **8. Batched Audit Log (`#analytics/audit`):** Confirm recent `mc_tool_calls` load in a single batched request (`GET /api/mission-control/tool-calls?limit=150`) with zero per-mission N+1 waterfall.
 - [ ] **9. Workflows Swarm + Replay (`#workflows`):** Open a mission canvas, inspect consult edges (`mc-n8n-edge is-consult`), open the `Consults` inspector tab, and step through Replay playback controls.
-- [ ] **10. Prompts `SOUL.md` Briefs (`#prompts`):** Confirm role briefs load from `GET /api/mission-control/roles` (no 404s or missing roles) and "Run in Ask Hermes" routes straight to `#conversations` → Ask Hermes with the prompt pre-filled.
-- [ ] **11. Spend, Subscriptions & Live n8n Executions (`#analytics` & `#integrations`):** Confirm run costs/tokens and subscriptions load, and live n8n workflows + last 20 sanitized executions appear via `GET /api/mission-control/n8n` (no credentials or raw payloads leaked).
+- [ ] **10. Prompts `SOUL.md` Briefs (`#knowledge/briefs`):** Confirm role briefs load from `GET /api/mission-control/roles` (no 404s or missing roles) and "Run in Ask Hermes" routes straight to `#hermes` with the prompt pre-filled.
+- [ ] **11. Spend, Subscriptions & Live n8n Executions (`#analytics` & `#connections`):** Confirm run costs/tokens and subscriptions load, and live n8n workflows + last 20 sanitized executions appear via `GET /api/mission-control/n8n` (no credentials or raw payloads leaked).
 
 ### Quick Rollback
 

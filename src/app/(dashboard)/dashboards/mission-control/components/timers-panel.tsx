@@ -62,8 +62,7 @@ export function TimersPanel({
     }
 
     selectMission(missionId)
-    window.dispatchEvent(new CustomEvent('mc-navigate', { detail: 'tasks' }))
-    window.setTimeout(() => window.dispatchEvent(new Event('mc-open-missions-tab')), 40)
+    window.dispatchEvent(new CustomEvent('mc-navigate', { detail: 'tasks/missions' }))
   }
 
   async function cancel(timer: MissionTimer) {

@@ -1,13 +1,12 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import { ArrowRight, LayoutGrid, Table2 } from 'lucide-react'
 
 import { agentHeadcount, computeAgentOsSummary, relativeTimeShort } from '@/lib/mission-control/agentos-metrics'
 import { visibleRoster } from '@/lib/mission-control/agents'
-import type { MissionControlOverview } from '@/lib/mission-control/types'
-import type { View } from '@/lib/mission-control/views'
+import { tabFor, type TabOf } from '@/lib/mission-control/views'
 
 import { AgentAvatar } from '../components/agent-avatar'
 import { AgentRosterTable } from '../components/agent-roster-table'
@@ -16,62 +15,17 @@ import { EvalScorecard } from '../components/eval-scorecard'
 import { GovernancePanel } from '../components/governance-panel'
 import { McPillTabs, McSearchField } from '../components/tokari-ui'
 import { WorkerAgentsSection } from '../components/worker-agents-section'
+import type { McViewProps } from '../mc-view-types'
 import { useMissionControl } from '../mission-control-context'
 import '../agentos-uistacks.css'
 import './setup-views.css'
 
-type AgentsTab = 'roster' | 'health' | 'governance' | 'capabilities' | 'workers'
-
-const AGENTS_TABS: readonly AgentsTab[] = ['roster', 'health', 'governance', 'capabilities', 'workers']
-
-function isAgentsTab(value: string): value is AgentsTab {
-  return (AGENTS_TABS as readonly string[]).includes(value)
-}
-
-export function AgentsView({
-  overview,
-  onNavigate
-}: {
-  overview: MissionControlOverview | null
-  onNavigate: (v: View) => void
-}) {
+export function AgentsView({ overview, onNavigate, onOpenWorkflow, tab: openTab, onTabChange }: McViewProps) {
+  const tab = tabFor('agents', openTab)
   const { missionsData, runtime, roster, rosterAvailable, reloadRoster, selectMission } = useMissionControl()
-  const [tab, setTab] = useState<AgentsTab>('roster')
   const [query, setQuery] = useState('')
   const [deptFilter, setDeptFilter] = useState('all')
   const [rosterView, setRosterView] = useState<'table' | 'cards'>('table')
-
-  useEffect(() => {
-    try {
-      const requested = sessionStorage.getItem('mc-agents-tab')
-
-      if (requested) {
-        sessionStorage.removeItem('mc-agents-tab')
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- consume one-shot navigation intent on mount
-        if (isAgentsTab(requested)) setTab(requested)
-      }
-    } catch {
-      // Ignore storage errors.
-    }
-
-    const onOpenAgentsTab = (event: Event) => {
-      const next = String((event as CustomEvent<unknown>).detail ?? '')
-
-      if (!isAgentsTab(next)) return
-
-      try {
-        sessionStorage.removeItem('mc-agents-tab')
-      } catch {
-        // Ignore storage errors.
-      }
-
-      setTab(next)
-    }
-
-    window.addEventListener('mc-open-agents-tab', onOpenAgentsTab)
-
-    return () => window.removeEventListener('mc-open-agents-tab', onOpenAgentsTab)
-  }, [])
 
   const latestMissionUpdate = useMemo(
     () => (missionsData?.missions ?? []).reduce((latest, m) => (m.updatedAt > latest ? m.updatedAt : latest), ''),
@@ -150,33 +104,25 @@ export function AgentsView({
     return { weekTotal, topAgent, avgSuccessRate, attentionCount }
   }, [missionsData, runtime, summary.collectives])
 
-  function openMission(missionId: string) {
-    selectMission(missionId)
-    onNavigate('workflows')
-  }
-
   function openAgentSwarm(slug: string, department: string) {
     const matching = (missionsData?.missions ?? []).find(mission =>
       mission.assignments.some(step => step.assignee === slug || step.department === department)
     )
 
-    if (matching) {
-      selectMission(matching.id)
-    }
-
-    onNavigate('workflows')
+    if (matching) selectMission(matching.id)
+    onNavigate('workflows', { dept: department })
   }
 
   return (
     <section className='mc-v2-page' aria-label='Agents workspace'>
       <header className='mc-v2-page-head'>
         <div className='mc-v2-page-title'>
-          <span className='mc-v2-eyebrow'>Work</span>
+          <span className='mc-v2-eyebrow'>AI team</span>
           <h1>Agents</h1>
           <p>Live registry, onboarding, health checks, governance, token capital, capabilities, and persistent workers.</p>
         </div>
-        <button type='button' className='mc-v2-btn' onClick={() => onNavigate('prompts')}>
-          Inspect policies <ArrowRight size={14} aria-hidden='true' />
+        <button type='button' className='mc-v2-btn' onClick={() => onNavigate('knowledge', { tab: 'briefs' })}>
+          Read agent briefs <ArrowRight size={14} aria-hidden='true' />
         </button>
       </header>
 
@@ -209,11 +155,11 @@ export function AgentsView({
         </article>
       </div>
 
-      <McPillTabs<AgentsTab>
+      <McPillTabs<TabOf<'agents'>>
         layoutId='mc-agents-tab'
         ariaLabel='Agents sections'
         value={tab}
-        onChange={setTab}
+        onChange={onTabChange}
         tabs={[
           { id: 'roster', label: 'Roster', count: roster.length },
           { id: 'health', label: 'Health', count: healthStats.attentionCount },
@@ -436,7 +382,7 @@ export function AgentsView({
             <EvalScorecard
               missions={missionsData?.missions ?? []}
               collectives={summary.collectives}
-              onOpenMission={openMission}
+              onOpenMission={onOpenWorkflow}
             />
           </div>
         </div>
@@ -455,8 +401,8 @@ export function AgentsView({
           <WorkerAgentsSection refreshKey={latestMissionUpdate} />
           <p className='mc-v2-note'>
             Persistent workers run on schedules and event triggers. Manage schedules and triggers in{' '}
-            <button type='button' className='mc-v2-btn is-sm is-ghost' onClick={() => onNavigate('automations')}>
-              Automations
+            <button type='button' className='mc-v2-btn is-sm is-ghost' onClick={() => onNavigate('schedules')}>
+              Schedules
             </button>
           </p>
         </div>

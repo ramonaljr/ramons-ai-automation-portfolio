@@ -56,18 +56,16 @@ const MC_POST_ROUTES = [
 
 const MC_VIEWS = [
   'home',
+  'inbox',
   'pipeline',
-  'agents',
-  'conversations',
-  'workflows',
   'tasks',
+  'agents',
+  'hermes',
+  'workflows',
   'knowledge',
-  'prompts',
-  'integrations',
-  'automations',
+  'connections',
+  'schedules',
   'analytics',
-  'notifications',
-  'audit',
   'settings'
 ] as const
 
@@ -131,7 +129,7 @@ test.describe('signed in', () => {
 
   test.skip(!email || !password, 'Set E2E_EMAIL and E2E_PASSWORD to run the signed-in check.')
 
-  test('the owner reaches Mission Control and traverses all 14 views without crashes', async ({ page }) => {
+  test('the owner reaches Mission Control and traverses all 12 views without crashes', async ({ page }) => {
     const pageErrors: string[] = []
 
     page.on('pageerror', err => pageErrors.push(err.message))

@@ -570,7 +570,7 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
                   ? undefined
                   : () => {
                       selectMission(action.mission_id)
-                      window.dispatchEvent(new Event('mc-open-missions-tab'))
+                      window.dispatchEvent(new CustomEvent('mc-navigate', { detail: 'tasks/missions' }))
                     }
               }
             />
@@ -659,7 +659,7 @@ export function MissionApprovals({ missionId, mission }: { missionId?: string; m
                             className='mc-approval-link'
                             onClick={() => {
                               selectMission(action.mission_id)
-                              window.dispatchEvent(new Event('mc-open-missions-tab'))
+                              window.dispatchEvent(new CustomEvent('mc-navigate', { detail: 'tasks/missions' }))
                             }}
                           >
                             Open mission

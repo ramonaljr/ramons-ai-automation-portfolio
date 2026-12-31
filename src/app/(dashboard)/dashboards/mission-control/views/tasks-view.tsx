@@ -1,12 +1,12 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import { AlertTriangle, Plus, RefreshCw, ShieldCheck } from 'lucide-react'
 
 import { collapseRepeatedTasks } from '@/lib/mission-control/board'
 import { isOpenMission, missionAssignees, type Mission } from '@/lib/mission-control/missions'
-import type { MissionControlOverview } from '@/lib/mission-control/types'
+import { tabFor, type TabOf } from '@/lib/mission-control/views'
 
 import { AgentBoard, normalizeKanbanStatus, type AgentBoardTask } from '../agent-board'
 import { AgentAvatar } from '../components/agent-avatar'
@@ -16,8 +16,6 @@ import type { McViewProps } from '../mc-view-types'
 import { useMissionControl } from '../mission-control-context'
 
 import './tasks.css'
-
-type TasksSubView = 'kanban' | 'missions'
 
 export function mapMissionsToBoardTasks(missions: Mission[]): AgentBoardTask[] {
   const tasks: AgentBoardTask[] = []
@@ -52,12 +50,10 @@ export function mapMissionsToBoardTasks(missions: Mission[]): AgentBoardTask[] {
   return collapseRepeatedTasks(tasks, normalizeKanbanStatus)
 }
 
-export type TasksViewProps = {
-  overview: MissionControlOverview | null
+export type TasksViewProps = McViewProps & {
   liveTasks?: AgentBoardTask[]
   onOpenTask?: (task: AgentBoardTask) => void
-  createMissionSignal?: number
-} & Partial<McViewProps>
+}
 
 function dispatchOpenCreateMission() {
   window.dispatchEvent(new Event('mc-open-create-mission'))
@@ -68,12 +64,15 @@ export function TasksView({
   liveTasks = [],
   onOpenTask,
   onOpenWorkflow,
-  onNavigate
+  onNavigate,
+  tab,
+  onTabChange
 }: TasksViewProps) {
+  const subView = tabFor('tasks', tab)
+
   const { missionsData, missionsError, actionsInbox, roster, runtime, pulse, liveUpdates, refreshAll } =
     useMissionControl()
 
-  const [subView, setSubView] = useState<TasksSubView>('kanban')
   const [assigneeFilter, setAssigneeFilter] = useState<string>('')
 
   const missions = useMemo(() => missionsData?.missions ?? [], [missionsData])
@@ -130,49 +129,17 @@ export function TasksView({
     [actionsInbox]
   )
 
-  useEffect(() => {
-    const onOpenMissionsTab = () => setSubView('missions')
-
-    const onOpenApprovalsTab = () => {
-      try {
-        sessionStorage.setItem('mc-conv-tab', 'approvals')
-      } catch {
-        /* ignore storage restrictions */
-      }
-
-      onNavigate?.('conversations')
-    }
-
-    window.addEventListener('mc-open-missions-tab', onOpenMissionsTab)
-    window.addEventListener('mc-open-approvals-tab', onOpenApprovalsTab)
-
-    return () => {
-      window.removeEventListener('mc-open-missions-tab', onOpenMissionsTab)
-      window.removeEventListener('mc-open-approvals-tab', onOpenApprovalsTab)
-    }
-  }, [onNavigate])
-
   const liveBoardMeta =
     overview?.status === 'connected' ? { stale: overview.stale, fetchedAt: overview.fetchedAt } : null
 
   const handleBoardOpen = (task: AgentBoardTask) => {
-    if (task.missionId && onOpenWorkflow) {
+    if (task.missionId) {
       onOpenWorkflow(task.missionId)
 
       return
     }
 
     onOpenTask?.(task)
-  }
-
-  function jumpToApprovals() {
-    try {
-      sessionStorage.setItem('mc-conv-tab', 'approvals')
-    } catch {
-      /* ignore storage restrictions */
-    }
-
-    onNavigate?.('conversations')
   }
 
   const isLoading = missionsData === null && !missionsError
@@ -182,7 +149,7 @@ export function TasksView({
     <section className='mc-v2-page' aria-label='Task Board'>
       <header className='mc-v2-page-head'>
         <div className='mc-v2-page-title'>
-          <span className='mc-v2-eyebrow'>Work</span>
+          <span className='mc-v2-eyebrow'>Today</span>
           <h1>Task Board</h1>
           <p>
             {pulse.openMissions} open {pulse.openMissions === 1 ? 'mission' : 'missions'} · {totalCount}{' '}
@@ -240,18 +207,18 @@ export function TasksView({
       )}
 
       <div className='mc-tasks-controls'>
-        <McPillTabs<TasksSubView>
+        <McPillTabs<TabOf<'tasks'>>
           layoutId='mc-tasks-subtab'
           ariaLabel='Task Board views'
           value={subView}
-          onChange={setSubView}
+          onChange={onTabChange}
           tabs={[
-            { id: 'kanban', label: 'Board', count: totalCount },
+            { id: 'board', label: 'Board', count: totalCount },
             { id: 'missions', label: 'Missions', count: missions.length }
           ]}
         />
 
-        <button type='button' className='mc-v2-btn is-sm' onClick={jumpToApprovals}>
+        <button type='button' className='mc-v2-btn is-sm' onClick={() => onNavigate('inbox', { tab: 'approvals' })}>
           <ShieldCheck size={14} aria-hidden='true' />
           Approvals
           {approvalsQueueCount > 0 && <span className='mc-v2-nav-badge is-warn'>{approvalsQueueCount}</span>}
@@ -259,7 +226,7 @@ export function TasksView({
       </div>
 
       <div className='mc-tasks-stage'>
-        {subView === 'kanban' &&
+        {subView === 'board' &&
           (isLoading ? (
             <div className='mc-v2-card'>
               <p className='mc-v2-note'>Loading live missions and task assignments…</p>

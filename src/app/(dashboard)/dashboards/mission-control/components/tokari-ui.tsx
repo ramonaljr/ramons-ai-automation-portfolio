@@ -297,8 +297,33 @@ export function McPillTabs<T extends string>({
   ariaLabel?: string
   className?: string
 }) {
+  const rowRef = useRef<HTMLDivElement>(null)
+
+  // Counts load after the page and widen the tabs, so the position is checked again then.
+  const counts = tabs.map(tab => tab.count ?? 0).join()
+
+  // On phones the row scrolls sideways: keep the open tab in sight when a link or Back opens it.
+  useEffect(() => {
+    const row = rowRef.current
+    const open = row?.querySelector<HTMLElement>("[aria-selected='true']")
+
+    if (!row || !open) return
+
+    const rowBox = row.getBoundingClientRect()
+    const openBox = open.getBoundingClientRect()
+
+    if (openBox.left < rowBox.left || openBox.right > rowBox.right) {
+      row.scrollLeft += openBox.left - rowBox.left - (rowBox.width - openBox.width) / 2
+    }
+  }, [value, counts])
+
   return (
-    <div className={`mc-pill-tabs${className ? ` ${className}` : ''}`} role='tablist' aria-label={ariaLabel}>
+    <div
+      ref={rowRef}
+      className={`mc-pill-tabs${className ? ` ${className}` : ''}`}
+      role='tablist'
+      aria-label={ariaLabel}
+    >
       {tabs.map(tab => {
         const selected = tab.id === value
 

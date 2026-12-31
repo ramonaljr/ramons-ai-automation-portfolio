@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation'
 import { ExternalLink, LayoutGrid, Lock, LogOut, ShieldCheck } from 'lucide-react'
 
 import { rememberDashboard } from '@/lib/dashboard-home'
+import { tabFor, type TabOf } from '@/lib/mission-control/views'
 import { getSupabase } from '@/lib/supabase'
 
 import { AppearanceControls } from '../appearance'
@@ -18,8 +19,6 @@ import { RuntimeLimits } from '../runtime-limits'
 
 import './setup-views.css'
 import './track-system.css'
-
-type SettingsTab = 'appearance' | 'runtime' | 'always-on' | 'safety'
 
 const LOCKED_GUARDRAILS = [
   {
@@ -44,9 +43,9 @@ const LOCKED_GUARDRAILS = [
   }
 ] as const
 
-export function SettingsView({ appearance, reducedMotion }: McViewProps) {
+export function SettingsView({ appearance, reducedMotion, tab: openTab, onTabChange }: McViewProps) {
   const router = useRouter()
-  const [tab, setTab] = useState<SettingsTab>('appearance')
+  const tab = tabFor('settings', openTab)
   const [signingOut, setSigningOut] = useState(false)
 
   async function handleSignOut() {
@@ -66,11 +65,11 @@ export function SettingsView({ appearance, reducedMotion }: McViewProps) {
         </div>
       </header>
 
-      <McPillTabs<SettingsTab>
+      <McPillTabs<TabOf<'settings'>>
         layoutId='mc-settings-tab'
         ariaLabel='Settings sections'
         value={tab}
-        onChange={setTab}
+        onChange={onTabChange}
         tabs={[
           { id: 'appearance', label: 'Appearance' },
           { id: 'runtime', label: 'Runtime & Limits' },

@@ -6,7 +6,6 @@ import { ArrowRight, GitBranch, Layers, MessagesSquare, Plus } from 'lucide-reac
 
 import { relativeTimeShort } from '@/lib/mission-control/agentos-metrics'
 import { isOpenMission, missionAssignees, type Mission } from '@/lib/mission-control/missions'
-import { formatViewHash, parseWorkflowDept } from '@/lib/mission-control/views'
 
 import { ConsultThread } from '../components/consult-thread'
 import { DepartmentSwarm } from '../components/department-swarm'
@@ -20,9 +19,8 @@ import { useActionDecision, useMissionControl, type ExtendedMissionAction } from
 import './workflows.css'
 
 export type WorkflowsViewProps = McViewProps & {
-  initialMissionId?: string | null
-  initialDept?: string | null
-  onDeptChange?: (dept: string) => void
+  missionId: string | null
+  dept: string | null
 }
 
 function missionTone(status: Mission['status']): 'good' | 'wait' | 'bad' | 'accent' | undefined {
@@ -43,9 +41,10 @@ function slugifyDept(value: string): string {
 }
 
 export function WorkflowsView({
-  initialMissionId,
-  initialDept,
-  onDeptChange,
+  missionId,
+  dept: selectedDept,
+  onNavigate,
+  onOpenWorkflow,
   onOpenNewMission,
   reducedMotion
 }: WorkflowsViewProps) {
@@ -55,37 +54,14 @@ export function WorkflowsView({
     roster,
     actionsInbox,
     selectedMissionId,
-    selectMission,
     liveTick
   } = useMissionControl()
 
   const decideAction = useActionDecision()
 
-  const [level, setLevel] = useState<'swarms' | 'canvas'>(initialMissionId ? 'canvas' : 'swarms')
-  const [selectedDept, setSelectedDept] = useState<string>('')
-  const [localMissionId, setLocalMissionId] = useState<string>(initialMissionId ?? selectedMissionId ?? '')
+  const level = missionId ? 'canvas' : 'swarms'
   const [approvingId, setApprovingId] = useState<string | null>(null)
   const [nowMs, setNowMs] = useState(0)
-  const [syncedInitialId, setSyncedInitialId] = useState(initialMissionId ?? null)
-  const [syncedInitialDept, setSyncedInitialDept] = useState(initialDept ?? null)
-
-  if ((initialMissionId ?? null) !== syncedInitialId) {
-    setSyncedInitialId(initialMissionId ?? null)
-
-    if (initialMissionId) {
-      setLocalMissionId(initialMissionId)
-      setLevel('canvas')
-    }
-  }
-
-  if ((initialDept ?? null) !== syncedInitialDept) {
-    setSyncedInitialDept(initialDept ?? null)
-
-    if (initialDept) {
-      setSelectedDept(initialDept)
-      setLevel('swarms')
-    }
-  }
 
   const missions = useMemo(() => missionsData?.missions ?? [], [missionsData])
 
@@ -134,54 +110,6 @@ export function WorkflowsView({
     return departments[0] ?? 'Chief of Staff'
   }, [departments, selectedDept])
 
-  // Support #workflows:<dept> deep-links on mount, hashchange, and popstate.
-  useEffect(() => {
-    const applyDeptFromHash = () => {
-      const parsed = parseWorkflowDept(window.location.hash)
-
-      if (!parsed) return
-      const targetLower = parsed.toLowerCase()
-      const targetSlug = slugifyDept(parsed)
-
-      const matched = departments.find(
-        dept => dept.toLowerCase() === targetLower || slugifyDept(dept) === targetSlug
-      )
-
-      if (matched) {
-        setSelectedDept(matched)
-        setLevel('swarms')
-      }
-    }
-
-    applyDeptFromHash()
-    window.addEventListener('hashchange', applyDeptFromHash)
-    window.addEventListener('popstate', applyDeptFromHash)
-
-    return () => {
-      window.removeEventListener('hashchange', applyDeptFromHash)
-      window.removeEventListener('popstate', applyDeptFromHash)
-    }
-  }, [departments])
-
-  const handleSelectDept = (dept: string) => {
-    setSelectedDept(dept)
-
-    if (onDeptChange) {
-      onDeptChange(dept)
-
-      return
-    }
-
-    const nextHash = formatViewHash('workflows', { dept })
-
-    if (window.location.hash.replace(/^#/, '') !== nextHash) {
-      const url = new URL(window.location.href)
-
-      url.hash = nextHash
-      window.history.replaceState(null, '', url)
-    }
-  }
-
   const refreshKey = useMemo(
     () => `${liveTick}|${missions.map(m => `${m.id}:${m.version}`).join(',')}`,
     [liveTick, missions]
@@ -198,8 +126,8 @@ export function WorkflowsView({
   }, [])
 
   const activeMission = useMemo(
-    () => missions.find(m => m.id === (localMissionId || selectedMissionId)) ?? missions[0] ?? null,
-    [missions, localMissionId, selectedMissionId]
+    () => missions.find(m => m.id === (missionId || selectedMissionId)) ?? missions[0] ?? null,
+    [missions, missionId, selectedMissionId]
   )
 
   // Fetch consults ONCE and filter client-side for both the active department and active mission.
@@ -214,11 +142,7 @@ export function WorkflowsView({
     [activeMission, allConsults.consults]
   )
 
-  const openMission = (missionId: string) => {
-    setLocalMissionId(missionId)
-    selectMission(missionId)
-    setLevel('canvas')
-  }
+  const openDept = (dept: string) => onNavigate('workflows', { dept })
 
   const connectors = useMemo(() => actionsInbox?.connectors ?? [], [actionsInbox])
 
@@ -327,7 +251,7 @@ export function WorkflowsView({
     <section className='mc-v2-page' aria-label='Workflows and Agent Swarms'>
       <header className='mc-v2-page-head'>
         <div className='mc-v2-page-title'>
-          <span className='mc-v2-eyebrow'>Work</span>
+          <span className='mc-v2-eyebrow'>AI team</span>
           <h1>Workflows</h1>
           <p>
             {level === 'swarms'
@@ -343,7 +267,7 @@ export function WorkflowsView({
               role='tab'
               aria-selected={level === 'swarms'}
               className='mc-v2-tab'
-              onClick={() => setLevel('swarms')}
+              onClick={() => openDept(activeDept)}
             >
               <Layers size={13} aria-hidden='true' />
               Agent swarms
@@ -354,7 +278,7 @@ export function WorkflowsView({
               aria-selected={level === 'canvas'}
               className='mc-v2-tab'
               disabled={!activeMission}
-              onClick={() => setLevel('canvas')}
+              onClick={() => activeMission && onOpenWorkflow(activeMission.id)}
             >
               <GitBranch size={13} aria-hidden='true' />
               Task canvas
@@ -374,7 +298,7 @@ export function WorkflowsView({
             <McPillTabs
               tabs={deptTabs}
               value={activeDept}
-              onChange={handleSelectDept}
+              onChange={openDept}
               layoutId='mc-wf-dept-pill'
               ariaLabel='Departments'
             />
@@ -390,7 +314,7 @@ export function WorkflowsView({
             pendingApprovals={deptPendingApprovals}
             missions={deptMissions}
             reducedMotion={reducedMotion}
-            onOpenMission={openMission}
+            onOpenMission={onOpenWorkflow}
           />
 
           <div className='mc-v2-grid-2'>
@@ -411,7 +335,7 @@ export function WorkflowsView({
                     <button
                       type='button'
                       className='mc-v2-btn is-sm'
-                      onClick={() => openMission(missions[0].id)}
+                      onClick={() => onOpenWorkflow(missions[0].id)}
                     >
                       Open latest mission canvas
                       <ArrowRight size={13} aria-hidden='true' />
@@ -425,7 +349,7 @@ export function WorkflowsView({
                       key={mission.id}
                       type='button'
                       className='mc-wf-mission-item'
-                      onClick={() => openMission(mission.id)}
+                      onClick={() => onOpenWorkflow(mission.id)}
                     >
                       <div className='mc-wf-mission-copy'>
                         <strong>{mission.title}</strong>
@@ -488,9 +412,9 @@ export function WorkflowsView({
           memories={memories}
           onConsultsChanged={allConsults.reload}
           onMemoriesChanged={reloadMemories}
-          onBack={() => setLevel('swarms')}
+          onBack={() => openDept(activeDept)}
           allMissions={missions}
-          onSelectMission={openMission}
+          onSelectMission={onOpenWorkflow}
           missionActions={missionActions}
           onApproveAction={approveAction}
           approvingActionId={approvingId}
