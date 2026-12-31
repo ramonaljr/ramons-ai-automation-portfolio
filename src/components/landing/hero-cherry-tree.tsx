@@ -144,7 +144,7 @@ export function HeroCherryTree() {
       <img
         src='/images/landing/hero-cherry-1760.webp'
         srcSet='/images/landing/hero-cherry-960.webp 960w, /images/landing/hero-cherry-1760.webp 1760w'
-        sizes='(max-width: 767px) 80vw, (max-width: 1023px) 70vw, 49vw'
+        sizes='(max-width: 767px) 80vw, (max-width: 1023px) 70vw, 66vw'
         alt=''
         width={1760}
         height={1120}

@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { EASE_ENTRANCE, HERO_HEADLINE_SIZE } from '@/components/landing/tokens'
 import { PROFILE } from '@/lib/portfolio'
 import { Cta, usePrefersReducedMotion } from '@/components/landing/motion'
+import { HeroProof } from '@/components/landing/hero-proof'
 import { HeroStatus } from '@/components/landing/hero-status'
 import { gsap, LINE_DROP, MOTION_OK, SplitText, useGSAP } from '@/components/landing/gsap'
 
@@ -69,7 +70,6 @@ function trackReveal(event: PointerEvent<HTMLElement>) {
   figure.style.setProperty('--mx', `${event.clientX - box.left}px`)
   figure.style.setProperty('--my', `${event.clientY - box.top}px`)
   figure.setAttribute('data-pointer', 'in')
-  figure.setAttribute('data-hinted', 'true')
 }
 
 /**
@@ -344,18 +344,22 @@ export function HeroSection({ ready = true }: { ready?: boolean }) {
 
           <div
             data-hero='actions'
-            className='hero-reveal hero-delay-2 mt-10 flex flex-wrap items-center gap-x-3 gap-y-3'
+            className='hero-reveal hero-delay-2 mt-10 flex flex-wrap items-center gap-x-3 gap-y-3 max-[389px]:gap-x-2'
           >
-            <Cta href='#contact'>Book a free call</Cta>
-            <Cta href='#portfolio' tone='secondary'>
+            <Cta href='#contact' className='max-[389px]:px-4'>
+              Book a free call
+            </Cta>
+            <Cta href='#portfolio' tone='secondary' className='max-[389px]:px-4'>
               See examples
             </Cta>
           </div>
 
-          {/* Who answers and when, for visitors in other time zones. It
-              settles last: it supports the actions above, never leads them. */}
-          <div data-hero='status' className='hero-reveal hero-delay-3 mt-6'>
-            <HeroStatus />
+          {/* One measured result, then who answers and when, for visitors in
+              other time zones. They settle last: they support the actions
+              above, never lead them. */}
+          <div data-hero='status' className='hero-reveal hero-delay-3 mt-7'>
+            <HeroProof />
+            <HeroStatus className='mt-5' />
           </div>
         </div>
 
@@ -403,8 +407,9 @@ export function HeroSection({ ready = true }: { ready?: boolean }) {
               className='hero-portrait-blueprint'
             />
           </div>
-          <figcaption className='hero-portrait-hint' aria-hidden='true'>
-            Hover to see the blueprint
+          <figcaption data-hero='byline' className='hero-portrait-caption'>
+            <strong className='text-ink block font-medium'>{PROFILE.name}</strong>
+            {PROFILE.title} · {PROFILE.credential}
           </figcaption>
         </figure>
       </div>

@@ -1123,10 +1123,10 @@ body::after {
   text-shadow: 0 10px 42px color-mix(in oklab, var(--ground) 72%, transparent);
 }
 
-/* The accent is deepened with ink: at 12px the plain terracotta fell just
-   under 4.5:1 on the hero's slate. */
+/* The accent is deepened with ink: at 12px the plain terracotta fell under
+   4.5:1 where the line crosses the blue of the mountain. */
 .koisei-hero-copy .eyebrow {
-  color: color-mix(in oklch, var(--accent) 82%, var(--ink));
+  color: color-mix(in oklch, var(--accent) 55%, var(--ink));
   letter-spacing: 0.28em;
 }
 
@@ -2842,6 +2842,20 @@ a.work-aux-link:hover {
    over the tone and veil, so the haze does not fade them, and under the
    falling petals. The files fade their own edges; no mask on wide screens, so
    the ridge and the blossom stay sharp. */
+/* The portrait's width and its gap from the window's right edge, shared with
+   the tree behind it. The edge follows the hero row: 5rem of padding inside a
+   97.5rem column, 110rem from 2xl. */
+:root {
+  --hero-portrait-w: clamp(21rem, 33vw, 34rem);
+  --hero-edge: calc(max(0px, (100vw - 97.5rem) / 2) + 5rem);
+}
+
+@media (min-width: 96rem) {
+  :root {
+    --hero-edge: calc(max(0px, (100vw - 110rem) / 2) + 5rem);
+  }
+}
+
 .hero-backdrop {
   pointer-events: none;
 }
@@ -2872,13 +2886,19 @@ a.work-aux-link:hover {
   }
 }
 
-/* The tree stands behind the portrait, so its trunk runs down behind the head
-   and the blossom frames it. */
+/* The tree stands behind the portrait's right shoulder. Its trunk must never
+   run down into the head: at 49vw it did, and the two forks read as antlers.
+   So it is measured off the portrait (`--hero-portrait-w`) rather than the
+   window. The head ends 26% of a portrait in from its right edge and the
+   trunk's left fork starts 48% into the file, which this keeps just past it,
+   at a height where the trunk's faded foot meets the shoulder. */
 .hero-backdrop-cherry {
+  --tree-w: calc(var(--hero-portrait-w) * 2);
+
   position: absolute;
-  top: 2.25rem;
-  left: 51%;
-  width: 49vw;
+  right: calc(var(--hero-edge) + var(--hero-portrait-w) * 0.2 - var(--tree-w) * 0.52);
+  bottom: calc(var(--hero-portrait-w) * 0.39);
+  width: var(--tree-w);
   aspect-ratio: 1760 / 1120;
 }
 
@@ -2908,7 +2928,7 @@ a.work-aux-link:hover {
   .hero-backdrop-cherry {
     top: 3rem;
     right: -16vw;
-    left: auto;
+    bottom: auto;
     width: 70vw;
     -webkit-mask-image: linear-gradient(#000 45%, transparent 78%);
     mask-image: linear-gradient(#000 45%, transparent 78%);
@@ -3515,9 +3535,8 @@ a.work-aux-link:hover {
   position: relative;
   flex-shrink: 0;
   align-self: flex-end;
-  width: clamp(21rem, 33vw, 34rem);
+  width: var(--hero-portrait-w);
   margin: 0 0 -2.5rem;
-  mask-image: linear-gradient(to bottom, #000 80%, transparent 99%);
   transition: --reveal-r 0.6s var(--ease-entrance);
 }
 
@@ -3525,6 +3544,7 @@ a.work-aux-link:hover {
   position: relative;
   aspect-ratio: 4 / 5;
   clip-path: inset(0 0 0 0 round 1.75rem);
+  mask-image: linear-gradient(to bottom, #000 80%, transparent 99%);
 }
 
 .hero-portrait-image,
@@ -3546,8 +3566,24 @@ a.work-aux-link:hover {
   pointer-events: none;
 }
 
-.hero-portrait-hint {
-  display: none;
+/* Who the photo is of, and what they do: the phone byline's job on desktop.
+   It stands in the clear space beside the sleeve, off the figure itself. */
+.hero-portrait-caption {
+  position: absolute;
+  right: calc(100% - 1.25rem);
+  bottom: 4.5rem;
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* Tighter columns: below the status line, which reaches almost as far across. */
+@media (max-width: 1199px) {
+  .hero-portrait-caption {
+    bottom: 2.25rem;
+  }
 }
 
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
@@ -3570,32 +3606,6 @@ a.work-aux-link:hover {
       transparent 72%,
       #000
     );
-  }
-
-  /* Says once that the portrait answers the pointer, and leaves for good
-     after the first hover. */
-  .hero-portrait-hint {
-    position: absolute;
-    bottom: 24%;
-    left: 50%;
-    display: block;
-    padding: 0.45rem 0.95rem;
-    border: 1px solid var(--rule);
-    border-radius: 999px;
-    background: color-mix(in oklab, var(--ground) 78%, transparent);
-    backdrop-filter: blur(8px);
-    color: var(--ink-2);
-    font-size: 0.75rem;
-    letter-spacing: 0.04em;
-    white-space: nowrap;
-    opacity: 0;
-    pointer-events: none;
-    translate: -50% 0;
-    transition: opacity 0.5s var(--ease-standard);
-  }
-
-  .hero-portrait[data-reveal='ready']:not([data-hinted]) .hero-portrait-hint {
-    opacity: 1;
   }
 }
 

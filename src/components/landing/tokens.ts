@@ -18,9 +18,10 @@ export const ICON_STROKE = 1.75
  * line ("Stop losing hours to", 7.63em) fitting the copy column beside the
  * portrait, tightest where the portrait first appears: 462px at 1024, where
  * 5.75vw sets it at 449px (6vw wrapped it). At 1440 that is 83px. The floor
- * keeps phones where they were.
+ * is 2.6rem, or less on phones too narrow to hold the line at that size
+ * (under about 370px, where it broke in two and pushed the buttons down).
  */
-export const HERO_HEADLINE_SIZE = 'text-[clamp(2.6rem,5.75vw,7rem)]'
+export const HERO_HEADLINE_SIZE = 'text-[clamp(min(2.6rem,(100vw-3rem)/7.75),5.75vw,7rem)]'
 
 /** Display face for headlines and figures. Always paired with `font-light`. */
 export const DISPLAY_FONT = 'var(--font-editorial), Georgia, serif'
