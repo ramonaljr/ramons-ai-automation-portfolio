@@ -142,14 +142,6 @@ test('the arrows move one project at a time and stop at the ends', async ({ page
 
   await expect(page.getByRole('button', { name: 'Previous project' })).toHaveAttribute('aria-disabled', 'true')
 
-  // The page above still shifts a little as it finishes loading, which would
-  // move the target mid-glide. Hold the rail at its start until that is over.
-  await page.waitForLoadState('networkidle')
-  await page.waitForTimeout(1500)
-  await page.locator('.wk-pan-track').evaluate(track => {
-    window.scrollTo({ top: track.getBoundingClientRect().top + window.scrollY, behavior: 'instant' })
-  })
-
   // Where the first card rests; each press should bring the next card there.
   // One pixel of scroll moves the rail nearly three, so it lands within a few.
   const rest = await cards.first().evaluate(card => (card as HTMLElement).offsetLeft)
@@ -240,5 +232,39 @@ for (const width of [1803, 1440, 390]) {
 
       expect(gap).toBeGreaterThan(20)
     }
+  })
+}
+
+/**
+ * Headings are cut into lines for their entrance and put back when it ends. The
+ * cut ones once stood up to 37px taller, so the page below jumped as each
+ * entrance finished. Asking for reduced motion puts them all back at once.
+ */
+for (const width of [1440, 390]) {
+  test(`cutting headings into lines moves nothing at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/')
+    await page.evaluate(() => document.fonts.ready)
+    await expect(page.locator('#faq .split-line-mask').first()).toBeAttached()
+
+    const cut = await page.evaluateHandle(() =>
+      [...document.querySelectorAll<HTMLElement>('h2:has(.split-line-mask)')].map(heading => ({
+        heading,
+        height: heading.offsetHeight
+      }))
+    )
+
+    expect(await cut.evaluate(list => list.length)).toBeGreaterThan(3)
+
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect(page.locator('h2 .split-line-mask')).toHaveCount(0)
+
+    const moved = await cut.evaluate(list =>
+      list
+        .filter(({ heading, height }) => Math.abs(heading.offsetHeight - height) > 1)
+        .map(({ heading, height }) => `${heading.textContent}: ${height} to ${heading.offsetHeight}`)
+    )
+
+    expect(moved).toEqual([])
   })
 }

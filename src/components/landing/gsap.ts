@@ -28,9 +28,9 @@ export const MOTION_OK = '(prefers-reduced-motion: no-preference)'
 /**
  * Split lines start this far below their mask.
  *
- * Not 100: masks are padded so descenders survive tight display leading (see
- * `.split-line-mask` in globals.css), and at 100% a line's ascenders still
- * peek over the bottom of that padding before it moves.
+ * Not 100: masks reach past the line so descenders survive tight display
+ * leading (see `.split-line-mask` in globals.css), and at 100% a line's
+ * ascenders still peek over the bottom of that reach before it moves.
  */
 export const LINE_DROP = 130
 
