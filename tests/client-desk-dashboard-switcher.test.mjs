@@ -9,6 +9,7 @@ const read = path => readFileSync(new URL(path, import.meta.url), 'utf8')
 const { outputText } = ts.transpileModule(read('../src/lib/dashboards.ts'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS }
 })
+
 const shared = {}
 
 new Function('exports', outputText)(shared)
