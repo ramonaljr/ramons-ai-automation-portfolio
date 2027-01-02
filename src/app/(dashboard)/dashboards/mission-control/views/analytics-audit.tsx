@@ -40,7 +40,8 @@ function csvCell(value: string): string {
   return `"${safe.replaceAll('"', '""')}"`
 }
 
-export function AuditView({ onOpenWorkflow }: McViewProps) {
+/** The record of every mission change, message sent and tool call: the Audit log tab of Analytics. */
+export function AnalyticsAudit({ onOpenWorkflow }: Pick<McViewProps, 'onOpenWorkflow'>) {
   const { missionsData, liveTick, refreshAll } = useMissionControl()
   const [category, setCategory] = useState<AuditCategory>('all')
   const [actorFilter, setActorFilter] = useState<string>('all')
@@ -137,7 +138,7 @@ export function AuditView({ onOpenWorkflow }: McViewProps) {
         )
       } else {
         setOutboxRows([])
-        notes.push('Outbox receipts unavailable.')
+        notes.push('Outgoing message receipts unavailable.')
       }
 
       const toolData = toolResult.status === 'fulfilled' ? toolResult.value : null
@@ -327,247 +328,248 @@ export function AuditView({ onOpenWorkflow }: McViewProps) {
   }, [loadReceipts, refreshAll])
 
   const categoryLabel = (cat: AuditRow['category']) =>
-    cat === 'missions' ? 'Mission' : cat === 'outbox' ? 'Outbox' : 'Tool call'
+    cat === 'missions' ? 'Mission' : cat === 'outbox' ? 'Outgoing' : 'Tool call'
 
   return (
-    <section className='mc-v2-page' aria-label='Audit log'>
-      <header className='mc-v2-page-head'>
-        <div className='mc-v2-page-title'>
-          <span className='mc-v2-eyebrow'>Track</span>
-          <h1>Audit log</h1>
-          <p>
-            {allRows.length} recorded event{allRows.length === 1 ? '' : 's'} across missions, outbox receipts, and agent
-            tool calls.
+    <article className='mc-v2-card'>
+      <div className='mc-v2-card-head'>
+        <div>
+          <h2>Audit log</h2>
+          <p className='mc-v2-note'>
+            {allRows.length} recorded event{allRows.length === 1 ? '' : 's'} across missions, outgoing messages, and
+            agent tool calls.
           </p>
         </div>
-
         <div className='mc-ts-actions'>
-          <button type='button' className='mc-v2-btn' disabled={loadingExtra} onClick={handleRefresh}>
+          <button type='button' className='mc-v2-btn is-sm' disabled={loadingExtra} onClick={handleRefresh}>
             <RefreshCw size={14} className={loadingExtra ? 'mc-v2-spin' : undefined} aria-hidden='true' />
             Refresh
           </button>
-          <button type='button' className='mc-v2-btn is-primary' disabled={filtered.length === 0} onClick={exportCsv}>
+          <button
+            type='button'
+            className='mc-v2-btn is-primary is-sm'
+            disabled={filtered.length === 0}
+            onClick={exportCsv}
+          >
             <Download size={14} aria-hidden='true' />
             Export CSV
           </button>
         </div>
-      </header>
+      </div>
 
-      <article className='mc-v2-card'>
-        <div className='mc-ts-toolbar'>
-          <div className='mc-ts-chips' role='group' aria-label='Filter audit category'>
-            {(
-              [
-                ['all', 'All'],
-                ['missions', 'Missions'],
-                ['outbox', 'Outbox'],
-                ['tool_calls', 'Tool calls']
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type='button'
-                className='mc-ts-chip'
-                aria-pressed={category === id}
-                onClick={() => {
-                  setCategory(id)
-                  setPage(1)
-                }}
-              >
-                <span>{label}</span>
-                <span className='mc-ts-chip-count'>{counts[id]}</span>
-              </button>
-            ))}
-          </div>
-
-          <div className='mc-ts-filter-right'>
-            <label className='mc-v2-sr' htmlFor='mc-audit-actor'>
-              Filter by actor
-            </label>
-            <select
-              id='mc-audit-actor'
-              className='mc-ts-select'
-              value={actorFilter}
-              onChange={event => {
-                setActorFilter(event.target.value)
+      <div className='mc-ts-toolbar'>
+        <div className='mc-ts-chips' role='group' aria-label='Filter audit category'>
+          {(
+            [
+              ['all', 'All'],
+              ['missions', 'Missions'],
+              ['outbox', 'Outgoing'],
+              ['tool_calls', 'Tool calls']
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type='button'
+              className='mc-ts-chip'
+              aria-pressed={category === id}
+              onClick={() => {
+                setCategory(id)
                 setPage(1)
               }}
             >
-              <option value='all'>All actors</option>
-              {actors.map(actor => (
-                <option key={actor} value={actor}>
-                  {actor}
-                </option>
-              ))}
-            </select>
-
-            <McSearchField
-              value={query}
-              onChange={next => {
-                setQuery(next)
-                setPage(1)
-              }}
-              placeholder='Search actor, action, mission…'
-              ariaLabel='Search audit log'
-            />
-          </div>
+              <span>{label}</span>
+              <span className='mc-ts-chip-count'>{counts[id]}</span>
+            </button>
+          ))}
         </div>
 
-        {extraNotice && <p className='mc-v2-note'>{extraNotice}</p>}
+        <div className='mc-ts-filter-right'>
+          <label className='mc-v2-sr' htmlFor='mc-audit-actor'>
+            Filter by actor
+          </label>
+          <select
+            id='mc-audit-actor'
+            className='mc-ts-select'
+            value={actorFilter}
+            onChange={event => {
+              setActorFilter(event.target.value)
+              setPage(1)
+            }}
+          >
+            <option value='all'>All actors</option>
+            {actors.map(actor => (
+              <option key={actor} value={actor}>
+                {actor}
+              </option>
+            ))}
+          </select>
 
-        {filtered.length === 0 ? (
-          <div className='mc-v2-empty'>
-            <ScrollText size={20} aria-hidden='true' />
-            <strong>{loadingExtra ? 'Loading audit receipts...' : 'No matching entries'}</strong>
-            <p className='mc-v2-note'>
-              {query.trim() || actorFilter !== 'all'
-                ? 'Try clearing your search or actor filter.'
-                : 'Mission events, outbox dispatches, and tool calls appear here as they happen.'}
-            </p>
-          </div>
-        ) : (
-          <>
-            <div className='mc-v2-table-wrap'>
-              <table className='mc-v2-table'>
-                <thead>
-                  <tr>
-                    <th>Time</th>
-                    <th>Source</th>
-                    <th>Actor</th>
-                    <th>Action / Status</th>
-                    <th>Mission</th>
-                    <th>Summary</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pageRows.map(row => {
-                    const expanded = selectedRowId === row.id
+          <McSearchField
+            value={query}
+            onChange={next => {
+              setQuery(next)
+              setPage(1)
+            }}
+            placeholder='Search actor, action, mission…'
+            ariaLabel='Search audit log'
+          />
+        </div>
+      </div>
 
-                    return (
-                      <Fragment key={row.id}>
-                        <tr
-                          className={`mc-ts-audit-row${expanded ? ' is-selected' : ''}`}
-                          onClick={() => setSelectedRowId(current => (current === row.id ? null : row.id))}
-                        >
-                          <td className='mc-ts-mono'>
-                            <time dateTime={row.timestamp}>{formatStamp(row.timestamp, true)}</time>
-                          </td>
-                          <td>
-                            <span className='mc-v2-pill'>{categoryLabel(row.category)}</span>
-                          </td>
-                          <td className='mc-ts-mono'>{row.actor}</td>
-                          <td>
-                            <span className='mc-v2-pill' data-tone={row.statusTone}>
-                              {row.category === 'tool_calls' ? `${row.action} (${row.status})` : row.status}
-                            </span>
-                          </td>
-                          <td>
-                            {row.missionId ? (
-                              <button
-                                type='button'
-                                className='mc-ts-link-btn'
-                                onClick={event => {
-                                  event.stopPropagation()
-                                  onOpenWorkflow(row.missionId as string)
-                                }}
-                              >
-                                {row.missionTitle || 'Open workflow'}
-                              </button>
-                            ) : (
-                              <span className='mc-v2-note'>None</span>
-                            )}
-                          </td>
-                          <td className='mc-ts-truncate'>{row.summary}</td>
-                        </tr>
-                        {expanded && (
-                          <tr className='mc-ts-audit-detail-row'>
-                            <td colSpan={6}>
-                              <div className='mc-ts-audit-drawer'>
-                                <div className='mc-ts-detail-head'>
-                                  <strong>Event detail</strong>
-                                  <button
-                                    type='button'
-                                    className='mc-v2-btn is-sm is-ghost'
-                                    aria-label='Close detail'
-                                    onClick={() => setSelectedRowId(null)}
-                                  >
-                                    <X size={13} aria-hidden='true' />
-                                    Close
-                                  </button>
-                                </div>
-                                <dl className='mc-ts-dl'>
-                                  <div>
-                                    <dt>Event ID</dt>
-                                    <dd className='mc-ts-mono'>{row.id}</dd>
-                                  </div>
-                                  <div>
-                                    <dt>Timestamp</dt>
-                                    <dd className='mc-ts-mono'>{row.timestamp}</dd>
-                                  </div>
-                                  <div>
-                                    <dt>Source</dt>
-                                    <dd>{categoryLabel(row.category)}</dd>
-                                  </div>
-                                  <div>
-                                    <dt>Actor</dt>
-                                    <dd className='mc-ts-mono'>{row.actor}</dd>
-                                  </div>
-                                  <div>
-                                    <dt>Action</dt>
-                                    <dd className='mc-ts-mono'>{row.action}</dd>
-                                  </div>
-                                  {row.digest && (
-                                    <div>
-                                      <dt>Args digest</dt>
-                                      <dd className='mc-ts-mono'>{row.digest}</dd>
-                                    </div>
-                                  )}
-                                </dl>
-                                <p className='mc-ts-detail-copy'>{row.detail || row.summary}</p>
+      {extraNotice && <p className='mc-v2-note'>{extraNotice}</p>}
+
+      {filtered.length === 0 ? (
+        <div className='mc-v2-empty'>
+          <ScrollText size={20} aria-hidden='true' />
+          <strong>{loadingExtra ? 'Loading audit receipts...' : 'No matching entries'}</strong>
+          <p className='mc-v2-note'>
+            {query.trim() || actorFilter !== 'all'
+              ? 'Try clearing your search or actor filter.'
+              : 'Mission events, outbox dispatches, and tool calls appear here as they happen.'}
+          </p>
+        </div>
+      ) : (
+        <>
+          <div className='mc-v2-table-wrap'>
+            <table className='mc-v2-table'>
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>Source</th>
+                  <th>Actor</th>
+                  <th>Action / Status</th>
+                  <th>Mission</th>
+                  <th>Summary</th>
+                </tr>
+              </thead>
+              <tbody>
+                {pageRows.map(row => {
+                  const expanded = selectedRowId === row.id
+
+                  return (
+                    <Fragment key={row.id}>
+                      <tr
+                        className={`mc-ts-audit-row${expanded ? ' is-selected' : ''}`}
+                        onClick={() => setSelectedRowId(current => (current === row.id ? null : row.id))}
+                      >
+                        <td className='mc-ts-mono'>
+                          <time dateTime={row.timestamp}>{formatStamp(row.timestamp, true)}</time>
+                        </td>
+                        <td>
+                          <span className='mc-v2-pill'>{categoryLabel(row.category)}</span>
+                        </td>
+                        <td className='mc-ts-mono'>{row.actor}</td>
+                        <td>
+                          <span className='mc-v2-pill' data-tone={row.statusTone}>
+                            {row.category === 'tool_calls' ? `${row.action} (${row.status})` : row.status}
+                          </span>
+                        </td>
+                        <td>
+                          {row.missionId ? (
+                            <button
+                              type='button'
+                              className='mc-ts-link-btn'
+                              onClick={event => {
+                                event.stopPropagation()
+                                onOpenWorkflow(row.missionId as string)
+                              }}
+                            >
+                              {row.missionTitle || 'Open workflow'}
+                            </button>
+                          ) : (
+                            <span className='mc-v2-note'>None</span>
+                          )}
+                        </td>
+                        <td className='mc-ts-truncate'>{row.summary}</td>
+                      </tr>
+                      {expanded && (
+                        <tr className='mc-ts-audit-detail-row'>
+                          <td colSpan={6}>
+                            <div className='mc-ts-audit-drawer'>
+                              <div className='mc-ts-detail-head'>
+                                <strong>Event detail</strong>
+                                <button
+                                  type='button'
+                                  className='mc-v2-btn is-sm is-ghost'
+                                  aria-label='Close detail'
+                                  onClick={() => setSelectedRowId(null)}
+                                >
+                                  <X size={13} aria-hidden='true' />
+                                  Close
+                                </button>
                               </div>
-                            </td>
-                          </tr>
-                        )}
-                      </Fragment>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
+                              <dl className='mc-ts-dl'>
+                                <div>
+                                  <dt>Event ID</dt>
+                                  <dd className='mc-ts-mono'>{row.id}</dd>
+                                </div>
+                                <div>
+                                  <dt>Timestamp</dt>
+                                  <dd className='mc-ts-mono'>{row.timestamp}</dd>
+                                </div>
+                                <div>
+                                  <dt>Source</dt>
+                                  <dd>{categoryLabel(row.category)}</dd>
+                                </div>
+                                <div>
+                                  <dt>Actor</dt>
+                                  <dd className='mc-ts-mono'>{row.actor}</dd>
+                                </div>
+                                <div>
+                                  <dt>Action</dt>
+                                  <dd className='mc-ts-mono'>{row.action}</dd>
+                                </div>
+                                {row.digest && (
+                                  <div>
+                                    <dt>Args digest</dt>
+                                    <dd className='mc-ts-mono'>{row.digest}</dd>
+                                  </div>
+                                )}
+                              </dl>
+                              <p className='mc-ts-detail-copy'>{row.detail || row.summary}</p>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
 
-            <div className='mc-ts-pagination'>
-              <span className='mc-v2-note'>
-                Showing {startIdx + 1}–{Math.min(startIdx + PAGE_SIZE, filtered.length)} of {filtered.length}
-                {selectedRow ? ` · Selected: ${selectedRow.action}` : ''}
+          <div className='mc-ts-pagination'>
+            <span className='mc-v2-note'>
+              Showing {startIdx + 1}–{Math.min(startIdx + PAGE_SIZE, filtered.length)} of {filtered.length}
+              {selectedRow ? ` · Selected: ${selectedRow.action}` : ''}
+            </span>
+
+            <div className='mc-ts-actions'>
+              <button
+                type='button'
+                className='mc-v2-btn is-sm'
+                disabled={safePage <= 1}
+                onClick={() => setPage(current => Math.max(1, current - 1))}
+              >
+                <ChevronLeft size={14} aria-hidden='true' />
+                Prev
+              </button>
+              <span className='mc-ts-mono'>
+                {safePage} / {totalPages}
               </span>
-
-              <div className='mc-ts-actions'>
-                <button
-                  type='button'
-                  className='mc-v2-btn is-sm'
-                  disabled={safePage <= 1}
-                  onClick={() => setPage(current => Math.max(1, current - 1))}
-                >
-                  <ChevronLeft size={14} aria-hidden='true' />
-                  Prev
-                </button>
-                <span className='mc-ts-mono'>
-                  {safePage} / {totalPages}
-                </span>
-                <button
-                  type='button'
-                  className='mc-v2-btn is-sm'
-                  disabled={safePage >= totalPages}
-                  onClick={() => setPage(current => Math.min(totalPages, current + 1))}
-                >
-                  Next
-                  <ChevronRight size={14} aria-hidden='true' />
-                </button>
-              </div>
+              <button
+                type='button'
+                className='mc-v2-btn is-sm'
+                disabled={safePage >= totalPages}
+                onClick={() => setPage(current => Math.min(totalPages, current + 1))}
+              >
+                Next
+                <ChevronRight size={14} aria-hidden='true' />
+              </button>
             </div>
-          </>
-        )}
-      </article>
-    </section>
+          </div>
+        </>
+      )}
+    </article>
   )
 }

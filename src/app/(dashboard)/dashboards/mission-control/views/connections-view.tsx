@@ -51,7 +51,7 @@ function lightInfo(state: ConnectorLightState | undefined, n8nActive: boolean | 
   return { label: 'Not verified', tone: undefined }
 }
 
-export function IntegrationsView({ onNavigate }: McViewProps) {
+export function ConnectionsView({ onNavigate, tab, visit }: McViewProps & { visit: number }) {
   const { actionsInbox, refreshAll } = useMissionControl()
   const { snapshot: pipelineSnapshot, refresh: refreshPipeline } = usePipelineSnapshot()
   const connectors = useMemo(() => actionsInbox?.connectors ?? [], [actionsInbox])
@@ -121,29 +121,16 @@ export function IntegrationsView({ onNavigate }: McViewProps) {
     return () => controller.abort()
   }, [loadN8n])
 
+  // `#connections/tools` opens this page at the tool switches, every time the link is used.
   useEffect(() => {
-    const scrollToTools = () => {
-      try {
-        sessionStorage.removeItem('mc-integrations-tab')
-      } catch {
-        // Ignore storage errors.
-      }
+    if (tab !== 'tools') return
 
-      window.requestAnimationFrame(() => {
-        document.getElementById('mc-tool-switches')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      })
-    }
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById('mc-tool-switches')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
 
-    try {
-      if (sessionStorage.getItem('mc-integrations-tab') === 'tools') scrollToTools()
-    } catch {
-      // Ignore storage errors.
-    }
-
-    window.addEventListener('mc-open-tool-switches', scrollToTools)
-
-    return () => window.removeEventListener('mc-open-tool-switches', scrollToTools)
-  }, [])
+    return () => window.cancelAnimationFrame(frame)
+  }, [tab, visit])
 
   async function generateDeskIngestKey() {
     if (deskKeyBusy) return
@@ -215,11 +202,11 @@ export function IntegrationsView({ onNavigate }: McViewProps) {
   const deskEndpoint = `${origin}/api/client-desk/leads`
 
   return (
-    <section className='mc-v2-page' aria-label='Integrations workspace'>
+    <section className='mc-v2-page' aria-label='Connections'>
       <header className='mc-v2-page-head'>
         <div className='mc-v2-page-title'>
           <span className='mc-v2-eyebrow'>Set up</span>
-          <h1>Integrations</h1>
+          <h1>Connections</h1>
           <p>Connected n8n webhooks, 19 tool switches, live n8n executions, event intake keys, and Client Desk lead ingestion.</p>
         </div>
         <button
@@ -264,7 +251,7 @@ export function IntegrationsView({ onNavigate }: McViewProps) {
       <div className='mc-v2-card'>
         <div className='mc-v2-card-head'>
           <h2>n8n connector webhooks</h2>
-          <button type='button' className='mc-v2-btn is-sm' onClick={() => onNavigate('conversations')}>
+          <button type='button' className='mc-v2-btn is-sm' onClick={() => onNavigate('inbox', { tab: 'approvals' })}>
             Open Approvals <ArrowRight size={13} aria-hidden='true' />
           </button>
         </div>
@@ -311,9 +298,9 @@ export function IntegrationsView({ onNavigate }: McViewProps) {
                     <button
                       type='button'
                       className='mc-v2-btn is-sm is-ghost'
-                      onClick={() => onNavigate('automations')}
+                      onClick={() => onNavigate('schedules')}
                     >
-                      Automations <ArrowRight size={12} aria-hidden='true' />
+                      Schedules <ArrowRight size={12} aria-hidden='true' />
                     </button>
                   </div>
                 </article>

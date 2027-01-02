@@ -304,9 +304,8 @@ export function HomeView({ onNavigate, onOpenWorkflow, onOpenNewMission, overvie
 
     if (!trimmed) return
 
-    sessionStorage.setItem('mc-conv-tab', 'ask')
     sessionStorage.setItem('mc-pending-ask', JSON.stringify({ prompt: trimmed, mode: askMode }))
-    onNavigate('conversations')
+    onNavigate('hermes')
     window.dispatchEvent(new CustomEvent('mc-open-ask-hermes', { detail: { prompt: trimmed, mode: askMode } }))
     setAskPrompt('')
   }
@@ -448,7 +447,7 @@ export function HomeView({ onNavigate, onOpenWorkflow, onOpenNewMission, overvie
           <button
             type='button'
             className='mc-home-stat-jump'
-            onClick={() => onNavigate('pipeline', { pipelineTab: 'outreach' })}
+            onClick={() => onNavigate('pipeline', { tab: 'outreach' })}
           >
             Open outreach <ArrowRight size={12} aria-hidden='true' />
           </button>
@@ -461,8 +460,7 @@ export function HomeView({ onNavigate, onOpenWorkflow, onOpenNewMission, overvie
             <WaitingOnYouPanel
               onOpenMission={(missionId, tab) => {
                 if (tab === 'approvals') {
-                  sessionStorage.setItem('mc-conv-tab', 'approvals')
-                  onNavigate('conversations')
+                  onNavigate('inbox', { tab: 'approvals' })
                 } else {
                   onOpenWorkflow(missionId)
                 }
@@ -507,7 +505,7 @@ export function HomeView({ onNavigate, onOpenWorkflow, onOpenNewMission, overvie
               <button
                 type='button'
                 className='mc-v2-btn is-sm is-ghost'
-                onClick={() => onNavigate('pipeline', { pipelineTab: 'outreach' })}
+                onClick={() => onNavigate('pipeline', { tab: 'outreach' })}
               >
                 Open outreach
                 <ArrowRight size={13} aria-hidden='true' />
@@ -523,7 +521,7 @@ export function HomeView({ onNavigate, onOpenWorkflow, onOpenNewMission, overvie
                     key={item.stage}
                     type='button'
                     className='mc-home-stage-btn'
-                    onClick={() => onNavigate('pipeline', { pipelineTab: 'outreach' })}
+                    onClick={() => onNavigate('pipeline', { tab: 'outreach' })}
                   >
                     <span className='mc-home-stage-label'>{item.label}</span>
                     <span className='mc-home-stage-track'>
@@ -539,21 +537,21 @@ export function HomeView({ onNavigate, onOpenWorkflow, onOpenNewMission, overvie
               <button
                 type='button'
                 className='mc-v2-btn is-sm'
-                onClick={() => onNavigate('pipeline', { pipelineTab: 'leads' })}
+                onClick={() => onNavigate('pipeline', { tab: 'leads' })}
               >
                 {pipeline.summary ? `${pipeline.summary.newLeads} new leads` : 'Leads inbox'}
               </button>
               <button
                 type='button'
                 className='mc-v2-btn is-sm'
-                onClick={() => onNavigate('pipeline', { pipelineTab: 'upwork' })}
+                onClick={() => onNavigate('pipeline', { tab: 'upwork' })}
               >
                 {pipeline.summary ? `${pipeline.summary.openProposals} open Upwork bids` : 'Upwork bids'}
               </button>
               <button
                 type='button'
                 className='mc-v2-btn is-sm'
-                onClick={() => onNavigate('pipeline', { pipelineTab: 'scorecard' })}
+                onClick={() => onNavigate('pipeline', { tab: 'scorecard' })}
               >
                 {pipeline.summary ? `${pipeline.summary.sentThisWeek} sent this week` : 'Scorecard'}
               </button>
@@ -695,10 +693,7 @@ export function HomeView({ onNavigate, onOpenWorkflow, onOpenNewMission, overvie
               <button
                 type='button'
                 className='mc-home-rhythm-link'
-                onClick={() => {
-                  sessionStorage.setItem('mc-conv-tab', 'approvals')
-                  onNavigate('conversations')
-                }}
+                onClick={() => onNavigate('inbox', { tab: 'approvals' })}
               >
                 <MessageSquare size={14} aria-hidden='true' />
                 <span>Approvals inbox</span>
@@ -716,7 +711,7 @@ export function HomeView({ onNavigate, onOpenWorkflow, onOpenNewMission, overvie
               <button
                 type='button'
                 className='mc-home-rhythm-link'
-                onClick={() => onNavigate('audit')}
+                onClick={() => onNavigate('analytics', { tab: 'audit' })}
               >
                 <ScrollText size={14} aria-hidden='true' />
                 <span>Audit log</span>

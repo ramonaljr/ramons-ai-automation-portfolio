@@ -9,7 +9,7 @@ import { relativeTimeShort } from '@/lib/mission-control/agentos-metrics'
 import { boardOnlyDown } from '@/lib/mission-control/connection'
 import { blockedSteps } from '@/lib/mission-control/missions'
 
-import { emitMcToast, McPillTabs } from '../components/tokari-ui'
+import { emitMcToast } from '../components/tokari-ui'
 import { sendCapabilityCommand } from '../components/use-capabilities'
 import { usePipelineSnapshot } from '../components/use-pipeline'
 import { useMergedWaitingItems, type MergedWaitingItem } from '../components/waiting-on-you'
@@ -18,7 +18,7 @@ import { runActionDecision, useMissionControl } from '../mission-control-context
 
 import './track-system.css'
 
-type AlertCategory = 'all' | 'approvals' | 'pipeline' | 'missions' | 'system'
+type AlertCategory = 'all' | 'decisions' | 'pipeline' | 'missions' | 'system'
 
 type AlertItem = {
   id: string
@@ -33,6 +33,14 @@ type AlertItem = {
   waiting?: MergedWaitingItem
   missionId?: string | null
 }
+
+const ALERT_FILTERS: ReadonlyArray<{ id: AlertCategory; label: string }> = [
+  { id: 'all', label: 'All' },
+  { id: 'decisions', label: 'Decisions' },
+  { id: 'pipeline', label: 'Pipeline' },
+  { id: 'missions', label: 'Missions' },
+  { id: 'system', label: 'System' }
+]
 
 const READ_STORAGE_KEY = 'mc-notif-read-ids'
 const noSubscribe = () => () => {}
@@ -60,31 +68,18 @@ function saveReadIds(ids: Set<string>) {
   }
 }
 
-export function NotificationsView({ overview, connection, onNavigate, onOpenWorkflow }: McViewProps) {
-  const {
-    missionsData,
-    runtime,
-    runtimeUnavailable,
-    busy,
-    submitMissionCommand,
-    refreshAll
-  } = useMissionControl()
+type AlertSource = Pick<McViewProps, 'overview' | 'connection' | 'onNavigate' | 'onOpenWorkflow'>
+
+export type InboxFeed = ReturnType<typeof useInboxAlerts>
+
+/** Everything that needs the owner: decisions, due follow-ups, stuck missions and system problems. */
+export function useInboxAlerts({ overview, connection, onNavigate, onOpenWorkflow }: AlertSource) {
+  const { missionsData, runtime, runtimeUnavailable, refreshAll } = useMissionControl()
 
   const pipeline = usePipelineSnapshot()
   const hydrated = useSyncExternalStore(noSubscribe, () => true, () => false)
 
-  const [filter, setFilter] = useState<AlertCategory>('all')
   const [nowMs, setNowMs] = useState<number>(() => Date.now())
-  const [refreshing, setRefreshing] = useState(false)
-  const [readIds, setReadIds] = useState<Set<string>>(() => new Set())
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [decidingId, setDecidingId] = useState<string | null>(null)
-  const [rejectReason, setRejectReason] = useState('')
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- hydrate read IDs from localStorage after mount
-    setReadIds(loadReadIds())
-  }, [])
 
   useEffect(() => {
     const timer = window.setInterval(() => setNowMs(Date.now()), 30_000)
@@ -124,7 +119,7 @@ export function NotificationsView({ overview, connection, onNavigate, onOpenWork
         detail: connection || 'Hermes worker is polling normally, while the optional board feed is offline.',
         meta: 'Live check',
         actionLabel: 'Open Settings',
-        onAction: () => onNavigate('settings')
+        onAction: () => onNavigate('settings', { tab: 'runtime' })
       })
     } else if (hermesDegraded) {
       out.push({
@@ -136,7 +131,7 @@ export function NotificationsView({ overview, connection, onNavigate, onOpenWork
         detail: connection || 'Live worker status is degraded. Check runtime limits and connector state.',
         meta: 'Live check',
         actionLabel: 'Open Settings',
-        onAction: () => onNavigate('settings')
+        onAction: () => onNavigate('settings', { tab: 'runtime' })
       })
     }
 
@@ -147,7 +142,7 @@ export function NotificationsView({ overview, connection, onNavigate, onOpenWork
       if (item.kind === 'action') {
         out.push({
           id: `waiting:${item.key}`,
-          category: 'approvals',
+          category: 'decisions',
           severity: 'accent',
           badge: 'Approval',
           title: item.title || 'Pending owner approval',
@@ -157,8 +152,7 @@ export function NotificationsView({ overview, connection, onNavigate, onOpenWork
           meta: hydrated ? relativeTimeShort(item.createdAt, nowMs) : item.createdAt.slice(0, 10),
           actionLabel: 'Review in Approvals',
           onAction: () => {
-            sessionStorage.setItem('mc-conv-tab', 'approvals')
-            onNavigate('conversations')
+            onNavigate('inbox', { tab: 'approvals' })
           },
           waiting: item,
           missionId: item.missionId
@@ -166,7 +160,7 @@ export function NotificationsView({ overview, connection, onNavigate, onOpenWork
       } else if (item.kind === 'question') {
         out.push({
           id: `waiting:${item.key}`,
-          category: 'approvals',
+          category: 'decisions',
           severity: 'accent',
           badge: 'Question',
           title: item.title || item.question || 'Agent question',
@@ -180,14 +174,14 @@ export function NotificationsView({ overview, connection, onNavigate, onOpenWork
       } else if (item.kind === 'spawn') {
         out.push({
           id: `waiting:${item.key}`,
-          category: 'approvals',
+          category: 'decisions',
           severity: 'warn',
           badge: 'Capability request',
           title: item.title || 'Pending capability spawn',
           detail: item.context || 'Agent requested a new capability approval.',
           meta: hydrated ? relativeTimeShort(item.createdAt, nowMs) : item.createdAt.slice(0, 10),
           actionLabel: 'Review in Agents',
-          onAction: () => onNavigate('agents'),
+          onAction: () => onNavigate('agents', { tab: 'capabilities' }),
           waiting: item,
           missionId: item.missionId
         })
@@ -242,7 +236,7 @@ export function NotificationsView({ overview, connection, onNavigate, onOpenWork
         detail: row.nextAction || 'Follow up on outreach thread.',
         meta: row.nextActionOn || today,
         actionLabel: 'Open Outreach',
-        onAction: () => onNavigate('pipeline', { pipelineTab: 'outreach' })
+        onAction: () => onNavigate('pipeline', { tab: 'outreach' })
       })
     }
 
@@ -261,10 +255,34 @@ export function NotificationsView({ overview, connection, onNavigate, onOpenWork
     waitingItems
   ])
 
+  const refreshPipeline = pipeline.refresh
+
+  const refresh = useCallback(async () => {
+    await Promise.allSettled([refreshAll(), refreshPipeline(), reloadWaiting()])
+  }, [refreshAll, refreshPipeline, reloadWaiting])
+
+  return { alerts, pipelineError: pipeline.error, refresh, reloadWaiting }
+}
+
+export function InboxAlerts({ feed }: { feed: InboxFeed }) {
+  const { alerts, pipelineError, reloadWaiting } = feed
+  const { busy, submitMissionCommand, refreshAll } = useMissionControl()
+
+  const [filter, setFilter] = useState<AlertCategory>('all')
+  const [readIds, setReadIds] = useState<Set<string>>(() => new Set())
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [decidingId, setDecidingId] = useState<string | null>(null)
+  const [rejectReason, setRejectReason] = useState('')
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- hydrate read IDs from localStorage after mount
+    setReadIds(loadReadIds())
+  }, [])
+
   const counts = useMemo(() => {
     const map: Record<AlertCategory, number> = {
       all: alerts.length,
-      approvals: 0,
+      decisions: 0,
       pipeline: 0,
       missions: 0,
       system: 0
@@ -377,7 +395,7 @@ export function NotificationsView({ overview, connection, onNavigate, onOpenWork
         command: 'reject',
         missionId: raw.mission_id,
         actionId: raw.id,
-        reason: rejectReason.trim() || 'Rejected from Notifications triage.'
+        reason: rejectReason.trim() || 'Rejected from the Inbox.'
       },
       {
         refresh: async () => {
@@ -436,7 +454,7 @@ export function NotificationsView({ overview, connection, onNavigate, onOpenWork
       missionId: w.missionId,
       assignmentId: w.assignmentId,
       expectedVersion: w.assignmentVersion,
-      note: w.lastError ? `Retried from Notifications after: ${w.lastError}`.slice(0, 3000) : 'Retried from Notifications.'
+      note: w.lastError ? `Retried from the Inbox after: ${w.lastError}`.slice(0, 3000) : 'Retried from the Inbox.'
     })
 
     setDecidingId(null)
@@ -471,71 +489,45 @@ export function NotificationsView({ overview, connection, onNavigate, onOpenWork
     }
   }
 
-  const handleRefresh = useCallback(async () => {
-    setRefreshing(true)
-    await Promise.allSettled([refreshAll(), pipeline.refresh(), reloadWaiting()])
-    setRefreshing(false)
-  }, [pipeline, refreshAll, reloadWaiting])
-
   const pillToneFor = (severity: AlertItem['severity']) =>
     severity === 'bad' ? 'bad' : severity === 'warn' ? 'wait' : severity === 'accent' ? 'accent' : undefined
 
   return (
-    <section className='mc-v2-page' aria-label='Notifications'>
-      <header className='mc-v2-page-head'>
-        <div className='mc-v2-page-title'>
-          <span className='mc-v2-eyebrow'>Track</span>
-          <h1>Notifications</h1>
-          <p>
-            {alerts.length === 0
-              ? 'All clear. Nothing requires your attention right now.'
-              : `${unreadCount} unread of ${alerts.length} active alert${alerts.length === 1 ? '' : 's'} across approvals, pipeline, missions, and system health.`}
-          </p>
+    <>
+      <div className='mc-ts-toolbar'>
+        <div className='mc-ts-chips' role='group' aria-label='Filter alerts'>
+          {ALERT_FILTERS.map(({ id, label }) => (
+            <button
+              key={id}
+              type='button'
+              className='mc-ts-chip'
+              aria-pressed={filter === id}
+              onClick={() => {
+                setFilter(id)
+                setSelectedId(null)
+              }}
+            >
+              <span>{label}</span>
+              <span className='mc-ts-chip-count'>{counts[id]}</span>
+            </button>
+          ))}
         </div>
 
-        <div className='mc-ts-actions'>
-          <button
-            type='button'
-            className='mc-v2-btn'
-            disabled={alerts.length === 0 || unreadCount === 0}
-            onClick={handleMarkAllRead}
-          >
-            <CheckCheck size={14} aria-hidden='true' />
-            Mark all read
-          </button>
-          <button type='button' className='mc-v2-btn' disabled={refreshing} onClick={() => void handleRefresh()}>
-            <RefreshCw size={14} className={refreshing ? 'mc-v2-spin' : undefined} aria-hidden='true' />
-            Refresh
-          </button>
-        </div>
-      </header>
-
-      <McPillTabs<AlertCategory>
-        layoutId='mc-notif-filter'
-        ariaLabel='Filter alerts by category'
-        value={filter}
-        onChange={next => {
-          setFilter(next)
-          setSelectedId(null)
-        }}
-        tabs={[
-          { id: 'all', label: 'All', count: counts.all },
-          { id: 'approvals', label: 'Approvals', count: counts.approvals },
-          { id: 'pipeline', label: 'Pipeline', count: counts.pipeline },
-          { id: 'missions', label: 'Missions', count: counts.missions },
-          { id: 'system', label: 'System', count: counts.system }
-        ]}
-      />
+        <button type='button' className='mc-v2-btn is-sm' disabled={unreadCount === 0} onClick={handleMarkAllRead}>
+          <CheckCheck size={14} aria-hidden='true' />
+          Mark all read
+        </button>
+      </div>
 
       {visible.length === 0 ? (
         <article className='mc-v2-card'>
           <div className='mc-v2-empty'>
             <Bell size={20} aria-hidden='true' />
-            <strong>No alerts in {filter === 'all' ? 'your feed' : filter}</strong>
+            <strong>Nothing needs you here right now</strong>
             <p className='mc-v2-note'>
-              {pipeline.error && filter === 'pipeline'
-                ? pipeline.error
-                : 'New approvals, overdue follow-ups, blocked steps, and system notices appear here automatically.'}
+              {pipelineError && filter === 'pipeline'
+                ? pipelineError
+                : 'Decisions, overdue follow-ups, blocked steps, and system notices appear here automatically.'}
             </p>
           </div>
         </article>
@@ -712,6 +704,6 @@ export function NotificationsView({ overview, connection, onNavigate, onOpenWork
           )}
         </div>
       )}
-    </section>
+    </>
   )
 }

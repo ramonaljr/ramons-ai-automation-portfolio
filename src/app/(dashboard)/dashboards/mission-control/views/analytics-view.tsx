@@ -17,6 +17,7 @@ import { computeAgentOsSummary, formatCompactNumber } from '@/lib/mission-contro
 import { isOpenMission, type Mission } from '@/lib/mission-control/missions'
 import { parseRuns, runDurationSeconds, runTotals, type RunRow, type RunTotals } from '@/lib/mission-control/runs'
 import { formatStamp } from '@/lib/mission-control/time'
+import { tabFor, type TabOf } from '@/lib/mission-control/views'
 import { getSupabase } from '@/lib/supabase'
 
 import { SubscriptionsPanel } from '../components/subscriptions-panel'
@@ -25,15 +26,8 @@ import { usePipelineSnapshot } from '../components/use-pipeline'
 import type { McViewProps } from '../mc-view-types'
 import { useMissionControl } from '../mission-control-context'
 
+import { AnalyticsAudit } from './analytics-audit'
 import './track-system.css'
-
-type AnalyticsTab = 'overview' | 'runs' | 'spend'
-
-const ANALYTICS_TABS: readonly AnalyticsTab[] = ['overview', 'runs', 'spend']
-
-function isAnalyticsTab(value: string): value is AnalyticsTab {
-  return (ANALYTICS_TABS as readonly string[]).includes(value)
-}
 
 type WindowDays = 7 | 14
 type RunStatusFilter = 'all' | 'active' | 'submitted' | 'blocked' | 'expired' | 'superseded'
@@ -170,44 +164,12 @@ function buildComparisonSeries(missions: Mission[], nowMs: number, windowDays: W
   }
 }
 
-export function AnalyticsView({ overview, onNavigate, onOpenWorkflow }: McViewProps) {
+export function AnalyticsView({ overview, onNavigate, onOpenWorkflow, tab, onTabChange }: McViewProps) {
   const { missionsData, runtime, roster, liveTick, refreshAll } = useMissionControl()
   const pipeline = usePipelineSnapshot()
   const hydrated = useSyncExternalStore(noSubscribe, () => true, () => false)
 
-  const [activeTab, setActiveTab] = useState<AnalyticsTab>('overview')
-
-  useEffect(() => {
-    try {
-      const requested = sessionStorage.getItem('mc-analytics-tab')
-
-      if (requested) {
-        sessionStorage.removeItem('mc-analytics-tab')
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- consume one-shot navigation intent on mount
-        if (isAnalyticsTab(requested)) setActiveTab(requested)
-      }
-    } catch {
-      // Ignore storage errors.
-    }
-
-    const onOpenAnalyticsTab = (event: Event) => {
-      const next = String((event as CustomEvent<unknown>).detail ?? '')
-
-      if (!isAnalyticsTab(next)) return
-
-      try {
-        sessionStorage.removeItem('mc-analytics-tab')
-      } catch {
-        // Ignore storage errors.
-      }
-
-      setActiveTab(next)
-    }
-
-    window.addEventListener('mc-open-analytics-tab', onOpenAnalyticsTab)
-
-    return () => window.removeEventListener('mc-open-analytics-tab', onOpenAnalyticsTab)
-  }, [])
+  const activeTab = tabFor('analytics', tab)
   const [windowDays, setWindowDays] = useState<WindowDays>(7)
   const [perf, setPerf] = useState<PerformanceData | null>(null)
   const [perfLoading, setPerfLoading] = useState(true)
@@ -442,23 +404,12 @@ export function AnalyticsView({ overview, onNavigate, onOpenWorkflow }: McViewPr
       <header className='mc-v2-page-head'>
         <div className='mc-v2-page-title'>
           <span className='mc-v2-eyebrow'>Track</span>
-          <h1>Analytics, Runs &amp; Spend</h1>
-          <p>Live mission velocity, Hermes execution telemetry, and recurring tool spend.</p>
+          <h1>Analytics</h1>
+          <p>Mission results, agent runs, spending, and a record of every action.</p>
         </div>
 
         <div className='mc-ts-actions'>
-          <McPillTabs<AnalyticsTab>
-            layoutId='mc-analytics-tab'
-            ariaLabel='Analytics section'
-            value={activeTab}
-            onChange={setActiveTab}
-            tabs={[
-              { id: 'overview', label: 'Overview' },
-              { id: 'runs', label: 'Runs', count: runs.length },
-              { id: 'spend', label: 'Spend & Subscriptions' }
-            ]}
-          />
-          {activeTab !== 'spend' && (
+          {(activeTab === 'overview' || activeTab === 'runs') && (
             <button
               type='button'
               className='mc-v2-btn'
@@ -475,6 +426,19 @@ export function AnalyticsView({ overview, onNavigate, onOpenWorkflow }: McViewPr
           )}
         </div>
       </header>
+
+      <McPillTabs<TabOf<'analytics'>>
+        layoutId='mc-analytics-tab'
+        ariaLabel='Analytics sections'
+        value={activeTab}
+        onChange={onTabChange}
+        tabs={[
+          { id: 'overview', label: 'Overview' },
+          { id: 'runs', label: 'Runs', count: runs.length },
+          { id: 'spend', label: 'Spend & Subscriptions' },
+          { id: 'audit', label: 'Audit log' }
+        ]}
+      />
 
       {activeTab === 'overview' && (
         <>
@@ -615,7 +579,7 @@ export function AnalyticsView({ overview, onNavigate, onOpenWorkflow }: McViewPr
               <button
                 type='button'
                 className='mc-v2-btn is-primary is-sm'
-                onClick={() => onNavigate('pipeline', { pipelineTab: 'pipeline' })}
+                onClick={() => onNavigate('pipeline', { tab: 'pipeline' })}
               >
                 Open Pipeline
                 <ArrowRight size={14} aria-hidden='true' />
@@ -658,7 +622,7 @@ export function AnalyticsView({ overview, onNavigate, onOpenWorkflow }: McViewPr
                         key={stage.stage}
                         type='button'
                         className='mc-ts-meter-row'
-                        onClick={() => onNavigate('pipeline', { pipelineTab: 'pipeline' })}
+                        onClick={() => onNavigate('pipeline', { tab: 'pipeline' })}
                       >
                         <div className='mc-ts-meter-head'>
                           <strong>{stage.label}</strong>
@@ -900,6 +864,8 @@ export function AnalyticsView({ overview, onNavigate, onOpenWorkflow }: McViewPr
       )}
 
       {activeTab === 'spend' && <SubscriptionsPanel liveTick={liveTick} />}
+
+      {activeTab === 'audit' && <AnalyticsAudit onOpenWorkflow={onOpenWorkflow} />}
     </section>
   )
 }

@@ -8,6 +8,7 @@ import './mc-shell.css'
 import './mc-components.css'
 import './appearance.css'
 import './uistacks-bridge.css'
+import './mc-touch.css'
 
 export const metadata: Metadata = { title: 'Mission Control' }
 

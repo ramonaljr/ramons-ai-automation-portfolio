@@ -57,7 +57,7 @@ function toLocalDateTimeInput(iso?: string): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
-export function AutomationsView({ onNavigate, onOpenWorkflow }: McViewProps) {
+export function SchedulesView({ onNavigate, onOpenWorkflow }: McViewProps) {
   const { missionsData, actionsInbox, liveTick, submitMissionCommand, busy: missionBusy } = useMissionControl()
   const [settings, setSettings] = useState<OperationsSettings | null>(null)
   const [timersEnabled, setTimersEnabled] = useState(false)
@@ -453,11 +453,11 @@ export function AutomationsView({ onNavigate, onOpenWorkflow }: McViewProps) {
   }
 
   return (
-    <section className='mc-v2-page' aria-label='Automations'>
+    <section className='mc-v2-page' aria-label='Schedules'>
       <header className='mc-v2-page-head'>
         <div className='mc-v2-page-title'>
           <span className='mc-v2-eyebrow'>Set up</span>
-          <h1>Automations</h1>
+          <h1>Schedules</h1>
           <p>
             {stats.total === 0
               ? 'Scheduled rhythms, n8n flows, and live follow-up timers.'
@@ -555,14 +555,14 @@ export function AutomationsView({ onNavigate, onOpenWorkflow }: McViewProps) {
           <button
             type='button'
             className='mc-v2-btn is-sm'
-            onClick={() => onNavigate('integrations')}
+            onClick={() => onNavigate('connections')}
           >
-            Manage integrations
+            Manage connections
           </button>
         </div>
         <AutomationFlowCards
           layout='grid'
-          onViewRuns={() => onNavigate('conversations')}
+          onViewRuns={() => onNavigate('connections')}
         />
       </article>
 

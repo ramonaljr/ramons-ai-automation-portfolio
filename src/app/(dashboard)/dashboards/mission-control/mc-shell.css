@@ -371,7 +371,19 @@
   flex-direction: column;
   flex: 1;
   gap: 12px;
+  min-height: 0;
   padding-top: 4px;
+  overflow: hidden auto;
+  scrollbar-width: none;
+}
+
+.mc-v2-nav::-webkit-scrollbar {
+  display: none;
+}
+
+.mc-v2-nav > *,
+.mc-v2-aside-foot {
+  flex-shrink: 0;
 }
 
 .mc-v2-nav-group {
@@ -506,7 +518,7 @@
   font-size: 0.78rem;
 }
 
-.mc-v2-pulse-status strong {
+.mc-v2 .mc-v2-pulse-status strong {
   color: #ffffff;
   font-weight: 600;
 }
@@ -579,7 +591,7 @@
   color: #a9b6cd;
 }
 
-.mc-v2-pulse-stats strong {
+.mc-v2 .mc-v2-pulse-stats strong {
   color: #ffffff;
   font-family: var(--mc-mono);
   font-weight: 600;
@@ -603,6 +615,53 @@
 .mc-v2-pulse-desk:hover {
   background: rgb(255 255 255 / 12%);
   border-color: rgb(255 255 255 / 22%);
+}
+
+/* Laptop screens: tighten the sidebar so all 12 pages and the status card fit without scrolling. */
+@media (min-width: 901px) and (max-height: 920px) {
+  .mc-v2-aside-foot {
+    margin-top: 8px;
+    padding-top: 8px;
+  }
+
+  /* The same two numbers already sit on Inbox and Task Board above. */
+  .mc-v2-pulse-stats {
+    display: none;
+  }
+}
+
+@media (min-width: 901px) and (max-height: 860px) {
+  .mc-v2-brand-wrap {
+    padding-bottom: 8px;
+    margin-bottom: 4px;
+  }
+
+  .mc-v2-nav {
+    gap: 7px;
+  }
+
+  .mc-v2-nav-group {
+    gap: 0;
+  }
+
+  .mc-v2-nav-heading {
+    padding-block: 1px;
+  }
+
+  .mc-v2-nav-item {
+    min-height: 31px;
+  }
+
+  .mc-v2-pulse-foot {
+    gap: 8px;
+    padding: 10px;
+  }
+}
+
+@media (min-width: 901px) and (max-height: 740px) {
+  .mc-v2-pulse-cap {
+    display: none;
+  }
 }
 
 /* Collapsed sidebar */
@@ -674,19 +733,6 @@
   min-width: 0;
   align-items: center;
   gap: 10px;
-}
-
-.mc-v2-menu-btn {
-  display: none;
-  flex: none;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  padding: 0;
-  border: 1px solid var(--mc-hair);
-  border-radius: 12px;
-  background: var(--mc-surface);
-  color: var(--mc-ink);
 }
 
 .mc-v2-search-wrap {
@@ -1933,10 +1979,6 @@
     padding: 10px;
   }
 
-  .mc-v2-menu-btn {
-    display: inline-grid;
-  }
-
   .mc-v2-fold {
     display: none;
   }
@@ -1963,11 +2005,19 @@
     width: min(272px, calc(100vw - 44px));
     height: auto;
     transform: translateX(calc(-100% - 20px));
-    transition: transform 280ms var(--mc-ease);
+    visibility: hidden;
+    transition: transform 280ms var(--mc-ease), visibility 0s 280ms;
   }
 
   .mc-v2-aside.is-open {
     transform: translateX(0);
+    visibility: visible;
+    transition-delay: 0s;
+  }
+
+  .mc-v2-pulse-stats,
+  .mc-v2-pulse-cap {
+    display: none;
   }
 
   .mc-v2.mc-v2-min .mc-v2-brand-wrap {

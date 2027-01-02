@@ -447,7 +447,7 @@
 
 .mc-v2 .mc-ts-chip[aria-pressed='true'] {
   border-color: transparent;
-  background: var(--mc-accent-soft);
+  background: linear-gradient(var(--mc-accent-soft) 0 0), var(--mc-surface);
   color: var(--mc-ink);
   font-weight: 600;
 }

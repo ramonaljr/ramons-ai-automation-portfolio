@@ -1,86 +1,116 @@
+// The pages of Mission Control and the address of every tab inside them.
+// An address is `#page` or `#page/tab`; a page on its own opens its first tab.
 export const VIEWS = [
   'home',
+  'inbox',
   'pipeline',
-  'agents',
-  'conversations',
-  'workflows',
   'tasks',
+  'agents',
+  'hermes',
+  'workflows',
   'knowledge',
-  'prompts',
-  'integrations',
-  'automations',
+  'connections',
+  'schedules',
   'analytics',
-  'notifications',
-  'audit',
   'settings'
 ] as const
 
 export type View = (typeof VIEWS)[number]
 
 export const PIPELINE_SUB_TABS = ['leads', 'outreach', 'pipeline', 'clients', 'scorecard', 'upwork'] as const
+
 export type PipelineSubTab = (typeof PIPELINE_SUB_TABS)[number]
 
-// Legacy hashes and bookmarks map cleanly onto the 14-page Mission Control v2 layout.
-const legacy: Record<string, View> = {
-  // Home
+export const VIEW_TABS = {
+  home: [],
+  inbox: ['alerts', 'approvals', 'incoming', 'outgoing'],
+  pipeline: PIPELINE_SUB_TABS,
+  tasks: ['board', 'missions'],
+  agents: ['roster', 'health', 'governance', 'capabilities', 'workers'],
+  hermes: [],
+
+  // Workflows keeps its own addresses: `#workflows:<department>` and `#workflow:<mission>`.
+  workflows: [],
+  knowledge: ['documents', 'memory', 'briefs', 'templates'],
+  connections: ['overview', 'tools'],
+  schedules: [],
+  analytics: ['overview', 'runs', 'spend', 'audit'],
+  settings: ['appearance', 'runtime', 'always-on', 'safety']
+} as const satisfies Record<View, readonly string[]>
+
+export type TabOf<V extends View> = (typeof VIEW_TABS)[V][number]
+export type ViewTab = { [V in View]: TabOf<V> }[View]
+
+export type Route = {
+  view: View
+  tab: ViewTab | null
+  missionId: string | null
+  dept: string | null
+}
+
+export type RouteOptions = {
+  tab?: ViewTab | null
+  missionId?: string | null
+  dept?: string | null
+}
+
+// Every address that ever worked, and where that content lives now.
+const legacy: Record<string, string> = {
   overview: 'home',
   today: 'home',
   brief: 'home',
   activity: 'home',
 
-  // Pipeline
-  leads: 'pipeline',
-  outreach: 'pipeline',
-  clients: 'pipeline',
-  scorecard: 'pipeline',
-  upwork: 'pipeline',
+  leads: 'pipeline/leads',
+  outreach: 'pipeline/outreach',
+  clients: 'pipeline/clients',
+  scorecard: 'pipeline/scorecard',
+  upwork: 'pipeline/upwork',
 
-  // Agents
   map: 'agents',
   roster: 'agents',
 
-  // Conversations
-  inbox: 'conversations',
-  outbox: 'conversations',
-  chat: 'conversations',
-  approvals: 'conversations',
+  // Conversations split into Inbox and Ask Hermes
+  conversations: 'hermes',
+  chat: 'hermes',
+  approvals: 'inbox/approvals',
+  outbox: 'inbox/outgoing',
 
-  // Workflows
+  // Notifications
+  notifications: 'inbox',
+  notes: 'inbox',
+  waiting: 'inbox',
+
   flows: 'workflows',
   swarms: 'workflows',
   dag: 'workflows',
   canvas: 'workflows',
 
-  // Task Board
-  missions: 'tasks',
+  missions: 'tasks/missions',
   timeline: 'tasks',
   board: 'tasks',
 
-  // Knowledge
   content: 'knowledge',
   library: 'knowledge',
-  memory: 'knowledge',
   know: 'knowledge',
+  memory: 'knowledge/memory',
+  prompts: 'knowledge/briefs',
 
-  // Integrations
-  links: 'integrations',
-  connectors: 'integrations',
+  integrations: 'connections',
+  links: 'connections',
+  connectors: 'connections',
 
-  // Automations
-  schedule: 'automations',
-  rhythms: 'automations',
-  autos: 'automations',
+  automations: 'schedules',
+  schedule: 'schedules',
+  rhythms: 'schedules',
+  autos: 'schedules',
 
-  // Analytics
   numbers: 'analytics',
   performance: 'analytics',
-  subscriptions: 'analytics',
-  subs: 'analytics',
-  spend: 'analytics',
-
-  // Notifications
-  notes: 'notifications',
-  waiting: 'notifications',
+  subscriptions: 'analytics/spend',
+  subs: 'analytics/spend',
+  spend: 'analytics/spend',
+  audit: 'analytics/audit',
 
   // Removed views fall back to Home
   console: 'home',
@@ -94,83 +124,62 @@ function stripHash(value: string | null | undefined): string {
   return (value ?? '').trim().replace(/^#/, '')
 }
 
-export function parseView(value: string | null | undefined): View {
+function decode(value: string): string | null {
+  try {
+    return decodeURIComponent(value).trim() || null
+  } catch {
+    return value.trim() || null
+  }
+}
+
+function isView(value: string): value is View {
+  return (VIEWS as readonly string[]).includes(value)
+}
+
+/** The tab to show on a page: the one asked for, or the page's first tab. */
+export function tabFor<V extends View>(view: V, tab: string | null | undefined): TabOf<V> {
+  const tabs: readonly string[] = VIEW_TABS[view]
+
+  return (tab && tabs.includes(tab) ? tab : tabs[0]) as TabOf<V>
+}
+
+/** The tab a bare `#page` address opens. `#pipeline` has always meant the deals board, not Leads. */
+function bareTab(view: View): string | null {
+  return view === 'pipeline' ? 'pipeline' : (VIEW_TABS[view][0] ?? null)
+}
+
+export function makeRoute(view: View, opts: RouteOptions = {}): Route {
+  const missionId = view === 'workflows' ? opts.missionId?.trim() || null : null
+  const dept = view === 'workflows' && !missionId ? opts.dept?.trim() || null : null
+
+  return { view, tab: tabFor(view, opts.tab) ?? null, missionId, dept }
+}
+
+export function parseRoute(value: string | null | undefined): Route {
   const raw = stripHash(value)
-
-  if (!raw) return 'home'
-
   const lower = raw.toLowerCase()
 
-  if (lower.startsWith('pipeline:')) return 'pipeline'
-  if (lower.startsWith('workflow:') || lower.startsWith('workflows:')) return 'workflows'
-
-  if ((VIEWS as readonly string[]).includes(lower)) return lower as View
-
-  return Object.hasOwn(legacy, lower) ? legacy[lower] : 'home'
-}
-
-export function parsePipelineTab(hash: string | null | undefined): PipelineSubTab {
-  const raw = stripHash(hash).toLowerCase()
-
-  if (!raw) return 'leads'
-
-  const candidate = raw.startsWith('pipeline:') ? raw.slice('pipeline:'.length) : raw
-
-  if ((PIPELINE_SUB_TABS as readonly string[]).includes(candidate)) {
-    return candidate as PipelineSubTab
+  if (lower.startsWith('workflow:')) {
+    return makeRoute('workflows', { missionId: decode(raw.slice('workflow:'.length)) })
   }
 
-  return 'leads'
-}
-
-export function parseWorkflowMissionId(hash: string | null | undefined): string | null {
-  const raw = stripHash(hash)
-
-  if (!raw.toLowerCase().startsWith('workflow:')) return null
-
-  const idPart = raw.slice('workflow:'.length).trim()
-
-  if (!idPart) return null
-
-  try {
-    const decoded = decodeURIComponent(idPart).trim()
-
-    return decoded || null
-  } catch {
-    return idPart
-  }
-}
-
-export function parseWorkflowDept(hash: string | null | undefined): string | null {
-  const raw = stripHash(hash)
-
-  if (!raw.toLowerCase().startsWith('workflows:')) return null
-
-  const part = raw.slice('workflows:'.length).trim()
-
-  if (!part) return null
-
-  try {
-    const decoded = decodeURIComponent(part).trim()
-
-    return decoded || null
-  } catch {
-    return part
-  }
-}
-
-export function formatViewHash(
-  view: View,
-  opts?: { pipelineTab?: PipelineSubTab; missionId?: string | null; dept?: string | null }
-): string {
-  if (view === 'pipeline' && opts?.pipelineTab && opts.pipelineTab !== 'pipeline') {
-    return `pipeline:${opts.pipelineTab}`
+  if (lower.startsWith('workflows:')) {
+    return makeRoute('workflows', { dept: decode(raw.slice('workflows:'.length)) })
   }
 
+  // `:` is the separator older links use (`#pipeline:leads`).
+  const [page, tab] = lower.split(/[/:]/, 2)
+
+  if (isView(page)) return makeRoute(page, { tab: (tab || bareTab(page)) as ViewTab | null })
+
+  return Object.hasOwn(legacy, page) ? parseRoute(legacy[page]) : makeRoute('home')
+}
+
+export function formatRoute({ view, tab, missionId, dept }: Route): string {
   if (view === 'workflows') {
-    if (opts?.missionId?.trim()) return `workflow:${encodeURIComponent(opts.missionId.trim())}`
-    if (opts?.dept?.trim()) return `workflows:${encodeURIComponent(opts.dept.trim())}`
+    if (missionId) return `workflow:${encodeURIComponent(missionId)}`
+    if (dept) return `workflows:${encodeURIComponent(dept)}`
   }
 
-  return view
+  return tab && tab !== bareTab(view) ? `${view}/${tab}` : view
 }

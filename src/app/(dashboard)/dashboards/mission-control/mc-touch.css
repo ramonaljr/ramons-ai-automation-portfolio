@@ -1,0 +1,197 @@
+/* Button sizes, and the phone's bottom bar. Loaded last; the doubled class outranks the page styles. */
+
+.mc-v2-bar {
+  display: none;
+}
+
+/* Laptops: nothing smaller than 32px to click. */
+.mc.mc-v2.mc-v2
+  :is(
+    .mc-v2-fold,
+    button[data-slot='button'],
+    .cdp-btn,
+    .cdp-more > summary,
+    .mc-filter-pill,
+    .mc-home-stat-jump,
+    .mc-wait-filters button,
+    .mc-ts-banner-close,
+    button.h-7
+  ) {
+  min-width: 32px;
+  min-height: 32px;
+}
+
+.mc.mc-v2.mc-v2 .cdp-fold > summary {
+  min-height: 36px;
+}
+
+/* A switch stays small to look at, with a full-size area to press. */
+.mc.mc-v2 .mc-toggle-track::before {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 52px;
+  height: 44px;
+  content: '';
+  transform: translate(-50%, -50%);
+}
+
+.mc.mc-v2 .mc-v2-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+@media (max-width: 900px) {
+  .mc.mc-v2.mc-v2
+    :is(
+      button,
+      select,
+      summary,
+      textarea,
+      input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']),
+      a:is(.mc-v2-btn, .mc-btn-primary, .mc-btn-secondary, .mc-btn-ghost, .cdp-btn, .mc-v2-pulse-desk)
+    ):not(.mc-toggle-track, .mc-ui-search-clear, .mc-n8n-canvas-pane *) {
+    min-height: 44px;
+  }
+
+  /* Only buttons without words: on the others this would let a full row squash the text. */
+  .mc.mc-v2.mc-v2
+    :is(
+      .mc-v2-icon-btn,
+      .mc-v2-conn,
+      .mc-switch,
+      .mc-v2-aside-close,
+      .mc-v2-new-btn,
+      .mc-ts-banner-close,
+      .mc-setup-chip,
+      .mc-filter-pill,
+      .mc-ts-chip,
+      button[aria-label]:has(> svg:only-child)
+    ) {
+    min-width: 44px;
+  }
+
+  .mc.mc-v2 .mc-pill-tab {
+    flex: none;
+  }
+
+  .mc.mc-v2.mc-v2 .mc-ui-search {
+    height: 46px;
+  }
+
+  .mc.mc-v2.mc-v2 .mc-ui-search-clear {
+    min-width: 36px;
+    min-height: 36px;
+  }
+
+  /* The pages scroll and the Hermes card stays under them, so it never covers Settings. */
+  .mc.mc-v2 .mc-v2-aside {
+    overflow: hidden;
+  }
+
+  .mc.mc-v2 .mc-v2-nav {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden auto;
+  }
+
+  .mc.mc-v2 .mc-v2-aside .mc-v2-nav-group {
+    gap: 0;
+  }
+
+  /* The bottom bar */
+  .mc-v2-main-col {
+    padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .mc-v2-bar {
+    position: fixed;
+    right: 10px;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    left: 10px;
+    z-index: 60;
+    display: flex;
+    gap: 2px;
+    max-width: 560px;
+    margin-inline: auto;
+    padding: 5px;
+    border: 1px solid var(--mc-hair);
+    border-radius: 20px;
+    background: color-mix(in srgb, var(--mc-surface) 94%, transparent);
+    backdrop-filter: blur(18px) saturate(1.3);
+    box-shadow: var(--mc-shadow-soft);
+  }
+
+  .mc.mc-v2.mc-v2 .mc-v2-bar > button {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-width: 0;
+    min-height: 52px;
+    padding: 4px 2px;
+    border: 0;
+    border-radius: 15px;
+    background: transparent;
+    color: var(--mc-secondary);
+    font-size: 0.72rem;
+    font-weight: 500;
+  }
+
+  .mc.mc-v2.mc-v2 .mc-v2-bar > button:is([aria-current='page'], .is-active) {
+    background: var(--mc-accent-soft);
+    color: var(--mc-accent);
+    font-weight: 600;
+  }
+
+  .mc-v2-bar-icon {
+    position: relative;
+    display: grid;
+  }
+
+  .mc-v2-bar-icon .mc-v2-nav-badge {
+    position: absolute;
+    top: -5px;
+    left: 13px;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    font-size: 0.62rem;
+  }
+
+  .mc.mc-v2 .mc-toast-host {
+    bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Inbox is in the bar, so the bell leaves room for the top bar to stay on one line. */
+  .mc-v2-bell {
+    display: none;
+  }
+
+  .mc.mc-v2 .mc-v2-topbar {
+    flex-wrap: nowrap;
+  }
+
+  .mc.mc-v2 .mc-v2-topbar-left {
+    flex: 1 1 0;
+  }
+
+  .mc.mc-v2 .mc-v2-topbar-right {
+    flex: none;
+    width: auto;
+  }
+
+  .mc-v2-cmd-trigger .mc-v2-kbd {
+    display: none;
+  }
+}
+
+/* The smallest phones: the menu shows the connection too, so its dot makes way for search. */
+@media (max-width: 360px) {
+  .mc.mc-v2 .mc-v2-topbar .mc-v2-conn {
+    display: none;
+  }
+}

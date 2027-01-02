@@ -70,7 +70,7 @@ export type ActionDecisionResult = {
 }
 
 /**
- * Canonical owner action decision flow shared across Home, Conversations, Workflows and Notifications.
+ * Canonical owner action decision flow shared across Home, Inbox and Workflows.
  * Wraps confirm-code handling, POST /api/mission-control/actions, mc-actions-changed broadcast, and optional refresh.
  */
 export async function runActionDecision(

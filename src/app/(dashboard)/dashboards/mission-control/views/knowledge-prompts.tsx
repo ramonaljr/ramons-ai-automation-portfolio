@@ -9,12 +9,11 @@ import { formatStamp } from '@/lib/mission-control/time'
 import { getSupabase } from '@/lib/supabase'
 
 import { MarkdownView } from '../components/markdown-view'
-import { emitMcToast, McPillTabs, McSearchField } from '../components/tokari-ui'
+import { emitMcToast, McSearchField } from '../components/tokari-ui'
 import type { McViewProps } from '../mc-view-types'
 import { useMissionControl } from '../mission-control-context'
 import './setup-views.css'
 
-type PromptsTab = 'briefs' | 'templates'
 type StatusFilter = 'all' | 'active' | 'paused' | 'setup' | 'retired'
 
 type RoleDefinition = {
@@ -31,7 +30,7 @@ type AgencyTemplate = {
   prompt: string
 }
 
-const AGENCY_TEMPLATES: AgencyTemplate[] = [
+export const AGENCY_TEMPLATES: AgencyTemplate[] = [
   {
     id: 'discovery-call-prep',
     title: 'Discovery Call Prep',
@@ -125,9 +124,13 @@ function statusTone(status: AgentRosterEntry['status']): 'good' | 'wait' | 'bad'
   return undefined
 }
 
-export function PromptsView({ onNavigate, onOpenWorkflow }: McViewProps) {
+/** Agent briefs and prompt templates, shown as two tabs of Knowledge. */
+export function KnowledgePrompts({
+  section,
+  onNavigate,
+  onOpenWorkflow
+}: Pick<McViewProps, 'onNavigate' | 'onOpenWorkflow'> & { section: 'briefs' | 'templates' }) {
   const { roster, rosterAvailable, missionsData } = useMissionControl()
-  const [tab, setTab] = useState<PromptsTab>('briefs')
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -245,48 +248,21 @@ export function PromptsView({ onNavigate, onOpenWorkflow }: McViewProps) {
 
   function runInAskHermes(prompt: string) {
     try {
-      sessionStorage.setItem('mc-conv-tab', 'ask')
       sessionStorage.setItem('mc-pending-ask', JSON.stringify({ prompt, mode: 'direct_answer' }))
     } catch {
       /* ignore storage restrictions */
     }
 
-    onNavigate('conversations')
+    onNavigate('hermes')
     window.dispatchEvent(new CustomEvent('mc-open-ask-hermes', { detail: { prompt, mode: 'direct_answer' } }))
   }
 
   const checkGate = selectedAgent ? evaluateCheckGate(selectedAgent) : null
-  const activeCount = roster.filter(agent => agent.status === 'active').length
   const allowedSet = new Set(selectedAgent?.toolAllowlist ?? [])
 
   return (
-    <section className='mc-v2-page' aria-label='Prompts and policies workspace'>
-      <header className='mc-v2-page-head'>
-        <div className='mc-v2-page-title'>
-          <span className='mc-v2-eyebrow'>Set up</span>
-          <h1>Prompts</h1>
-          <p>
-            Real Hermes role briefs (SOUL.md), tool policies, and agency prompt templates. {roster.length} agents (
-            {activeCount} active), {approvedTools.length} approved tools.
-          </p>
-        </div>
-        <button type='button' className='mc-v2-btn' onClick={() => onNavigate('agents')}>
-          Manage agents <ArrowRight size={14} aria-hidden='true' />
-        </button>
-      </header>
-
-      <McPillTabs<PromptsTab>
-        layoutId='mc-prompts-tab'
-        ariaLabel='Prompts library sections'
-        value={tab}
-        onChange={setTab}
-        tabs={[
-          { id: 'briefs', label: 'Agent briefs', count: roles.length || roster.length },
-          { id: 'templates', label: 'Agency templates', count: AGENCY_TEMPLATES.length }
-        ]}
-      />
-
-      {tab === 'briefs' &&
+    <>
+      {section === 'briefs' &&
         (!rosterAvailable && roster.length === 0 ? (
           <div className='mc-v2-card'>
             <div className='mc-v2-empty'>
@@ -299,7 +275,9 @@ export function PromptsView({ onNavigate, onOpenWorkflow }: McViewProps) {
             <div className='mc-v2-card mc-setup-pane'>
               <div className='mc-v2-card-head'>
                 <h2>Agents</h2>
-                <span className='mc-v2-pill'>{filteredRoster.length}</span>
+                <button type='button' className='mc-v2-btn is-sm' onClick={() => onNavigate('agents')}>
+                  Manage agents <ArrowRight size={13} aria-hidden='true' />
+                </button>
               </div>
 
               <McSearchField
@@ -590,7 +568,7 @@ export function PromptsView({ onNavigate, onOpenWorkflow }: McViewProps) {
           </div>
         ))}
 
-      {tab === 'templates' && (
+      {section === 'templates' && (
         <div className='mc-v2-grid-2'>
           {AGENCY_TEMPLATES.map(tpl => (
             <article key={tpl.id} className='mc-v2-card'>
@@ -622,6 +600,6 @@ export function PromptsView({ onNavigate, onOpenWorkflow }: McViewProps) {
           ))}
         </div>
       )}
-    </section>
+    </>
   )
 }

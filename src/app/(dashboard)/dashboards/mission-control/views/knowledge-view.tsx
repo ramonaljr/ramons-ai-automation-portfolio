@@ -7,6 +7,7 @@ import { FileText, Pencil, Plus, Trash2 } from 'lucide-react'
 import { relativeTimeShort } from '@/lib/mission-control/agentos-metrics'
 import type { LibraryItem, LibrarySnapshot, LibraryVersion } from '@/lib/mission-control/library'
 import { missionAssignees } from '@/lib/mission-control/missions'
+import { tabFor, type TabOf } from '@/lib/mission-control/views'
 import { getSupabase } from '@/lib/supabase'
 
 import { AgentMemoryRail } from '../components/agent-memory'
@@ -16,9 +17,8 @@ import { emitMcToast, McPillTabs, McSearchField } from '../components/tokari-ui'
 import { useMemories } from '../components/use-memories'
 import type { McViewProps } from '../mc-view-types'
 import { useMissionControl } from '../mission-control-context'
+import { AGENCY_TEMPLATES, KnowledgePrompts } from './knowledge-prompts'
 import './setup-views.css'
-
-type KnowledgeTab = 'documents' | 'memory'
 
 type LibraryItemWithMeta = LibraryItem & {
   source?: string
@@ -68,10 +68,9 @@ function getCurrentVersion(item: LibraryItem): LibraryVersion | undefined {
   return item.versions.find(v => v.version === item.currentVersion) ?? item.versions[0]
 }
 
-export function KnowledgeView(props: McViewProps) {
-  void props
-  const { missionsData } = useMissionControl()
-  const [tab, setTab] = useState<KnowledgeTab>('documents')
+export function KnowledgeView({ onNavigate, onOpenWorkflow, tab: openTab, onTabChange }: McViewProps) {
+  const { missionsData, roster } = useMissionControl()
+  const tab = tabFor('knowledge', openTab)
   const [snapshot, setSnapshot] = useState<LibrarySnapshot | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -184,7 +183,7 @@ export function KnowledgeView(props: McViewProps) {
   const selectedVersion = selectedItem ? getCurrentVersion(selectedItem) : undefined
 
   function startCreate() {
-    setTab('documents')
+    onTabChange('documents')
     setMode('create')
     setPreviewInEdit(false)
     setConfirmDelete(false)
@@ -311,41 +310,45 @@ export function KnowledgeView(props: McViewProps) {
         </button>
       </header>
 
-      <div className='mc-v2-kpi-grid' aria-label='Knowledge summary metrics'>
-        <article className='mc-v2-kpi'>
-          <span className='mc-v2-kpi-label'>Documents</span>
-          <strong className='mc-v2-kpi-value'>{kpis.total}</strong>
-          <span className='mc-v2-kpi-meta'>Versioned Markdown library</span>
-        </article>
-        <article className='mc-v2-kpi'>
-          <span className='mc-v2-kpi-label'>Owner SOPs</span>
-          <strong className='mc-v2-kpi-value'>{kpis.ownerSops}</strong>
-          <span className='mc-v2-kpi-meta'>Authoritative playbooks</span>
-        </article>
-        <article className='mc-v2-kpi'>
-          <span className='mc-v2-kpi-label'>Agent artifacts</span>
-          <strong className='mc-v2-kpi-value'>{kpis.agentArtifacts}</strong>
-          <span className='mc-v2-kpi-meta'>Published from missions</span>
-        </article>
-        <article className='mc-v2-kpi'>
-          <span className='mc-v2-kpi-label'>Learned memories</span>
-          <strong className='mc-v2-kpi-value'>{kpis.learnedMemories}</strong>
-          <span className='mc-v2-kpi-meta'>Active durable facts</span>
-        </article>
-      </div>
-
-      <McPillTabs<KnowledgeTab>
+      <McPillTabs<TabOf<'knowledge'>>
         layoutId='mc-knowledge-tab'
         ariaLabel='Knowledge sections'
         value={tab}
-        onChange={setTab}
+        onChange={onTabChange}
         tabs={[
           { id: 'documents', label: 'Documents', count: allItems.length },
-          { id: 'memory', label: 'Memory layers', count: kpis.learnedMemories }
+          { id: 'memory', label: 'Memory', count: kpis.learnedMemories },
+          { id: 'briefs', label: 'Agent briefs', count: roster.length },
+          { id: 'templates', label: 'Prompt templates', count: AGENCY_TEMPLATES.length }
         ]}
       />
 
-      {error && (
+      {(tab === 'documents' || tab === 'memory') && (
+        <div className='mc-v2-kpi-grid' aria-label='Knowledge summary metrics'>
+          <article className='mc-v2-kpi'>
+            <span className='mc-v2-kpi-label'>Documents</span>
+            <strong className='mc-v2-kpi-value'>{kpis.total}</strong>
+            <span className='mc-v2-kpi-meta'>Versioned Markdown library</span>
+          </article>
+          <article className='mc-v2-kpi'>
+            <span className='mc-v2-kpi-label'>Owner SOPs</span>
+            <strong className='mc-v2-kpi-value'>{kpis.ownerSops}</strong>
+            <span className='mc-v2-kpi-meta'>Authoritative playbooks</span>
+          </article>
+          <article className='mc-v2-kpi'>
+            <span className='mc-v2-kpi-label'>Agent artifacts</span>
+            <strong className='mc-v2-kpi-value'>{kpis.agentArtifacts}</strong>
+            <span className='mc-v2-kpi-meta'>Published from missions</span>
+          </article>
+          <article className='mc-v2-kpi'>
+            <span className='mc-v2-kpi-label'>Learned memories</span>
+            <strong className='mc-v2-kpi-value'>{kpis.learnedMemories}</strong>
+            <span className='mc-v2-kpi-meta'>Active durable facts</span>
+          </article>
+        </div>
+      )}
+
+      {error && (tab === 'documents' || tab === 'memory') && (
         <p className='mc-setup-alert' role='alert'>
           {error}
         </p>
@@ -680,6 +683,10 @@ export function KnowledgeView(props: McViewProps) {
             <AgentMemoryRail engagements={missionsData?.engagements ?? []} refreshKey={memoryRefreshKey} />
           }
         />
+      )}
+
+      {(tab === 'briefs' || tab === 'templates') && (
+        <KnowledgePrompts section={tab} onNavigate={onNavigate} onOpenWorkflow={onOpenWorkflow} />
       )}
     </section>
   )

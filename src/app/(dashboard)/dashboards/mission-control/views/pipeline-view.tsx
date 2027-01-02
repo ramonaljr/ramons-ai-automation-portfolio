@@ -32,7 +32,7 @@ import {
   type UpworkProposal
 } from '@/lib/client-desk/pipeline'
 import type { MissionsResponse } from '@/lib/mission-control/missions'
-import type { View } from '@/lib/mission-control/views'
+import type { PipelineSubTab } from '@/lib/mission-control/views'
 import { getSupabase } from '@/lib/supabase'
 
 import {
@@ -52,15 +52,14 @@ import {
 } from '../components/tokari-ui'
 import { usePipelineSnapshot } from '../components/use-pipeline'
 import { useWaitingOnYou } from '../components/waiting-on-you'
+import type { McShellNav } from '../mc-view-types'
 import './pipeline.css'
 
-export type PipelineSubTab = 'leads' | 'outreach' | 'pipeline' | 'clients' | 'scorecard' | 'upwork'
-
 export type PipelineViewProps = {
-  initialTab?: PipelineSubTab
+  tab: PipelineSubTab
   onOpenWorkflow?: (missionId: string) => void
-  onTabChange?: (tab: PipelineSubTab) => void
-  onNavigate?: (view: View) => void
+  onTabChange: (tab: PipelineSubTab) => void
+  onNavigate: McShellNav['onNavigate']
 }
 
 const TABS: ReadonlyArray<{ id: PipelineSubTab; label: string }> = [
@@ -109,23 +108,6 @@ function toCount(value: string) {
   const n = Number(value)
 
   return Number.isFinite(n) && n >= 0 ? Math.round(n) : 0
-}
-
-function isPipelineSubTab(value: string | undefined): value is PipelineSubTab {
-  return Boolean(value && TABS.some(item => item.id === value))
-}
-
-function navigateTo(view: View, onNavigate?: (view: View) => void) {
-  if (onNavigate) {
-    onNavigate(view)
-
-    return
-  }
-
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('mc-navigate', { detail: view }))
-    window.location.hash = view
-  }
 }
 
 function openDealMission(detail: {
@@ -180,12 +162,10 @@ function extractCreatedMissionId(
   return legacy?.mission?.id ?? legacy?.id ?? null
 }
 
-export function PipelineView({ initialTab = 'leads', onOpenWorkflow, onTabChange, onNavigate }: PipelineViewProps) {
+export function PipelineView({ tab, onOpenWorkflow, onTabChange, onNavigate }: PipelineViewProps) {
   const { snapshot, error: storeError, busy, refresh, runCommand } = usePipelineSnapshot()
   const sharedWaiting = useWaitingOnYou()
 
-  const [tab, setTab] = useState<PipelineSubTab>(isPipelineSubTab(initialTab) ? initialTab : 'leads')
-  const [trackedInitialTab, setTrackedInitialTab] = useState(initialTab)
   const [version, setVersion] = useState(1)
   const loadedAt = useRef(0)
 
@@ -206,12 +186,6 @@ export function PipelineView({ initialTab = 'leads', onOpenWorkflow, onTabChange
       waiting: waitingState
     }
   }, [alwaysOnRaw, sharedWaiting.data, sharedWaiting.status])
-
-  if (initialTab !== trackedInitialTab) {
-    setTrackedInitialTab(initialTab)
-
-    if (isPipelineSubTab(initialTab)) setTab(initialTab)
-  }
 
   const load = useCallback(async () => {
     loadedAt.current = Date.now()
@@ -274,22 +248,12 @@ export function PipelineView({ initialTab = 'leads', onOpenWorkflow, onTabChange
     return 0
   }
 
-  function choose(next: PipelineSubTab) {
-    setTab(next)
-
-    if (onTabChange) {
-      onTabChange(next)
-    } else if (typeof window !== 'undefined') {
-      window.history.replaceState(null, '', '#pipeline:' + next)
-    }
-  }
-
   return (
     <section className='mc-v2-page cdp mc-pipeline' aria-label='Leads and Pipeline'>
       <div className='cdp-wrap'>
         <header className='mc-v2-page-head'>
           <div className='mc-v2-page-title'>
-            <span className='mc-v2-eyebrow'>Work</span>
+            <span className='mc-v2-eyebrow'>Today</span>
             <h1>Leads &amp; Pipeline</h1>
             {summary ? (
               <p>
@@ -315,7 +279,7 @@ export function PipelineView({ initialTab = 'leads', onOpenWorkflow, onTabChange
           layoutId='mc-pipe-tab'
           ariaLabel='Pipeline sections'
           value={tab}
-          onChange={choose}
+          onChange={onTabChange}
           tabs={TABS.map(item => ({ id: item.id, label: item.label, count: tabCount(item.id) }))}
         />
 
@@ -332,7 +296,7 @@ export function PipelineView({ initialTab = 'leads', onOpenWorkflow, onTabChange
             busy={busy}
             run={run}
             onRefresh={load}
-            onOpenOutreach={() => choose('outreach')}
+            onOpenOutreach={() => onTabChange('outreach')}
             onOpenWorkflow={onOpenWorkflow}
             onNavigate={onNavigate}
             leadStates={mergedAlwaysOn.leadStates}
@@ -667,7 +631,7 @@ function LeadsTab({
   onRefresh: () => Promise<void>
   onOpenOutreach: () => void
   onOpenWorkflow?: (missionId: string) => void
-  onNavigate?: (view: View) => void
+  onNavigate: McShellNav['onNavigate']
   leadStates: DeskAlwaysOn['leadStates']
   kickoffByEngagement: Map<string, string>
 }) {
@@ -997,16 +961,16 @@ function LeadsTab({
             <h2 style={{ marginBottom: 4 }}>Connect a lead source</h2>
             <p className='cdp-muted'>
               {snapshot.ingestKeySet
-                ? 'A lead ingest key is configured. Rotate or copy webhook details in Integrations.'
-                : 'Generate your lead ingest key in Integrations to connect forms and n8n flows.'}
+                ? 'A lead ingest key is configured. Rotate or copy webhook details in Connections.'
+                : 'Generate your lead ingest key in Connections to connect forms and n8n flows.'}
             </p>
           </div>
           <button
             type='button'
             className='cdp-btn'
-            onClick={() => navigateTo('integrations', onNavigate)}
+            onClick={() => onNavigate('connections')}
           >
-            <KeyRound size={14} aria-hidden='true' /> Manage lead ingest key in Integrations{' '}
+            <KeyRound size={14} aria-hidden='true' /> Manage lead ingest key in Connections{' '}
             <ArrowRight size={13} aria-hidden='true' />
           </button>
         </div>
@@ -1041,7 +1005,7 @@ function OutreachTab({
   rows: OutreachRow[]
   onRefresh: () => Promise<void>
   onOpenWorkflow?: (missionId: string) => void
-  onNavigate?: (view: View) => void
+  onNavigate: McShellNav['onNavigate']
   leadStates: DeskAlwaysOn['leadStates']
   kickoffByEngagement: Map<string, string>
 }) {
@@ -1073,16 +1037,10 @@ function OutreachTab({
   }, [rows, search, statusFilter])
 
   function openAskHermes() {
-    try {
-      sessionStorage.setItem('mc-conv-tab', 'ask')
-    } catch {
-      // Ignore storage errors.
-    }
-
-    navigateTo('conversations', onNavigate)
+    onNavigate('hermes')
   }
 
-  // Asks Hermes for a follow-up draft. It only drafts: the text waits in Conversations -> Ask Hermes.
+  // Asks Hermes for a follow-up draft. It only drafts: the text waits in Ask Hermes.
   async function draftFollowUp(row: OutreachRow) {
     setDrafting(row.id)
     setDraftNote(null)

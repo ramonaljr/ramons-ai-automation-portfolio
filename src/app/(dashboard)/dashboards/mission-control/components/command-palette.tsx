@@ -26,7 +26,7 @@ import { DASHBOARDS } from '@/lib/dashboards'
 import type { AgentRosterEntry } from '@/lib/mission-control/agents'
 import type { Mission } from '@/lib/mission-control/missions'
 import { TOOL_REGISTRY } from '@/lib/mission-control/tool-registry'
-import type { PipelineSubTab, View } from '@/lib/mission-control/views'
+import type { View, ViewTab } from '@/lib/mission-control/views'
 
 import type { McNavigateOptions } from '../mc-view-types'
 
@@ -58,31 +58,38 @@ function GroupIcon({ group }: { group: OmniGroup }) {
   }
 }
 
-// Words people type for things that live inside a page, so the page still comes up.
+// Words people type for a page, including the names pages had before the 12-page layout.
 const PAGE_KEYWORDS: Partial<Record<View, string>> = {
+  inbox: 'notifications alerts conversations messages waiting',
   tasks: 'missions board kanban',
-  knowledge: 'documents sop memory layers',
-  prompts: 'agent briefs agency templates',
-  automations: 'schedules timers follow-ups n8n',
-  integrations: 'connectors webhooks n8n ingest key',
+  hermes: 'conversations chat',
+  knowledge: 'documents sop memory layers prompts',
+  schedules: 'automations timers follow-ups n8n',
+  connections: 'integrations connectors webhooks n8n ingest key',
   settings: 'appearance wallpaper runtime limits always-on routing safety workspace'
 }
 
-// Tabs that open straight from search.
-const PIPELINE_TABS: ReadonlyArray<{ id: PipelineSubTab; label: string; words: string }> = [
-  { id: 'leads', label: 'Leads inbox', words: 'new leads enquiries' },
-  { id: 'outreach', label: 'Outreach', words: 'follow-ups contacts tracker' },
-  { id: 'clients', label: 'Clients', words: 'engagements' },
-  { id: 'scorecard', label: 'Scorecard', words: 'daily numbers replies calls' },
-  { id: 'upwork', label: 'Upwork log', words: 'proposals connects bids' }
-]
-
-const EVENT_TABS: ReadonlyArray<{ view: 'agents' | 'conversations'; id: string; label: string; words: string }> = [
-  { view: 'conversations', id: 'inbox', label: 'Inbox', words: 'incoming messages' },
-  { view: 'conversations', id: 'outbox', label: 'Outbox', words: 'outgoing messages queued sent' },
-  { view: 'agents', id: 'health', label: 'Agent health', words: 'checks' },
-  { view: 'agents', id: 'capabilities', label: 'Capabilities', words: 'skills agents can do' },
-  { view: 'agents', id: 'workers', label: 'Workers', words: 'persistent worker agents' }
+// Tabs that open straight from search. The ones listed under Quick Actions are left out.
+const TAB_ITEMS: ReadonlyArray<{ view: View; page: string; tab: ViewTab; label: string; words: string }> = [
+  { view: 'inbox', page: 'Inbox', tab: 'incoming', label: 'Incoming messages', words: 'inbox events leads emails' },
+  { view: 'inbox', page: 'Inbox', tab: 'outgoing', label: 'Outgoing messages', words: 'outbox queued sent' },
+  { view: 'pipeline', page: 'Pipeline', tab: 'leads', label: 'Leads inbox', words: 'new leads enquiries' },
+  { view: 'pipeline', page: 'Pipeline', tab: 'outreach', label: 'Outreach', words: 'follow-ups contacts tracker' },
+  { view: 'pipeline', page: 'Pipeline', tab: 'pipeline', label: 'Deals board', words: 'pipeline stages deals' },
+  { view: 'pipeline', page: 'Pipeline', tab: 'clients', label: 'Clients', words: 'engagements' },
+  { view: 'pipeline', page: 'Pipeline', tab: 'scorecard', label: 'Scorecard', words: 'daily numbers replies calls' },
+  { view: 'pipeline', page: 'Pipeline', tab: 'upwork', label: 'Upwork log', words: 'proposals connects bids' },
+  { view: 'tasks', page: 'Task Board', tab: 'missions', label: 'Missions list', words: 'all missions' },
+  { view: 'agents', page: 'Agents', tab: 'health', label: 'Agent health', words: 'checks' },
+  { view: 'agents', page: 'Agents', tab: 'capabilities', label: 'Capabilities', words: 'skills agents can do' },
+  { view: 'agents', page: 'Agents', tab: 'workers', label: 'Workers', words: 'persistent worker agents' },
+  { view: 'knowledge', page: 'Knowledge', tab: 'memory', label: 'Memory', words: 'learned facts layers' },
+  { view: 'knowledge', page: 'Knowledge', tab: 'briefs', label: 'Agent briefs', words: 'prompts soul policies' },
+  { view: 'knowledge', page: 'Knowledge', tab: 'templates', label: 'Prompt templates', words: 'prompts agency' },
+  { view: 'analytics', page: 'Analytics', tab: 'audit', label: 'Audit log', words: 'history receipts export csv' },
+  { view: 'settings', page: 'Settings', tab: 'runtime', label: 'Runtime & limits', words: 'concurrency pause' },
+  { view: 'settings', page: 'Settings', tab: 'always-on', label: 'Always-on & routing', words: 'digest models pacing' },
+  { view: 'settings', page: 'Settings', tab: 'safety', label: 'Safety & workspace', words: 'guardrails sign out' }
 ]
 
 const GROUP_ORDER: OmniGroup[] = ['Quick Actions', 'Pages', 'Live Missions', 'Pipeline Leads', 'Agents', 'Tools']
@@ -135,14 +142,6 @@ export function CommandPalette({
   }, [open])
 
   const allItems = useMemo<OmniItem[]>(() => {
-    const setSessionTab = (key: string, value: string) => {
-      try {
-        sessionStorage.setItem(key, value)
-      } catch {
-        // Ignore storage restrictions.
-      }
-    }
-
     const actions: OmniItem[] = [
       {
         id: 'action:new-mission',
@@ -156,11 +155,10 @@ export function CommandPalette({
         id: 'action:ask-hermes',
         group: 'Quick Actions',
         label: 'Ask Hermes',
-        hint: 'Conversations → Ask Hermes',
+        hint: 'Chat with Hermes',
         searchText: 'ask hermes chat conversations hub engine',
         run: () => {
-          setSessionTab('mc-conv-tab', 'ask')
-          onNavigate('conversations')
+          onNavigate('hermes')
           window.dispatchEvent(new Event('mc-open-ask-hermes'))
         }
       },
@@ -168,13 +166,9 @@ export function CommandPalette({
         id: 'action:approvals',
         group: 'Quick Actions',
         label: 'Approvals',
-        hint: 'Conversations → Approvals',
+        hint: 'Inbox → Approvals',
         searchText: 'approvals approve pending review actions queue',
-        run: () => {
-          setSessionTab('mc-conv-tab', 'approvals')
-          onNavigate('conversations')
-          window.dispatchEvent(new Event('mc-open-approvals-tab'))
-        }
+        run: () => onNavigate('inbox', { tab: 'approvals' })
       },
       {
         id: 'action:governance',
@@ -182,11 +176,7 @@ export function CommandPalette({
         label: 'Open Governance',
         hint: 'Agents → Governance & Capital',
         searchText: 'open governance limits kill switch token capital policy',
-        run: () => {
-          setSessionTab('mc-agents-tab', 'governance')
-          onNavigate('agents')
-          window.dispatchEvent(new CustomEvent('mc-open-agents-tab', { detail: 'governance' }))
-        }
+        run: () => onNavigate('agents', { tab: 'governance' })
       },
       {
         id: 'action:runs',
@@ -194,11 +184,7 @@ export function CommandPalette({
         label: 'Runs',
         hint: 'Analytics → Runs',
         searchText: 'runs telemetry execution logs tokens latency',
-        run: () => {
-          setSessionTab('mc-analytics-tab', 'runs')
-          onNavigate('analytics')
-          window.dispatchEvent(new CustomEvent('mc-open-analytics-tab', { detail: 'runs' }))
-        }
+        run: () => onNavigate('analytics', { tab: 'runs' })
       },
       {
         id: 'action:spend',
@@ -206,23 +192,15 @@ export function CommandPalette({
         label: 'Spend & Subscriptions',
         hint: 'Analytics → Spend & Subscriptions',
         searchText: 'spend subscriptions billing cost budget recurring',
-        run: () => {
-          setSessionTab('mc-analytics-tab', 'spend')
-          onNavigate('analytics')
-          window.dispatchEvent(new CustomEvent('mc-open-analytics-tab', { detail: 'spend' }))
-        }
+        run: () => onNavigate('analytics', { tab: 'spend' })
       },
       {
         id: 'action:tool-switches',
         group: 'Quick Actions',
         label: 'Tool Switches',
-        hint: 'Integrations → Tool Switches',
-        searchText: 'tool switches integrations connectors toggle enable disable',
-        run: () => {
-          setSessionTab('mc-integrations-tab', 'tools')
-          onNavigate('integrations')
-          window.dispatchEvent(new Event('mc-open-tool-switches'))
-        }
+        hint: 'Connections → Tool Switches',
+        searchText: 'tool switches connectors toggle enable disable',
+        run: () => onNavigate('connections', { tab: 'tools' })
       }
     ]
 
@@ -236,27 +214,13 @@ export function CommandPalette({
     }))
 
     const tabs: OmniItem[] = [
-      ...PIPELINE_TABS.map(tab => ({
-        id: `tab:pipeline:${tab.id}`,
+      ...TAB_ITEMS.map(item => ({
+        id: `tab:${item.view}:${item.tab}`,
         group: 'Pages' as const,
-        label: tab.label,
-        hint: 'Pipeline',
-        searchText: `${tab.label} ${tab.words}`,
-        run: () => onNavigate('pipeline', { pipelineTab: tab.id })
-      })),
-      ...EVENT_TABS.map(tab => ({
-        id: `tab:${tab.view}:${tab.id}`,
-        group: 'Pages' as const,
-        label: tab.label,
-        hint: tab.view === 'agents' ? 'Agents' : 'Conversations',
-        searchText: `${tab.label} ${tab.words}`,
-        run: () => {
-          setSessionTab(tab.view === 'agents' ? 'mc-agents-tab' : 'mc-conv-tab', tab.id)
-          onNavigate(tab.view)
-          window.dispatchEvent(
-            new CustomEvent(tab.view === 'agents' ? 'mc-open-agents-tab' : 'mc-open-conv-tab', { detail: tab.id })
-          )
-        }
+        label: item.label,
+        hint: item.page,
+        searchText: `${item.label} ${item.words}`,
+        run: () => onNavigate(item.view, { tab: item.tab })
       })),
       ...DASHBOARDS.filter(dashboard => dashboard.id !== 'mission-control').map(dashboard => ({
         id: `dashboard:${dashboard.id}`,
@@ -286,7 +250,7 @@ export function CommandPalette({
       label: lead.name,
       hint: lead.company || lead.status,
       searchText: `${lead.name} ${lead.company ?? ''} ${lead.email ?? ''} ${lead.status}`,
-      run: () => onNavigate('pipeline', { pipelineTab: 'leads' })
+      run: () => onNavigate('pipeline', { tab: 'leads' })
     }))
 
     const agentItems: OmniItem[] = roster.map(entry => ({
@@ -304,7 +268,7 @@ export function CommandPalette({
       label: tool.label,
       hint: `${tool.category} · ${tool.services.join(', ')}`,
       searchText: `${tool.label} ${tool.category} ${tool.what} ${tool.services.join(' ')}`,
-      run: () => onNavigate('integrations')
+      run: () => onNavigate('connections', { tab: 'tools' })
     }))
 
     return [...actions, ...pages, ...tabs, ...missionItems, ...leadItems, ...agentItems, ...toolItems]

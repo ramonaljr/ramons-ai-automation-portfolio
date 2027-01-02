@@ -12,7 +12,7 @@ const javascript = ts.transpileModule(source, { compilerOptions: { module: ts.Mo
 const moduleExports = {}
 
 new Function('exports', javascript)(moduleExports)
-const { VIEWS, PIPELINE_SUB_TABS, parseView, parsePipelineTab, parseWorkflowMissionId, parseWorkflowDept, formatViewHash } = moduleExports
+const { VIEWS, VIEW_TABS, PIPELINE_SUB_TABS, parseRoute, makeRoute, formatRoute, tabFor } = moduleExports
 
 const missionsSource = await readFile(new URL('../src/lib/mission-control/missions.ts', import.meta.url), 'utf8')
 const missionsJs = ts.transpileModule(missionsSource, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText
@@ -85,97 +85,123 @@ async function loadPureTsxExports(relativePath) {
   return exportsObj
 }
 
-test('lists all 14 Tokari Mission Control v2 views', () => {
+test('lists the 12 Mission Control pages in sidebar order', () => {
   assert.deepEqual(
     [...VIEWS],
     [
       'home',
+      'inbox',
       'pipeline',
-      'agents',
-      'conversations',
-      'workflows',
       'tasks',
+      'agents',
+      'hermes',
+      'workflows',
       'knowledge',
-      'prompts',
-      'integrations',
-      'automations',
+      'connections',
+      'schedules',
       'analytics',
-      'notifications',
-      'audit',
       'settings'
     ]
   )
   assert.deepEqual([...PIPELINE_SUB_TABS], ['leads', 'outreach', 'pipeline', 'clients', 'scorecard', 'upwork'])
 })
 
-test('reads view names and deep-links (#pipeline:* and #workflow:*) from the hash', () => {
-  for (const view of VIEWS) assert.equal(parseView('#' + view), view)
-  assert.equal(parseView('tasks'), 'tasks')
+test('every tab has one address of its own that opens it again', () => {
+  const seen = new Set()
 
-  assert.equal(parseView('#pipeline:outreach'), 'pipeline')
-  assert.equal(parsePipelineTab('#pipeline:outreach'), 'outreach')
-  assert.equal(parsePipelineTab('#upwork'), 'upwork')
-  assert.equal(parsePipelineTab('#pipeline:unknown'), 'leads')
+  for (const view of VIEWS) {
+    for (const tab of VIEW_TABS[view].length ? VIEW_TABS[view] : [null]) {
+      const address = formatRoute(makeRoute(view, { tab }))
 
-  assert.equal(parseView('#workflow:mission-42'), 'workflows')
-  assert.equal(parseWorkflowMissionId('#workflow:mission-42'), 'mission-42')
-  assert.equal(parseWorkflowMissionId('#workflow:m%2F1'), 'm/1')
-  assert.equal(parseWorkflowMissionId('#workflow:'), null)
-  assert.equal(parseWorkflowMissionId('#tasks'), null)
+      assert.equal(seen.has(address), false, `#${address} is used twice`)
+      seen.add(address)
+      assert.deepEqual(parseRoute('#' + address), { view, tab, missionId: null, dept: null }, `#${address}`)
+    }
+  }
 
-  assert.equal(parseView('#workflows:sales-revenue-ops'), 'workflows')
-  assert.equal(parseWorkflowDept('#workflows:sales-revenue-ops'), 'sales-revenue-ops')
-  assert.equal(parseWorkflowDept('#workflows:Sales%20%26%20Revenue'), 'Sales & Revenue')
-  assert.equal(parseWorkflowDept('#workflows:'), null)
-  assert.equal(parseWorkflowDept('#workflow:mission-42'), null)
-
-  assert.equal(formatViewHash('pipeline', { pipelineTab: 'leads' }), 'pipeline:leads')
-  assert.equal(formatViewHash('pipeline', { pipelineTab: 'pipeline' }), 'pipeline')
-  assert.equal(formatViewHash('workflows', { missionId: 'abc 123' }), 'workflow:abc%20123')
-  assert.equal(formatViewHash('workflows', { dept: 'Sales & Revenue' }), 'workflows:Sales%20%26%20Revenue')
-  assert.equal(formatViewHash('home'), 'home')
+  assert.equal(formatRoute(makeRoute('inbox', { tab: 'approvals' })), 'inbox/approvals')
+  assert.equal(formatRoute(makeRoute('inbox')), 'inbox')
 })
 
-test('maps legacy view names and falls back removed modules to home', () => {
+test('a page opened without a tab shows its first tab', () => {
+  assert.equal(makeRoute('pipeline').tab, 'leads')
+  assert.equal(makeRoute('inbox').tab, 'alerts')
+  assert.equal(parseRoute('#agents/nope').tab, 'roster')
+  assert.equal(parseRoute('#pipeline/nope').tab, 'leads')
+  assert.equal(tabFor('settings', 'approvals'), 'appearance')
+})
+
+test('workflow addresses carry a mission or a department', () => {
+  const at = value => {
+    const { view, missionId, dept } = parseRoute(value)
+
+    return [view, missionId, dept]
+  }
+
+  assert.deepEqual(at('#workflow:mission-42'), ['workflows', 'mission-42', null])
+  assert.deepEqual(at('#workflow:m%2F1'), ['workflows', 'm/1', null])
+  assert.deepEqual(at('#workflow:'), ['workflows', null, null])
+  assert.deepEqual(at('#workflow:%E0%A4%A'), ['workflows', '%E0%A4%A', null])
+  assert.deepEqual(at('#workflows:Sales%20%26%20Revenue'), ['workflows', null, 'Sales & Revenue'])
+  assert.deepEqual(at('#workflows:'), ['workflows', null, null])
+
+  assert.equal(formatRoute(makeRoute('workflows', { missionId: 'abc 123' })), 'workflow:abc%20123')
+  assert.equal(formatRoute(makeRoute('workflows', { dept: 'Sales & Revenue' })), 'workflows:Sales%20%26%20Revenue')
+  assert.equal(formatRoute(makeRoute('home', { missionId: 'abc' })), 'home')
+})
+
+test('links saved before the 12-page layout still open the same content', () => {
   const cases = {
+    // The pages that moved
+    conversations: 'hermes',
+    notifications: 'inbox',
+    prompts: 'knowledge/briefs',
+    integrations: 'connections',
+    automations: 'schedules',
+    audit: 'analytics/audit',
+
+    // Older colon addresses and names
+    'pipeline:leads': 'pipeline/leads',
+    'pipeline:upwork': 'pipeline/upwork',
+    pipeline: 'pipeline',
     overview: 'home',
     today: 'home',
     brief: 'home',
     activity: 'home',
-    leads: 'pipeline',
-    outreach: 'pipeline',
-    clients: 'pipeline',
-    scorecard: 'pipeline',
-    upwork: 'pipeline',
+    leads: 'pipeline/leads',
+    outreach: 'pipeline/outreach',
+    clients: 'pipeline/clients',
+    scorecard: 'pipeline/scorecard',
+    upwork: 'pipeline/upwork',
     map: 'agents',
     roster: 'agents',
-    inbox: 'conversations',
-    outbox: 'conversations',
-    chat: 'conversations',
-    approvals: 'conversations',
+    inbox: 'inbox',
+    outbox: 'inbox/outgoing',
+    chat: 'hermes',
+    approvals: 'inbox/approvals',
     flows: 'workflows',
     swarms: 'workflows',
     dag: 'workflows',
     canvas: 'workflows',
-    missions: 'tasks',
+    missions: 'tasks/missions',
     timeline: 'tasks',
     board: 'tasks',
     content: 'knowledge',
     library: 'knowledge',
-    memory: 'knowledge',
+    memory: 'knowledge/memory',
     know: 'knowledge',
-    links: 'integrations',
-    connectors: 'integrations',
-    schedule: 'automations',
-    rhythms: 'automations',
-    autos: 'automations',
+    links: 'connections',
+    connectors: 'connections',
+    schedule: 'schedules',
+    rhythms: 'schedules',
+    autos: 'schedules',
     numbers: 'analytics',
     performance: 'analytics',
-    subscriptions: 'analytics',
-    subs: 'analytics',
-    spend: 'analytics',
-    notes: 'notifications',
-    waiting: 'notifications',
+    subscriptions: 'analytics/spend',
+    subs: 'analytics/spend',
+    spend: 'analytics/spend',
+    notes: 'inbox',
+    waiting: 'inbox',
 
     // Removed views fall back to home
     console: 'home',
@@ -185,10 +211,12 @@ test('maps legacy view names and falls back removed modules to home', () => {
     launch: 'home'
   }
 
-  for (const [old, next] of Object.entries(cases)) assert.equal(parseView('#' + old), next, `#${old} -> ${next}`)
+  for (const [old, next] of Object.entries(cases)) {
+    assert.equal(formatRoute(parseRoute('#' + old)), next, `#${old} -> #${next}`)
+  }
 
   for (const value of ['', '#', '#nope', '#__proto__', '#constructor', undefined, null]) {
-    assert.equal(parseView(value), 'home')
+    assert.equal(parseRoute(value).view, 'home')
   }
 })
 
@@ -228,9 +256,9 @@ test('mission-approvals supports multi-action staging, Agent-staged badge, and c
   }
 })
 
-test('automations-view includes all 8 canonical scheduled workflows and AutomationFlowCards', async () => {
+test('schedules-view includes all 8 canonical scheduled workflows and AutomationFlowCards', async () => {
   const automationsSource = await readFile(
-    new URL('../src/app/(dashboard)/dashboards/mission-control/views/automations-view.tsx', import.meta.url),
+    new URL('../src/app/(dashboard)/dashboards/mission-control/views/schedules-view.tsx', import.meta.url),
     'utf8'
   )
 

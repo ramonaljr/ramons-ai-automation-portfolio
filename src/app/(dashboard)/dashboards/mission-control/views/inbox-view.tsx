@@ -28,6 +28,7 @@ import type { InboxItem, InboxSnapshot, OutboxItem, OutboxSnapshot } from '@/lib
 import { approvalState, missingDetails } from '@/lib/mission-control/approval-state'
 import { emailDraftProblemText, type EmailDraftEdit } from '@/lib/mission-control/email-draft'
 import { formatClock, formatStamp } from '@/lib/mission-control/time'
+import { tabFor, type TabOf } from '@/lib/mission-control/views'
 import { getSupabase } from '@/lib/supabase'
 
 import {
@@ -39,16 +40,13 @@ import {
   outboxStatusLabel,
   weeklyActedLine
 } from '../components/always-on-format'
-import { AskHermesPanel } from '../components/ask-hermes-panel'
 import { emitMcToast, McPillTabs, McSearchField, safeHttpsUrl } from '../components/tokari-ui'
 import type { McViewProps } from '../mc-view-types'
 import { runActionDecision, useMissionControl, type ExtendedMissionAction } from '../mission-control-context'
+import { InboxAlerts, useInboxAlerts } from './inbox-alerts'
 import './setup-views.css'
 
-type ConvTab = 'ask' | 'approvals' | 'inbox' | 'outbox'
 type ApprovalFilter = 'pending' | 'all' | 'history'
-
-const CONV_TABS: readonly ConvTab[] = ['ask', 'approvals', 'inbox', 'outbox']
 
 const PAYLOAD_LABELS: Record<string, string> = {
   recipient: 'Recipient',
@@ -71,10 +69,6 @@ const PAYLOAD_LABELS: Record<string, string> = {
   signerEmail: 'Signer email',
   sowTitle: 'SOW title',
   checklist: 'Checklist'
-}
-
-function isConvTab(raw: string | null): raw is ConvTab {
-  return Boolean(raw && CONV_TABS.includes(raw as ConvTab))
 }
 
 function isAgentStagedAction(action: ExtendedMissionAction): boolean {
@@ -174,10 +168,12 @@ async function fetchJsonWithAbort<T>(path: string, signal: AbortSignal, body?: o
 
 const noSubscribe = () => () => {}
 
-export function ConversationsView({ onNavigate, onOpenWorkflow }: McViewProps) {
+export function InboxView(props: McViewProps) {
+  const { onNavigate, onOpenWorkflow, onTabChange } = props
+  const tab = tabFor('inbox', props.tab)
+  const feed = useInboxAlerts(props)
   const { actionsInbox, missionsData, refreshAll, liveTick } = useMissionControl()
   const hydrated = useSyncExternalStore(noSubscribe, () => true, () => false)
-  const [tab, setTab] = useState<ConvTab>('ask')
   const [approvalFilter, setApprovalFilter] = useState<ApprovalFilter>('pending')
   const [approvalSearch, setApprovalSearch] = useState('')
   const [selectedActionId, setSelectedActionId] = useState<string | null>(null)
@@ -211,68 +207,6 @@ export function ConversationsView({ onNavigate, onOpenWorkflow }: McViewProps) {
   const inboxAbortRef = useRef<AbortController | null>(null)
   const outboxAbortRef = useRef<AbortController | null>(null)
   const mountedRef = useRef(true)
-
-  useEffect(() => {
-    // Consume cross-view navigation intents on mount.
-    try {
-      const requestedTab = sessionStorage.getItem('mc-conv-tab')
-      const hasPendingAsk = Boolean(sessionStorage.getItem('mc-pending-ask'))
-
-      if (requestedTab) {
-        sessionStorage.removeItem('mc-conv-tab')
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- consume one-shot navigation intent on mount
-        if (isConvTab(requestedTab)) setTab(requestedTab)
-      } else if (hasPendingAsk) {
-        setTab('ask')
-      }
-    } catch {
-      // Ignore storage errors.
-    }
-
-    const onOpenAsk = () => {
-      try {
-        sessionStorage.removeItem('mc-conv-tab')
-      } catch {
-        // Ignore storage errors.
-      }
-
-      setTab('ask')
-    }
-
-    const onOpenApprovals = () => {
-      try {
-        sessionStorage.removeItem('mc-conv-tab')
-      } catch {
-        // Ignore storage errors.
-      }
-
-      setTab('approvals')
-    }
-
-    const onOpenConvTab = (event: Event) => {
-      const next = String((event as CustomEvent<unknown>).detail ?? '')
-
-      if (!isConvTab(next)) return
-
-      try {
-        sessionStorage.removeItem('mc-conv-tab')
-      } catch {
-        // Ignore storage errors.
-      }
-
-      setTab(next)
-    }
-
-    window.addEventListener('mc-open-ask-hermes', onOpenAsk)
-    window.addEventListener('mc-open-approvals-tab', onOpenApprovals)
-    window.addEventListener('mc-open-conv-tab', onOpenConvTab)
-
-    return () => {
-      window.removeEventListener('mc-open-ask-hermes', onOpenAsk)
-      window.removeEventListener('mc-open-approvals-tab', onOpenApprovals)
-      window.removeEventListener('mc-open-conv-tab', onOpenConvTab)
-    }
-  }, [])
 
   useEffect(() => {
     const initial = window.setTimeout(() => setNowMs(Date.now()), 0)
@@ -591,21 +525,22 @@ export function ConversationsView({ onNavigate, onOpenWorkflow }: McViewProps) {
   const receiptUrl = safeHttpsUrl(typeof receipt?.url === 'string' ? receipt.url : null)
 
   return (
-    <section className='mc-v2-page' aria-label='Conversations workspace'>
+    <section className='mc-v2-page' aria-label='Inbox'>
       <header className='mc-v2-page-head'>
         <div className='mc-v2-page-title'>
-          <span className='mc-v2-eyebrow'>Work</span>
-          <h1>Conversations</h1>
+          <span className='mc-v2-eyebrow'>Today</span>
+          <h1>Inbox</h1>
           <p>
-            {pendingActions.length} pending approvals, {inboxData?.counts.pending ?? 0} inbox pending,{' '}
-            {outboxData?.today.queued ?? 0} outbox queued today.
+            {feed.alerts.length === 0
+              ? 'All clear. Nothing needs your attention right now.'
+              : `${feed.alerts.length} ${feed.alerts.length === 1 ? 'thing needs' : 'things need'} your attention, including ${pendingActions.length} ${pendingActions.length === 1 ? 'approval' : 'approvals'}.`}
           </p>
         </div>
         <button
           type='button'
           className='mc-v2-btn'
           onClick={() => {
-            void refreshAll()
+            void feed.refresh()
             void loadInbox()
             void loadOutbox()
           }}
@@ -614,20 +549,20 @@ export function ConversationsView({ onNavigate, onOpenWorkflow }: McViewProps) {
         </button>
       </header>
 
-      <McPillTabs<ConvTab>
-        layoutId='mc-conv-tab'
-        ariaLabel='Conversations sections'
+      <McPillTabs<TabOf<'inbox'>>
+        layoutId='mc-inbox-tab'
+        ariaLabel='Inbox sections'
         value={tab}
-        onChange={setTab}
+        onChange={onTabChange}
         tabs={[
-          { id: 'ask', label: 'Ask Hermes' },
+          { id: 'alerts', label: 'Alerts', count: feed.alerts.length },
           { id: 'approvals', label: 'Approvals', count: pendingActions.length },
-          { id: 'inbox', label: 'Inbox', count: inboxData?.counts.pending ?? 0 },
-          { id: 'outbox', label: 'Outbox', count: outboxData?.today.queued ?? 0 }
+          { id: 'incoming', label: 'Incoming', count: inboxData?.counts.pending ?? 0 },
+          { id: 'outgoing', label: 'Outgoing', count: outboxData?.today.queued ?? 0 }
         ]}
       />
 
-      {tab === 'ask' && <AskHermesPanel onOpenWorkflow={onOpenWorkflow} />}
+      {tab === 'alerts' && <InboxAlerts feed={feed} />}
 
       {tab === 'approvals' && (
         <div className='mc-setup-split is-wide-left'>
@@ -1005,17 +940,17 @@ export function ConversationsView({ onNavigate, onOpenWorkflow }: McViewProps) {
         </div>
       )}
 
-      {tab === 'inbox' && (
+      {tab === 'incoming' && (
         <div className='mc-setup-split is-wide-left'>
           <div className='mc-v2-card mc-setup-pane'>
             <div className='mc-v2-card-head'>
-              <h2>Event inbox</h2>
+              <h2>Incoming messages</h2>
               <span className='mc-v2-pill'>{inboxItems.length}</span>
             </div>
 
-            {inboxState === 'loading' && <p className='mc-v2-note'>Loading inbox events...</p>}
+            {inboxState === 'loading' && <p className='mc-v2-note'>Loading incoming messages…</p>}
             {inboxState === 'unavailable' && (
-              <p className='mc-v2-note'>Event inbox is not switched on in the database yet.</p>
+              <p className='mc-v2-note'>Incoming messages are not switched on in the database yet.</p>
             )}
             {inboxState === 'error' && <p className='mc-setup-alert'>{inboxError}</p>}
 
@@ -1024,8 +959,8 @@ export function ConversationsView({ onNavigate, onOpenWorkflow }: McViewProps) {
                 <McSearchField
                   value={inboxSearch}
                   onChange={setInboxSearch}
-                  placeholder='Search inbox events…'
-                  ariaLabel='Search inbox events'
+                  placeholder='Search incoming…'
+                  ariaLabel='Search incoming messages'
                 />
 
                 <div className='mc-setup-chips'>
@@ -1043,7 +978,7 @@ export function ConversationsView({ onNavigate, onOpenWorkflow }: McViewProps) {
                 {inboxItems.length === 0 ? (
                   <div className='mc-v2-empty'>
                     <Inbox size={18} aria-hidden='true' />
-                    <strong>{inboxData?.items.length ? 'No matching events' : 'Nothing in the inbox'}</strong>
+                    <strong>{inboxData?.items.length ? 'No matching events' : 'Nothing incoming'}</strong>
                     <p>Incoming leads, emails, Ask Hermes messages, and n8n failures arrive here.</p>
                   </div>
                 ) : (
@@ -1076,8 +1011,8 @@ export function ConversationsView({ onNavigate, onOpenWorkflow }: McViewProps) {
           <div className='mc-v2-card mc-setup-pane mc-setup-sticky'>
             {!selectedInbox ? (
               <div className='mc-v2-empty'>
-                <strong>Select an inbox event</strong>
-                <p>Inspect event notes, linked missions, or retry failed items.</p>
+                <strong>Select a message</strong>
+                <p>Read its notes, open linked missions, or retry failed items.</p>
               </div>
             ) : (
               <>
@@ -1148,11 +1083,11 @@ export function ConversationsView({ onNavigate, onOpenWorkflow }: McViewProps) {
         </div>
       )}
 
-      {tab === 'outbox' && (
+      {tab === 'outgoing' && (
         <div className='mc-setup-split is-wide-left'>
           <div className='mc-v2-card mc-setup-pane'>
             <div className='mc-v2-card-head'>
-              <h2>Outbox queue</h2>
+              <h2>Outgoing messages</h2>
               {outboxState === 'ready' && (
                 <button
                   type='button'
@@ -1168,9 +1103,9 @@ export function ConversationsView({ onNavigate, onOpenWorkflow }: McViewProps) {
               )}
             </div>
 
-            {outboxState === 'loading' && <p className='mc-v2-note'>Loading outbox...</p>}
+            {outboxState === 'loading' && <p className='mc-v2-note'>Loading outgoing messages…</p>}
             {outboxState === 'unavailable' && (
-              <p className='mc-v2-note'>Outbox is not switched on in the database yet.</p>
+              <p className='mc-v2-note'>Outgoing messages are not switched on in the database yet.</p>
             )}
             {outboxState === 'error' && <p className='mc-setup-alert'>{outboxError}</p>}
 
@@ -1179,8 +1114,8 @@ export function ConversationsView({ onNavigate, onOpenWorkflow }: McViewProps) {
                 <McSearchField
                   value={outboxSearch}
                   onChange={setOutboxSearch}
-                  placeholder='Search outbox items…'
-                  ariaLabel='Search outbox items'
+                  placeholder='Search outgoing…'
+                  ariaLabel='Search outgoing messages'
                 />
 
                 <div className='mc-setup-chips'>
@@ -1198,7 +1133,7 @@ export function ConversationsView({ onNavigate, onOpenWorkflow }: McViewProps) {
                 {outboxItems.length === 0 ? (
                   <div className='mc-v2-empty'>
                     <Send size={18} aria-hidden='true' />
-                    <strong>{outboxData.items.length ? 'No matching items' : 'Outbox is clear'}</strong>
+                    <strong>{outboxData.items.length ? 'No matching items' : 'Nothing waiting to go out'}</strong>
                     <p>Urgent Slack messages, digests, and queued notifications appear here.</p>
                   </div>
                 ) : (
@@ -1242,7 +1177,7 @@ export function ConversationsView({ onNavigate, onOpenWorkflow }: McViewProps) {
                   <span className='mc-setup-code'>/api/mission-control/outbox/dispatch</span> using an outbox
                   dispatcher intake key.
                 </p>
-                <button type='button' className='mc-v2-btn is-sm' onClick={() => onNavigate('integrations')}>
+                <button type='button' className='mc-v2-btn is-sm' onClick={() => onNavigate('connections')}>
                   Manage dispatcher key <ArrowRight size={13} aria-hidden='true' />
                 </button>
               </div>
@@ -1304,7 +1239,7 @@ export function ConversationsView({ onNavigate, onOpenWorkflow }: McViewProps) {
                   key.
                 </p>
                 <div>
-                  <button type='button' className='mc-v2-btn is-sm' onClick={() => onNavigate('integrations')}>
+                  <button type='button' className='mc-v2-btn is-sm' onClick={() => onNavigate('connections')}>
                     Manage dispatcher key <ArrowRight size={13} aria-hidden='true' />
                   </button>
                 </div>

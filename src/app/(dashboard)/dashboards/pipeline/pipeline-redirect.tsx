@@ -10,7 +10,7 @@ export function PipelineRedirect() {
     const subtab = raw.startsWith('pipeline:') ? raw.slice('pipeline:'.length) : raw
 
     const target = VALID_SUBTABS.has(subtab)
-      ? `/dashboards/mission-control#pipeline:${subtab}`
+      ? `/dashboards/mission-control#pipeline/${subtab}`
       : '/dashboards/mission-control#pipeline'
 
     window.location.replace(target)
