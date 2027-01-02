@@ -4,8 +4,7 @@
   "title": "Monthly bills & receipts to close log",
   "icon": "receipt",
   "company": "Alder & Finch Accounting",
-  "draft": true,
-  "ranOn": "2026-12-25",
+  "ranOn": "2026-10-02",
   "places": [
     {
       "id": "bills",
@@ -60,14 +59,14 @@
   "approve": "Approve close log",
   "request": {
     "name": "Harbourline Roasters Inc. (2026-Q3)",
-    "message": "Placeholder: Monthly close batch of 5 vendor bills read from QuickBooks Online sandbox (read-only) with supporting receipts in Google Drive."
+    "message": "Monthly close batch of 5 vendor bills read from QuickBooks Online sandbox (read-only) with supporting receipts in Google Drive."
   },
   "steps": [
     {
       "from": "bills",
       "to": "dup_check",
       "title": "QBO bills and receipts pulled",
-      "detail": "Placeholder: Reads 5 vendor bills from QBO (read-only) and matches supporting receipts in Google Drive for Harbourline Roasters Inc.",
+      "detail": "Reads 5 vendor bills from QBO (read-only per Partner Rule 3, Brain Layer 1) and matches supporting receipts in Google Drive for Harbourline Roasters Inc.",
       "status": "done",
       "at": 0
     },
@@ -75,7 +74,7 @@
       "from": "dup_check",
       "to": "eopt_check",
       "title": "Duplicate bill SI-8820 held back",
-      "detail": "Placeholder: Matches Metro Manila Power Inc. SI-8820 (₱44,800) against posted bill BILL-2026-082 and excludes it from the close batch.",
+      "detail": "Matches Metro Manila Power Inc. SI-8820 (₱44,800) against posted bill BILL-2026-082, logs to Already Reported (Brain Layer 3), and excludes it from the close batch.",
       "status": "done",
       "at": 3
     },
@@ -83,7 +82,7 @@
       "from": "eopt_check",
       "to": "qbo_sync",
       "title": "EOPT VAT and ATC withholding calculated",
-      "detail": "Placeholder: Allows ₱48,000 input VAT on 3 VAT Sales Invoices, disallows ₱4,800 on Non-VAT receipt NVR-0218 (₱40,000), and computes ₱8,000 EWT (WC158/WC100).",
+      "detail": "Allows ₱48,000 input VAT (acct 1150) on 3 September VAT Sales Invoices, disallows ₱4,800 on Non-VAT receipt NVR-0218 (₱40,000), and computes ₱8,000 September batch EWT (WC158/WC100, subset of Q3 ₱19,000 1601-EQ).",
       "status": "done",
       "at": 4
     },
@@ -91,7 +90,7 @@
       "from": "qbo_sync",
       "to": "coding_notes",
       "title": "Balanced DR = CR journal preview verified",
-      "detail": "Placeholder: Verifies ₱488,000 debits equal ₱488,000 credits (₱480,000 net AP payable + ₱8,000 EWT payable) with QBO left read-only.",
+      "detail": "Verifies ₱488,000 debits equal ₱488,000 credits (₱480,000 net AP payable + ₱8,000 EWT payable) with QBO left read-only.",
       "status": "done",
       "at": 5
     },
@@ -99,7 +98,7 @@
       "from": "coding_notes",
       "to": "partner",
       "title": "Your turn: approve the close log",
-      "detail": "Placeholder: Coding & receipt notes agent wrote the plain-English recap and code verified every Peso amount and percentage.",
+      "detail": "Coding & receipt notes agent wrote the plain-English recap and code verified every Peso amount and percentage.",
       "status": "waiting",
       "at": 38,
       "checks": [
@@ -110,12 +109,12 @@
       "from": "partner",
       "to": "sheets",
       "title": "Close summary appended to Google Sheets",
-      "detail": "Placeholder: Logs 4 unique bills, 1 held duplicate, ₱48,000 valid input VAT, ₱4,800 disallowed input VAT, and ₱8,000 EWT. QBO stays read-only.",
+      "detail": "Logs 4 unique bills, 1 held duplicate, ₱48,000 valid input VAT, ₱4,800 disallowed input VAT, and ₱8,000 September batch EWT. QBO stays read-only.",
       "status": "done"
     }
   ],
   "reply": {
     "subject": "Harbourline Roasters Inc. Q3 September bookkeeping close summary",
-    "body": "Placeholder: Q3 September close batch summary for Harbourline Roasters Inc. (sample TIN 009-482-115-000):\n- Unique bills processed: 4 (gross ₱488,000)\n- Duplicates held back: 1 (SI-8820, ₱44,800)\n- Valid Input VAT (EOPT RA 11976): ₱48,000\n- Disallowed Input VAT (Non-VAT receipt NVR-0218, ₱40,000): ₱4,800\n- Total EWT (WC158/WC100): ₱8,000\n- Net AP payable: ₱480,000\n\nJournal preview balanced: ₱488,000 DR = ₱488,000 CR. QuickBooks Online remains read-only."
+    "body": "Q3 September close batch summary for Harbourline Roasters Inc. (sample TIN 009-482-115-000):\n- Unique bills processed: 4 (gross ₱488,000)\n- Duplicates held back: 1 (SI-8820, ₱44,800)\n- Valid Input VAT (EOPT RA 11976, acct 1150): ₱48,000\n- Disallowed Input VAT (Non-VAT receipt NVR-0218, ₱40,000): ₱4,800\n- September batch EWT (WC158/WC100, subset of Q3 ₱19,000 1601-EQ): ₱8,000\n- Net AP payable (acct 2010): ₱480,000\n\nJournal preview balanced: ₱488,000 DR = ₱488,000 CR. QuickBooks Online remains read-only."
   }
 }

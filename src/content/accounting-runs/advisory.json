@@ -4,8 +4,7 @@
   "title": "Client tax question to approved reply",
   "icon": "message",
   "company": "Alder & Finch Accounting",
-  "draft": true,
-  "ranOn": "2026-12-25",
+  "ranOn": "2026-10-02",
   "places": [
     {
       "id": "client",
@@ -60,7 +59,7 @@
       "from": "client",
       "to": "advisory-drafter",
       "title": "Marco sends a follow-up advisory query",
-      "detail": "Query for Harbourline Roasters Inc. (AF-2026-001) enters with the approved BIR & PFRS reference guide.",
+      "detail": "Query for Harbourline Roasters Inc. (AF-2026-001) enters with the approved BIR & PFRS reference guide and Client Index profile (Brain Layer 2).",
       "status": "done",
       "at": 0
     },
@@ -68,7 +67,7 @@
       "from": "advisory-drafter",
       "to": "scheduler",
       "title": "AI Tax Consultant prepares grounded guidance",
-      "detail": "Explains the RR 10-2002 EAR cap (0.50% goods, 1.00% services), EOPT VAT Sales Invoice rules, and applicable BIR forms using only approved reference rates.",
+      "detail": "Explains the RR 10-2002 EAR cap (0.50% goods, 1.00% services), EOPT VAT Sales Invoice rules, and applicable BIR forms using Learned Memories (Brain Layer 4).",
       "status": "done",
       "at": 38,
       "checks": [
@@ -82,7 +81,7 @@
       "from": "scheduler",
       "to": "query-summary",
       "title": "Filing dates and review call scheduled",
-      "detail": "Proposes Friday 9 October 2026 (10:00 AM PHT) review call and rolls weekend BIR deadlines to weekdays: 2550Q (2026-10-26), 1601-EQ (2026-11-02), 0619-E (2026-11-10), 1702Q (2026-11-30).",
+      "detail": "Proposes Friday 9 October 2026 (10:00 AM PHT) review call and rolls weekend/holiday BIR deadlines to the next business day: 2550Q (2026-10-26), 1601-EQ (2026-11-02), 0619-E (2026-11-10), 1702Q (2026-12-01, rolled off Bonifacio Day Mon Nov 30).",
       "status": "done",
       "at": 39
     },
@@ -110,6 +109,6 @@
   ],
   "reply": {
     "subject": "Q3 EAR cap rules, BIR deadlines, and review call",
-    "body": "Hi Marco,\n\nUnder RR 10-2002, entertainment, amusement, and recreation (EAR) expenses are capped at 0.50% of net sales for sellers of goods (1.00% for services). Under the EOPT Act (RA 11976), only valid VAT Sales Invoices qualify for 12% input VAT credit.\n\nProposed Partner review call: Friday 9 October 2026 (10:00 AM PHT)\nUpcoming BIR filing deadlines:\n- BIR Form 2550Q: Monday 26 October 2026 (Quarterly VAT return)\n- BIR Form 1601-EQ + QAP: Monday 2 November 2026 (Quarterly EWT return)\n- BIR Form 0619-E: Tuesday 10 November 2026 (Monthly EWT remittance)\n- BIR Form 1702Q: Monday 30 November 2026 (Quarterly corporate income tax return)\n\nAlder & Finch Accounting (Makati, Metro Manila)"
+    "body": "Hi Marco,\n\nUnder RR 10-2002, entertainment, amusement, and recreation (EAR) expenses are capped at 0.50% of net sales for sellers of goods (1.00% for services). Under the EOPT Act (RA 11976), only valid VAT Sales Invoices qualify for 12% input VAT credit.\n\nProposed Partner review call: Friday 9 October 2026 (10:00 AM PHT)\nUpcoming BIR filing deadlines:\n- BIR Form 2550Q: Monday 26 October 2026 (Quarterly VAT return; rolled off Sunday Oct 25)\n- BIR Form 1601-EQ + QAP: Monday 2 November 2026 (Quarterly EWT return; rolled off Saturday Oct 31)\n- BIR Form 0619-E: Tuesday 10 November 2026 (October / Q4 M1 EWT remittance)\n- BIR Form 1702Q: Tuesday 1 December 2026 (Q3 corporate income tax return; 60th day Sun Nov 29 rolled off Bonifacio Day, Mon Nov 30, 2026, a PH Regular Holiday)\n\nAlder & Finch Accounting (Makati, Metro Manila)"
   }
 }

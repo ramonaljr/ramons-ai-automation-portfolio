@@ -4,62 +4,61 @@
   "title": "Quarter-end auto-close: WTax, VAT, % Tax, ITR & FS",
   "icon": "calendar",
   "company": "Alder & Finch Accounting",
-  "draft": true,
   "ranOn": "2026-10-02",
   "places": [
     {
       "id": "client",
-      "name": "Period-End Close Trigger",
-      "does": "Fires on Period_Status = Ready_for_Close (Month, Quarter, or Year-End)",
+      "name": "Period-End Trigger",
+      "does": "Fires on Ready_for_Close status",
       "kind": "source",
       "icon": "calendar"
     },
     {
       "id": "completeness-gate",
       "name": "Period completeness gate",
-      "does": "Checks Period_Status = Ready_for_Close, bank recon, TINs, and DR = CR",
+      "does": "Checks recon, TINs & DR = CR",
       "kind": "automation",
       "icon": "shield"
     },
     {
       "id": "wtax-engine",
       "name": "Withholding Tax (WTax) engine",
-      "does": "Computes 1601-C/1604-C/2316 (Comp), 0619-E/1601-EQ (EWT), and 0619-F/1601-FQ (Final)",
+      "does": "Computes 1601-C, EQ & FQ returns",
       "kind": "automation",
       "icon": "receipt"
     },
     {
       "id": "vat-pct-engine",
       "name": "VAT & % Tax (2550Q / 2551Q) engine",
-      "does": "Generates 2550Q + SLSP (12% EOPT VAT) or 2551Q (3% Non-VAT) + PHP 3M check",
+      "does": "Builds 2550Q / 2551Q + ₱3M check",
       "kind": "automation",
       "icon": "calculator"
     },
     {
       "id": "itr-engine",
       "name": "Income Tax Return (ITR) engine",
-      "does": "Computes 1701Q/1701 (8% vs OSD/Itemized) and 1702Q/1702-RT (20% RCIT vs 2% MCIT)",
+      "does": "Computes 1701Q & 1702Q tax due",
       "kind": "automation",
       "icon": "file"
     },
     {
       "id": "close-reconciler",
       "name": "Cross-form BIR-to-FS tie-out",
-      "does": "Ties 2550Q/2551Q, 1601-C, 1601-EQ, 1601-FQ, and 1702Q to PFRS FS, Notes 1-11 & Audit draft",
+      "does": "Ties BIR forms to PFRS FS",
       "kind": "automation",
       "icon": "book"
     },
     {
       "id": "partner",
       "name": "Managing Partner",
-      "does": "Reviews all BIR returns, FS, Notes 1-11, SMR & Draft Audit Report before release",
+      "does": "Reviews BIR forms & interim FS",
       "kind": "person",
       "icon": "approve"
     },
     {
       "id": "gmail",
       "name": "Gmail draft",
-      "does": "Saves transmittal draft + ClickUp filing checklist (never auto-files with BIR/SEC)",
+      "does": "Saves draft + ClickUp checklist",
       "kind": "app",
       "icon": "mail"
     }
@@ -67,7 +66,7 @@
   "approve": "Approve close pack",
   "request": {
     "name": "Marco Santos (Harbourline Roasters Inc.)",
-    "message": "Q3 2026 Period_Status set to Ready_for_Close (TIN 009-482-115-000). Generate all registered BIR forms (1601-C, 1601-EQ + QAP, 1601-FQ, 2550Q + SLSP, 1702Q) and tie out against PFRS FS, Notes 1-11, and Draft Audit Report."
+    "message": "Q3 2026 Period_Status set to Ready_for_Close (TIN 009-482-115-000). Generate all registered BIR forms (1601-C, 1601-EQ + QAP, 1601-FQ, 2550Q + SLSP, 1702Q) and tie out against PFRS Interim FS & Selected Notes."
   },
   "steps": [
     {
@@ -95,24 +94,24 @@
       "from": "wtax-engine",
       "to": "vat-pct-engine",
       "title": "Withholding Tax forms computed",
-      "detail": "Built 1601-C Compensation WTax (₱7,800), 1601-EQ + QAP Supplier EWT (₱19,000; 0619-E skipped on quarter-end month 9), and 1601-FQ Final WT (₱10,000).",
+      "detail": "Built 1601-C Compensation WTax (₱7,800), 1601-EQ + QAP Supplier EWT (₱19,000; 0619-E skipped per Brain Layer 4 Learned Memory on month 9), and 1601-FQ Final WT (₱10,000; total WTax payables ₱36,800).",
       "status": "done",
       "at": 18,
       "checks": [
-        { "label": "1601-C Compensation WTax = ₱7,800", "ok": true },
-        { "label": "1601-EQ + QAP Supplier EWT = ₱19,000 (Form 2307 matched)", "ok": true },
-        { "label": "1601-FQ Final WT = ₱10,000", "ok": true }
+        { "label": "1601-C Compensation WTax = ₱7,800 (acct 2100)", "ok": true },
+        { "label": "1601-EQ + QAP Supplier EWT = ₱19,000 (issued 2307s, acct 2110)", "ok": true },
+        { "label": "1601-FQ Final WT = ₱10,000 (acct 2120)", "ok": true }
       ]
     },
     {
       "from": "vat-pct-engine",
       "to": "itr-engine",
       "title": "VAT & Percentage Tax computed",
-      "detail": "Built 2550Q + SLSP with 12% Output VAT minus EOPT-valid Input VAT (₱156,000 net payable; ₱4,800 non-VAT receipts disallowed). Non-VAT 2551Q 3% engine inactive for VAT corp.",
+      "detail": "Built 2550Q + SLSP with 12% Output VAT (₱384,000) minus EOPT-valid Input VAT (₱228,000) = ₱156,000 net payable; ₱4,800 non-VAT receipts disallowed. Non-VAT 2551Q 3% engine inactive for VAT corp.",
       "status": "done",
       "at": 29,
       "checks": [
-        { "label": "2550Q + SLSP Net VAT Payable = ₱156,000", "ok": true },
+        { "label": "2550Q + SLSP Net VAT Payable = ₱156,000 (acct 2200)", "ok": true },
         { "label": "EOPT Act (RA 11976) disallowed ₱4,800 non-VAT input VAT", "ok": true },
         { "label": "2551Q 3% Percentage Tax path verified inactive (VAT corp)", "ok": true }
       ]
@@ -121,38 +120,37 @@
       "from": "itr-engine",
       "to": "close-reconciler",
       "title": "Income Tax Return (1702Q) computed",
-      "detail": "Applied RR 10-2002 EAR cap (₱69,000 disallowed) and CREATE Act 20% MSME RCIT vs 2% MCIT = ₱115,800 net payable after Form 2307 credits.",
+      "detail": "Book NI ₱284,000 + ₱69,000 EAR disallowance = ₱353,000 taxable income. CREATE Act 20% MSME RCIT = ₱70,600 (vs 2% MCIT ₱25,600), less ₱18,000 received Form 2307 CWT credits = ₱52,600 net payable (acct 2300).",
       "status": "done",
       "at": 41,
       "checks": [
-        { "label": "CREATE Act 20% MSME RCIT vs 2% MCIT checked", "ok": true },
-        { "label": "1702Q net payable = ₱115,800 after Form 2307", "ok": true }
+        { "label": "CREATE Act 20% MSME RCIT (₱70,600) vs 2% MCIT (₱25,600) checked", "ok": true },
+        { "label": "1702Q net payable = ₱52,600 after received Form 2307 CWT", "ok": true }
       ]
     },
     {
       "from": "close-reconciler",
       "to": "partner",
       "title": "Cross-form BIR-to-FS tie-out passed",
-      "detail": "2550Q sales match FS Revenue within 2%, 1601-EQ matches QAP/2307, 1601-C matches Salaries, and PFRS FS + Notes 1-11 + SMR + Draft Audit Report are attached for External Auditor CPA review.",
+      "detail": "2550Q sales match FS Revenue (₱3,200,000), WTax payables (₱7,800 + ₱19,000 + ₱10,000 = ₱36,800) tie to Balance Sheet accounts 2100/2110/2120, and Q3 Interim FS & Selected Notes (1-11) are attached for Partner review. Auto-filing blocked per Partner Rule 1.",
       "status": "waiting",
       "at": 52,
       "checks": [
-        { "label": "2550Q sales tie to FS Revenue (<= 2% tolerance)", "ok": true },
-        { "label": "1601-C, 1601-EQ, and 1601-FQ tie to Balance Sheet payables", "ok": true },
-        { "label": "Notes 1-11, SMR & Draft Audit Report marked DRAFT_FOR_EXTERNAL_AUDITOR_CPA_REVIEW", "ok": true }
+        { "label": "2550Q sales tie to FS Revenue (₱3,200,000, <= 2% tolerance)", "ok": true },
+        { "label": "1601-C, 1601-EQ, and 1601-FQ tie to BS payables (₱36,800)", "ok": true },
+        { "label": "Q3 Interim FS & Selected Notes (1-11) attached; Annual AFS reserved for Year-End", "ok": true }
       ]
     },
     {
       "from": "partner",
       "to": "gmail",
       "title": "Partner approved close pack draft",
-      "detail": "Saved transmittal draft in Gmail and created ClickUp filing checklist. Nothing is auto-filed with BIR or SEC without External Auditor CPA signature.",
-      "status": "done",
-      "at": 52
+      "detail": "Saved transmittal draft in Gmail and created ClickUp filing checklist. Nothing is auto-filed with BIR or SEC.",
+      "status": "done"
     }
   ],
   "reply": {
-    "subject": "Q3 2026 Period-End Close Pack: WTax, VAT, 1702Q, FS & Notes 1-11",
-    "body": "Hi Marco,\n\nYour sample Q3 2026 Period-End Close pack for Harbourline Roasters Inc. is ready for Managing Partner review:\n\n- BIR Form 1601-C (Compensation WTax): ₱7,800.00\n- BIR Form 1601-EQ + QAP (Supplier EWT): ₱19,000.00\n- BIR Form 1601-FQ (Final WT): ₱10,000.00\n- BIR Form 2550Q + SLSP (Net VAT Payable): ₱156,000.00 (₱4,800.00 non-VAT input VAT disallowed under EOPT Act RA 11976)\n- BIR Form 1702Q (Corporate Income Tax): ₱115,800.00 net payable after Form 2307 credits\n- Financial Statements: SFP (A = L + E = ₱4,478,000.00), SCI, SCE, SCF, Notes to FS (1-11), SMR, and Draft Independent Auditor Report\n\nAll BIR forms are tied out against the PFRS Trial Balance (DR = CR = ₱7,394,000.00). Note: the Draft Independent Auditor Report remains strictly DRAFT_FOR_EXTERNAL_AUDITOR_CPA_REVIEW and requires licensed PRC/BOA-accredited External Auditor CPA signature before BIR or SEC filing.\n\nBest regards,\nAlder & Finch Accounting\nmarco@example.com"
+    "subject": "Q3 2026 Period-End Close Pack: WTax, VAT, 1702Q & Interim FS",
+    "body": "Hi Marco,\n\nYour sample Q3 2026 Period-End Close pack for Harbourline Roasters Inc. is ready for Managing Partner review:\n\n- BIR Form 1601-C (Compensation WTax, acct 2100): ₱7,800.00\n- BIR Form 1601-EQ + QAP (Supplier EWT, issued 2307s, acct 2110): ₱19,000.00\n- BIR Form 1601-FQ (Final WT, acct 2120): ₱10,000.00\n- BIR Form 2550Q + SLSP (Net VAT Payable, acct 2200): ₱156,000.00 (₱4,800.00 non-VAT input VAT disallowed under EOPT Act RA 11976)\n- BIR Form 1702Q (Corporate Income Tax, acct 2300): ₱52,600.00 net payable (₱70,600.00 20% MSME RCIT less ₱18,000.00 received Form 2307 CWT credits)\n- Interim Financial Statements: SFP (A = L + E = ₱4,478,000.00), SCI (Net Income ₱284,000.00), SCE, SCF, and Selected Notes to FS (1-11)\n\nAll BIR forms are tied out against the PFRS Trial Balance (DR = CR = ₱7,394,000.00). Note: the Independent Auditor's Report and SMR are reserved for Year-End Annual AFS.\n\nBest regards,\nAlder & Finch Accounting (Makati, Metro Manila)"
   }
 }

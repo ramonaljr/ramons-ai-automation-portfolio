@@ -177,21 +177,21 @@ const TAXATION_RUN = SANITIZED_RUNS.find(run => run.slug === 'taxation') ?? SANI
 const PERIOD_CLOSE_RUN = SANITIZED_RUNS.find(run => run.slug === 'period-close') ?? SANITIZED_RUNS[0]
 const ADVISORY_RUN = SANITIZED_RUNS.find(run => run.slug === 'advisory') ?? SANITIZED_RUNS[0]
 
-/** Secondary sample run for Client Onboarding: Manila Bean Trading Corp. */
+/** Secondary sample run for Client Onboarding: Manila Bean Coffee Studio (Non-VAT Sole Prop). */
 const ONB_MANILA_RUN: AgentRun = {
   ...ONBOARDING_RUN,
   title: 'Bookkeeping retainer proposal for Manila Bean',
   approve: 'Approve proposal draft',
   request: {
-    name: 'Elena Reyes (Manila Bean Trading Corp.)',
-    message: 'Sample TIN 008-112-304-000. Requesting 3 months of Monthly Bookkeeping & AP/AR plus Payroll & Statutory Compliance Add-On.'
+    name: 'Elena Reyes (Manila Bean Coffee Studio)',
+    message: 'Sample TIN 412-558-901-000 (DTI Non-VAT Sole Prop). Requesting 3 months of Monthly Bookkeeping & AP/AR plus Payroll & Statutory Compliance Add-On.'
   },
   steps: [
     {
       from: 'intake',
       to: 'planner',
       title: 'Onboarding request received',
-      detail: 'Captures Manila Bean Trading Corp. (elena@example.com), BIR 2303, SEC registration, and 4 KYC documents.',
+      detail: 'Captures Manila Bean Coffee Studio (elena@example.com), DTI BN registration, BIR 2303 (Non-VAT), and 4 KYC documents.',
       status: 'done',
       at: 0
     },
@@ -199,7 +199,7 @@ const ONB_MANILA_RUN: AgentRun = {
       from: 'planner',
       to: 'fee_vat',
       title: 'Engagement scope planned',
-      detail: 'Scopes monthly bookkeeping and statutory payroll remittance deliverables.',
+      detail: 'Scopes monthly bookkeeping, Non-VAT 2551Q/1701Q filings, and statutory payroll remittance deliverables.',
       status: 'done',
       at: 14
     },
@@ -215,7 +215,7 @@ const ONB_MANILA_RUN: AgentRun = {
       from: 'conflict_kyc',
       to: 'proposal',
       title: 'Conflict and KYC checks passed',
-      detail: 'Validates TIN 008-112-304-000 format, zero director conflicts, and all 4 KYC documents.',
+      detail: 'Validates TIN 412-558-901-000 format, zero conflicts in Client Index, and all 4 KYC documents.',
       status: 'done',
       at: 16,
       checks: [
@@ -242,8 +242,8 @@ const ONB_MANILA_RUN: AgentRun = {
     }
   ],
   reply: {
-    subject: 'Engagement proposal for Manila Bean Trading Corp.',
-    body: 'Hi Elena, your 3-month bookkeeping and payroll add-on fee summary is ₱78,000 VAT-exclusive, ₱9,360 12% VAT, and ₱87,360 gross total (₱43,680 retainer). Sample draft only.'
+    subject: 'Engagement proposal for Manila Bean Coffee Studio',
+    body: 'Hi Elena, your 3-month bookkeeping and payroll add-on fee summary for Manila Bean Coffee Studio (Non-VAT Sole Prop, TIN 412-558-901-000) is ₱78,000 VAT-exclusive, ₱9,360 12% VAT, and ₱87,360 gross total (₱43,680 retainer). Sample draft only.'
   }
 }
 
@@ -517,6 +517,7 @@ const SUB_NODES_BY_DEPT: Record<string, Record<string, NodeSubNode[]>> = {
   onboarding: {
     planner: [
       { id: 'onb-p-model', label: 'Free model', detail: 'Scopes client engagement', kind: 'model', icon: 'cpu' },
+      { id: 'onb-p-mem', label: 'Client Index', detail: 'Brain Layer 2 profiles', kind: 'memory', icon: 'book' },
       { id: 'onb-p-rule', label: 'Scope only', detail: 'No email sent directly', kind: 'rule', icon: 'shield' }
     ],
     proposal: [
@@ -526,6 +527,9 @@ const SUB_NODES_BY_DEPT: Record<string, Record<string, NodeSubNode[]>> = {
     ]
   },
   bookkeeping: {
+    dup_check: [
+      { id: 'bk-d-mem', label: 'Already Reported', detail: 'Brain Layer 3 dedup log', kind: 'memory', icon: 'book' }
+    ],
     coding_notes: [
       { id: 'bk-c-model', label: 'Free model', detail: 'Writes close recap', kind: 'model', icon: 'cpu' },
       { id: 'bk-c-sheet', label: 'Chart of Accounts', detail: 'PFRS & ATC mapping', kind: 'tool', icon: 'sheet' },
@@ -535,7 +539,7 @@ const SUB_NODES_BY_DEPT: Record<string, Record<string, NodeSubNode[]>> = {
   'financial-statements': {
     commentary: [
       { id: 'fs-c-model', label: 'Free model', detail: 'Drafts FS, Notes 1-11 & audit note', kind: 'model', icon: 'cpu' },
-      { id: 'fs-c-doc', label: 'PFRS for SMEs', detail: 'Reporting checklist', kind: 'memory', icon: 'book' },
+      { id: 'fs-c-doc', label: 'PFRS for SMEs', detail: 'Brain Layer 2 & checklist', kind: 'memory', icon: 'book' },
       { id: 'fs-c-rule', label: 'Peso-for-peso', detail: 'Matches TB tie-out', kind: 'rule', icon: 'shield' }
     ]
   },
@@ -553,6 +557,9 @@ const SUB_NODES_BY_DEPT: Record<string, Record<string, NodeSubNode[]>> = {
       { id: 'tx-m-sheet', label: 'Tax schedules', detail: '2550Q, 1601-EQ, 1702Q', kind: 'tool', icon: 'sheet' },
       { id: 'tx-m-rule', label: 'Rule caps only', detail: 'Enforces EAR & VAT rules', kind: 'rule', icon: 'shield' }
     ],
+    'bir-check': [
+      { id: 'tx-b-mem', label: 'Already Reported', detail: 'Brain Layer 3 dedup log', kind: 'memory', icon: 'book' }
+    ],
     'tax-checker': [
       { id: 'tx-c-model', label: 'Free model', detail: 'Checks tax claims', kind: 'model', icon: 'cpu' },
       { id: 'tx-c-doc', label: 'BIR tax guide', detail: 'No audit guarantees', kind: 'memory', icon: 'file' },
@@ -565,7 +572,8 @@ const SUB_NODES_BY_DEPT: Record<string, Record<string, NodeSubNode[]>> = {
       { id: 'pc-g-rule', label: 'Gate check', detail: 'Ready_for_Close & TINs', kind: 'rule', icon: 'shield' }
     ],
     'wtax-engine': [
-      { id: 'pc-w-sheet', label: '1601-C / EQ / FQ', detail: 'Comp, EWT & Final WT', kind: 'tool', icon: 'sheet' }
+      { id: 'pc-w-sheet', label: '1601-C / EQ / FQ', detail: 'Comp, EWT & Final WT', kind: 'tool', icon: 'sheet' },
+      { id: 'pc-w-mem', label: 'Learned Memory', detail: 'Skip 0619-E/F on Q-end', kind: 'memory', icon: 'book' }
     ],
     'vat-pct-engine': [
       { id: 'pc-v-sheet', label: '2550Q / 2551Q', detail: '12% VAT or 3% Non-VAT', kind: 'tool', icon: 'sheet' }
@@ -580,7 +588,7 @@ const SUB_NODES_BY_DEPT: Record<string, Record<string, NodeSubNode[]>> = {
   advisory: {
     'advisory-drafter': [
       { id: 'adv-d-model', label: 'Free model', detail: 'Answers BIR query', kind: 'model', icon: 'cpu' },
-      { id: 'adv-d-doc', label: 'Tax calendar', detail: '2026 weekday deadlines', kind: 'memory', icon: 'book' },
+      { id: 'adv-d-doc', label: 'Tax calendar', detail: 'Brain Layer 4 & holidays', kind: 'memory', icon: 'book' },
       { id: 'adv-d-rule', label: 'Guide rates only', detail: 'No invented rulings', kind: 'rule', icon: 'shield' }
     ],
     'query-summary': [
@@ -870,9 +878,9 @@ const TASK_RUNS: TaskRun[] = [
   {
     id: 'close-harbourline',
     deptSlug: 'period-close',
-    title: 'Quarter-end auto-close: WTax, VAT, % Tax, ITR & FS',
+    title: 'Quarter-end close: WTax, 2550Q, 1702Q & FS',
     customer: 'Marco Santos',
-    summary: 'Fires on Ready_for_Close to compute 1601-C (₱7,800), 1601-EQ (₱19,000), 1601-FQ (₱10,000), 2550Q (₱156,000), 1702Q (₱115,800), and PFRS FS + Notes 1-11.',
+    summary: 'Computes 1601-C (₱7,800), 1601-EQ (₱19,000), 1601-FQ (₱10,000), 2550Q (₱156,000), 1702Q (₱52,600 net), and Q3 Interim FS.',
     status: 'waiting',
     isPrimary: true,
     badgeLabel: 'Needs you',
@@ -883,9 +891,98 @@ const TASK_RUNS: TaskRun[] = [
     notes: 'Backed by period-close.json and standalone period-end-close.json.'
   },
   {
+    id: 'close-bayview',
+    deptSlug: 'period-close',
+    title: 'Q1 close: Bayview Trading Corp.',
+    customer: 'Bayview Trading Corp.',
+    summary: 'Q1 2026 close approved matching Client Index af-cli-3: DR = CR = ₱2,323,600, Assets = L + E = ₱1,451,000.',
+    status: 'approved',
+    isPrimary: false,
+    badgeLabel: 'Approved',
+    startedLabel: 'Today 08:30',
+    run: {
+      ...PERIOD_CLOSE_RUN,
+      title: 'Q1 close: Bayview Trading Corp.',
+      approve: 'Approve Q1 close pack',
+      request: {
+        name: 'Bayview Trading Corp. (Q1 2026)',
+        message: 'Q1 2026 Period_Status set to Ready_for_Close via Client_Workbook_Template_FY2026.xlsx.'
+      },
+      steps: [
+        {
+          from: 'client',
+          to: 'completeness-gate',
+          title: 'Q1 Period_Status = Ready_for_Close received',
+          detail: 'Reads Client_Workbook_Template_FY2026.xlsx for Bayview Trading Corp. (VAT Corp · MSME 20%).',
+          status: 'done',
+          at: 0
+        },
+        {
+          from: 'completeness-gate',
+          to: 'wtax-engine',
+          title: 'Completeness gate passed',
+          detail: 'Verified TIN format, bank recon complete, and Trial Balance tied DR = CR = ₱2,323,600.',
+          status: 'done',
+          at: 6,
+          checks: [{ label: 'Trial Balance DR = CR = ₱2,323,600 (₱0 variance)', ok: true }]
+        },
+        {
+          from: 'wtax-engine',
+          to: 'vat-pct-engine',
+          title: 'Q1 WTax forms compiled',
+          detail: 'Built 1601-C Compensation WTax, 1601-EQ + QAP (issued 2307s), and 1601-FQ Final WT.',
+          status: 'done',
+          at: 14,
+          checks: [{ label: '1601-C / 1601-EQ / 1601-FQ reconciled', ok: true }]
+        },
+        {
+          from: 'vat-pct-engine',
+          to: 'itr-engine',
+          title: 'Q1 2550Q + SLSP computed',
+          detail: 'EOPT RA 11976 VAT Sales Invoices verified; 2550Q + SLSP ready for review.',
+          status: 'done',
+          at: 23,
+          checks: [{ label: '2550Q + SLSP tied to Sales_Ledger', ok: true }]
+        },
+        {
+          from: 'itr-engine',
+          to: 'close-reconciler',
+          title: 'Q1 1702Q computed',
+          detail: 'CREATE Act 20% MSME RCIT vs 2% MCIT verified with received Form 2307 CWT credits applied.',
+          status: 'done',
+          at: 33,
+          checks: [{ label: '1702Q RCIT vs MCIT verified', ok: true }]
+        },
+        {
+          from: 'close-reconciler',
+          to: 'partner',
+          title: 'BIR-to-FS tie-out passed',
+          detail: 'Assets ₱1,451,000 = Liabilities + Equity ₱1,451,000 (₱0.00 diff).',
+          status: 'waiting',
+          at: 42,
+          checks: [{ label: 'A = L + E = ₱1,451,000 verified', ok: true }]
+        },
+        {
+          from: 'partner',
+          to: 'gmail',
+          title: 'Draft saved for Bayview Trading',
+          detail: 'Saved Gmail draft and ClickUp filing checklist. Nothing auto-filed with BIR.',
+          status: 'done'
+        }
+      ],
+      reply: {
+        subject: 'Q1 2026 Period-End Close: Bayview Trading Corp.',
+        body: 'Bayview Trading Corp. Q1 2026 close approved: DR = CR = ₱2,323,600.00, Assets = L + E = ₱1,451,000.00. All WTax, 2550Q, and 1702Q schedules tied out. Sample draft only.'
+      }
+    },
+    subNodes: SUB_NODES_BY_DEPT['period-close'],
+    groupFrames: GROUP_FRAMES_BY_DEPT['period-close'],
+    notes: 'Dedicated Bayview Trading Corp. Q1 close matching af-cli-3.'
+  },
+  {
     id: 'close-manila-nonvat',
     deptSlug: 'period-close',
-    title: 'Non-VAT Q3 Close: 2551Q 3% Percentage Tax, 1601-C & 1701Q',
+    title: 'Non-VAT Q3 close: 2551Q, 1601-C & 1701Q',
     customer: 'Elena Reyes',
     summary: 'Manila Bean Coffee Studio Non-VAT close: 2551Q 3% (₱13,500), 1601-C Comp WTax, and 1701Q 8% vs Graduated OSD + ₱3M VAT threshold check.',
     status: 'approved',
@@ -894,7 +991,7 @@ const TASK_RUNS: TaskRun[] = [
     startedLabel: '18 min ago',
     run: {
       ...PERIOD_CLOSE_RUN,
-      title: 'Non-VAT Q3 Close: 2551Q 3% Percentage Tax, 1601-C & 1701Q',
+      title: 'Non-VAT Q3 close: 2551Q, 1601-C & 1701Q',
       approve: 'Approve Non-VAT close pack',
       request: {
         name: 'Elena Reyes (Manila Bean Coffee Studio)',
@@ -913,7 +1010,7 @@ const TASK_RUNS: TaskRun[] = [
           from: 'completeness-gate',
           to: 'wtax-engine',
           title: 'Completeness gate passed',
-          detail: 'Verified TIN 412-558-901-000, bank recon complete, and Non-VAT receipts logged.',
+          detail: 'Verified TIN 412-558-901-000, bank recon complete, and Non-VAT sales logged.',
           status: 'done',
           at: 6,
           checks: [{ label: 'Period_Status = Ready_for_Close and TIN valid', ok: true }]
@@ -931,7 +1028,7 @@ const TASK_RUNS: TaskRun[] = [
           from: 'vat-pct-engine',
           to: 'itr-engine',
           title: '2551Q 3% Percentage Tax computed',
-          detail: 'Applied 3% Percentage Tax on ₱450,000 quarterly receipts = ₱13,500 due. Below ₱3,000,000 annual VAT registration threshold.',
+          detail: 'Applied 3% Percentage Tax on ₱450,000 quarterly gross sales = ₱13,500 due. Below ₱3,000,000 annual VAT registration threshold.',
           status: 'done',
           at: 24,
           checks: [
@@ -943,7 +1040,7 @@ const TASK_RUNS: TaskRun[] = [
           from: 'itr-engine',
           to: 'close-reconciler',
           title: '1701Q regime check completed',
-          detail: 'Verified 8% flat vs Graduated OSD + 3% 2551Q comparison for Manila Bean.',
+          detail: 'Verified 8% flat (₱124,000) vs Graduated OSD + 3% 2551Q (₱226,500) comparison for Manila Bean Coffee Studio.',
           status: 'done',
           at: 34,
           checks: [{ label: '1701Q computation tied to Sales_Ledger', ok: true }]
@@ -962,13 +1059,12 @@ const TASK_RUNS: TaskRun[] = [
           to: 'gmail',
           title: 'Draft saved for Elena Reyes',
           detail: 'Saved Gmail draft and ClickUp filing reminder. Nothing auto-filed with BIR.',
-          status: 'done',
-          at: 44
+          status: 'done'
         }
       ],
       reply: {
         subject: 'Q3 2026 Non-VAT Close: 2551Q (3%), 1601-C & 1701Q',
-        body: 'Hi Elena, your Q3 2026 Non-VAT close is ready: 2551Q 3% Percentage Tax is ₱13,500.00 on ₱450,000.00 gross receipts (below the ₱3,000,000.00 VAT threshold), plus 1601-C and 1701Q schedules. Sample draft only.'
+        body: 'Hi Elena, your Q3 2026 Non-VAT close is ready: 2551Q 3% Percentage Tax is ₱13,500.00 on ₱450,000.00 gross sales (below the ₱3,000,000.00 VAT threshold), plus 1601-C and 1701Q schedules. Sample draft only.'
       }
     },
     subNodes: SUB_NODES_BY_DEPT['period-close'],
@@ -978,43 +1074,114 @@ const TASK_RUNS: TaskRun[] = [
   {
     id: 'close-annual-fy',
     deptSlug: 'period-close',
-    title: 'Year-End Close: 1604-C/2316, 1604-E, 1604-F, 1702-RT & AFS',
+    title: 'Year-end close: 1604-C/E/F, 1702-RT & AFS',
     customer: 'Marco Santos',
-    summary: 'Rolls up full-year alphalists (1604-C/2316, 1604-E, 1604-F), Annual ITR 1702-RT, PFRS AFS, Notes 1-11, SMR, and Draft Audit Report.',
+    summary: 'Compiles FY 2026 alphalists (1604-C/2316, 1604-E, 1604-F), Annual ITR 1702-RT, PFRS AFS, Notes 1-11, SMR & Draft Audit Report.',
     status: 'approved',
     isPrimary: false,
     badgeLabel: 'Year-End Ready',
     startedLabel: 'Today 10:15',
     run: {
       ...PERIOD_CLOSE_RUN,
-      title: 'Year-End Close: 1604-C/2316, 1604-E, 1604-F, 1702-RT & AFS',
+      title: 'Year-end close: 1604-C/E/F, 1702-RT & AFS',
       approve: 'Approve year-end close pack',
       request: {
         name: 'Marco Santos (Harbourline Roasters Inc.)',
         message: 'FY 2026 year-end close triggered. Compile annual 1604-C/2316, 1604-E, 1604-F alphalists, 1702-RT Annual ITR, AFS, Notes 1-11, SMR, and Draft Audit Report.'
       },
+      steps: [
+        {
+          from: 'client',
+          to: 'completeness-gate',
+          title: 'FY 2026 Annual Close triggered',
+          detail: 'Pulls all 4 quarters (Q1-Q4) of Trial Balance, Payroll_Comp, Purchases_Expenses, and Final_WT_Ledger.',
+          status: 'done',
+          at: 0
+        },
+        {
+          from: 'completeness-gate',
+          to: 'wtax-engine',
+          title: 'Annual completeness gate passed',
+          detail: 'Verified full-year bank recon, employee/payee TINs, and annual Trial Balance DR = CR = ₱24,620,000.',
+          status: 'done',
+          at: 7,
+          checks: [
+            { label: 'All 4 quarters reconciled and bank tied', ok: true },
+            { label: 'Annual TB DR = CR = ₱24,620,000 (₱0 variance)', ok: true }
+          ]
+        },
+        {
+          from: 'wtax-engine',
+          to: 'vat-pct-engine',
+          title: 'Annual alphalists 1604-C/2316, 1604-E & 1604-F built',
+          detail: 'Annualizes Compensation WTax (1604-C + BIR Form 2316), Supplier EWT (1604-E + issued 2307s), and Final WT (1604-F).',
+          status: 'done',
+          at: 17,
+          checks: [
+            { label: '1604-C & Form 2316 match 12x 1601-C filings', ok: true },
+            { label: '1604-E & 1604-F match Q1-Q4 remittances', ok: true }
+          ]
+        },
+        {
+          from: 'vat-pct-engine',
+          to: 'itr-engine',
+          title: 'Q1-Q4 2550Q + SLSP annual rollup verified',
+          detail: 'Reconciles full-year 12% Output VAT on ₱12,480,000 revenue against SLSP and EOPT-valid Input VAT.',
+          status: 'done',
+          at: 28,
+          checks: [{ label: '4x 2550Q sales match Annual FS Revenue (₱12,480,000)', ok: true }]
+        },
+        {
+          from: 'itr-engine',
+          to: 'close-reconciler',
+          title: 'Annual ITR 1702-RT computed',
+          detail: 'Applies full-year RR 10-2002 EAR cap, CREATE Act 20% MSME RCIT vs 2% MCIT, and received Form 2307 CWT credits (SAWT).',
+          status: 'done',
+          at: 39,
+          checks: [{ label: '1702-RT ties to Q1-Q3 1702Q payments & SAWT', ok: true }]
+        },
+        {
+          from: 'close-reconciler',
+          to: 'partner',
+          title: 'Annual AFS, SMR & Draft Audit Report tied out',
+          detail: 'SFP (A = L + E = ₱6,840,000), SCI (Net Income ₱1,180,000), Notes 1-11, SMR, and Draft Audit Report marked DRAFT_FOR_EXTERNAL_AUDITOR_CPA_REVIEW.',
+          status: 'waiting',
+          at: 50,
+          checks: [
+            { label: 'Annual alphalists & 1702-RT tie to Audited FS', ok: true },
+            { label: 'Audit Report marked draft awaiting External Auditor CPA', ok: true }
+          ]
+        },
+        {
+          from: 'partner',
+          to: 'gmail',
+          title: 'Year-end transmittal draft saved',
+          detail: 'Saved Gmail draft and ClickUp annual filing checklist for External Auditor CPA review. Nothing auto-filed.',
+          status: 'done'
+        }
+      ],
       reply: {
         subject: 'FY 2026 Year-End Close: 1604-C/2316, 1604-E, 1604-F, 1702-RT & AFS',
-        body: 'Hi Marco, your sample FY 2026 year-end close pack compiles 1604-C + Form 2316, 1604-E, 1604-F, 1702-RT, Annual PFRS FS, Notes 1-11, SMR, and Draft Audit Report (DRAFT_FOR_EXTERNAL_AUDITOR_CPA_REVIEW). Requires licensed External Auditor CPA signature before BIR/SEC filing.'
+        body: 'Hi Marco, your sample FY 2026 year-end close pack compiles 1604-C + Form 2316, 1604-E, 1604-F, 1702-RT, Annual PFRS FS (TB ₱24,620,000; Revenue ₱12,480,000; Assets ₱6,840,000; NI ₱1,180,000), Notes 1-11, SMR, and Draft Audit Report (DRAFT_FOR_EXTERNAL_AUDITOR_CPA_REVIEW). Requires licensed External Auditor CPA signature before BIR/SEC filing.'
       }
     },
     subNodes: SUB_NODES_BY_DEPT['period-close'],
     groupFrames: GROUP_FRAMES_BY_DEPT['period-close'],
-    notes: 'Year-end annualization and 1702-RT close run.'
+    notes: 'Dedicated FY 2026 year-end annualization and 1702-RT close run.'
   },
   {
     id: 'fs-annual-afs',
     deptSlug: 'financial-statements',
-    title: 'Year-End Audited FS, Notes to FS (1-11) & Audit Report',
+    title: 'FY 2026 Audited FS, Notes 1-11 & Audit Report',
     customer: 'Marco Santos',
-    summary: 'Full-year TB + 4 quarters BIR tie-out builds SFP/SCI/SCF/SCE, Notes 1-11, SMR, and Draft Audit Report for External Auditor CPA sign-off.',
+    summary: 'Full-year TB (₱24,620,000) builds SFP/SCI/SCF/SCE, Notes 1-11, SMR, and Draft Audit Report for External Auditor CPA sign-off.',
     status: 'approved',
     isPrimary: false,
     badgeLabel: 'Draft Ready',
     startedLabel: 'Today 11:00',
     run: {
       ...FS_RUN,
-      title: 'Year-End Audited FS, Notes to FS (1-11) & Audit Report',
+      title: 'FY 2026 Audited FS, Notes 1-11 & Audit Report',
       approve: 'Approve AFS draft pack',
       request: {
         name: 'Harbourline Roasters Inc. (FY 2026)',
@@ -1025,15 +1192,15 @@ const TASK_RUNS: TaskRun[] = [
           from: 'trial_balance',
           to: 'tb_tieout',
           title: 'Full-year trial balance loaded',
-          detail: 'Reads all 19 accounts alongside Q1 to Q4 BIR return totals and prior-year balances.',
+          detail: 'Reads all 19 accounts alongside Q1 to Q4 BIR return totals and prior-year FY 2025 balances.',
           status: 'done',
           at: 0
         },
         {
           from: 'tb_tieout',
           to: 'bs_variance',
-          title: 'Trial balance tied out peso-for-peso',
-          detail: 'Confirms DR = CR at PHP 7,394,000 with zero variance.',
+          title: 'Annual trial balance tied out peso-for-peso',
+          detail: 'Confirms DR = CR at ₱24,620,000 with zero variance across FY 2026 (full-year revenue ₱12,480,000).',
           status: 'done',
           at: 3
         },
@@ -1041,7 +1208,7 @@ const TASK_RUNS: TaskRun[] = [
           from: 'bs_variance',
           to: 'fs_pack',
           title: 'A = L + E and Audited FS threshold verified',
-          detail: 'Assets PHP 4,478,000 = Liabilities PHP 1,430,000 + Equity PHP 3,048,000. Corporation requires Audited FS under NIRC Sec. 232 / SEC SRC Rule 68.',
+          detail: 'Assets ₱6,840,000 = Liabilities ₱2,190,000 + Equity ₱4,650,000. Full-year net income ₱1,180,000 (9.5%). Corporation requires Audited FS under NIRC Sec. 232 / SEC SRC Rule 68.',
           status: 'done',
           at: 4
         },
@@ -1049,7 +1216,7 @@ const TASK_RUNS: TaskRun[] = [
           from: 'fs_pack',
           to: 'commentary',
           title: '4 Statements, Notes 1-11, SMR & Draft Audit Report built',
-          detail: 'Assembles SFP, SCI, SCF, SCE, structured Notes 1-11 (incl. RR 10-2002 EAR & CREATE Act), SMR, and unqualified Draft Audit Report.',
+          detail: 'Assembles Annual SFP, SCI, SCF, SCE, structured Notes 1-11 (incl. RR 10-2002 EAR & CREATE Act), SMR, and unqualified Draft Independent Auditor\'s Report.',
           status: 'done',
           at: 6
         },
@@ -1061,7 +1228,7 @@ const TASK_RUNS: TaskRun[] = [
           status: 'waiting',
           at: 42,
           checks: [
-            { label: 'Notes 1-11 tie peso-for-peso to core statements', ok: true },
+            { label: 'Notes 1-11 tie peso-for-peso to annual statements', ok: true },
             { label: 'Audit Report marked draft awaiting CPA signature', ok: true }
           ]
         },
@@ -1075,37 +1242,37 @@ const TASK_RUNS: TaskRun[] = [
       ],
       reply: {
         subject: 'FY 2026 Audited FS, Notes 1-11 & Draft Audit Report',
-        body: 'Hi Marco, your FY 2026 PFRS for SMEs Audited FS draft pack includes SFP, SCI, SCF, SCE, Notes to FS (1-11), SMR, and Draft Independent Auditor\'s Report (unqualified draft). Requires licensed External Auditor CPA signature before BIR or SEC filing. Sample draft only.'
+        body: 'Hi Marco, your FY 2026 PFRS for SMEs Audited FS draft pack (TB ₱24,620,000 DR = CR; Revenue ₱12,480,000; Assets ₱6,840,000; Net Income ₱1,180,000) includes SFP, SCI, SCF, SCE, Notes to FS (1-11), SMR, and Draft Independent Auditor\'s Report. Requires licensed External Auditor CPA signature before BIR or SEC filing. Sample draft only.'
       }
     },
     subNodes: SUB_NODES_BY_DEPT['financial-statements'],
     groupFrames: GROUP_FRAMES_BY_DEPT['financial-statements'],
-    notes: 'Showcases Notes to FS & Draft Audit Report.'
+    notes: 'Showcases Annual Audited FS, Notes to FS & Draft Audit Report.'
   },
   {
     id: 'adv-consultant',
     deptSlug: 'advisory',
-    title: 'AI Tax Consultant: 3% Percentage Tax (2551Q) vs. VAT & Regime Review',
+    title: 'AI Tax Consultant: 2551Q vs 8% Flat Review',
     customer: 'Elena Reyes',
-    summary: 'Deterministic comparison of 8% flat vs. Graduated + 40% OSD + 3% 2551Q vs. Itemized Deductions for Manila Bean Coffee Studio.',
+    summary: 'Deterministic comparison of 8% flat (₱124,000) vs. Graduated + 40% OSD + 3% 2551Q (₱226,500) for Manila Bean Coffee Studio.',
     status: 'approved',
     isPrimary: false,
     badgeLabel: 'Reviewed',
     startedLabel: 'Today 11:30',
     run: {
       ...ADVISORY_RUN,
-      title: 'AI Tax Consultant: 2551Q vs. VAT & Regime Review',
+      title: 'AI Tax Consultant: 2551Q vs 8% Flat Review',
       approve: 'Approve consultant reply',
       request: {
         name: 'Elena Reyes (Manila Bean Coffee Studio)',
-        message: 'Sample: On PHP 1,800,000 annual gross sales, should we stay on 8% flat or switch to Graduated + 3% Percentage Tax (2551Q)?'
+        message: 'Sample: On ₱1,800,000 annual gross sales, should we stay on 8% flat or switch to Graduated + 3% Percentage Tax (2551Q)?'
       },
       steps: [
         {
           from: 'client',
           to: 'advisory-drafter',
           title: 'Elena submits tax regime comparison query',
-          detail: 'Client profile indicates non-VAT individual below the PHP 3,000,000 VAT threshold.',
+          detail: 'Client profile indicates non-VAT individual below the ₱3,000,000 VAT threshold.',
           status: 'done',
           at: 0
         },
@@ -1113,7 +1280,7 @@ const TASK_RUNS: TaskRun[] = [
           from: 'advisory-drafter',
           to: 'scheduler',
           title: 'AI Tax Consultant cites verified regime math',
-          detail: 'Compares 8% flat (PHP 124,000) vs Graduated + 40% OSD + 3% 2551Q vs Itemized Deductions from deterministic rules.',
+          detail: 'Compares 8% flat (₱124,000) vs Graduated + 40% OSD + 3% 2551Q (₱226,500) from deterministic rules.',
           status: 'done',
           at: 29,
           checks: [{ label: 'Zero invented tax rates or BIR audit guarantees', ok: true }]
@@ -1145,7 +1312,7 @@ const TASK_RUNS: TaskRun[] = [
       ],
       reply: {
         subject: 'Tax Regime Comparison: 8% Flat vs. 2551Q & Graduated Rates',
-        body: 'Hi Elena, on PHP 1,800,000 annual gross sales (below the PHP 3,000,000 VAT threshold), the 8% flat income tax option totals PHP 124,000 in lieu of graduated income tax and 3% BIR Form 2551Q. Illustrative computation pending Managing Partner sign-off. Sample draft only.'
+        body: 'Hi Elena, on ₱1,800,000 annual gross sales (below the ₱3,000,000 VAT threshold): 8% flat = (₱1,800,000 - ₱250,000) × 8% = ₱124,000 total vs Graduated + 40% OSD + 3% 2551Q = ₱172,500 income tax + ₱54,000 2551Q = ₱226,500. Illustrative computation pending Managing Partner sign-off. Sample draft only.'
       }
     },
     subNodes: SUB_NODES_BY_DEPT.advisory,
@@ -1171,7 +1338,18 @@ const TASK_RUNS: TaskRun[] = [
 
 const APPROVAL_TASK_IDS = ['onb-marco', 'bk-marco', 'fs-marco', 'tax-marco', 'close-harbourline', 'adv-marco'] as const
 
-const INITIAL_APPROVED_IDS = ['onb-manila', 'bk-cavite', 'fs-southgate', 'tax-cavite', 'close-manila-nonvat', 'close-annual-fy', 'adv-southgate'] as const
+const INITIAL_APPROVED_IDS = [
+  'onb-manila',
+  'bk-cavite',
+  'fs-southgate',
+  'fs-annual-afs',
+  'tax-cavite',
+  'close-bayview',
+  'close-manila-nonvat',
+  'close-annual-fy',
+  'adv-consultant',
+  'adv-southgate'
+] as const
 
 const INITIAL_SETTINGS: DashboardSettings = {
   companyName: 'Alder & Finch Accounting',
@@ -1287,7 +1465,7 @@ const INITIAL_CHAT_THREADS: ChatThread[] = [
       },
       {
         sender: 'FS, Notes & Audit drafter',
-        text: 'Trial balance tied at ₱7,394,000 DR = CR. SFP, SCI, SCF, SCE, Notes 1-11, SMR, and Draft Audit Report assembled for Partner & External Auditor CPA review.',
+        text: 'Trial balance tied at ₱7,394,000 DR = CR. Q3 Interim SFP, SCI, SCF, SCE, and Selected Notes (1-11) assembled for Partner review. Annual Audited FS & SMR apply at year-end.',
         fromCustomer: false
       }
     ]
@@ -1313,7 +1491,7 @@ const INITIAL_CHAT_THREADS: ChatThread[] = [
       },
       {
         sender: 'AI Tax Consultant',
-        text: 'Proposed Friday Oct 9 (10:00 AM PHT) and weekday BIR dates: 2550Q Oct 26, 1601-EQ Nov 2, 0619-E Nov 10, 1702Q Nov 30.',
+        text: 'Proposed Friday Oct 9 (10:00 AM PHT) and business-day BIR dates: 2550Q Oct 26, 1601-EQ Nov 2, 0619-E Nov 10, 1702Q Dec 1 (rolled off Bonifacio Day, Mon Nov 30).',
         fromCustomer: false
       }
     ]
@@ -1338,7 +1516,7 @@ const INITIAL_CHAT_THREADS: ChatThread[] = [
       },
       {
         sender: 'AI Tax Consultant',
-        text: 'Illustrative check: 8% flat totals ₱124,000 (in lieu of graduated + 3% 2551Q). Below the ₱3,000,000 VAT threshold. Waiting on formal Partner election sign-off.',
+        text: 'Illustrative check: 8% flat = (₱1.8M - ₱250k) × 8% = ₱124,000 vs Graduated + 40% OSD + 3% 2551Q = ₱226,500. Below the ₱3,000,000 VAT threshold. Pending Partner sign-off.',
         fromCustomer: false
       }
     ]
@@ -1348,14 +1526,13 @@ const INITIAL_CHAT_THREADS: ChatThread[] = [
     customer: 'Bayview Trading Corp.',
     preview: 'Q1 Ready_for_Close: generate WTax, 2550Q, 1702Q & FS',
     time: '5m',
-    statusLabel: 'Needs you',
-    statusTone: 'w',
+    statusLabel: 'Approved',
+    statusTone: 'g',
     deptSlug: 'period-close',
-    canvasId: 'close-harbourline',
+    canvasId: 'close-bayview',
     channel: 'Email',
     handledBy: 'Cross-form BIR-to-FS tie-out',
     avatarColor: '#d1fae5',
-    linkedApprovalId: 'close-harbourline',
     messages: [
       {
         sender: 'Bayview',
@@ -1364,7 +1541,7 @@ const INITIAL_CHAT_THREADS: ChatThread[] = [
       },
       {
         sender: 'Cross-form BIR-to-FS tie-out',
-        text: 'All 5 BIR engines and PFRS FS tie-out passed (₱0.00 variance). Pack waits for Managing Partner approval before saving Gmail draft and ClickUp filing checklist.',
+        text: 'Q1 2026 close approved: DR = CR = ₱2,323,600 and A = L + E = ₱1,451,000 (₱0.00 variance). Gmail draft and ClickUp filing checklist ready.',
         fromCustomer: false
       }
     ]
@@ -1410,7 +1587,7 @@ const INITIAL_KANBAN_TASKS: KanbanTask[] = [
   {
     id: 'afa-q4',
     column: 'q',
-    title: 'Non-VAT close: 2551Q 3% Percentage Tax, 1601-C & 1701Q (Manila Bean)',
+    title: 'Non-VAT close: 2551Q, 1601-C & 1701Q (Manila Bean)',
     roleName: 'VAT & % Tax (2550Q / 2551Q) engine',
     deptSlug: 'period-close',
     canvasId: 'close-manila-nonvat',
@@ -1515,7 +1692,7 @@ const INITIAL_KANBAN_TASKS: KanbanTask[] = [
   {
     id: 'afa-n4',
     column: 'n',
-    title: 'Q3 PFRS FS, Notes 1-11 & Draft Audit Report (TB ₱7,394,000)',
+    title: 'Q3 Interim PFRS FS & Selected Notes (TB ₱7,394,000)',
     roleName: 'FS, Notes & Audit drafter',
     deptSlug: 'financial-statements',
     canvasId: 'fs-marco',
@@ -1535,7 +1712,7 @@ const INITIAL_KANBAN_TASKS: KanbanTask[] = [
   {
     id: 'afa-n6',
     column: 'n',
-    title: 'Quarter-End Close: WTax 1601-C/EQ/FQ, VAT 2550Q, ITR 1702Q + FS',
+    title: 'Q3 Close: 1601-C/EQ/FQ, 2550Q, 1702Q & Interim FS',
     roleName: 'Cross-form BIR-to-FS tie-out',
     deptSlug: 'period-close',
     canvasId: 'close-harbourline',
@@ -1594,8 +1771,9 @@ const BUSY_STRIPS: BusyStripItem[] = [
   { roleName: 'BIR tax & EAR check', doing: '4 of 4 rules checked', progress: 100, status: 'Ready', tone: 'n', canvasId: 'tax-marco' },
   { roleName: 'Proposal writer', doing: '₱100,800 draft ready', progress: 92, status: 'Needs you', tone: 'w', canvasId: 'onb-marco' },
   { roleName: 'Duplicate bill check', doing: 'Held SI-8820', progress: 100, status: 'Ready', tone: 'n', canvasId: 'bk-marco' },
-  { roleName: 'FS, Notes & Audit drafter', doing: 'Notes 1-11 & Audit draft', progress: 90, status: 'Needs you', tone: 'w', canvasId: 'fs-marco' },
-  { roleName: 'AI Tax Consultant', doing: '2551Q vs VAT checked', progress: 90, status: 'Needs you', tone: 'w', canvasId: 'adv-marco' }
+  { roleName: 'FS, Notes & Audit drafter', doing: 'Interim FS & Notes', progress: 90, status: 'Needs you', tone: 'w', canvasId: 'fs-marco' },
+  { roleName: 'Cross-form BIR-to-FS tie-out', doing: 'WTax/VAT/1702Q tied', progress: 100, status: 'Needs you', tone: 'w', canvasId: 'close-harbourline' },
+  { roleName: 'AI Tax Consultant', doing: '2551Q vs 8% checked', progress: 90, status: 'Needs you', tone: 'w', canvasId: 'adv-marco' }
 ]
 
 const INITIAL_NOTIFICATIONS: NotificationItem[] = [
@@ -1640,12 +1818,22 @@ const INITIAL_NOTIFICATIONS: NotificationItem[] = [
     approvalId: 'fs-marco'
   },
   {
+    id: 'afa-note-close',
+    deptSlug: 'period-close',
+    canvasId: 'close-harbourline',
+    kind: 'you',
+    title: 'Q3 Period-End Close pack for Harbourline',
+    summary: 'WTax (₱36,800), 2550Q (₱156,000), 1702Q (₱52,600 net) & Q3 Interim FS tied out. Waiting for Partner.',
+    time: '5 min ago',
+    approvalId: 'close-harbourline'
+  },
+  {
     id: 'afa-note-adv',
     deptSlug: 'advisory',
     canvasId: 'adv-marco',
     kind: 'you',
     title: 'BIR deadline & EAR reply for Harbourline',
-    summary: 'Friday Oct 9 call proposed with 2550Q, 1601-EQ, 0619-E, and 1702Q dates.',
+    summary: 'Friday Oct 9 call proposed with 2550Q, 1601-EQ, 0619-E, and 1702Q (Dec 1) dates.',
     time: '41 min ago',
     approvalId: 'adv-marco'
   },
@@ -1701,7 +1889,7 @@ const KNOWLEDGE_SOURCES: KnowledgeSource[] = [
   {
     id: 'kb-coa',
     name: 'Chart of Accounts (PFRS for SMEs)',
-    summary: 'Standard Philippine SME account codes mapped to QuickBooks Online',
+    summary: 'Harbourline Q3 2026 reconciled Trial Balance (DR = CR = ₱7,394,000; A = L + E = ₱4,478,000)',
     kind: 'sheet',
     usedBy: 'Trial balance tie-out',
     lastRead: '22 min ago',
@@ -1709,19 +1897,24 @@ const KNOWLEDGE_SOURCES: KnowledgeSource[] = [
     previewRows: [
       ['1010', 'Cash and Cash Equivalents', 'Asset', '₱1,420,000'],
       ['1110', 'Trade Receivables', 'Asset', '₱640,000'],
-      ['1150', 'Creditable Input VAT', 'Asset', '₱48,000'],
+      ['1150', 'Creditable Input VAT (Sept batch)', 'Asset', '₱48,000'],
       ['1210', 'Coffee and Packaging Inventory', 'Asset', '₱520,000'],
       ['1510', 'Roasting Equipment (Net)', 'Asset', '₱1,850,000'],
       ['2010', 'Trade Payables', 'Liability', '₱480,000'],
-      ['2110', 'Withholding Tax Payable (EWT)', 'Liability', '₱24,000'],
+      ['2100', 'WTax Payable - Comp (1601-C)', 'Liability', '₱7,800'],
+      ['2110', 'WTax Payable - EWT (1601-EQ)', 'Liability', '₱19,000'],
+      ['2120', 'WTax Payable - Final WT (1601-FQ)', 'Liability', '₱10,000'],
+      ['2200', 'VAT Payable (2550Q net)', 'Liability', '₱156,000'],
+      ['2300', 'Income Tax Payable (1702Q net)', 'Liability', '₱52,600'],
       ['4010', 'Sales of Roasted Coffee and Goods', 'Revenue', '₱3,200,000'],
+      ['5010', 'Cost of Goods Sold (COGS)', 'Expense', '₱1,920,000'],
       ['6050', 'Meals and Entertainment (EAR)', 'Expense', '₱85,000']
     ]
   },
   {
     id: 'kb-atc',
     name: 'BIR ATC Withholding Table',
-    summary: 'Alphanumeric Tax Codes for monthly 0619-E and quarterly 1601-EQ / QAP',
+    summary: 'Alphanumeric Tax Codes for monthly 0619-E and quarterly 1601-EQ / QAP (issued Form 2307s)',
     kind: 'sheet',
     usedBy: 'EOPT VAT & ATC check',
     lastRead: '22 min ago',
@@ -1729,24 +1922,28 @@ const KNOWLEDGE_SOURCES: KnowledgeSource[] = [
     previewRows: [
       ['WI010', 'Professional & management fees (individual)', '5%', 'Taxation Q3 sample (₱4,000 on ₱80,000)'],
       ['WC010', 'Professional fees (corporate payee)', '10%', 'Bookkeeping ATC reference'],
-      ['WC100', 'Rental of real properties', '5%', 'Bookkeeping Q3 lease check'],
-      ['WC158', 'Supplier of goods (1%) / corporate lease (5%)', '1% / 5%', 'Confirm against current BIR ATC list'],
-      ['WC160', 'Regular suppliers of goods / services', '1% - 2%', 'Confirm against current BIR ATC list']
+      ['WC100', 'Corporate rentals / lease of real properties', '5%', 'Bookkeeping Q3 lease check'],
+      ['WC158', 'TWA local supplier of goods', '1%', 'Taxation Q3 sample (₱9,000 on ₱900,000)'],
+      ['WC160', 'TWA supplier of services', '2%', 'Taxation Q3 sample (₱6,000 on ₱300,000)']
     ]
   },
   {
     id: 'kb-bir-calendar',
-    name: 'BIR Tax Calendar (2026-Q3)',
-    summary: 'Statutory filing due dates rolled forward when falling on weekends',
+    name: 'BIR Tax Calendar (2026-Q3 & Q4 M1)',
+    summary: 'Statutory filing due dates rolled forward off weekends and PH regular holidays',
     kind: 'sheet',
     usedBy: 'Filing & review scheduler',
     lastRead: '41 min ago',
-    previewColumns: ['BIR Form', 'Description', 'Statutory Rule', 'Rolled Due Date'],
+    previewColumns: ['BIR Form', 'Description', 'Period / Rule', 'Rolled Due Date'],
     previewRows: [
-      ['2550Q', 'Quarterly 12% VAT Return', '25 days after quarter end', 'Mon, Oct 26, 2026'],
-      ['1601-EQ + QAP', 'Quarterly EWT Return & Alphalist', 'Last day of month after Qtr', 'Mon, Nov 2, 2026'],
-      ['0619-E', 'Monthly EWT Remittance', '10th day of following month', 'Tue, Nov 10, 2026'],
-      ['1702Q', 'Quarterly Corporate Income Tax', '60 days after quarter end', 'Mon, Nov 30, 2026']
+      ['1601-C', 'Monthly Compensation WTax', 'Sept 2026 (10th day of mo.)', 'Mon, Oct 12, 2026'],
+      ['2550Q', 'Quarterly 12% VAT Return + SLSP', 'Q3 2026 (25 days post-qtr)', 'Mon, Oct 26, 2026'],
+      ['2551Q', 'Quarterly 3% Percentage Tax', 'Q3 2026 (25 days post-qtr)', 'Mon, Oct 26, 2026'],
+      ['1601-EQ + QAP', 'Quarterly EWT Return & Alphalist', 'Q3 2026 (last day post-qtr)', 'Mon, Nov 2, 2026'],
+      ['1601-FQ', 'Quarterly Final WTax Return', 'Q3 2026 (last day post-qtr)', 'Mon, Nov 2, 2026'],
+      ['0619-E', 'Monthly EWT Remittance', '2026-Q4 M1 / Oct (10th day)', 'Tue, Nov 10, 2026'],
+      ['1701Q', 'Quarterly Individual ITR (3rd Qtr)', 'Q3 2026 (45 days; rolled Sun)', 'Mon, Nov 16, 2026'],
+      ['1702Q', 'Quarterly Corporate ITR (3rd Qtr)', 'Q3 2026 (rolled off Bonifacio Day Mon Nov 30)', 'Tue, Dec 1, 2026']
     ]
   },
   {
@@ -1942,7 +2139,7 @@ const INTEGRATIONS: IntegrationItem[] = [
   {
     id: 'Slack',
     name: 'Slack',
-    summary: 'Delivers Managing Partner approval cards across all 5 accounting departments',
+    summary: 'Delivers Managing Partner approval cards across all 6 accounting departments',
     group: 'msg',
     defaultConnected: true,
     icon: 'MessagesSquare',
@@ -1996,7 +2193,7 @@ const INTEGRATIONS: IntegrationItem[] = [
   {
     id: 'n8n',
     name: 'n8n',
-    summary: 'Runs the 10 fixed accounting & BIR validation automations',
+    summary: 'Runs the 15 fixed accounting & BIR validation automations',
     group: 'run',
     defaultConnected: true,
     icon: 'Workflow',
@@ -2107,7 +2304,7 @@ const AUTOMATION_META: Record<string, AutomationMeta> = {
   },
   'VAT & % Tax (2550Q / 2551Q) engine': {
     trigger: 'WTax computation completes',
-    does: 'Computes 12% VAT (2550Q + SLSP, EOPT RA 11976 valid invoices) or 3% Non-VAT Percentage Tax (2551Q) + PHP 3M threshold check',
+    does: 'Computes 12% VAT (2550Q + SLSP, EOPT RA 11976 valid invoices) or 3% Non-VAT Percentage Tax (2551Q) + ₱3M threshold check',
     lastRun: '5 min ago'
   },
   'Income Tax Return (ITR) engine': {
@@ -2179,6 +2376,7 @@ const HELPER_ACCESS_OPTIONS = [
   'View Bookkeeping & AP/AR only',
   'View Financial Statements (FS) only',
   'View Taxation & BIR only',
+  'View Period-End Close & BIR only',
   'View Advisory & Care only',
   'View all departments (read-only)'
 ] as const
@@ -2187,9 +2385,9 @@ const ACTIVITY_FEED: ActivityItem[] = [
   { id: 'afa-act-1', title: 'BIR check disallowed ₱69,000 EAR excess', deptSlug: 'taxation', deptName: 'Taxation & BIR', width: 92 },
   { id: 'afa-act-2', title: 'Duplicate bill SI-8820 held back', deptSlug: 'bookkeeping', deptName: 'Bookkeeping & AP/AR', width: 78 },
   { id: 'afa-act-3', title: 'TB tied peso-for-peso (₱7,394,000)', deptSlug: 'financial-statements', deptName: 'Financial Statements (FS)', width: 88 },
-  { id: 'afa-act-4', title: 'Harbourline 12% VAT proposal ready', deptSlug: 'onboarding', deptName: 'Client Onboarding', width: 74 },
-  { id: 'afa-act-5', title: 'Q3 BIR dates rolled to weekdays', deptSlug: 'advisory', deptName: 'Advisory & Care', width: 68 },
-  { id: 'afa-act-6', title: 'EOPT disallowed ₱4,800 non-VAT input VAT', deptSlug: 'taxation', deptName: 'Taxation & BIR', width: 84 }
+  { id: 'afa-act-4', title: 'Q3 WTax/2550Q/1702Q tied to FS', deptSlug: 'period-close', deptName: 'Period-End Close & BIR', width: 95 },
+  { id: 'afa-act-5', title: 'Harbourline 12% VAT proposal ready', deptSlug: 'onboarding', deptName: 'Client Onboarding', width: 74 },
+  { id: 'afa-act-6', title: '1702Q rolled off Bonifacio Day to Dec 1', deptSlug: 'advisory', deptName: 'Advisory & Care', width: 68 }
 ]
 
 const MESSAGE_CHANNELS: MessageChannelItem[] = [
@@ -2409,7 +2607,7 @@ export const ACCOUNTING_DATASET: DashboardDataset = {
     agents: {
       description: `${AI_AGENTS.length} sample AI agents that scope, research, draft, and check across all ${SANITIZED_RUNS.length} accounting departments (plus ${ROLE_COUNTS.automation} fixed automations for ${BUILT_ROLES_COUNT} total roles).`,
       builtKpiDetail: `All ${SANITIZED_RUNS.length} PFRS & BIR departments covered`,
-      builtSparkline: [4, 8, 12, 16, 18, 20, 20],
+      builtSparkline: [4, 8, 12, 16, 20, 23, 25],
       modalTitle: 'How Alder & Finch adds an agent',
       modalDesc: `All ${BUILT_ROLES_COUNT} sample roles (${ROLE_COUNTS.ai} AI agents and ${ROLE_COUNTS.automation} automations) across the ${SANITIZED_RUNS.length} departments are active in this sample.`,
       modalFooterNote:
@@ -2430,11 +2628,11 @@ export const ACCOUNTING_DATASET: DashboardDataset = {
       bookedStatusDeptSlug: 'advisory',
       bookedStatusLabel: 'Scheduled',
       defaultAppLabel: 'app',
-      approvalToastEmail: 'Approved in this sample. Draft saved in Gmail (not sent or filed).'
+      approvalToastEmail: 'Approved in this sample. Output staged in destination app (not sent or filed).'
     },
     kanban: {
       description:
-        'Every engagement proposal, bookkeeping close, FS pack, BIR tax memo, and advisory reply from Queued to Done.',
+        'Every engagement proposal, bookkeeping close, FS pack, BIR tax memo, Period-End Close, and advisory reply from Queued to Done.',
       modalTitle: 'New queued task',
       modalDesc: 'Add a sample task to Queued. It persists in this browser session and logs to Audit Logs.',
       modalTitlePlaceholder: 'e.g. Check Form 2307 support for Harbourline Q3'
@@ -2490,20 +2688,22 @@ export const ACCOUNTING_DATASET: DashboardDataset = {
       defaultLatestFallbackTime: '5 min'
     },
     analytics: {
-      description: `Sample metrics across all ${BUILT_ROLES_COUNT} Alder & Finch roles (${ROLE_COUNTS.ai} AI agents and ${ROLE_COUNTS.automation} automations across 5 departments).`,
+      description: `Sample metrics across all ${BUILT_ROLES_COUNT} Alder & Finch roles (${ROLE_COUNTS.ai} AI agents and ${ROLE_COUNTS.automation} automations across ${SANITIZED_RUNS.length} departments).`,
       caught7d: '6',
       caught14d: '11',
       caught7dBars: [0, 1, 1, 1, 1, 1, 1],
       caught14dBars: [1, 1, 2, 2, 2, 1, 2],
       avgStepValue: '5 s',
-      avgStepDetail: 'Before Partner review',
+      avgStepDetail: 'Deterministic rule-check latency',
       rightFirstTime7d: 95,
       rightFirstTime14d: 94,
       rightFirstTimeDelta7d: '2',
       rightFirstTimeDelta14d: '1',
-      workByDeptDesc: 'Share of hand-offs across Onboarding, Bookkeeping, Financial Statements, Taxation & BIR, and Advisory.',
+      workByDeptDesc: 'Share of hand-offs across Onboarding, Bookkeeping, Financial Statements, Taxation & BIR, Period-End Close & BIR, and Advisory.',
       channelsSubtitle7d: 'Sample client touchpoints this week',
       channelsSubtitle14d: 'Sample client touchpoints over 14 days',
+      channelsHeading: 'Where clients write',
+      approvalOwnerLabel: 'Partner approval',
       deptShortLabels: {
         'Client Onboarding': 'Onboard',
         'Bookkeeping & AP/AR': 'Books',
@@ -2512,6 +2712,11 @@ export const ACCOUNTING_DATASET: DashboardDataset = {
         'Period-End Close & BIR': 'Close',
         'Advisory & Care': 'Advisory'
       }
+    },
+    brain: {
+      ownerRulesHeading: 'Partner Rules',
+      clientIndexHeading: 'Client Index',
+      clientNoun: 'client'
     },
     team: {
       description:
@@ -2529,7 +2734,7 @@ export const ACCOUNTING_DATASET: DashboardDataset = {
         bookkeeping: 'Receipt',
         'financial-statements': 'BookOpen',
         taxation: 'Calculator',
-        'period-close': 'Calendar',
+        'period-close': 'CalendarCheck',
         advisory: 'MessageCircle'
       }
     },
