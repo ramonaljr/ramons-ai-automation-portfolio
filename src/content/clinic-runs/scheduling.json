@@ -4,8 +4,7 @@
   "title": "Slot check to confirmed chair booking",
   "icon": "calendar",
   "company": "Kalinaw Dental & Aesthetics",
-  "draft": true,
-  "ranOn": "2026-12-25",
+  "ranOn": "2026-12-21",
   "places": [
     {
       "id": "request",
@@ -60,7 +59,7 @@
       "from": "request",
       "to": "slot-check",
       "title": "Thursday booking request received",
-      "detail": "Logs Miguel Soriano (miguel@example.com) requesting consultation + OPG and prophylaxis near 10:00 AM.",
+      "detail": "Logs Miguel Soriano (+63 917 000 0102) requesting consultation + OPG and prophylaxis near 10:00 AM.",
       "status": "done",
       "at": 0
     },
@@ -68,7 +67,7 @@
       "from": "slot-check",
       "to": "prep-check",
       "title": "Chair 2 and 15 min sterilization turnover cleared",
-      "detail": "Previous Chair 2 case ends at 09:45 AM (08:30-09:45 AM block). Adding the mandatory 15 min sterilization turnover clears Thu 10:00-11:00 AM with Dr. Rafael Cruz.",
+      "detail": "Previous Chair 2 case ends at 09:45 AM (08:30-09:45 AM block). Applying Brain Layer 1 Owner Rule 2 (15-minute sterilization buffer) clears Thu 10:00-11:00 AM with Dr. Rafael Cruz.",
       "status": "done",
       "at": 3,
       "checks": [
@@ -94,7 +93,7 @@
       "from": "booking-writer",
       "to": "doctor",
       "title": "Dr. Bianca Santos approval requested",
-      "detail": "Booking writer drafts the WhatsApp confirmation with exact time (Thu 10:00-11:00 AM, Chair 2) and arrival reminder.",
+      "detail": "Booking writer reads Brain Layer 2 Patient Index (Miguel Soriano) and drafts the WhatsApp confirmation with exact time (Thu 10:00-11:00 AM, Chair 2) and arrival reminder.",
       "status": "waiting",
       "at": 24,
       "checks": [
@@ -108,7 +107,7 @@
       "from": "doctor",
       "to": "calendar-wa",
       "title": "Calendar hold and WhatsApp reminder staged",
-      "detail": "Creates the Chair 2 event in Google Calendar and saves the WhatsApp confirmation draft for miguel@example.com.",
+      "detail": "Creates the Chair 2 event in Google Calendar and saves the WhatsApp confirmation draft for +63 917 000 0102.",
       "status": "done"
     }
   ],

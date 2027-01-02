@@ -10,7 +10,7 @@ const URL = abs('/clinic-demo')
 const TITLE = 'Kalinaw Dental & Aesthetics agent dashboard demo'
 
 const DESCRIPTION =
-  'A sample BGC dental and aesthetics clinic dashboard where 20 roles (10 AI agents and 10 automations) handle Patient Intake & Triage, Appointment & Recall, Billing & HMO, Post-Visit Care, and Inventory & Expiry under RA 10173 and clinical safety rules.'
+  'A sample BGC dental and aesthetics clinic dashboard powered by 5-layer Brain & Memory where 20 roles (10 AI agents and 10 automations) handle Patient Intake & Triage, Appointment & Recall, Billing & HMO, Post-Visit Care, and Inventory & Expiry under RA 10173 and clinical safety rules.'
 
 export const metadata: Metadata = pageMetadata({
   title: TITLE,

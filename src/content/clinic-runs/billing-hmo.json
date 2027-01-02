@@ -4,8 +4,7 @@
   "title": "Completed visit to HMO & balance statement",
   "icon": "receipt",
   "company": "Kalinaw Dental & Aesthetics",
-  "draft": true,
-  "ranOn": "2026-12-25",
+  "ranOn": "2026-12-21",
   "places": [
     {
       "id": "visit",
@@ -93,7 +92,7 @@
       "from": "hmo-check",
       "to": "qbo-sync",
       "title": "Maxicare LOA cap applied",
-      "detail": "LOA-MAX-2026-0914 covers ₱4,000 (₱5,000 annual cap, ₱1,000 remaining). Patient net balance is ₱11,200 (₱15,200 less ₱4,000).",
+      "detail": "LOA-MAX-2026-0914 covers ₱4,000 (₱5,000 annual cap, ₱1,000 remaining). Patient net balance is ₱11,200 (₱15,200 less ₱4,000). Verified procedure code and dentist PRC license ref against Brain Layer 4 Learned Memory.",
       "status": "done",
       "at": 4,
       "checks": [
@@ -107,7 +106,7 @@
       "from": "qbo-sync",
       "to": "billing-writer",
       "title": "Read-only QuickBooks Online preview balanced",
-      "detail": "Matches ₱15,200 gross charge against ₱4,000 HMO receivable and ₱11,200 patient balance. QuickBooks Online remains read-only.",
+      "detail": "Matches ₱15,200 gross charge against ₱4,000 HMO receivable and ₱11,200 patient balance. QuickBooks Online remains read-only under Brain Layer 1 Owner Rule 4.",
       "status": "done",
       "at": 5
     },

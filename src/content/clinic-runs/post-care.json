@@ -4,8 +4,7 @@
   "title": "Aftercare check-in to recall & CSAT log",
   "icon": "star",
   "company": "Kalinaw Dental & Aesthetics",
-  "draft": true,
-  "ranOn": "2026-12-25",
+  "ranOn": "2026-12-21",
   "places": [
     {
       "id": "discharge",
@@ -67,7 +66,7 @@
       "from": "discharge",
       "to": "checkin-schedule",
       "title": "Post-visit reply received",
-      "detail": "Captures 24-hour check-in from Paolo Enriquez (paolo@example.com) noting mild cold sensitivity and a 5/5 rating.",
+      "detail": "Captures 24-hour check-in from Paolo Enriquez (+63 917 000 0103) noting mild cold sensitivity and a 5/5 rating.",
       "status": "done",
       "at": 0
     },
@@ -83,15 +82,15 @@
       "from": "aftercare-writer",
       "to": "recall-rule",
       "title": "Aftercare note drafted",
-      "detail": "Provides gentle lukewarm-water rinsing tips and reminds Paolo to report any worsening pain, swelling, or fever right away.",
+      "detail": "Provides gentle lukewarm-water rinsing tips and reminds Paolo to report any pain above 6/10, swelling, or fever right away per Brain Layer 4 Learned Memory.",
       "status": "done",
       "at": 22
     },
     {
       "from": "recall-rule",
       "to": "feedback-analyst",
-      "title": "Six-month recall scheduled for 2027-06-25",
-      "detail": "Deterministic calendar rule sets next preventive prophylaxis recall exactly 6 months from 2026-12-25 to 2027-06-25.",
+      "title": "Six-month recall scheduled for 2027-06-21",
+      "detail": "Deterministic calendar rule sets next preventive prophylaxis recall exactly 6 months from 2026-12-21 to 2027-06-21.",
       "status": "done",
       "at": 23
     },
@@ -99,7 +98,7 @@
       "from": "feedback-analyst",
       "to": "doctor",
       "title": "Dr. Bianca Santos approval requested",
-      "detail": "Classifies mild cold sensitivity as routine (zero red flags) and records verified CSAT 5/5 sentiment.",
+      "detail": "Classifies mild cold sensitivity as routine (zero red flags), updates Brain Layer 2 Patient Index (Paolo Enriquez), and records verified CSAT 5/5 sentiment.",
       "status": "waiting",
       "at": 41,
       "checks": [
@@ -108,7 +107,7 @@
           "ok": true
         },
         {
-          "label": "Recall date set to 2027-06-25 and CSAT logged as 5/5",
+          "label": "Recall date set to 2027-06-21 and CSAT logged as 5/5",
           "ok": true
         }
       ]
@@ -117,12 +116,12 @@
       "from": "doctor",
       "to": "whatsapp-care",
       "title": "Care note saved and recall logged",
-      "detail": "Saves the approved message in WhatsApp drafts for paolo@example.com and writes the 2027-06-25 recall row to Airtable.",
+      "detail": "Saves the approved message in WhatsApp drafts for +63 917 000 0103 and writes the 2027-06-21 recall row to Airtable.",
       "status": "done"
     }
   ],
   "reply": {
-    "subject": "Post-visit care note & 2027-06-25 recall reminder",
-    "body": "Hi Paolo,\n\nThank you for the 5/5 feedback for Dr. Rafael Cruz and Nurse Bea Mendoza! Mild cold sensitivity after a thorough cleaning is common and usually settles within a few days.\n\nTips for comfort: brush gently with lukewarm water, avoid very icy drinks for 48 hours, and use desensitizing toothpaste if comfortable. Please message us right away if you experience lingering pain, swelling, or fever.\n\nWe have noted your next 6-month preventive checkup recall for 2027-06-25.\n\nKalinaw Dental & Aesthetics, BGC"
+    "subject": "Post-visit care note & 2027-06-21 recall reminder",
+    "body": "Hi Paolo,\n\nThank you for the 5/5 feedback for Dr. Rafael Cruz and Nurse Bea Mendoza! Mild cold sensitivity after a thorough cleaning is common and usually settles within a few days.\n\nTips for comfort: brush gently with lukewarm water, avoid very icy drinks for 48 hours, and use desensitizing toothpaste if comfortable. Please message us right away if you experience lingering pain, swelling, or fever.\n\nWe have noted your next 6-month preventive checkup recall for 2027-06-21.\n\nKalinaw Dental & Aesthetics, BGC"
   }
 }
