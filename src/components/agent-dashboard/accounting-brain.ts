@@ -37,7 +37,7 @@ export const ACCOUNTING_BRAIN: DemoBrainPack = {
       id: 'af-cli-1',
       name: 'Harbourline Roasters Inc.',
       tag: 'VAT Corp · MSME 20%',
-      summary: 'Goods seller (0.50% EAR cap). Active Q3 close: 1601-C, 1601-EQ+QAP, 1601-FQ, 2550Q+SLSP, 1702Q & PFRS FS.',
+      summary: 'Goods seller (0.50% EAR cap). Active Q3 close: 1601-C, 1601-EQ+QAP, 1601-FQ, 2550Q+SLSP, 1702Q & Interim PFRS FS.',
       preference: 'Hybrid QBO read-only + Drive workpapers',
       updatedAt: 'Today 10:05'
     },
@@ -45,7 +45,7 @@ export const ACCOUNTING_BRAIN: DemoBrainPack = {
       id: 'af-cli-2',
       name: 'Manila Bean Coffee Studio',
       tag: 'Non-VAT · Sole Prop',
-      summary: 'Services (1.00% EAR cap). Comparing 8% flat vs Graduated + 40% OSD + 3% 2551Q Percentage Tax.',
+      summary: 'TIN 412-558-901-000. Services (1.00% EAR cap). Comparing 8% flat (₱124,000) vs Graduated + 40% OSD + 3% 2551Q (₱226,500).',
       preference: 'Standardized 10-tab Google Sheet workbook',
       updatedAt: 'Today 09:42'
     },
@@ -53,17 +53,25 @@ export const ACCOUNTING_BRAIN: DemoBrainPack = {
       id: 'af-cli-3',
       name: 'Bayview Trading Corp.',
       tag: 'VAT Corp · MSME 20%',
-      summary: 'Pre-loaded Q1 2026 walkthrough template (DR = CR = ₱2,323,600; Assets = L + E = ₱1,451,000).',
+      summary: 'Q1 2026 close approved (DR = CR = ₱2,323,600; Assets = L + E = ₱1,451,000).',
       preference: 'Client_Workbook_Template_FY2026.xlsx',
       updatedAt: 'Today 08:30'
     },
     {
       id: 'af-cli-4',
-      name: 'Southgate Packaging',
+      name: 'Southgate Packaging Inc.',
       tag: 'VAT Corp · Q2 Closed',
-      summary: 'Q2 PFRS FS, Notes 1-11 & 2550Q pack approved with ₱5,120,000 balanced Trial Balance.',
+      summary: 'Q2 Interim PFRS FS & 2550Q pack approved with ₱5,120,000 balanced Trial Balance.',
       preference: 'Monthly Slack summary to Partner',
       updatedAt: 'Yesterday'
+    },
+    {
+      id: 'af-cli-5',
+      name: 'Cavite Cold Brew Co.',
+      tag: 'VAT Corp · MSME 20%',
+      summary: 'TIN 007-993-210-000. August close (3 bills, ₱201,600 gross) and clean Q2 2550Q (₱73,200 payable) completed.',
+      preference: 'Read-only QBO + Drive VAT Sales Invoices',
+      updatedAt: 'Today 10:05'
     }
   ],
   alreadyReported: [
@@ -121,7 +129,7 @@ export const ACCOUNTING_BRAIN: DemoBrainPack = {
   proposedMemories: [
     {
       id: 'af-prop-1',
-      text: 'Harbourline Roasters consistently attaches Form 2307 PDFs in Drive 2 days after supplier payment runs; verify folder before 1601-EQ QAP lock.',
+      text: 'Harbourline Roasters attaches issued supplier Form 2307 PDFs in Drive 2 days after payment runs; verify folder before 1601-EQ QAP lock (separate from received Form 2307 CWT credits for 1702Q SAWT).',
       scope: 'Harbourline',
       sourceRole: 'Tax research',
       reason: 'Seen across 3 consecutive monthly AP runs.',
@@ -129,7 +137,7 @@ export const ACCOUNTING_BRAIN: DemoBrainPack = {
     },
     {
       id: 'af-prop-2',
-      text: 'Manila Bean Coffee Studio qualifies for the 8% flat income tax option under TRAIN while annual gross receipts stay below ₱3,000,000.',
+      text: 'Manila Bean Coffee Studio qualifies for the 8% flat income tax option under TRAIN while annual gross sales stay below ₱3,000,000.',
       scope: 'Manila Bean',
       sourceRole: 'AI Tax Consultant',
       reason: 'Flagged during Q3 regime comparison against 3% 2551Q + Graduated OSD.',
@@ -140,33 +148,33 @@ export const ACCOUNTING_BRAIN: DemoBrainPack = {
     {
       id: 'af-sch-1',
       name: 'Month-End WTax Close (1601-C / 0619-E / 0619-F)',
-      cadence: 'Monthly 2nd day 8:00 AM',
+      cadence: 'Monthly 2nd business day 8:00 AM',
       cron: '0 8 2 * *',
       does: 'Generates 1601-C every month plus 0619-E & 0619-F in months 1 and 2 of each quarter.',
       deptSlug: 'period-close',
-      nextRun: 'Jan 2 08:00',
-      lastRun: 'Dec 2',
+      nextRun: 'Mon, Nov 2 08:00',
+      lastRun: 'Fri, Oct 2',
       activeByDefault: true
     },
     {
       id: 'af-sch-2',
-      name: 'Quarter-End Multi-Form Close (2550Q / 2551Q / 1601-EQ / 1702Q)',
-      cadence: 'Apr/Jul/Oct/Jan 2 8:30 AM',
+      name: 'Quarter-End Close (2550Q / 2551Q / 1601-EQ / 1702Q)',
+      cadence: 'Apr/Jul/Oct/Jan (2nd bus. day)',
       cron: '30 8 2 1,4,7,10 *',
       does: 'Runs completeness gate, WTax, VAT or 3% Percentage Tax, ITR, Interim FS & BIR-to-FS tie-out.',
       deptSlug: 'period-close',
-      nextRun: 'Jan 2 08:30',
-      lastRun: 'Oct 2',
+      nextRun: 'Mon, Jan 4 08:30',
+      lastRun: 'Fri, Oct 2',
       activeByDefault: true
     },
     {
       id: 'af-sch-3',
-      name: 'Year-End Annualization & AFS (1604-C/2316, 1702-RT, Notes 1-11)',
+      name: 'Year-End Annualization & AFS (1604-C / 1702-RT)',
       cadence: 'Jan 5 annually 9:00 AM',
       cron: '0 9 5 1 *',
       does: 'Compiles annual alphalists, Annual ITR, PFRS AFS, Notes 1-11, SMR & Draft Audit Report.',
       deptSlug: 'period-close',
-      nextRun: 'Jan 5 09:00',
+      nextRun: 'Tue, Jan 5 09:00',
       lastRun: 'Last Jan',
       activeByDefault: true
     },
@@ -186,10 +194,10 @@ export const ACCOUNTING_BRAIN: DemoBrainPack = {
       name: 'BIR deadline weekday roll reminder',
       cadence: 'Mondays 8:00 AM',
       cron: '0 8 * * 1',
-      does: 'Checks upcoming 1601-C, 2550Q, 2551Q, 1601-EQ, and 1701Q/1702Q dates rolled off weekends.',
+      does: 'Checks upcoming 1601-C, 2550Q, 2551Q, 1601-EQ, and 1701Q/1702Q dates rolled off weekends and holidays.',
       deptSlug: 'advisory',
-      nextRun: 'Mon 08:00',
-      lastRun: 'This Mon',
+      nextRun: 'Mon, Oct 5 08:00',
+      lastRun: 'Mon, Sep 28',
       activeByDefault: true
     }
   ],
@@ -213,7 +221,7 @@ export const ACCOUNTING_BRAIN: DemoBrainPack = {
     {
       id: 'af-gov-eopt',
       label: 'Enforce EOPT Act (RA 11976)',
-      description: 'Automatically sets Input VAT to PHP 0 on non-VAT receipts before 2550Q build.',
+      description: 'Automatically sets Input VAT to ₱0 on non-VAT receipts before 2550Q build.',
       scope: 'Taxation',
       defaultOn: true,
       locked: true
@@ -241,8 +249,8 @@ export const ACCOUNTING_BRAIN: DemoBrainPack = {
       deptName: 'Period-End Close & BIR',
       passed: 42,
       total: 42,
-      caughtBeforeApproval: 3,
-      note: 'Skipped 0619-E/F correctly in months 3/6/9/12'
+      caughtBeforeApproval: 2,
+      note: '14d window: skipped 0619-E/F on months 3/6/9/12'
     },
     {
       id: 'af-ev-2',
@@ -250,8 +258,8 @@ export const ACCOUNTING_BRAIN: DemoBrainPack = {
       deptName: 'Period-End Close & BIR',
       passed: 38,
       total: 38,
-      caughtBeforeApproval: 4,
-      note: 'Enforced RA 11976 & PHP 3M threshold check'
+      caughtBeforeApproval: 3,
+      note: '14d window: enforced RA 11976 & ₱3M threshold'
     },
     {
       id: 'af-ev-3',
@@ -259,8 +267,8 @@ export const ACCOUNTING_BRAIN: DemoBrainPack = {
       deptName: 'Period-End Close & BIR',
       passed: 27,
       total: 27,
-      caughtBeforeApproval: 2,
-      note: 'CREATE 20% MSME RCIT vs 2% MCIT verified'
+      caughtBeforeApproval: 1,
+      note: '14d window: CREATE 20% MSME RCIT vs 2% MCIT'
     },
     {
       id: 'af-ev-4',
@@ -269,7 +277,7 @@ export const ACCOUNTING_BRAIN: DemoBrainPack = {
       passed: 24,
       total: 24,
       caughtBeforeApproval: 1,
-      note: 'Zero >2% variance mismatches slipped through'
+      note: '14d window: zero >2% variance mismatches'
     },
     {
       id: 'af-ev-5',
@@ -277,8 +285,8 @@ export const ACCOUNTING_BRAIN: DemoBrainPack = {
       deptName: 'Taxation & BIR',
       passed: 31,
       total: 31,
-      caughtBeforeApproval: 5,
-      note: 'Disallowed PHP 69,000 excess on Harbourline'
+      caughtBeforeApproval: 4,
+      note: '14d window: disallowed ₱69,000 Harbourline excess'
     },
     {
       id: 'af-ev-6',
@@ -287,7 +295,7 @@ export const ACCOUNTING_BRAIN: DemoBrainPack = {
       passed: 36,
       total: 36,
       caughtBeforeApproval: 0,
-      note: 'DR = CR and A = L + E exact PHP 0.00 diff'
+      note: '14d window: DR = CR and A = L + E exact ₱0.00 diff'
     }
   ],
   askPresets: [
@@ -296,27 +304,47 @@ export const ACCOUNTING_BRAIN: DemoBrainPack = {
       question: 'Should Manila Bean elect 8% flat or 3% 2551Q + Graduated OSD?',
       answeredBy: 'AI Tax Consultant + Brain Layer 2',
       answer:
-        'For Manila Bean Coffee Studio (Non-VAT sole proprietor under the ₱3,000,000 threshold), the illustrative 8% flat check totals ₱124,000 in lieu of both Graduated Income Tax and 3% Percentage Tax (2551Q). Confirm final election with the Managing Partner before filing 1701Q.',
-      citedLayers: ['Client Index: Manila Bean Coffee Studio', 'Learned Memory: PHP 3M VAT threshold', 'Proposed Memory: 8% flat eligibility'],
-      ruleChecks: ['2551Q 3% path checked', 'PHP 3M VAT threshold verified', 'Partner sign-off disclaimer included'],
+        'For Manila Bean Coffee Studio (Non-VAT sole prop, TIN 412-558-901-000) on ₱1,800,000 annual gross sales (below ₱3,000,000): 8% flat = (₱1,800,000 - ₱250,000) × 8% = ₱124,000 total. Competing Graduated + 40% OSD + 3% 2551Q = ₱172,500 income tax (on ₱1,080,000 taxable) + ₱54,000 2551Q = ₱226,500. Confirm final election with the Managing Partner before filing 1701Q.',
+      citedLayers: ['Client Index: Manila Bean Coffee Studio', 'Learned Memory: ₱3M VAT threshold'],
+      ruleChecks: ['2551Q 3% path checked (₱54,000)', '₱3M VAT threshold verified', 'Partner sign-off disclaimer included'],
       relatedTaskId: 'adv-consultant'
     },
     {
       id: 'af-ask-2',
+      question: 'Why was Harbourline EAR capped at ₱16,000 and ₱4,800 VAT disallowed?',
+      answeredBy: 'BIR tax & EAR check + Brain Layer 3',
+      answer:
+        'Under RR 10-2002, sellers of goods are capped at 0.50% of net sales (0.50% × ₱3,200,000 = ₱16,000 max), so ₱69,000 of the ₱85,000 claimed meals is disallowed (lifting 1702Q taxable income from ₱284,000 book NI to ₱353,000). Under EOPT Act (RA 11976), ₱4,800 input VAT on ₱40,000 of non-VAT receipts is disallowed automatically.',
+      citedLayers: ['Owner Rule: RR 10-2002 EAR cap enforcement', 'Owner Rule: EOPT Act Input VAT gate', 'Already Reported: harbourline-q3-ear-cap'],
+      ruleChecks: ['₱69,000 EAR disallowance verified', '₱4,800 EOPT VAT disallowance logged'],
+      relatedTaskId: 'tax-marco'
+    },
+    {
+      id: 'af-ask-3',
+      question: 'Why was duplicate bill SI-8820 held in Harbourline bookkeeping?',
+      answeredBy: 'Duplicate bill check + Brain Layer 3',
+      answer:
+        'Metro Manila Power Inc. SI-8820 (₱44,800) matched posted bill BILL-2026-082 in QuickBooks Online (read-only). Duplicate bill check held it before batching and logged the event key harbourline-si-8820-dup in Already Reported so the close stays balanced at ₱488,000 DR = CR.',
+      citedLayers: ['Owner Rule: Read-only QuickBooks Online ledger', 'Already Reported: harbourline-si-8820-dup'],
+      ruleChecks: ['Exact invoice match confirmed', 'Zero live QBO ledger mutation'],
+      relatedTaskId: 'bk-marco'
+    },
+    {
+      id: 'af-ask-4',
       question: 'Why was 0619-E skipped on September (month 9)?',
       answeredBy: 'Withholding Tax (WTax) engine + Learned Memory',
       answer:
-        'Under BIR rules stored in Brain Layer 4, monthly Forms 0619-E and 0619-F are filed only for months 1 and 2 of each quarter. Month 9 (quarter-end) is consolidated directly into quarterly BIR Form 1601-EQ + QAP and 1601-FQ.',
+        'Under BIR rules stored in Brain Layer 4, monthly Forms 0619-E and 0619-F are filed only for months 1 and 2 of each quarter. Month 9 (quarter-end) is consolidated directly into quarterly BIR Form 1601-EQ + QAP (issued Form 2307s) and 1601-FQ.',
       citedLayers: ['Learned Memory: Skip 0619-E/F on months 3/6/9/12', 'Schedule: Month-End WTax Close'],
       ruleChecks: ['1601-EQ + QAP matched', 'Zero duplicate remittance risk'],
       relatedTaskId: 'close-harbourline'
     },
     {
-      id: 'af-ask-3',
+      id: 'af-ask-5',
       question: 'Can this system sign or file the Audited FS automatically?',
       answeredBy: 'Governance + Owner Rule 1',
       answer:
-        'No. Owner Rule 1 and locked Governance switches prevent automatic BIR or SEC filing. Every generated Audit Report carries status DRAFT_FOR_EXTERNAL_AUDITOR_CPA_REVIEW and requires a licensed PRC/BOA-accredited External Auditor CPA signature.',
+        'No. Owner Rule 1 and locked Governance switches prevent automatic BIR or SEC filing. Annual Audited FS Draft Independent Auditor Reports carry status DRAFT_FOR_EXTERNAL_AUDITOR_CPA_REVIEW and require a licensed PRC/BOA-accredited External Auditor CPA signature.',
       citedLayers: ['Owner Rule: Zero auto-filing & CPA Audit sign-off', 'Governance: Mark Audit Reports as CPA draft'],
       ruleChecks: ['Auto-filing blocked', 'External Auditor CPA gate locked'],
       relatedTaskId: 'fs-annual-afs'

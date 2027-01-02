@@ -4,8 +4,7 @@
   "title": "Period close to approved tax pack",
   "icon": "calculator",
   "company": "Alder & Finch Accounting",
-  "draft": true,
-  "ranOn": "2026-12-25",
+  "ranOn": "2026-10-02",
   "places": [
     {
       "id": "client",
@@ -83,7 +82,7 @@
       "from": "tax-lead",
       "to": "tax-research",
       "title": "Tax planner splits the review",
-      "detail": "Lists EAR cap rules, EOPT VAT Sales Invoice checks, ATC/2307 support, and CREATE Act RCIT vs MCIT items to verify.",
+      "detail": "Lists EAR cap rules (Partner Rule 4, Brain Layer 1), EOPT VAT Sales Invoice checks (Partner Rule 2), ATC/2307 support, and CREATE Act RCIT vs MCIT items to verify.",
       "status": "done",
       "at": 45
     },
@@ -91,7 +90,7 @@
       "from": "tax-research",
       "to": "tax-memo",
       "title": "Tax research compiles verified facts",
-      "detail": "Pulls Q3 net sales (₱3,200,000), valid VAT Sales Invoices (₱1,900,000 net), non-VAT receipts (₱40,000), and EWT lines totaling ₱19,000.",
+      "detail": "Pulls Q3 net sales (₱3,200,000), COGS (₱1,920,000), OpEx (₱996,000), valid VAT Sales Invoices (₱1,900,000 net), non-VAT receipts (₱40,000), and issued 2307 EWT lines totaling ₱19,000.",
       "status": "done",
       "at": 92
     },
@@ -99,7 +98,7 @@
       "from": "tax-memo",
       "to": "bir-check",
       "title": "Tax memo writer drafts version 1",
-      "detail": "Drafts the 2026-Q3 reconciliation covering 2550Q, 0619-E, 1601-EQ, and 1702Q for marco@example.com.",
+      "detail": "Drafts the 2026-Q3 reconciliation covering 2550Q, 1601-EQ, and 1702Q for marco@example.com.",
       "status": "done",
       "at": 148
     },
@@ -107,7 +106,7 @@
       "from": "bir-check",
       "to": "tax-memo",
       "title": "BIR tax & EAR rule check sends draft 1 back",
-      "detail": "Flags RR 10-2002 EAR excess (₱69,000 over ₱16,000 max) and EOPT disallowed input VAT (₱4,800 on non-VAT receipts) before the memo reaches the checker.",
+      "detail": "Flags RR 10-2002 EAR excess (₱69,000 over ₱16,000 max) and EOPT disallowed input VAT (₱4,800 on non-VAT receipts), records both in Already Reported (Brain Layer 3), and sends draft 1 back.",
       "status": "rejected",
       "at": 149,
       "checks": [
@@ -122,7 +121,7 @@
           "note": "₱4,800 input VAT disallowed on ₱40,000 non-VAT receipts"
         },
         {
-          "label": "EWT ATC rates and BIR Form 2307 support",
+          "label": "EWT ATC rates and issued Form 2307 support",
           "ok": true
         }
       ]
@@ -131,7 +130,7 @@
       "from": "tax-memo",
       "to": "bir-check",
       "title": "Tax memo writer revises version 2",
-      "detail": "Updates the memo to apply the ₱16,000 EAR cap, ₱69,000 disallowance, ₱4,800 disallowed input VAT, and CREATE Act 20% MSME RCIT.",
+      "detail": "Updates the memo to apply the ₱16,000 EAR cap, ₱69,000 book-to-tax disallowance (₱284,000 book NI -> ₱353,000 taxable), ₱4,800 disallowed input VAT, and CREATE Act 20% MSME RCIT.",
       "status": "done",
       "at": 205
     },
@@ -139,7 +138,7 @@
       "from": "bir-check",
       "to": "tax-checker",
       "title": "BIR tax & EAR rule check passes version 2",
-      "detail": "All deterministic peso amounts tie out: 2550Q payable ₱156,000, 1601-EQ EWT ₱19,000, 1702Q RCIT ₱133,800 (vs 2% MCIT ₱28,000), net payable ₱115,800.",
+      "detail": "All deterministic peso amounts tie out to FS: 2550Q payable ₱156,000, 1601-EQ EWT ₱19,000, 1702Q RCIT ₱70,600 (vs 2% MCIT ₱25,600), net payable ₱52,600 after ₱18,000 received Form 2307 CWT credits.",
       "status": "done",
       "at": 206,
       "checks": [
@@ -152,11 +151,11 @@
           "ok": true
         },
         {
-          "label": "EWT ATC rates and Form 2307 match",
+          "label": "EWT ATC rates and issued Form 2307 match 1601-EQ QAP",
           "ok": true
         },
         {
-          "label": "CREATE Act 1702Q 20% MSME RCIT vs 2% MCIT verified",
+          "label": "CREATE Act 1702Q 20% MSME RCIT (₱70,600) vs 2% MCIT (₱25,600) verified",
           "ok": true
         }
       ]
@@ -185,6 +184,6 @@
   ],
   "reply": {
     "subject": "2026-Q3 BIR Tax Pack Review: Harbourline Roasters Inc.",
-    "body": "Hi Marco,\n\nWe reviewed your 2026-Q3 tax pack for Harbourline Roasters Inc. (net sales of goods: ₱3,200,000). Two adjustments apply under current BIR rules:\n\n1. RR 10-2002 EAR Cap: Sellers of goods are capped at 0.50% of net sales (₱16,000 max). Of the ₱85,000 claimed for meals and entertainment, ₱69,000 is disallowed for income tax.\n2. EOPT Act (RA 11976) Input VAT: Only valid VAT Sales Invoices earn input VAT credit. The ₱4,800 claimed on ₱40,000 of non-VAT receipts is disallowed.\n\nReconciled 2026-Q3 amounts:\n- BIR Form 2550Q (12% VAT): Output VAT ₱384,000 less valid input VAT ₱228,000 = ₱156,000 net VAT payable.\n- BIR Form 0619-E / 1601-EQ + QAP: ₱19,000 total EWT (WI010 ₱4,000, WC158 ₱9,000, WC160 ₱6,000; Form 2307 supported).\n- BIR Form 1702Q (CREATE Act): Gross income ₱1,400,000 less ₱731,000 allowable deductions = ₱669,000 net taxable income. 20% MSME RCIT is ₱133,800 (vs 2% MCIT of ₱28,000). Less ₱18,000 in 2307 credits = ₱115,800 net income tax payable.\n\nAlder & Finch Accounting (Makati, Metro Manila)"
+    "body": "Hi Marco,\n\nWe reviewed your 2026-Q3 tax pack for Harbourline Roasters Inc. (net sales of goods: ₱3,200,000). Two adjustments apply under current BIR rules:\n\n1. RR 10-2002 EAR Cap: Sellers of goods are capped at 0.50% of net sales (₱16,000 max). Of the ₱85,000 claimed for meals and entertainment, ₱69,000 is disallowed for income tax.\n2. EOPT Act (RA 11976) Input VAT: Only valid VAT Sales Invoices earn input VAT credit. The ₱4,800 claimed on ₱40,000 of non-VAT receipts is disallowed.\n\nReconciled 2026-Q3 amounts (tied to Interim FS):\n- BIR Form 2550Q (12% VAT): Output VAT ₱384,000 less valid input VAT ₱228,000 = ₱156,000 net VAT payable.\n- BIR Form 1601-EQ + QAP (issued Form 2307s): ₱19,000 total EWT (WI010 ₱4,000, WC158 ₱9,000, WC160 ₱6,000).\n- BIR Form 1702Q (CREATE Act Book-to-Tax): Gross profit ₱1,280,000 less OpEx ₱996,000 = ₱284,000 book net income. Add ₱69,000 EAR disallowance = ₱353,000 net taxable income. 20% MSME RCIT is ₱70,600 (vs 2% MCIT of ₱25,600). Less ₱18,000 in received Form 2307 CWT credits = ₱52,600 net income tax payable.\n\nAlder & Finch Accounting (Makati, Metro Manila)"
   }
 }
