@@ -65,10 +65,10 @@ type NodePos = {
   cy: number
 }
 
-function kindLabel(kind: Place['kind']): string {
+function kindLabel(kind: Place['kind'], ownerLabel = 'Owner approval'): string {
   if (kind === 'ai') return 'AI agent'
   if (kind === 'automation') return 'Fixed n8n automation'
-  if (kind === 'person') return 'Owner approval'
+  if (kind === 'person') return ownerLabel
   if (kind === 'app') return 'Output app'
 
   return 'Trigger'
@@ -225,6 +225,7 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
     openTaskCanvas,
     approveTask,
     isApproved,
+    emergencyPaused,
     goView,
     showToast
   } = useDashboard()
@@ -243,7 +244,9 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
   const initialStep = taskStartMode === 'waiting' ? (approved ? lastIndex : waitingIndex) : 0
 
   const [stepIndex, setStepIndex] = useState<number>(initialStep)
-  const [playing, setPlaying] = useState<boolean>(taskStartMode === 'play')
+  const [playing, setPlaying] = useState<boolean>(
+    () => taskStartMode === 'play' && !reduceMotion && !emergencyPaused
+  )
 
   const [selectedPlaceId, setSelectedPlaceId] = useState<string>(
     run.steps[initialStep]?.to ?? run.places[0].id
@@ -288,7 +291,7 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
   const currentStep = run.steps[stepIndex]
   const isAtWaiting = currentStep?.status === 'waiting' && !approved
   const isAtFinal = stepIndex === lastIndex
-  const isAutoAdvancing = playing && !isAtFinal && !isAtWaiting && Boolean(currentStep)
+  const isAutoAdvancing = playing && !emergencyPaused && !isAtFinal && !isAtWaiting && Boolean(currentStep)
 
   useEffect(() => {
     if (!isAutoAdvancing || !currentStep) return
@@ -457,6 +460,12 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
       return
     }
 
+    if (emergencyPaused) {
+      showToast('Emergency Pause is active. Resume AI agents in Settings to auto-play, or step manually.')
+
+      return
+    }
+
     if (isAtFinal) {
       setStepIndex(0)
       setSelectedPlaceId(run.steps[0]?.to ?? run.places[0].id)
@@ -484,7 +493,7 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
     setIsFitMode(false)
     setZoom(DEFAULT_ZOOM)
     setFollowActive(true)
-    setPlaying(true)
+    setPlaying(!emergencyPaused && !reduceMotion)
   }
 
   const handleApprove = () => {
@@ -594,10 +603,10 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
         return
       }
 
-      if (Math.abs(event.deltaX) > 0 || Math.abs(event.deltaY) > 0) {
+      if (Math.abs(event.deltaX) > Math.abs(event.deltaY) && Math.abs(event.deltaX) > 0) {
         event.preventDefault()
         setFollowActive(false)
-        setManualPan(prev => clampPan(prev.x - event.deltaX, prev.y - event.deltaY, zoom))
+        setManualPan(prev => clampPan(prev.x - event.deltaX, prev.y, zoom))
       }
     }
 
@@ -719,7 +728,7 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
               className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-4 text-[0.86rem] font-medium text-white transition-opacity hover:opacity-90"
               style={{ backgroundColor: theme.ink }}
             >
-              {playing ? (
+              {playing && !emergencyPaused ? (
                 <>
                   <Pause className="h-3.5 w-3.5" style={{ color: theme.accent }} aria-hidden="true" />
                   Pause
@@ -727,7 +736,7 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
               ) : (
                 <>
                   <Play className="h-3.5 w-3.5" style={{ color: theme.accent }} aria-hidden="true" />
-                  {isAtFinal ? 'Replay' : 'Play'}
+                  {emergencyPaused ? 'Paused' : isAtFinal ? 'Replay' : 'Play'}
                 </>
               )}
             </button>
@@ -865,7 +874,7 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
             className="flex items-center justify-between gap-2 border-b bg-white/85 px-4 py-2.5 text-[0.8rem]"
             style={{ borderColor: theme.hair, color: theme.text }}
           >
-            <span>Drag to pan, Ctrl+scroll to zoom, Space play/pause, Arrow keys step.</span>
+            <span>Drag to pan, Ctrl+scroll to zoom, horizontal swipe pans, Space play/pause, Arrow keys step.</span>
             <span className="font-medium" style={{ color: theme.ink }}>
               Step {stepIndex + 1} of {run.steps.length}
             </span>
@@ -1763,7 +1772,7 @@ function N8nTaskCanvasInner({ task, taskStartMode }: { task: TaskRun; taskStartM
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-[0.82rem]">
               <dt className="border-t py-1.5" style={{ borderColor: theme.hair, color: theme.text }}>Kind</dt>
               <dd className="border-t py-1.5 text-right font-medium" style={{ borderColor: theme.hair, color: theme.ink }}>
-                {kindLabel(selectedPlace.kind)}
+                {kindLabel(selectedPlace.kind, dataset.copy.workflows.ownerActorLabel ?? `${dataset.ownerLabel} approval`)}
               </dd>
 
               <dt className="border-t py-1.5" style={{ borderColor: theme.hair, color: theme.text }}>Job</dt>

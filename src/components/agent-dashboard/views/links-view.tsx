@@ -13,7 +13,7 @@ type LinkFilter = 'all' | 'on' | 'msg' | 'data' | 'run'
 
 export function IntegrationsView() {
   const dataset = useDataset()
-  const { connectedIntegrations, connectIntegration, showToast } = useDashboard()
+  const { connectedIntegrations, connectIntegration, disconnectIntegration, showToast } = useDashboard()
   const [filter, setFilter] = useState<LinkFilter>('all')
   const [query, setQuery] = useState('')
   const [addOpen, setAddOpen] = useState(false)
@@ -103,7 +103,18 @@ export function IntegrationsView() {
                     <UiIcon name={item.icon} />
                   </span>
                   {connected ? (
-                    <BadgePill tone="g">Connected</BadgePill>
+                    <div className="flex items-center gap-2">
+                      <BadgePill tone="g">Connected</BadgePill>
+                      {!item.defaultConnected && (
+                        <button
+                          type="button"
+                          className="bfs-sm"
+                          onClick={() => disconnectIntegration(item.id)}
+                        >
+                          Disconnect
+                        </button>
+                      )}
+                    </div>
                   ) : (
                     <button
                       type="button"
@@ -141,37 +152,55 @@ export function IntegrationsView() {
         }
       >
         <div className="max-h-[52vh] space-y-2.5 overflow-y-auto pr-1">
-          {optionalConnectors.map(connector => {
-            const alreadyConnected = connectedIntegrations.has(connector.id)
+          {optionalConnectors.length === 0 ? (
+            <div className="rounded-2xl bg-[var(--bfs-surface)] px-4 py-4 text-sm text-[var(--bfs-text)]">
+              <b className="block text-[var(--bfs-ink)]">All sample integrations are already connected.</b>
+              <p className="mt-1">
+                Every core connector for {dataset.brandName} is active in this preview. Additional webhooks and custom API connectors are configured in n8n during live rollout.
+              </p>
+            </div>
+          ) : (
+            optionalConnectors.map(connector => {
+              const alreadyConnected = connectedIntegrations.has(connector.id)
 
-            return (
-              <div
-                key={connector.id}
-                className="flex items-center justify-between gap-3 rounded-2xl bg-[var(--bfs-bg)] px-4 py-3"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className="bfs-ic bfs-ic-soft" aria-hidden="true">
-                    <Plug />
-                  </span>
-                  <div className="min-w-0">
-                    <b className="block text-sm text-[var(--bfs-ink)]">{connector.name}</b>
-                    <span className="block text-xs text-[var(--bfs-text)]">{connector.summary}</span>
+              return (
+                <div
+                  key={connector.id}
+                  className="flex items-center justify-between gap-3 rounded-2xl bg-[var(--bfs-bg)] px-4 py-3"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="bfs-ic bfs-ic-soft" aria-hidden="true">
+                      <Plug />
+                    </span>
+                    <div className="min-w-0">
+                      <b className="block text-sm text-[var(--bfs-ink)]">{connector.name}</b>
+                      <span className="block text-xs text-[var(--bfs-text)]">{connector.summary}</span>
+                    </div>
                   </div>
+                  {alreadyConnected ? (
+                    <div className="flex items-center gap-2">
+                      <BadgePill tone="g">Connected</BadgePill>
+                      <button
+                        type="button"
+                        className="bfs-sm"
+                        onClick={() => disconnectIntegration(connector.id)}
+                      >
+                        Disconnect
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      className="bfs-sm"
+                      onClick={() => connectIntegration(connector.id)}
+                    >
+                      Connect
+                    </button>
+                  )}
                 </div>
-                {alreadyConnected ? (
-                  <BadgePill tone="g">Connected</BadgePill>
-                ) : (
-                  <button
-                    type="button"
-                    className="bfs-sm"
-                    onClick={() => connectIntegration(connector.id)}
-                  >
-                    Connect
-                  </button>
-                )}
-              </div>
-            )
-          })}
+              )
+            })
+          )}
           <p className="text-xs text-[var(--bfs-text)]">
             {dataset.copy.links.addModalFooter}
           </p>

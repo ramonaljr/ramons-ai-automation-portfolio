@@ -35,6 +35,8 @@ export function HomeView() {
   const {
     chatThreads,
     pendingApprovalCount,
+    pendingProposedCount,
+    emergencyPaused,
     goView,
     openChat,
     openSwarm,
@@ -182,6 +184,15 @@ export function HomeView() {
             >
               <Brain aria-hidden="true" />
               Brain &amp; Ask AI
+              {pendingProposedCount > 0 && (
+                <span
+                  className="ml-0.5 inline-flex min-w-[20px] items-center justify-center rounded-full px-1.5 py-0.5 text-[0.72rem] font-semibold tabular-nums"
+                  style={{ background: 'var(--bfs-coral)', color: 'var(--bfs-ink)' }}
+                  aria-label={`${pendingProposedCount} proposed memories waiting review`}
+                >
+                  {pendingProposedCount}
+                </span>
+              )}
             </button>
             <button
               type="button"
@@ -505,7 +516,7 @@ export function HomeView() {
               Cancel
             </button>
             <button type="submit" form="bfs-new-request-form" className="bfs-btn">
-              Add sample request
+              {emergencyPaused ? 'Queue request (paused)' : 'Add sample request'}
             </button>
           </>
         }

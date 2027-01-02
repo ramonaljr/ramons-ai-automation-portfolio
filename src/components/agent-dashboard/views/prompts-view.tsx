@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 
-import { Copy, Plus } from 'lucide-react'
+import { Copy, Lock, Plus, ShieldCheck } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 
 import { useDataset } from '../dataset-context'
@@ -12,7 +12,8 @@ import { BadgePill, EmptyNotice, Modal, PageHeader, PillTabs, RunIcon, SearchFie
 export function PromptsView() {
   const reducedMotion = Boolean(useReducedMotion())
   const dataset = useDataset()
-  const { showToast } = useDashboard()
+  const { ownerRules, promptNotes, savePromptNote, showToast } = useDashboard()
+  const ownerRulesHeading = dataset.copy.brain?.ownerRulesHeading ?? 'Owner Rules'
 
   const defaultIdx = dataset.copy.prompts.defaultSelectedIndex
   const [deptFilter, setDeptFilter] = useState<string>('all')
@@ -134,38 +135,66 @@ export function PromptsView() {
       </div>
 
       <div className="bfs-side2">
-        <div className="bfs-cards bfs-two2">
-          {filteredPrompts.length > 0 ? (
-            filteredPrompts.map(prompt => {
-              const active = activePrompt?.id === prompt.id
-
-              return (
-                <motion.button
-                  key={prompt.id}
-                  type="button"
-                  layout={!reducedMotion}
-                  className="bfs-card bfs-pr"
-                  aria-pressed={active}
-                  onClick={() => setSelectedId(prompt.id)}
+        <div className="space-y-4 min-w-0">
+          <section className="bfs-card space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="flex items-center gap-2 text-[1rem]">
+                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                Active Brain Layer 1 {ownerRulesHeading} (injected at top of prompt)
+              </h2>
+              <BadgePill tone="k">{ownerRules.length} active</BadgePill>
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {ownerRules.map(rule => (
+                <div
+                  key={rule.id}
+                  className="rounded-xl border border-[var(--bfs-hair)] bg-[var(--bfs-surface)] px-3 py-2 text-[0.8rem]"
                 >
-                  <span className="bfs-ic">
-                    <RunIcon name={prompt.icon} />
-                  </span>
-                  <b>{prompt.roleName}</b>
-                  <span>{prompt.instructions}</span>
-                  <span className="bfs-tags">
-                    {prompt.inputs.map(input => (
-                      <BadgePill key={input} tone="n">
-                        {input}
-                      </BadgePill>
-                    ))}
-                  </span>
-                </motion.button>
-              )
-            })
-          ) : (
-            <EmptyNotice text="Nothing matches that search." />
-          )}
+                  <b className="inline-flex items-center gap-1.5 text-[var(--bfs-ink)]">
+                    {rule.locked && <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />}
+                    {rule.title}
+                  </b>
+                  <p className="mt-0.5 text-[var(--bfs-text)]">{rule.rule}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <div className="bfs-cards bfs-two2">
+            {filteredPrompts.length > 0 ? (
+              filteredPrompts.map(prompt => {
+                const active = activePrompt?.id === prompt.id
+                const savedDraft = promptNotes[prompt.roleName]
+
+                return (
+                  <motion.button
+                    key={prompt.id}
+                    type="button"
+                    layout={!reducedMotion}
+                    className="bfs-card bfs-pr"
+                    aria-pressed={active}
+                    onClick={() => setSelectedId(prompt.id)}
+                  >
+                    <span className="bfs-ic">
+                      <RunIcon name={prompt.icon} />
+                    </span>
+                    <b>{prompt.roleName}</b>
+                    <span>{savedDraft ?? prompt.instructions}</span>
+                    <span className="bfs-tags">
+                      {savedDraft && <BadgePill tone="k">Session draft</BadgePill>}
+                      {prompt.inputs.map(input => (
+                        <BadgePill key={input} tone="n">
+                          {input}
+                        </BadgePill>
+                      ))}
+                    </span>
+                  </motion.button>
+                )
+              })
+            ) : (
+              <EmptyNotice text="Nothing matches that search." />
+            )}
+          </div>
         </div>
 
         {activePrompt && (
@@ -179,7 +208,12 @@ export function PromptsView() {
             <h2>{activePrompt.roleName}</h2>
             <p>{activeDeptName}</p>
             <h3>Instructions</h3>
-            <blockquote>{activePrompt.instructions}</blockquote>
+            <blockquote>{promptNotes[activePrompt.roleName] ?? activePrompt.instructions}</blockquote>
+            {promptNotes[activePrompt.roleName] && (
+              <p className="mt-2 text-xs text-[var(--bfs-text)]">
+                Showing your saved session draft note for this role.
+              </p>
+            )}
             <h3>What it is given</h3>
             <div>
               {activePrompt.inputs.map(input => (
@@ -202,7 +236,7 @@ export function PromptsView() {
         open={draftOpen}
         onClose={() => setDraftOpen(false)}
         title="Draft a prompt (sample preview)"
-        description="Preview how new agent instructions are structured with clear limits before they are versioned in Hermes."
+        description="Preview how new agent instructions are structured with clear limits and saved as a session draft note."
         footer={
           <>
             <button type="button" className="bfs-btn bfs-btn-ghost" onClick={() => setDraftOpen(false)}>
@@ -212,8 +246,8 @@ export function PromptsView() {
               type="button"
               className="bfs-btn"
               onClick={() => {
+                savePromptNote(draftRole, draftDept, draftText)
                 setDraftOpen(false)
-                showToast('Sample preview only. Prompts are versioned in Hermes.')
               }}
             >
               Save note

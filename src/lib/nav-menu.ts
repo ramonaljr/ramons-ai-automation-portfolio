@@ -52,7 +52,7 @@ export const NAV_ENTRIES: NavEntry[] = [
   {
     label: 'Portfolio',
     hash: '#portfolio',
-    owns: ['/case-study', '/demos', '/agent-demo'],
+    owns: ['/case-study', '/demos', '/agent-demo', '/accounting-demo', '/clinic-demo'],
     menu: {
       layout: 'work',
       items: [

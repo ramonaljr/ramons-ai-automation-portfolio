@@ -2,9 +2,11 @@
 
 .bfs-app {
   --bfs-bg: #f1f0eb;
+  --bfs-surface: #f7f6f2;
   --bfs-card: #ffffff;
   --bfs-ink: #252523;
   --bfs-text: #66645e;
+  --bfs-text-muted: #78766e;
   --bfs-hair: #e9e7e1;
   --bfs-line: #cfccc4;
   --bfs-lime: #d0ee7e;
@@ -12,6 +14,8 @@
   --bfs-coral: #f59a73;
   --bfs-bad: #a3341c;
   --bfs-badbg: #fde2d8;
+  --bfs-bad-bg: #fde2d8;
+  --bfs-bad-border: #e5a38e;
   --bfs-good: #2c6b39;
   --bfs-goodbg: #e4f3e5;
   --bfs-wait: #7a4d06;
@@ -132,7 +136,7 @@
     display: flex;
     gap: 0.7rem;
     align-items: center;
-    padding: 4px 34px 12px 6px;
+    padding: 2px 34px 8px 6px;
     color: var(--bfs-ink);
     font-weight: 500;
     font-size: 1.05rem;
@@ -215,12 +219,12 @@
     display: flex;
     flex-direction: column;
     flex: none;
-    margin-bottom: 14px;
+    margin-bottom: 10px;
   }
 
   .bfs-nav small {
-    padding: 7px 12px 2px;
-    font-size: 0.76rem;
+    padding: 5px 12px 1px;
+    font-size: 0.74rem;
     color: var(--bfs-text);
     letter-spacing: 0.01em;
   }
@@ -234,14 +238,14 @@
     z-index: 1;
     display: flex;
     align-items: center;
-    gap: 0.72rem;
+    gap: 0.7rem;
     width: 100%;
-    min-height: 34px;
-    padding: 0 12px;
+    min-height: 31px;
+    padding: 0 11px;
     border-radius: 99px;
     text-align: left;
     color: var(--bfs-ink);
-    font-size: 0.92rem;
+    font-size: 0.9rem;
     transition: background 0.2s;
   }
 
@@ -316,20 +320,20 @@
     border-radius: 18px;
     background: var(--bfs-ink);
     color: #c9c7c0;
-    padding: 12px 13px;
-    font-size: 0.82rem;
-    line-height: 1.4;
+    padding: 10px 12px;
+    font-size: 0.78rem;
+    line-height: 1.35;
   }
 
   .bfs-foot b {
     color: #ffffff;
     display: block;
-    font-size: 0.94rem;
+    font-size: 0.9rem;
   }
 
   .bfs-foot .bfs-bar {
     background: #4a4945;
-    margin: 10px 0 8px;
+    margin: 7px 0 6px;
   }
 
   .bfs-foot-link {
@@ -2509,6 +2513,25 @@
     color: var(--bfs-text);
   }
 
+  .bfs-tbl-stack .bfs-tr {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .bfs-tbl-stack .bfs-tr .bfs-x {
+    display: block;
+    font-size: 0.84rem;
+    color: var(--bfs-text);
+  }
+
+  .bfs-tbl-stack .bfs-tr .bfs-ctl {
+    width: 100%;
+    justify-content: flex-start;
+    padding-top: 4px;
+  }
+
   .bfs-tr .bfs-ctl {
     grid-column: 1 / -1;
     justify-content: flex-start;
@@ -2812,9 +2835,11 @@
 /* Alder & Finch Accounting theme overrides (matches Ramon portfolio branding) */
 .bfs-app.afa-theme {
   --bfs-bg: #f3f5f8;
+  --bfs-surface: #f7f9fb;
   --bfs-card: #ffffff;
   --bfs-ink: #1c2430;
   --bfs-text: #525d6e;
+  --bfs-text-muted: #647082;
   --bfs-hair: #e5e9ef;
   --bfs-line: #cbd2dc;
   --bfs-lime: #f4cbbd;
@@ -2822,6 +2847,8 @@
   --bfs-coral: #d97736;
   --bfs-bad: #9f2d20;
   --bfs-badbg: #fde2de;
+  --bfs-bad-bg: #fde2de;
+  --bfs-bad-border: #e5988c;
   --bfs-good: #166534;
   --bfs-goodbg: #e2f5ea;
   --bfs-wait: #854d0e;
@@ -2932,9 +2959,11 @@
 /* Kalinaw Dental & Aesthetics theme overrides */
 .bfs-app.clinic-theme {
   --bfs-bg: #f3f5f8;
+  --bfs-surface: #f5f9f9;
   --bfs-card: #ffffff;
   --bfs-ink: #13252a;
   --bfs-text: #4b5d63;
+  --bfs-text-muted: #5d7077;
   --bfs-hair: #e2e8ec;
   --bfs-line: #c4d0d6;
   --bfs-lime: #c6ece5;
@@ -2942,6 +2971,8 @@
   --bfs-coral: #c85a32;
   --bfs-bad: #9f2d20;
   --bfs-badbg: #fde2de;
+  --bfs-bad-bg: #fde2de;
+  --bfs-bad-border: #e5988c;
   --bfs-good: #166534;
   --bfs-goodbg: #e2f5ea;
   --bfs-wait: #854d0e;

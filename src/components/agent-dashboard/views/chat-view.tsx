@@ -37,7 +37,7 @@ export function ChatView() {
     if (!thread) return { label: 'Handled', tone: 'g' as const, needsYou: false, ownerHandling: false }
 
     if (takeoverChatIds.has(thread.id)) {
-      return { label: 'Owner handling', tone: 'k' as const, needsYou: true, ownerHandling: true }
+      return { label: `${dataset.ownerLabel} handling`, tone: 'k' as const, needsYou: true, ownerHandling: true }
     }
 
     if (thread.linkedApprovalId && isApproved(thread.linkedApprovalId)) {
@@ -173,7 +173,7 @@ export function ChatView() {
               <header className="flex-wrap gap-3">
                 <div>
                   <h2>{selectedThread.customer}</h2>
-                  <p>{selectedStatus.ownerHandling ? 'Owner handling' : `With ${selectedThread.handledBy}`}</p>
+                  <p>{selectedStatus.ownerHandling ? `${dataset.ownerLabel} handling` : `With ${selectedThread.handledBy}`}</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <BadgePill tone={selectedStatus.tone}>{selectedStatus.label}</BadgePill>

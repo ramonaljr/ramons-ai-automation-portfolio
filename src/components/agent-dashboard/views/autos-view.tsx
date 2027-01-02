@@ -11,6 +11,7 @@ import {
   BadgePill,
   EmptyNotice,
   KpiCard,
+  Modal,
   PageHeader,
   PillTabs,
   Ring,
@@ -40,6 +41,7 @@ export function AutosView() {
   const [tab, setTab] = useState<AutosTab>('rules')
   const [query, setQuery] = useState('')
   const [runningNames, setRunningNames] = useState<Set<string>>(() => new Set())
+  const [newAutoOpen, setNewAutoOpen] = useState(false)
   const timers = useRef<ReturnType<typeof setTimeout>[]>([])
   const reduced = useReducedMotion()
 
@@ -130,7 +132,7 @@ export function AutosView() {
         actions={
           <div className="bfs-hd">
             <span className="bfs-tag">Sample data</span>
-            <button type="button" className="bfs-btn" onClick={() => showToast(dataset.sampleNotice)}>
+            <button type="button" className="bfs-btn" onClick={() => setNewAutoOpen(true)}>
               <Plus aria-hidden="true" />
               New automation
             </button>
@@ -254,7 +256,7 @@ export function AutosView() {
         </section>
       ) : (
         <section className="bfs-card overflow-hidden">
-          <div className="bfs-tbl" style={{ '--c': '1.4fr 1.8fr .7fr .95fr auto' } as CSSProperties}>
+          <div className="bfs-tbl bfs-tbl-stack" style={{ '--c': '1.4fr 1.8fr .7fr .95fr auto' } as CSSProperties}>
             <div className="bfs-tr bfs-th">
               <span>Schedule</span>
               <span>What it runs</span>
@@ -279,9 +281,9 @@ export function AutosView() {
                       </span>
                     </span>
                   </div>
-                  <span className="bfs-x">{schedule.does}</span>
+                  <span className="bfs-x bfs-x-keep">{schedule.does}</span>
                   <BadgePill tone={paused ? 'n' : 'g'}>{paused ? 'Paused' : 'Active'}</BadgePill>
-                  <span className="bfs-x bfs-tn">
+                  <span className="bfs-x bfs-x-keep bfs-tn">
                     {schedule.nextRun}
                     <br />
                     <small className="text-[var(--bfs-text-muted)]">Last: {lastRunText}</small>
@@ -307,6 +309,40 @@ export function AutosView() {
           </div>
         </section>
       )}
+
+      <Modal
+        open={newAutoOpen}
+        onClose={() => setNewAutoOpen(false)}
+        title="Add a deterministic automation (sample preview)"
+        description={dataset.sampleNotice}
+        footer={
+          <button
+            type="button"
+            className="bfs-btn"
+            onClick={() => {
+              setNewAutoOpen(false)
+              showToast('New deterministic rules are deployed in n8n after review.')
+            }}
+          >
+            Got it
+          </button>
+        }
+      >
+        <div className="space-y-3 text-sm text-[var(--bfs-text)]">
+          <div className="rounded-2xl border border-[var(--bfs-hair)] bg-[var(--bfs-surface)] p-3.5">
+            <b className="text-[var(--bfs-ink)]">1. Trigger</b>
+            <p className="mt-1">Choose an event (new request, draft ready, form received) or an always-on cron schedule.</p>
+          </div>
+          <div className="rounded-2xl border border-[var(--bfs-hair)] bg-[var(--bfs-surface)] p-3.5">
+            <b className="text-[var(--bfs-ink)]">2. Fixed rule check</b>
+            <p className="mt-1">Run deterministic math, policy, date, or deduplication checks in n8n with zero model guessing.</p>
+          </div>
+          <div className="rounded-2xl border border-[var(--bfs-hair)] bg-[var(--bfs-surface)] p-3.5">
+            <b className="text-[var(--bfs-ink)]">3. Approval gate</b>
+            <p className="mt-1">Pause for {dataset.ownerLabel} sign-off before anything external is sent or filed.</p>
+          </div>
+        </div>
+      </Modal>
     </div>
   )
 }

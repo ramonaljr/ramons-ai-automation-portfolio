@@ -44,10 +44,19 @@ type ParsedHash =
 
 function writeHash(hash: string) {
   if (typeof window === 'undefined') return
-  const next = `#${hash}`
+  const clean = hash.replace(/^#/, '')
+  const next = `#${clean}`
 
   if (window.location.hash !== next) {
     window.history.replaceState(null, '', next)
+  }
+
+  try {
+    if (window.self !== window.top) {
+      window.parent.postMessage({ type: 'bfs:hash', hash: clean }, window.location.origin)
+    }
+  } catch {
+    // Ignore cross-origin parent frame access errors.
   }
 }
 
@@ -85,6 +94,7 @@ type PersistedState = {
   scheduleLastRun?: Record<string, string>
   emergencyPaused?: boolean
   governanceState?: Record<string, boolean>
+  promptNotes?: Record<string, string>
 }
 
 function readPersisted(storageKey: string): PersistedState | null {
@@ -187,11 +197,14 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     Object.fromEntries(dataset.brain.governanceSwitches.map(sw => [sw.id, sw.defaultOn]))
   )
 
+  const [promptNotes, setPromptNotes] = useState<Record<string, string>>({})
+
   const [toast, setToast] = useState<string | null>(null)
 
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const eventCounter = useRef(0)
   const hydratedRef = useRef(false)
+  const skipNextSaveRef = useRef(false)
 
   const clearToast = useCallback(() => {
     if (toastTimer.current) {
@@ -331,6 +344,10 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
             ...saved.governanceState
           })
         }
+
+        if (saved.promptNotes && typeof saved.promptNotes === 'object') {
+          setPromptNotes(saved.promptNotes)
+        }
       }
 
       hydratedRef.current = true
@@ -355,6 +372,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     }
 
     const onMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin) return
       const data = event.data
 
       if (
@@ -396,6 +414,12 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!hydratedRef.current || typeof window === 'undefined') return
 
+    if (skipNextSaveRef.current) {
+      skipNextSaveRef.current = false
+
+      return
+    }
+
     const payload: PersistedState = {
       approvedIds: [...approvedIds],
       readNoteIds: [...readNoteIds],
@@ -415,7 +439,8 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       pausedSchedules: [...pausedSchedules],
       scheduleLastRun,
       emergencyPaused,
-      governanceState
+      governanceState,
+      promptNotes
     }
 
     try {
@@ -443,7 +468,8 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     pausedSchedules,
     scheduleLastRun,
     emergencyPaused,
-    governanceState
+    governanceState,
+    promptNotes
   ])
 
   const goView = useCallback((nextView: DashboardView) => {
@@ -644,21 +670,30 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
         customer: cleanCustomer,
         preview: cleanMessage,
         time: 'Just now',
-        statusLabel: 'Queued',
-        statusTone: 'k',
+        statusLabel: emergencyPaused ? 'Paused' : 'Queued',
+        statusTone: emergencyPaused ? 'w' : 'k',
         deptSlug: normalizedDept,
         canvasId,
         channel: 'Sample form',
         handledBy: handler,
         avatarColor,
-        messages: [
-          { sender: cleanCustomer, text: cleanMessage, fromCustomer: true },
-          {
-            sender: handler,
-            text: `Sample intake logged. Assigned to ${deptName} queue and waiting for its next replay step.`,
-            fromCustomer: false
-          }
-        ]
+        messages: emergencyPaused
+          ? [
+              { sender: cleanCustomer, text: cleanMessage, fromCustomer: true },
+              {
+                sender: 'Emergency Pause',
+                text: `Queued without AI drafting because Emergency Pause is active. Resume AI agents in Safety & Governance to draft a reply for ${deptName}.`,
+                fromCustomer: false
+              }
+            ]
+          : [
+              { sender: cleanCustomer, text: cleanMessage, fromCustomer: true },
+              {
+                sender: handler,
+                text: `Sample intake logged. Assigned to ${deptName} queue and waiting for its next replay step.`,
+                fromCustomer: false
+              }
+            ]
       }
 
       setChatThreads(prev => [newChat, ...prev])
@@ -701,9 +736,13 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
         resultTone: 'g'
       })
 
-      showToast(`Sample request added for ${cleanCustomer}.`)
+      showToast(
+        emergencyPaused
+          ? `Request queued for ${cleanCustomer} (AI drafting paused).`
+          : `Sample request added for ${cleanCustomer}.`
+      )
     },
-    [appendAudit, dataset, showToast]
+    [appendAudit, dataset, emergencyPaused, showToast]
   )
 
   const addChatNote = useCallback(
@@ -861,6 +900,64 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     [appendAudit, dataset, showToast]
   )
 
+  const disconnectIntegration = useCallback(
+    (name: string) => {
+      const target = dataset.integrations.find(item => item.id === name)
+
+      if (!target || target.defaultConnected) {
+        showToast('Core workspace integrations stay connected in this sample.')
+
+        return
+      }
+
+      setConnectedIntegrations(prev => {
+        if (!prev.has(name)) return prev
+        const next = new Set(prev)
+
+        next.delete(name)
+
+        return next
+      })
+
+      appendAudit({
+        actorName: dataset.ownerDisplayName,
+        actorKind: 'person',
+        actorIcon: 'approve',
+        title: `Disconnected optional integration: ${name}`,
+        deptSlug: dataset.defaultDeptSlug,
+        deptName: deptDisplayName(dataset, dataset.defaultDeptSlug),
+        resultLabel: 'Done',
+        resultTone: 'k'
+      })
+
+      showToast(`${name} disconnected in this sample.`)
+    },
+    [appendAudit, dataset, showToast]
+  )
+
+  const savePromptNote = useCallback(
+    (roleName: string, deptSlug: string, instructions: string) => {
+      const cleanRole = roleName.trim()
+      const cleanInstructions = instructions.trim()
+
+      if (!cleanRole || !cleanInstructions) return
+
+      setPromptNotes(prev => ({ ...prev, [cleanRole]: cleanInstructions }))
+      appendAudit({
+        actorName: dataset.ownerDisplayName,
+        actorKind: 'person',
+        actorIcon: 'pen',
+        title: `Saved sample prompt note for ${cleanRole}`,
+        deptSlug: normalizeDatasetDeptSlug(dataset, deptSlug),
+        deptName: deptDisplayName(dataset, normalizeDatasetDeptSlug(dataset, deptSlug)),
+        resultLabel: 'Done',
+        resultTone: 'g'
+      })
+      showToast(`Draft prompt note saved in this session for ${cleanRole}.`)
+    },
+    [appendAudit, dataset, showToast]
+  )
+
   const inviteTeamMember = useCallback(
     (name: string, role: string, access: string) => {
       const cleanName = name.trim()
@@ -954,8 +1051,9 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
 
       if (!cleanTitle || !cleanRule) return
 
+      eventCounter.current += 1
       const item: OwnerRuleItem = {
-        id: `rule-${Date.now()}`,
+        id: `rule-${Date.now()}-${eventCounter.current}`,
         title: cleanTitle,
         rule: cleanRule,
         category: category.trim() || 'Policy'
@@ -992,9 +1090,19 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       }
 
       setOwnerRules(prev => prev.map(item => (item.id === id ? { ...item, rule: clean } : item)))
+      appendAudit({
+        actorName: dataset.ownerDisplayName,
+        actorKind: 'person',
+        actorIcon: 'shield',
+        title: `Updated owner rule: ${existing.title}`,
+        deptSlug: dataset.defaultDeptSlug,
+        deptName: deptDisplayName(dataset, dataset.defaultDeptSlug),
+        resultLabel: 'Done',
+        resultTone: 'g'
+      })
       showToast('Owner rule updated in Brain Layer 1.')
     },
-    [ownerRules, showToast]
+    [appendAudit, dataset, ownerRules, showToast]
   )
 
   const removeOwnerRule = useCallback(
@@ -1029,8 +1137,9 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
 
       if (!clean) return
 
+      eventCounter.current += 1
       const item: MemoryFact = {
-        id: `mem-${Date.now()}`,
+        id: `mem-${Date.now()}-${eventCounter.current}`,
         text: clean,
         scope: scope.trim() || 'Workspace',
         sourceRole: dataset.ownerDisplayName,
@@ -1084,8 +1193,9 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
 
       if (!target) return
 
+      eventCounter.current += 1
       const promoted: MemoryFact = {
-        id: `mem-${Date.now()}`,
+        id: `mem-${Date.now()}-${eventCounter.current}`,
         text: target.text,
         scope: target.scope,
         sourceRole: target.sourceRole,
@@ -1237,6 +1347,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   )
 
   const resetDemo = useCallback(() => {
+    skipNextSaveRef.current = true
     setApprovedIds(new Set(dataset.initialApprovedIds))
     setReadNoteIds(new Set())
     setNotifications(dataset.initialNotifications)
@@ -1253,6 +1364,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     setScheduleLastRun(Object.fromEntries(dataset.brain.schedules.map(s => [s.id, s.lastRun])))
     setEmergencyPaused(false)
     setGovernanceState(Object.fromEntries(dataset.brain.governanceSwitches.map(sw => [sw.id, sw.defaultOn])))
+    setPromptNotes({})
     setConnectedIntegrations(defaultConnectedIds())
     setTeamMembers(dataset.initialTeamMembers)
     setSettings(dataset.initialSettings)
@@ -1330,6 +1442,9 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       toggleAutomation,
       recordAutomationRun,
       connectIntegration,
+      disconnectIntegration,
+      promptNotes,
+      savePromptNote,
       inviteTeamMember,
       updateTeamAccess,
       updateSettings,
@@ -1393,6 +1508,9 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       toggleAutomation,
       recordAutomationRun,
       connectIntegration,
+      disconnectIntegration,
+      promptNotes,
+      savePromptNote,
       inviteTeamMember,
       updateTeamAccess,
       updateSettings,

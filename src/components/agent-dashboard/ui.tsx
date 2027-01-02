@@ -53,8 +53,8 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 
 import { StatusIcon, type WorkflowStatus } from '@/components/ui/status-icon'
 
-import { DEPT_HUES } from './data'
-import type { GradeInfo, IconName, NodeSubNode, TaskStatus, ToneKey } from './types'
+import { useDataset } from './dataset-context'
+import type { IconName, NodeSubNode, TaskStatus, ToneKey } from './types'
 
 const RUN_ICON_MAP: Record<IconName, LucideIcon> = {
   user: User,
@@ -134,18 +134,6 @@ const SUB_NODE_ICON_MAP: Record<NodeSubNode['icon'], LucideIcon> = {
   book: BookOpen
 }
 
-export function getRunIcon(name: IconName): LucideIcon {
-  return RUN_ICON_MAP[name] ?? ClipboardList
-}
-
-export function getUiIcon(name: string): LucideIcon {
-  return UI_ICON_MAP[name] ?? Workflow
-}
-
-export function getSubNodeIcon(name: NodeSubNode['icon']): LucideIcon {
-  return SUB_NODE_ICON_MAP[name] ?? Cpu
-}
-
 export function RunIcon({ name, className }: { name: IconName; className?: string }) {
   switch (name) {
     case 'user':
@@ -205,6 +193,8 @@ export function UiIcon({ name, className }: { name: string; className?: string }
       return <BookOpen className={className} aria-hidden="true" />
     case 'Bot':
       return <Bot className={className} aria-hidden="true" />
+    case 'Brain':
+      return <Brain className={className} aria-hidden="true" />
     case 'Calculator':
       return <Calculator className={className} aria-hidden="true" />
     case 'CalendarCheck':
@@ -217,6 +207,8 @@ export function UiIcon({ name, className }: { name: string; className?: string }
       return <Check className={className} aria-hidden="true" />
     case 'ClipboardList':
       return <ClipboardList className={className} aria-hidden="true" />
+    case 'Clock':
+      return <Clock className={className} aria-hidden="true" />
     case 'Cpu':
       return <Cpu className={className} aria-hidden="true" />
     case 'FileCheck':
@@ -237,6 +229,8 @@ export function UiIcon({ name, className }: { name: string; className?: string }
       return <MessageCircle className={className} aria-hidden="true" />
     case 'MessagesSquare':
       return <MessagesSquare className={className} aria-hidden="true" />
+    case 'OctagonAlert':
+      return <OctagonAlert className={className} aria-hidden="true" />
     case 'Package':
       return <Package className={className} aria-hidden="true" />
     case 'PenLine':
@@ -255,6 +249,8 @@ export function UiIcon({ name, className }: { name: string; className?: string }
       return <Settings className={className} aria-hidden="true" />
     case 'ShieldCheck':
       return <ShieldCheck className={className} aria-hidden="true" />
+    case 'Sparkles':
+      return <Sparkles className={className} aria-hidden="true" />
     case 'SquareKanban':
       return <SquareKanban className={className} aria-hidden="true" />
     case 'Star':
@@ -297,13 +293,6 @@ export function SubNodeIcon({ name, className }: { name: NodeSubNode['icon']; cl
   }
 }
 
-export function gradeForScore(score: number): GradeInfo {
-  if (score > 94) return { label: 'Great', tone: 'g', color: '#93a955' }
-  if (score > 89) return { label: 'Good', tone: 'k', color: '#e0b13f' }
-
-  return { label: 'Watch', tone: 'w', color: '#f07f50' }
-}
-
 export function initialsOf(name: string): string {
   return name
     .split(' ')
@@ -341,7 +330,15 @@ export function BadgePill({
 }
 
 export function RoleDot({ deptSlug }: { deptSlug: string }) {
-  return <i className="bfs-hue" style={{ background: DEPT_HUES[deptSlug] ?? '#93a955' }} aria-hidden="true" />
+  const dataset = useDataset()
+
+  return (
+    <i
+      className="bfs-hue"
+      style={{ background: dataset.deptHues[deptSlug] ?? dataset.canvasTheme.olive }}
+      aria-hidden="true"
+    />
+  )
 }
 
 export function FaceAvatar({ name, color, size }: { name: string; color: string; size?: number }) {
@@ -462,8 +459,32 @@ export function PillTabs<T extends string>({
   layoutId: string
   ariaLabel: string
 }) {
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (options.length === 0) return
+    const currentIndex = options.findIndex(option => option.id === value)
+    let nextIndex = -1
+
+    if (event.key === 'ArrowRight') {
+      nextIndex = (currentIndex + 1) % options.length
+    } else if (event.key === 'ArrowLeft') {
+      nextIndex = (currentIndex - 1 + options.length) % options.length
+    } else if (event.key === 'Home') {
+      nextIndex = 0
+    } else if (event.key === 'End') {
+      nextIndex = options.length - 1
+    }
+
+    if (nextIndex >= 0) {
+      event.preventDefault()
+      onChange(options[nextIndex].id)
+      const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+
+      buttons[nextIndex]?.focus()
+    }
+  }
+
   return (
-    <div className="bfs-seg" role="tablist" aria-label={ariaLabel}>
+    <div className="bfs-seg" role="tablist" aria-label={ariaLabel} onKeyDown={handleKeyDown}>
       {options.map(option => {
         const active = option.id === value
 
@@ -472,6 +493,7 @@ export function PillTabs<T extends string>({
             key={option.id}
             type="button"
             role="tab"
+            tabIndex={active ? 0 : -1}
             aria-selected={active}
             onClick={() => onChange(option.id)}
           >

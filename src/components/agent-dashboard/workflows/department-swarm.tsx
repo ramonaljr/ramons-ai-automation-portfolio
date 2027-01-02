@@ -109,6 +109,22 @@ export function DepartmentSwarm() {
         <div
           role="tablist"
           aria-label="Department swarm switcher"
+          onKeyDown={event => {
+            const idx = dataset.runs.findIndex(r => r.slug === activeRun.slug)
+            let nextIdx = -1
+
+            if (event.key === 'ArrowRight') nextIdx = (idx + 1) % dataset.runs.length
+            else if (event.key === 'ArrowLeft') nextIdx = (idx - 1 + dataset.runs.length) % dataset.runs.length
+            else if (event.key === 'Home') nextIdx = 0
+            else if (event.key === 'End') nextIdx = dataset.runs.length - 1
+
+            if (nextIdx >= 0) {
+              event.preventDefault()
+              setSelectedRoleId(null)
+              openSwarm(dataset.runs[nextIdx].slug)
+              event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[nextIdx]?.focus()
+            }
+          }}
           className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full p-1 [scrollbar-width:none]"
           style={{ backgroundColor: theme.tabTrack }}
         >
@@ -121,6 +137,7 @@ export function DepartmentSwarm() {
                 key={run.slug}
                 type="button"
                 role="tab"
+                tabIndex={active ? 0 : -1}
                 aria-selected={active}
                 onClick={() => {
                   setSelectedRoleId(null)
@@ -524,7 +541,7 @@ export function DepartmentSwarm() {
                       : selectedPlace.kind === 'automation'
                         ? 'Fixed n8n automation'
                         : selectedPlace.kind === 'person'
-                          ? 'Owner approval'
+                          ? dataset.copy.workflows.ownerActorLabel ?? `${dataset.ownerLabel} approval`
                           : selectedPlace.kind === 'app'
                             ? 'Output app'
                             : 'Trigger'}

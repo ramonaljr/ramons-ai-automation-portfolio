@@ -53,9 +53,11 @@ export function TeamView() {
     })
   }, [filter, query, teamMembers])
 
+  const ownerRoleHeading = dataset.copy.team.ownerRoleHeading ?? dataset.ownerLabel
+
   const options = [
     { id: 'all' as const, label: 'Everyone' },
-    { id: 'owner' as const, label: 'Owner' },
+    { id: 'owner' as const, label: ownerRoleHeading },
     { id: 'guest' as const, label: 'Helpers' }
   ]
 
@@ -105,7 +107,7 @@ export function TeamView() {
         <KpiCard
           title="People"
           value={activePeople}
-          detail={`1 owner, ${Math.max(activePeople - 1, 0)} helpers`}
+          detail={`1 ${ownerRoleHeading.toLowerCase()}, ${Math.max(activePeople - 1, 0)} helpers`}
         />
         <KpiCard
           title="Built roles"
@@ -113,7 +115,7 @@ export function TeamView() {
           detail={`${dataset.roleCounts.ai} AI agents, ${dataset.roleCounts.automation} automations`}
         />
         <KpiCard title="Invites" value={pendingInvites} detail="Waiting for an answer" />
-        <KpiCard title="Can approve" value="1" detail="Only you" />
+        <KpiCard title="Can approve" value="1" detail={`Only ${dataset.ownerLabel}`} />
       </div>
 
       <div className="bfs-tools">
