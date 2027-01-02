@@ -82,7 +82,7 @@
       "from": "lead",
       "to": "research",
       "title": "The lead agent splits the job",
-      "detail": "Lists the site, roof, electrical, and pricing questions Research should check before drafting.",
+      "detail": "Lists the site, roof, electrical, and pricing checks for Research. Checked Brain Layer 1 rules (draft-only output, list-price floor).",
       "status": "done",
       "at": 179
     },
@@ -97,71 +97,18 @@
     {
       "from": "sales",
       "to": "price",
-      "title": "The sales agent drafts a quote",
-      "detail": "Quotes 1 x 6.6 kW solar system ($7,900) and 1 x 10 kWh battery ($9,800) for a $17,700 total.",
+      "title": "The sales agent drafts quote 1",
+      "detail": "Draft 1 for BF-1042 includes the 6.6 kW solar system ($7,900) and mistakenly uses the neighbour's $8,200 figure for the 10 kWh battery.",
       "status": "done",
       "at": 489
     },
     {
       "from": "price",
-      "to": "checker",
-      "title": "The price check passes it",
-      "detail": "All five fixed price checks pass: listed items, available stock, exact list prices, $17,700 total, and no stray amounts.",
-      "status": "done",
-      "at": 489,
-      "checks": [
-        {
-          "label": "Every item is on the price list",
-          "ok": true
-        },
-        {
-          "label": "Every item is still sold",
-          "ok": true
-        },
-        {
-          "label": "Prices match the list",
-          "ok": true
-        },
-        {
-          "label": "The total adds up",
-          "ok": true
-        },
-        {
-          "label": "No other amounts in the message",
-          "ok": true
-        }
-      ]
-    },
-    {
-      "from": "checker",
       "to": "sales",
-      "title": "Checking sends draft 1 back",
-      "detail": "Flags unsupported claims in draft 1, including saying no price was suggested while quoting $7,900 and $9,800.",
+      "title": "Price check catches $8,200 and sends draft 1 back",
+      "detail": "Flags $8,200 against the $9,800 price list under Brain Layer 1 rule 'Battery price floor' and sends draft 1 back to Sales.",
       "status": "rejected",
-      "at": 726,
-      "checks": [
-        {
-          "label": "Nothing promised that the research does not show",
-          "ok": false,
-          "note": "Draft claimed no price was suggested while quoting $7,900 and $9,800"
-        }
-      ]
-    },
-    {
-      "from": "sales",
-      "to": "price",
-      "title": "The sales agent revises draft 2",
-      "detail": "Rewrites the reply while keeping the $7,900 solar system, $9,800 battery, and $17,700 total.",
-      "status": "done",
-      "at": 860
-    },
-    {
-      "from": "price",
-      "to": "checker",
-      "title": "The price check passes draft 2",
-      "detail": "All five fixed price checks pass again before sending to Checking.",
-      "status": "done",
-      "at": 860,
+      "at": 492,
       "checks": [
         {
           "label": "Every item is on the price list",
@@ -173,60 +120,8 @@
         },
         {
           "label": "Prices match the list",
-          "ok": true
-        },
-        {
-          "label": "The total adds up",
-          "ok": true
-        },
-        {
-          "label": "No other amounts in the message",
-          "ok": true
-        }
-      ]
-    },
-    {
-      "from": "checker",
-      "to": "sales",
-      "title": "Checking sends draft 2 back",
-      "detail": "Flags remaining claims not supported by the research brief and sends draft 2 back for a second fix.",
-      "status": "rejected",
-      "at": 901,
-      "checks": [
-        {
-          "label": "Nothing promised that the research does not show",
           "ok": false,
-          "note": "Draft repeated claims not backed by the research facts"
-        }
-      ]
-    },
-    {
-      "from": "sales",
-      "to": "price",
-      "title": "The sales agent writes draft 3",
-      "detail": "Revises the message a third time, mentioning the neighbour's $8,200 figure alongside the listed $7,900 and $9,800 prices.",
-      "status": "done",
-      "at": 1059
-    },
-    {
-      "from": "price",
-      "to": "owner",
-      "title": "Escalated to you after 2 fixes",
-      "detail": "Price check catches the stray $8,200 figure at the 2-fix limit and pauses in Slack marked 'Not resolved after 2 fixes' for your decision.",
-      "status": "waiting",
-      "at": 1059,
-      "checks": [
-        {
-          "label": "Every item is on the price list",
-          "ok": true
-        },
-        {
-          "label": "Every item is still sold",
-          "ok": true
-        },
-        {
-          "label": "Prices match the list",
-          "ok": true
+          "note": "10 kWh battery drafted at $8,200 vs $9,800 price list"
         },
         {
           "label": "The total adds up",
@@ -240,15 +135,67 @@
       ]
     },
     {
+      "from": "sales",
+      "to": "price",
+      "title": "The sales agent revises draft 2",
+      "detail": "Corrects quote BF-1042 to 6.6 kW solar system ($7,900) + 10 kWh battery ($9,800) = $17,700 total, removing the $8,200 figure.",
+      "status": "done",
+      "at": 726
+    },
+    {
+      "from": "price",
+      "to": "checker",
+      "title": "The price check passes draft 2",
+      "detail": "All five fixed price checks pass (5/5): listed items, available stock, exact list prices, $17,700 total, and no stray amounts.",
+      "status": "done",
+      "at": 729,
+      "checks": [
+        {
+          "label": "Every item is on the price list",
+          "ok": true
+        },
+        {
+          "label": "Every item is still sold",
+          "ok": true
+        },
+        {
+          "label": "Prices match the list",
+          "ok": true
+        },
+        {
+          "label": "The total adds up",
+          "ok": true
+        },
+        {
+          "label": "No other amounts in the message",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "from": "checker",
+      "to": "owner",
+      "title": "Checking passes and pauses for you",
+      "detail": "Confirms every line item and warranty claim matches the research brief. Logged catch to Brain Layer 3 and paused for your approval.",
+      "status": "waiting",
+      "at": 901,
+      "checks": [
+        {
+          "label": "Nothing promised that the research does not show",
+          "ok": true
+        }
+      ]
+    },
+    {
       "from": "owner",
       "to": "gmail",
       "title": "Reply approved and saved in Gmail",
-      "detail": "You review the flagged draft in Slack, approve it, and n8n saves it as a Gmail draft (not sent automatically).",
+      "detail": "You review quote BF-1042 in Slack, approve it, and n8n saves it as a Gmail draft (not sent automatically).",
       "status": "done"
     }
   ],
   "reply": {
-    "subject": "Solar and battery quote request",
-    "body": "Hi Dana, thanks for reaching out! I'm unable to provide a firm quote just yet, as I need a few more details to tailor the price to your home. Could you share your location and address, roof type and orientation, available installation area, system and battery specifications, your goals (self-consumption, export, or backup power), and your electrical service details (single-phase or three-phase, meter and service capacity)? Additionally, the $8,200 figure your neighbour mentioned is anecdotal and isn't a reliable basis for our quote, since it covers only the battery alone rather than the full system, and prices vary significantly for complete installations. No firm price has been suggested at this time, and I'll provide one once I have those details. For reference, our listed price for a 6.6 kW solar system, installed is $7,900, and the 10 kWh battery, installed is $9,800. Looking forward to your response!"
+    "subject": "Solar and battery quote BF-1042",
+    "body": "Hi Dana, thanks for reaching out! Here is your quote (BF-1042) based on our current installed price list:\n- 1 x 6.6 kW solar system, installed: $7,900\n- 1 x 10 kWh battery, installed: $9,800\n\nTotal: $17,700\n\nBoth items are available in our catalogue. Before we lock in your installation date, could you confirm your roof type, whether you have single-phase or three-phase power, and your preferred weekday morning for a site visit? Reply here anytime if you have questions.\n\nBrightfold Solar"
   }
 }
