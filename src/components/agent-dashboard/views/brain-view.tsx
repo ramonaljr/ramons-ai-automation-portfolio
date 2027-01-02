@@ -7,6 +7,7 @@ import {
   Brain,
   Check,
   Lock,
+  Pencil,
   Plus,
   Send,
   ShieldCheck,
@@ -15,6 +16,7 @@ import {
   X
 } from 'lucide-react'
 
+import { filterApprovedCitations, matchBrainQuery } from '../brain-match'
 import { useDataset } from '../dataset-context'
 import { useDashboard } from '../store'
 import type { AskTeamPreset } from '../types'
@@ -30,6 +32,7 @@ export function BrainView() {
     learnedMemories,
     proposedMemories,
     addOwnerRule,
+    updateOwnerRule,
     removeOwnerRule,
     addLearnedMemory,
     removeLearnedMemory,
@@ -38,11 +41,18 @@ export function BrainView() {
     openTaskCanvas
   } = useDashboard()
 
+  const ownerRulesHeading = dataset.copy.brain?.ownerRulesHeading ?? 'Owner Rules'
+  const clientIndexHeading = dataset.copy.brain?.clientIndexHeading ?? 'Account & Profile Index'
+  const clientNoun = dataset.copy.brain?.clientNoun ?? 'Account'
+
   const [tab, setTab] = useState<BrainTab>('memory')
 
   const [ruleTitle, setRuleTitle] = useState('')
   const [ruleBody, setRuleBody] = useState('')
   const [ruleCategory, setRuleCategory] = useState('Policy')
+
+  const [editingRuleId, setEditingRuleId] = useState<string | null>(null)
+  const [editingRuleBody, setEditingRuleBody] = useState('')
 
   const [memoryText, setMemoryText] = useState('')
   const [memoryScope, setMemoryScope] = useState('Workspace')
@@ -53,12 +63,39 @@ export function BrainView() {
     () => dataset.brain.askPresets[0] ?? null
   )
 
+  const defaultRuleIds = useMemo(
+    () => dataset.brain.ownerRules.map(item => item.id),
+    [dataset.brain.ownerRules]
+  )
+
+  const defaultMemoryIds = useMemo(
+    () => dataset.brain.learnedMemories.map(item => item.id),
+    [dataset.brain.learnedMemories]
+  )
+
   const handleAddRule = (event: React.FormEvent) => {
     event.preventDefault()
     if (!ruleTitle.trim() || !ruleBody.trim()) return
     addOwnerRule(ruleTitle, ruleBody, ruleCategory)
     setRuleTitle('')
     setRuleBody('')
+  }
+
+  const startEditRule = (id: string, body: string) => {
+    setEditingRuleId(id)
+    setEditingRuleBody(body)
+  }
+
+  const cancelEditRule = () => {
+    setEditingRuleId(null)
+    setEditingRuleBody('')
+  }
+
+  const saveEditRule = (id: string) => {
+    if (!editingRuleBody.trim()) return
+    updateOwnerRule(id, editingRuleBody)
+    setEditingRuleId(null)
+    setEditingRuleBody('')
   }
 
   const handleAddMemory = (event: React.FormEvent) => {
@@ -69,63 +106,30 @@ export function BrainView() {
   }
 
   const matchAnswer = useMemo(() => {
-    return (rawQuery: string): AskTeamPreset => {
-      const q = rawQuery.trim().toLowerCase()
-
-      const presetHit = dataset.brain.askPresets.find(preset => {
-        const words = preset.question.toLowerCase().split(/\s+/).filter(w => w.length > 3)
-
-        return words.some(w => q.includes(w))
+    return (rawQuery: string): AskTeamPreset =>
+      matchBrainQuery({
+        rawQuery,
+        askPresets: dataset.brain.askPresets,
+        ownerRules,
+        learnedMemories,
+        clientIndex: dataset.brain.clientIndex,
+        alreadyReported: dataset.brain.alreadyReported,
+        ownerRulesLabel: ownerRulesHeading,
+        clientIndexLabel: clientIndexHeading,
+        defaultRuleIds,
+        defaultMemoryIds
       })
-
-      if (presetHit) return presetHit
-
-      const matchingRule = ownerRules.find(
-        item => item.title.toLowerCase().includes(q) || item.rule.toLowerCase().includes(q)
-      )
-
-      const matchingMemory = learnedMemories.find(item => item.text.toLowerCase().includes(q))
-      const matchingClient = dataset.brain.clientIndex.find(item => item.name.toLowerCase().includes(q))
-
-      const cited: string[] = []
-      const snippets: string[] = []
-
-      if (matchingRule) {
-        cited.push(`Owner Rule: ${matchingRule.title}`)
-        snippets.push(`Rule "${matchingRule.title}": ${matchingRule.rule}`)
-      }
-
-      if (matchingMemory) {
-        cited.push(`Learned Memory: ${matchingMemory.scope}`)
-        snippets.push(`Remembered fact: ${matchingMemory.text}`)
-      }
-
-      if (matchingClient) {
-        cited.push(`Client Index: ${matchingClient.name}`)
-        snippets.push(`${matchingClient.name} (${matchingClient.tag}): ${matchingClient.summary}`)
-      }
-
-      if (snippets.length === 0) {
-        return {
-          id: `ask-fallback-${Date.now()}`,
-          question: rawQuery.trim(),
-          answeredBy: 'Brain 5-Layer Index (Sample Sandbox)',
-          answer: `Checked ${ownerRules.length} owner rules, ${dataset.brain.clientIndex.length} indexed records, and ${learnedMemories.length} learned memories. No exact match was found for "${rawQuery.trim()}" in this offline sample sandbox. Try one of the grounded presets above.`,
-          citedLayers: [`Owner Rules (${ownerRules.length})`, `Client Index (${dataset.brain.clientIndex.length})`, `Learned Memories (${learnedMemories.length})`],
-          ruleChecks: ['Zero invented figures', 'Offline sample sandbox']
-        }
-      }
-
-      return {
-        id: `ask-live-${Date.now()}`,
-        question: rawQuery.trim(),
-        answeredBy: 'Brain 5-Layer Memory',
-        answer: snippets.join(' '),
-        citedLayers: cited,
-        ruleChecks: ['Grounded in active Brain layers', 'Zero invented figures']
-      }
-    }
-  }, [dataset.brain.askPresets, dataset.brain.clientIndex, learnedMemories, ownerRules])
+  }, [
+    clientIndexHeading,
+    dataset.brain.alreadyReported,
+    dataset.brain.askPresets,
+    dataset.brain.clientIndex,
+    defaultMemoryIds,
+    defaultRuleIds,
+    learnedMemories,
+    ownerRules,
+    ownerRulesHeading
+  ])
 
   const handleAskSubmit = (event: React.FormEvent) => {
     event.preventDefault()
@@ -133,6 +137,12 @@ export function BrainView() {
     setActiveAnswer(matchAnswer(question))
     setQuestion('')
   }
+
+  const displayedCitations = useMemo(() => {
+    if (!activeAnswer) return []
+
+    return filterApprovedCitations(activeAnswer.citedLayers, learnedMemories)
+  }, [activeAnswer, learnedMemories])
 
   return (
     <div className="bfs-view">
@@ -144,7 +154,7 @@ export function BrainView() {
             <span className="bfs-tag">Sample data</span>
             <PillTabs
               options={[
-                { id: 'memory' as const, label: `5-Layer Memory` },
+                { id: 'memory' as const, label: '5-Layer Memory' },
                 { id: 'ask' as const, label: 'Ask AI Team' }
               ]}
               value={tab}
@@ -159,8 +169,8 @@ export function BrainView() {
       {tab === 'memory' ? (
         <div className="space-y-5">
           <div className="bfs-kpis bfs-kpis-4">
-            <KpiCard title="Layer 1 · Owner rules" value={ownerRules.length} detail="Read before every run" />
-            <KpiCard title="Layer 2 · Account index" value={dataset.brain.clientIndex.length} detail="Active profiles" />
+            <KpiCard title={`Layer 1 · ${ownerRulesHeading}`} value={ownerRules.length} detail="Read before every run" />
+            <KpiCard title={`Layer 2 · ${clientNoun} index`} value={dataset.brain.clientIndex.length} detail="Active profiles" />
             <KpiCard title="Layer 4 · Learned" value={learnedMemories.length} detail="Approved durable facts" />
             <KpiCard
               title="Layer 5 · Proposed"
@@ -204,7 +214,7 @@ export function BrainView() {
                     <div className="flex shrink-0 items-center gap-2">
                       <button
                         type="button"
-                        className="bfs-btn bfs-btn-p"
+                        className="bfs-btn"
                         onClick={() => approveProposedMemory(item.id)}
                       >
                         <Check aria-hidden="true" />
@@ -228,56 +238,102 @@ export function BrainView() {
           <div className="bfs-two">
             <section className="bfs-card space-y-4">
               <div>
-                <h2>Layer 1 · Owner Rules</h2>
+                <h2>Layer 1 · {ownerRulesHeading}</h2>
                 <p className="text-[0.84rem] text-[var(--bfs-text)]">
-                  Permanent rules read at the top of every agent prompt.
+                  Permanent rules shown at the top of Prompt Library and checked before every run.
                 </p>
               </div>
               <div className="space-y-2.5">
-                {ownerRules.map(item => (
-                  <div
-                    key={item.id}
-                    className="flex items-start justify-between gap-3 rounded-xl border border-[var(--bfs-hair)] bg-[var(--bfs-surface)] p-3.5"
-                  >
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <b className="text-[0.9rem] text-[var(--bfs-ink)]">{item.title}</b>
-                        <BadgePill tone={item.locked ? 'w' : 'n'}>
-                          {item.locked ? (
-                            <span className="inline-flex items-center gap-1">
-                              <Lock className="h-3 w-3" aria-hidden="true" />
-                              Locked
-                            </span>
-                          ) : (
-                            item.category
-                          )}
-                        </BadgePill>
+                {ownerRules.map(item => {
+                  const isEditing = editingRuleId === item.id
+
+                  return (
+                    <div
+                      key={item.id}
+                      className="flex items-start justify-between gap-3 rounded-xl border border-[var(--bfs-hair)] bg-[var(--bfs-surface)] p-3.5"
+                    >
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <b className="text-[0.9rem] text-[var(--bfs-ink)]">{item.title}</b>
+                          <BadgePill tone={item.locked ? 'w' : 'n'}>
+                            {item.locked ? (
+                              <span className="inline-flex items-center gap-1">
+                                <Lock className="h-3 w-3" aria-hidden="true" />
+                                Locked
+                              </span>
+                            ) : (
+                              item.category
+                            )}
+                          </BadgePill>
+                        </div>
+
+                        {isEditing ? (
+                          <div className="space-y-2 pt-1">
+                            <textarea
+                              aria-label={`Edit rule ${item.title}`}
+                              rows={2}
+                              className="w-full rounded-lg border border-[var(--bfs-hair)] bg-white px-3 py-2 text-[0.83rem] text-[var(--bfs-ink)]"
+                              value={editingRuleBody}
+                              onChange={event => setEditingRuleBody(event.target.value)}
+                            />
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                className="bfs-sm"
+                                onClick={() => saveEditRule(item.id)}
+                              >
+                                <Check aria-hidden="true" />
+                                Save
+                              </button>
+                              <button
+                                type="button"
+                                className="bfs-sm"
+                                onClick={cancelEditRule}
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <p className="text-[0.83rem] text-[var(--bfs-text)]">{item.rule}</p>
+                        )}
                       </div>
-                      <p className="text-[0.83rem] text-[var(--bfs-text)]">{item.rule}</p>
+                      {!item.locked && !isEditing && (
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <button
+                            type="button"
+                            className="bfs-sm"
+                            aria-label={`Edit rule ${item.title}`}
+                            onClick={() => startEditRule(item.id, item.rule)}
+                          >
+                            <Pencil aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            className="bfs-sm"
+                            aria-label={`Remove rule ${item.title}`}
+                            onClick={() => removeOwnerRule(item.id)}
+                          >
+                            <Trash2 aria-hidden="true" />
+                          </button>
+                        </div>
+                      )}
                     </div>
-                    {!item.locked && (
-                      <button
-                        type="button"
-                        className="bfs-sm shrink-0"
-                        aria-label={`Remove rule ${item.title}`}
-                        onClick={() => removeOwnerRule(item.id)}
-                      >
-                        <Trash2 aria-hidden="true" />
-                      </button>
-                    )}
-                  </div>
-                ))}
+                  )
+                })}
               </div>
 
               <form onSubmit={handleAddRule} className="space-y-2 border-t border-[var(--bfs-hair)] pt-3">
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <input
+                    aria-label="Rule title"
                     className="rounded-lg border border-[var(--bfs-hair)] bg-white px-3 py-2 text-[0.85rem] text-[var(--bfs-ink)]"
                     placeholder="Rule title"
                     value={ruleTitle}
                     onChange={event => setRuleTitle(event.target.value)}
                   />
                   <input
+                    aria-label="Rule category"
                     className="rounded-lg border border-[var(--bfs-hair)] bg-white px-3 py-2 text-[0.85rem] text-[var(--bfs-ink)]"
                     placeholder="Category (e.g. Policy)"
                     value={ruleCategory}
@@ -286,6 +342,7 @@ export function BrainView() {
                 </div>
                 <div className="flex gap-2">
                   <input
+                    aria-label="Rule details"
                     className="min-w-0 flex-1 rounded-lg border border-[var(--bfs-hair)] bg-white px-3 py-2 text-[0.85rem] text-[var(--bfs-ink)]"
                     placeholder="Add a permanent rule agents must always follow..."
                     value={ruleBody}
@@ -333,14 +390,16 @@ export function BrainView() {
               </div>
 
               <form onSubmit={handleAddMemory} className="space-y-2 border-t border-[var(--bfs-hair)] pt-3">
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2 sm:flex-nowrap">
                   <input
+                    aria-label="New memory fact"
                     className="min-w-0 flex-1 rounded-lg border border-[var(--bfs-hair)] bg-white px-3 py-2 text-[0.85rem] text-[var(--bfs-ink)]"
                     placeholder="Pin a durable fact into Brain memory..."
                     value={memoryText}
                     onChange={event => setMemoryText(event.target.value)}
                   />
                   <input
+                    aria-label="Memory scope"
                     className="w-32 shrink-0 rounded-lg border border-[var(--bfs-hair)] bg-white px-3 py-2 text-[0.85rem] text-[var(--bfs-ink)]"
                     placeholder="Scope"
                     value={memoryScope}
@@ -357,14 +416,14 @@ export function BrainView() {
 
           <section className="bfs-card overflow-hidden">
             <div className="mb-3">
-              <h2>Layer 2 · Account &amp; Profile Index</h2>
+              <h2>Layer 2 · {clientIndexHeading}</h2>
               <p className="text-[0.84rem] text-[var(--bfs-text)]">
-                Compact profile index injected so roles know active accounts without guessing.
+                Compact profile index injected so roles know active records without guessing.
               </p>
             </div>
-            <div className="bfs-tbl" style={{ '--c': '1.2fr .9fr 2fr 1.2fr .7fr' } as CSSProperties}>
+            <div className="bfs-tbl bfs-tbl-stack" style={{ '--c': '1.2fr .9fr 2fr 1.2fr .7fr' } as CSSProperties}>
               <div className="bfs-tr bfs-th">
-                <span>Account</span>
+                <span>{clientNoun}</span>
                 <span>Tag</span>
                 <span>Active Context</span>
                 <span>Preference</span>
@@ -374,7 +433,7 @@ export function BrainView() {
                 <div key={row.id} className="bfs-tr">
                   <b className="text-[0.88rem] text-[var(--bfs-ink)]">{row.name}</b>
                   <BadgePill tone="n">{row.tag}</BadgePill>
-                  <span className="bfs-x">{row.summary}</span>
+                  <span className="bfs-x bfs-x-keep">{row.summary}</span>
                   <span className="bfs-x">{row.preference}</span>
                   <span className="bfs-x bfs-tn">{row.updatedAt}</span>
                 </div>
@@ -389,7 +448,7 @@ export function BrainView() {
                 Prevents agents from repeating the same alert, email, or flag twice.
               </p>
             </div>
-            <div className="bfs-tbl" style={{ '--c': '1.2fr 2fr 1fr .8fr .6fr' } as CSSProperties}>
+            <div className="bfs-tbl bfs-tbl-stack" style={{ '--c': '1.2fr 2fr 1fr .8fr .6fr' } as CSSProperties}>
               <div className="bfs-tr bfs-th">
                 <span>Event Key</span>
                 <span>Summary</span>
@@ -400,7 +459,7 @@ export function BrainView() {
               {dataset.brain.alreadyReported.map(row => (
                 <div key={row.id} className="bfs-tr">
                   <code className="text-[0.78rem] text-[var(--bfs-ink)]">{row.eventKey}</code>
-                  <span className="bfs-x">{row.summary}</span>
+                  <span className="bfs-x bfs-x-keep">{row.summary}</span>
                   <span className="bfs-x">{row.reportedBy}</span>
                   <span className="bfs-x bfs-tn">{row.reportedAt}</span>
                   <BadgePill tone={row.status === 'Held' ? 'w' : row.status === 'Sent' ? 'g' : 'n'}>
@@ -420,7 +479,7 @@ export function BrainView() {
                 Ask Your AI Team (Grounded Sandbox)
               </h2>
               <p className="text-[0.86rem] text-[var(--bfs-text)]">
-                Ask about rules, exceptions, or active accounts. Answers cite exact Brain memory layers and deterministic checks with zero external API calls.
+                Ask about rules, exceptions, or active records. Answers cite exact Brain memory layers and deterministic checks with zero external API calls.
               </p>
             </div>
 
@@ -439,12 +498,13 @@ export function BrainView() {
 
             <form onSubmit={handleAskSubmit} className="flex gap-2">
               <input
+                aria-label="Ask a question grounded in Brain memory"
                 className="min-w-0 flex-1 rounded-xl border border-[var(--bfs-hair)] bg-white px-4 py-2.5 text-[0.9rem] text-[var(--bfs-ink)]"
                 placeholder="Ask a question grounded in this workspace's Brain memory..."
                 value={question}
                 onChange={event => setQuestion(event.target.value)}
               />
-              <button type="submit" className="bfs-btn bfs-btn-p shrink-0">
+              <button type="submit" className="bfs-btn shrink-0">
                 <Send aria-hidden="true" />
                 Ask team
               </button>
@@ -473,7 +533,7 @@ export function BrainView() {
                     Cited Brain Memory Layers
                   </small>
                   <div className="flex flex-wrap gap-2">
-                    {activeAnswer.citedLayers.map(layer => (
+                    {displayedCitations.map(layer => (
                       <BadgePill key={layer} tone="k">
                         {layer}
                       </BadgePill>

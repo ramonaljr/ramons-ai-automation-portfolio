@@ -283,6 +283,9 @@ export type DashboardStoreValue = {
   toggleAutomation: (roleName: string) => void
   recordAutomationRun: (roleName: string) => void
   connectIntegration: (name: string) => void
+  disconnectIntegration: (name: string) => void
+  promptNotes: Record<string, string>
+  savePromptNote: (roleName: string, deptSlug: string, instructions: string) => void
   inviteTeamMember: (name: string, role: string, access: string) => void
   updateTeamAccess: (id: string, access: string) => void
   updateSettings: (partial: Partial<DashboardSettings>) => void
@@ -521,6 +524,7 @@ export type DashboardCopy = {
     bookedStatusLabel: string
     defaultAppLabel: string
     approvalToastEmail: string
+    ownerActorLabel?: string
   }
   kanban: {
     description: string
@@ -580,7 +584,14 @@ export type DashboardCopy = {
     workByDeptDesc: string
     channelsSubtitle7d: string
     channelsSubtitle14d: string
+    channelsHeading?: string
+    approvalOwnerLabel?: string
     deptShortLabels?: Record<string, string>
+  }
+  brain?: {
+    ownerRulesHeading?: string
+    clientIndexHeading?: string
+    clientNoun?: string
   }
   team: {
     description: string
@@ -589,6 +600,7 @@ export type DashboardCopy = {
     inviteModalDesc: string
     defaultHelperRole: string
     defaultHelperAccessFallback: string
+    ownerRoleHeading?: string
   }
   notes: {
     description: string

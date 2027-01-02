@@ -485,14 +485,14 @@ function DashboardShellInner() {
                 role="alert"
                 className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm"
                 style={{
-                  background: 'var(--bfs-bad-bg, #fde2de)',
-                  borderColor: 'var(--bfs-bad-border, #e58e80)',
-                  color: 'var(--bfs-bad, #9f2d20)'
+                  background: 'var(--bfs-badbg)',
+                  borderColor: 'var(--bfs-bad-border)',
+                  color: 'var(--bfs-bad)'
                 }}
               >
                 <span className="flex items-center gap-2 font-medium">
                   <OctagonAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  Emergency Pause active: all AI agents are paused while fixed safety checks stay online.
+                  Emergency Pause active: AI drafting and auto-replies are paused. Deterministic rule checks remain inspectable.
                 </span>
                 <button type="button" className="bfs-sm" onClick={toggleEmergencyPause}>
                   Resume agents

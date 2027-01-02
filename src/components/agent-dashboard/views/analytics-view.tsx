@@ -384,7 +384,7 @@ export function AnalyticsView() {
         </section>
 
         <section className="bfs-card">
-          <h2>Where customers write</h2>
+          <h2>{dataset.copy.analytics.channelsHeading ?? 'Where messages come in'}</h2>
           <p className="text-[0.88rem] text-[var(--bfs-text)]">
             {timeframe === '7d'
               ? dataset.copy.analytics.channelsSubtitle7d
@@ -431,12 +431,12 @@ export function AnalyticsView() {
           <div>
             <h2>Deterministic Rule Eval Scorecard</h2>
             <p className="text-[0.86rem] text-[var(--bfs-text)]">
-              Pass rates across fixed rule checks executed before owner approval.
+              Pass rates across fixed rule checks executed before {dataset.copy.analytics.approvalOwnerLabel ?? `${dataset.ownerLabel} approval`}.
             </p>
           </div>
           <BadgePill tone="g">100% deterministic</BadgePill>
         </div>
-        <div className="bfs-tbl" style={{ '--c': '1.5fr 1fr .8fr .7fr .8fr 1.6fr' } as CSSProperties}>
+        <div className="bfs-tbl bfs-tbl-stack" style={{ '--c': '1.5fr 1fr .8fr .7fr .8fr 1.6fr' } as CSSProperties}>
           <div className="bfs-tr bfs-th">
             <span>Rule Check</span>
             <span>Department</span>
@@ -452,12 +452,12 @@ export function AnalyticsView() {
               <div key={metric.id} className="bfs-tr">
                 <b className="text-[0.88rem] text-[var(--bfs-ink)]">{metric.ruleName}</b>
                 <span className="bfs-x">{metric.deptName}</span>
-                <span className="bfs-x bfs-tn">
-                  {metric.passed} / {metric.total}
+                <span className="bfs-x bfs-x-keep bfs-tn">
+                  {metric.passed} / {metric.total} passed · {metric.caughtBeforeApproval} caught
                 </span>
                 <BadgePill tone="g">{pct}%</BadgePill>
                 <span className="bfs-x bfs-tn">{metric.caughtBeforeApproval}</span>
-                <span className="bfs-x">{metric.note}</span>
+                <span className="bfs-x bfs-x-keep">{metric.note}</span>
               </div>
             )
           })}

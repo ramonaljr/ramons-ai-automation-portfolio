@@ -59,7 +59,7 @@ const BRIGHTFOLD_TABS: readonly ShowcaseTab[] = [
     label: 'Overview',
     shortLabel: 'Overview',
     hash: 'home',
-    image: '/images/agent-dashboard/home.webp',
+    image: '/images/agent-dashboard/home.webp?v=2',
     alt: 'Brightfold Solar agent dashboard overview showing 20 roles, weekly hand-offs chart, conversations, and approvals',
     title: 'Command overview',
     caption:
@@ -71,7 +71,7 @@ const BRIGHTFOLD_TABS: readonly ShowcaseTab[] = [
     label: 'Swarms',
     shortLabel: 'Swarms',
     hash: 'flows',
-    image: '/images/agent-dashboard/workflows.webp',
+    image: '/images/agent-dashboard/workflows.webp?v=2',
     alt: 'Brightfold Solar Sales department agent swarm diagram showing AI agents, fixed Price check automation, owner approval gate, and Gmail draft output',
     title: 'Department swarms',
     caption:
@@ -83,11 +83,11 @@ const BRIGHTFOLD_TABS: readonly ShowcaseTab[] = [
     label: 'n8n Canvas',
     shortLabel: 'Canvas',
     hash: 'task:sales-dana',
-    image: '/images/agent-dashboard/canvas.webp',
-    alt: 'Brightfold Solar per-task n8n workflow canvas paused at Step 5 where Price check catches the $8,200 vs $9,800 battery price mismatch',
+    image: '/images/agent-dashboard/canvas.webp?v=2',
+    alt: 'Brightfold Solar per-task n8n workflow canvas paused where Price check catches the $8,200 vs $9,800 battery price mismatch',
     title: 'Real send-backs & $8,200 catch',
     caption:
-      "Replay Dana Whitlock's real Sales quote run step by step. Checking sends back unsupported claims twice, and Price check flags the stray $8,200 figure at the 2-fix limit before you review the draft.",
+      "Replay Dana Whitlock's Sales quote run step by step. Price check catches the $8,200 vs $9,800 mismatch, Sales fixes quote BF-1042 to $17,700, and Checking passes before owner review.",
     icon: Play
   },
   {
@@ -95,7 +95,7 @@ const BRIGHTFOLD_TABS: readonly ShowcaseTab[] = [
     label: 'Task Board',
     shortLabel: 'Tasks',
     hash: 'kanban',
-    image: '/images/agent-dashboard/kanban.webp',
+    image: '/images/agent-dashboard/kanban.webp?v=2',
     alt: 'Brightfold Solar task board showing who is busy and a five-column task pipeline ending with owner approvals',
     title: 'Task pipeline & approval queue',
     caption:
@@ -107,7 +107,7 @@ const BRIGHTFOLD_TABS: readonly ShowcaseTab[] = [
     label: 'Conversations',
     shortLabel: 'Inbox',
     hash: 'chat',
-    image: '/images/agent-dashboard/conversations.webp',
+    image: '/images/agent-dashboard/conversations.webp?v=2',
     alt: 'Brightfold Solar customer conversations inbox showing sample homeowner threads and agent hand-offs',
     title: 'Customer conversations',
     caption:
@@ -119,7 +119,7 @@ const BRIGHTFOLD_TABS: readonly ShowcaseTab[] = [
     label: 'Analytics',
     shortLabel: 'Analytics',
     hash: 'numbers',
-    image: '/images/agent-dashboard/analytics.webp',
+    image: '/images/agent-dashboard/analytics.webp?v=2',
     alt: 'Brightfold Solar analytics view with weekly hand-offs comparison, average step times, department share donut chart, and message channels',
     title: 'Weekly analytics',
     caption:
@@ -134,7 +134,7 @@ const ACCOUNTING_TABS: readonly ShowcaseTab[] = [
     label: 'Overview',
     shortLabel: 'Overview',
     hash: 'home',
-    image: '/images/accounting-dashboard/home.webp',
+    image: '/images/accounting-dashboard/home.webp?v=2',
     alt: 'Alder and Finch Accounting dashboard overview showing 25 roles across 6 Philippine PFRS and BIR departments, weekly hand-offs, and Partner approvals',
     title: 'Partner command overview',
     caption:
@@ -146,11 +146,11 @@ const ACCOUNTING_TABS: readonly ShowcaseTab[] = [
     label: 'Swarms',
     shortLabel: 'Swarms',
     hash: 'flows',
-    image: '/images/accounting-dashboard/workflows.webp',
+    image: '/images/accounting-dashboard/workflows.webp?v=2',
     alt: 'Alder and Finch Accounting Taxation and BIR department swarm diagram showing AI agents, fixed BIR rule checks, Partner approval gate, and filing pack output',
     title: 'Accounting department swarms',
     caption:
-      'Switch between Client Onboarding, Bookkeeping & AP/AR, Financial Statements (FS, Notes & Audit Report), Taxation & BIR, and AI Tax Consultant Advisory to inspect fixed n8n rule gates.',
+      'Switch between Client Onboarding, Bookkeeping & AP/AR, Financial Statements (FS), Taxation & BIR, Period-End Close & BIR, and AI Tax Consultant Advisory to inspect fixed n8n rule gates.',
     icon: Workflow
   },
   {
@@ -158,7 +158,7 @@ const ACCOUNTING_TABS: readonly ShowcaseTab[] = [
     label: 'n8n Canvas',
     shortLabel: 'Canvas',
     hash: 'task:tax-marco',
-    image: '/images/accounting-dashboard/canvas.webp',
+    image: '/images/accounting-dashboard/canvas.webp?v=2',
     alt: 'Alder and Finch Accounting per-task n8n workflow canvas showing the RR 10-2002 EAR cap send-back loop and disallowed input VAT check',
     title: 'RR 10-2002 EAR catch (₱69,000 disallowed)',
     caption:
@@ -170,7 +170,7 @@ const ACCOUNTING_TABS: readonly ShowcaseTab[] = [
     label: 'Task Board',
     shortLabel: 'Tasks',
     hash: 'kanban',
-    image: '/images/accounting-dashboard/kanban.webp',
+    image: '/images/accounting-dashboard/kanban.webp?v=2',
     alt: 'Alder and Finch Accounting task board showing active roles and a five-column engagement and BIR filing queue ending with Partner approval',
     title: 'Engagement & filing queue',
     caption:
@@ -182,7 +182,7 @@ const ACCOUNTING_TABS: readonly ShowcaseTab[] = [
     label: 'Conversations',
     shortLabel: 'Inbox',
     hash: 'chat',
-    image: '/images/accounting-dashboard/conversations.webp',
+    image: '/images/accounting-dashboard/conversations.webp?v=2',
     alt: 'Alder and Finch Accounting client conversations inbox showing Harbourline Roasters threads and draft replies in Philippine Peso',
     title: 'Client conversations',
     caption:
@@ -194,7 +194,7 @@ const ACCOUNTING_TABS: readonly ShowcaseTab[] = [
     label: 'Analytics',
     shortLabel: 'Analytics',
     hash: 'numbers',
-    image: '/images/accounting-dashboard/analytics.webp',
+    image: '/images/accounting-dashboard/analytics.webp?v=2',
     alt: 'Alder and Finch Accounting analytics view with weekly hand-offs, average step times, department share donut chart, and compliance metrics',
     title: 'Weekly compliance metrics',
     caption:
@@ -209,7 +209,7 @@ const CLINIC_TABS: readonly ShowcaseTab[] = [
     label: 'Overview',
     shortLabel: 'Overview',
     hash: 'home',
-    image: '/images/clinic-dashboard/home.webp',
+    image: '/images/clinic-dashboard/home.webp?v=2',
     alt: 'Kalinaw Dental and Aesthetics dashboard overview showing 20 roles across 5 clinic departments, weekly hand-offs, top checks, and Dr. Bianca Santos approvals',
     title: 'Medical Director overview',
     caption:
@@ -221,7 +221,7 @@ const CLINIC_TABS: readonly ShowcaseTab[] = [
     label: 'Swarms',
     shortLabel: 'Swarms',
     hash: 'flows',
-    image: '/images/clinic-dashboard/workflows.webp',
+    image: '/images/clinic-dashboard/workflows.webp?v=2',
     alt: 'Kalinaw Dental and Aesthetics Patient Intake and Triage swarm diagram showing AI agents, fixed Clinical guard rule check, Medical Director approval gate, and WhatsApp draft output',
     title: 'Clinic department swarms',
     caption:
@@ -233,11 +233,11 @@ const CLINIC_TABS: readonly ShowcaseTab[] = [
     label: 'n8n Canvas',
     shortLabel: 'Canvas',
     hash: 'task:intake-camille',
-    image: '/images/clinic-dashboard/canvas.webp',
+    image: '/images/clinic-dashboard/canvas.webp?v=2',
     alt: 'Kalinaw Dental and Aesthetics per-task n8n workflow canvas showing the coral Sent back clinical guardrail loop blocking diagnosis, antibiotic dosage, guarantees, and wrong veneer fee',
     title: 'Clinical guard blocks unsafe draft',
     caption:
-      "Replay Camille Reyes's real intake triage run step by step. Clinical guard sends draft 1 back for diagnosis wording, 500mg amoxicillin advice, veneer guarantees, and a ₱15,000 fee mismatch before draft 2 clears with RA 10173 consent.",
+      "Replay Camille Reyes's sample intake triage run step by step. Clinical guard sends draft 1 back for diagnosis wording, 500mg amoxicillin advice, veneer guarantees, and a ₱15,000 fee mismatch before draft 2 clears with RA 10173 consent.",
     icon: Play
   },
   {
@@ -245,7 +245,7 @@ const CLINIC_TABS: readonly ShowcaseTab[] = [
     label: 'Task Board',
     shortLabel: 'Tasks',
     hash: 'kanban',
-    image: '/images/clinic-dashboard/kanban.webp',
+    image: '/images/clinic-dashboard/kanban.webp?v=2',
     alt: 'Kalinaw Dental and Aesthetics task board showing active clinic roles and a five-column patient workflow queue ending with Dr. Bianca Santos approval',
     title: 'Clinic queue & approval gate',
     caption:
@@ -257,7 +257,7 @@ const CLINIC_TABS: readonly ShowcaseTab[] = [
     label: 'Conversations',
     shortLabel: 'Inbox',
     hash: 'chat',
-    image: '/images/clinic-dashboard/conversations.webp',
+    image: '/images/clinic-dashboard/conversations.webp?v=2',
     alt: 'Kalinaw Dental and Aesthetics patient conversations inbox showing Camille Reyes WhatsApp triage thread and approved draft reply',
     title: 'Patient conversations',
     caption:
@@ -269,7 +269,7 @@ const CLINIC_TABS: readonly ShowcaseTab[] = [
     label: 'Analytics',
     shortLabel: 'Analytics',
     hash: 'numbers',
-    image: '/images/clinic-dashboard/analytics.webp',
+    image: '/images/clinic-dashboard/analytics.webp?v=2',
     alt: 'Kalinaw Dental and Aesthetics analytics view with weekly hand-offs comparison, average step times, department share donut chart, and message channels',
     title: 'Weekly clinic safety metrics',
     caption:
@@ -415,22 +415,29 @@ function ScaledDashboardFrame({
   basePath,
   hash,
   title,
-  tone = 'solar'
+  tone = 'solar',
+  onHashChange
 }: {
   basePath: string
   hash: string
   title: string
   tone?: DashboardTone
+  onHashChange?: (nextHash: string) => void
 }) {
   const hostRef = useRef<HTMLDivElement>(null)
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const bridgeReadyRef = useRef(false)
   const latestHashRef = useRef(hash)
+  const onHashChangeRef = useRef(onHashChange)
   const [initialSrc] = useState(() => `${basePath}#${hash}`)
   const [iframeSrc, setIframeSrc] = useState(initialSrc)
   const [scale, setScale] = useState(1)
   const [measured, setMeasured] = useState(false)
   const [frameReady, setFrameReady] = useState(false)
+
+  useEffect(() => {
+    onHashChangeRef.current = onHashChange
+  }, [onHashChange])
 
   const frameBg = tone === 'solar' ? 'bg-[#f1f0eb]' : 'bg-[#f3f5f8]'
 
@@ -488,6 +495,13 @@ function ScaledDashboardFrame({
           { type: 'bfs:navigate', hash: latestHashRef.current },
           window.location.origin
         )
+      } else if (
+        typeof data === 'object' &&
+        data !== null &&
+        (data as { type?: unknown }).type === 'bfs:hash' &&
+        typeof (data as { hash?: unknown }).hash === 'string'
+      ) {
+        onHashChangeRef.current?.((data as { hash: string }).hash)
       }
     }
 
@@ -593,6 +607,7 @@ export function AgentDashboardTeaser({
 
   const [activeTabId, setActiveTabId] = useState<ShowcaseTabId>('overview')
   const [liveMode, setLiveMode] = useState(false)
+  const [liveHash, setLiveHash] = useState<string | null>(null)
 
   const [loadedIdsByCompany, setLoadedIdsByCompany] = useState<
     Record<CompanyId, Partial<Record<ShowcaseTabId, boolean>>>
@@ -670,6 +685,7 @@ export function AgentDashboardTeaser({
     setActiveTabId('overview')
     activeTabIdRef.current = 'overview'
     setLiveMode(false)
+    setLiveHash(null)
     setUnderlayId(null)
   }
 
@@ -687,13 +703,15 @@ export function AgentDashboardTeaser({
     }
 
     activeTabIdRef.current = id
+    setLiveHash(null)
     setActiveTabId(id)
   }
 
   const tabs = isClinic ? CLINIC_TABS : isAccounting ? ACCOUNTING_TABS : BRIGHTFOLD_TABS
   const activeTab = tabs.find(item => item.id === activeTabId) ?? tabs[0]
   const basePath = isClinic ? '/clinic-demo' : isAccounting ? '/accounting-demo' : '/agent-demo'
-  const activeHref = `${basePath}#${activeTab.hash}`
+  const displayHash = liveMode && liveHash ? liveHash : activeTab.hash
+  const activeHref = `${basePath}#${displayHash}`
   const activeLoaded = Boolean(loadedIds[activeTab.id])
   const deptStyles = isClinic ? CLINIC_DEPT_STYLE : isAccounting ? ACCOUNTING_DEPT_STYLE : BRIGHTFOLD_DEPT_STYLE
 
@@ -771,6 +789,25 @@ export function AgentDashboardTeaser({
           <div
             role="tablist"
             aria-label="Sample company dashboards"
+            onKeyDown={event => {
+              const companyList: CompanyId[] = ['brightfold']
+
+              if (hasAccounting) companyList.push('alder-finch')
+              if (hasClinic) companyList.push('kalinaw-clinic')
+              const idx = companyList.indexOf(activeCompany)
+              let nextIdx = -1
+
+              if (event.key === 'ArrowRight') nextIdx = (idx + 1) % companyList.length
+              else if (event.key === 'ArrowLeft') nextIdx = (idx - 1 + companyList.length) % companyList.length
+              else if (event.key === 'Home') nextIdx = 0
+              else if (event.key === 'End') nextIdx = companyList.length - 1
+
+              if (nextIdx >= 0) {
+                event.preventDefault()
+                handleSelectCompany(companyList[nextIdx])
+                event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[nextIdx]?.focus()
+              }
+            }}
             className={`grid w-full grid-cols-1 gap-1 rounded-2xl border p-1 sm:inline-flex sm:w-auto sm:max-w-full sm:flex-wrap sm:items-center sm:rounded-full ${palette.tabBar}`}
           >
             <button
@@ -924,6 +961,21 @@ export function AgentDashboardTeaser({
         <div
           role="tablist"
           aria-label="Dashboard screens"
+          onKeyDown={event => {
+            const idx = tabs.findIndex(item => item.id === activeTab.id)
+            let nextIdx = -1
+
+            if (event.key === 'ArrowRight') nextIdx = (idx + 1) % tabs.length
+            else if (event.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs.length) % tabs.length
+            else if (event.key === 'Home') nextIdx = 0
+            else if (event.key === 'End') nextIdx = tabs.length - 1
+
+            if (nextIdx >= 0) {
+              event.preventDefault()
+              handleSelectTab(tabs[nextIdx].id)
+              event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[nextIdx]?.focus()
+            }
+          }}
           className={`inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full border p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${palette.tabBar}`}
         >
           {tabs.map(item => {
@@ -986,7 +1038,7 @@ export function AgentDashboardTeaser({
             >
               <Monitor className={`h-3 w-3 shrink-0 ${palette.accentIcon}`} aria-hidden="true" />
               <span className="truncate">
-                ramonvallejera.com{basePath}#{activeTab.hash}
+                ramonvallejera.com{basePath}#{displayHash}
               </span>
             </span>
           </div>
@@ -1083,6 +1135,7 @@ export function AgentDashboardTeaser({
                     : `Interactive Brightfold Solar Agent Dashboard: ${activeTab.label}`
               }
               tone={activeTone}
+              onHashChange={setLiveHash}
             />
           ) : (
             <>
@@ -1144,8 +1197,12 @@ export function AgentDashboardTeaser({
         </div>
       </div>
 
-      {/* 5-Department Quick-Jump Row */}
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+      {/* Department Quick-Jump Row */}
+      <div
+        className={`grid grid-cols-1 gap-2.5 sm:grid-cols-2 ${
+          currentRuns.length === 6 ? 'lg:grid-cols-3' : 'lg:grid-cols-5'
+        }`}
+      >
         {currentRuns.map(run => {
           const roleCount = countRoles([run])
           const style = deptStyles[run.slug] ?? Object.values(deptStyles)[0]
@@ -1182,7 +1239,7 @@ export function AgentDashboardTeaser({
         {isClinic
           ? `Kalinaw Dental & Aesthetics is a fictional BGC clinic with sample patient Camille Reyes. All 5 clinical and operations departments are modeled as sample workflows covering ${totalBuilt} roles total (${ai} AI agents and ${automation} automations). No real patient records are connected, and nothing sends without doctor approval.`
           : isAccounting
-            ? `Alder & Finch Accounting is a fictional Makati firm with sample client Harbourline Roasters Inc. (Marco Santos). All 5 Philippine PFRS & BIR departments are modeled as sample workflows covering ${totalBuilt} roles total (${ai} AI agents and ${automation} automations). QuickBooks Online stays read-only and nothing is filed with BIR or sent.`
+            ? `Alder & Finch Accounting is a fictional Makati firm with sample client Harbourline Roasters Inc. (Marco Santos). All 6 Philippine PFRS & BIR departments (Onboarding, Bookkeeping, Financial Statements, Taxation, Period-End Close & BIR, and Advisory) are modeled as sample workflows covering ${totalBuilt} roles total (${ai} AI agents and ${automation} automations). QuickBooks Online stays read-only and nothing is filed with BIR or sent.`
             : `Brightfold Solar is a made-up residential solar company with sample customer Dana Whitlock. All 5 departments are modeled as interactive sample workflows covering ${totalBuilt} roles total (${ai} AI agents and ${automation} automations). Nothing runs against real customer data or sends without owner approval.`}
       </p>
     </motion.div>

@@ -22,7 +22,7 @@ import {
 export function AgentsView() {
   const reducedMotion = Boolean(useReducedMotion())
   const dataset = useDataset()
-  const { openSwarm } = useDashboard()
+  const { openSwarm, emergencyPaused } = useDashboard()
   const [deptFilter, setDeptFilter] = useState<string>('all')
   const [query, setQuery] = useState<string>('')
   const [overviewOpen, setOverviewOpen] = useState(false)
@@ -152,7 +152,9 @@ export function AgentsView() {
                     <b>{agent.name}</b>
                     <span>{agent.does}</span>
                   </span>
-                  <BadgePill tone={grade.tone}>{grade.label}</BadgePill>
+                  <BadgePill tone={emergencyPaused ? 'w' : grade.tone}>
+                    {emergencyPaused ? 'Paused' : grade.label}
+                  </BadgePill>
                 </span>
                 <span className="bfs-agb">
                   <span>
@@ -161,7 +163,7 @@ export function AgentsView() {
                   </span>
                   <span>
                     <CircleCheck aria-hidden="true" />
-                    Sample ready
+                    {emergencyPaused ? 'Emergency Pause' : 'Sample ready'}
                   </span>
                   <BadgePill tone="n">{agent.deptName}</BadgePill>
                 </span>
