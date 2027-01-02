@@ -43,14 +43,6 @@ const FORBIDDEN_DOMAIN_TERMS = [
 
 const readRun = file => JSON.parse(readFileSync(`${RUN_DIR}/${file}`, 'utf8'))
 
-const stripDraft = raw => {
-  const cleaned = JSON.parse(JSON.stringify(raw).replaceAll('Placeholder: ', ''))
-
-  delete cleaned.draft
-
-  return cleaned
-}
-
 const runFiles = readdirSync(RUN_DIR).filter(file => file.endsWith('.json'))
 const runs = runFiles.map(readRun)
 
@@ -64,11 +56,12 @@ test('CLINIC_RUNS lists all 5 clinic run JSON files', () => {
   )
 })
 
-test('all 5 clinic runs pass runProblems() when draft is stripped', () => {
+test('all 5 clinic runs pass raw runProblems() without draft flag', () => {
   for (const file of runFiles) {
     const raw = readRun(file)
 
-    assert.deepEqual(runProblems(stripDraft(raw)), [], file)
+    assert.equal(raw.draft, undefined, `${file} must not have draft set`)
+    assert.deepEqual(runProblems(raw), [], file)
   }
 })
 
@@ -161,6 +154,7 @@ test('zero "20 AI agents" phrasing and 3-way domain purity across clinic files',
   const filesToCheck = [
     CLINIC_DATA_FILE,
     'src/components/agent-dashboard/clinic-brain.ts',
+    'src/app/clinic-demo/page.tsx',
     ...readdirSync(RUN_DIR).map(file => `${RUN_DIR}/${file}`),
     ...readdirSync(ROLE_DIR).map(file => `${ROLE_DIR}/${file}`),
     ...N8N_DIRS.flatMap(dir =>

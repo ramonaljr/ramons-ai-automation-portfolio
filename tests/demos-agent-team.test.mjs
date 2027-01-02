@@ -44,7 +44,6 @@ test('every run in the folder is listed on the page, under its file name', () =>
   assert.deepEqual(RUNS.map(item => `${item.slug}.json`).sort(), [...files].sort())
 })
 
-// Fails on purpose until real runs replace the placeholders.
 for (const item of published) {
   test(`the ${item.department} run is real, complete and safe to show`, () => assert.deepEqual(runProblems(item), []))
 }
