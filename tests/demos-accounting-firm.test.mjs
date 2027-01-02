@@ -32,14 +32,6 @@ const N8N_DIRS = [
 
 const readRun = file => JSON.parse(readFileSync(`${RUN_DIR}/${file}`, 'utf8'))
 
-const stripDraft = raw => {
-  const cleaned = JSON.parse(JSON.stringify(raw).replaceAll('Placeholder: ', ''))
-
-  delete cleaned.draft
-
-  return cleaned
-}
-
 const runFiles = readdirSync(RUN_DIR).filter(file => file.endsWith('.json'))
 const runs = runFiles.map(readRun)
 
@@ -53,11 +45,12 @@ test('ACCOUNTING_RUNS lists all 6 accounting run JSON files', () => {
   )
 })
 
-test('all 6 accounting runs pass runProblems() when draft is stripped', () => {
+test('all 6 accounting runs pass raw runProblems() without draft flag', () => {
   for (const file of runFiles) {
     const raw = readRun(file)
 
-    assert.deepEqual(runProblems(stripDraft(raw)), [], file)
+    assert.equal(raw.draft, undefined, `${file} must not have draft set`)
+    assert.deepEqual(runProblems(raw), [], file)
   }
 })
 
@@ -215,7 +208,7 @@ test('standalone period-end-close n8n workflow is valid, inactive, has zero http
   }
 })
 
-test('ACCOUNTING_DATASET role references match the 5 runs and secondary task runs pass runProblems()', () => {
+test('ACCOUNTING_DATASET role references match the 6 runs and secondary task runs pass runProblems()', () => {
   const dataFile = readFileSync('src/components/agent-dashboard/accounting-data.ts', 'utf8')
 
   const validRoleNames = new Set(
@@ -288,7 +281,8 @@ test('ACCOUNTING_DATASET role references match the 5 runs and secondary task run
   }
 
   for (const task of ACCOUNTING_DATASET.taskRuns) {
-    assert.deepEqual(runProblems(stripDraft(task.run)), [], `taskRun "${task.id}" failed runProblems()`)
+    assert.equal(task.run.draft, undefined, `taskRun "${task.id}" must not have draft set`)
+    assert.deepEqual(runProblems(task.run), [], `taskRun "${task.id}" failed runProblems()`)
   }
 
   for (const prompt of ACCOUNTING_DATASET.prompts) {
