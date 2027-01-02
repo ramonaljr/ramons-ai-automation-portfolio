@@ -6,17 +6,20 @@ const DEMOS = [
   {
     path: '/agent-demo',
     name: 'Brightfold Solar',
-    askQuery: 'What is the battery price?'
+    askQuery: 'What is the battery price?',
+    askAnswerMatch: /8,200|9,800/i
   },
   {
     path: '/accounting-demo',
     name: 'Alder & Finch Accounting',
-    askQuery: 'Why was 0619-E skipped?'
+    askQuery: 'Why was 0619-E skipped?',
+    askAnswerMatch: /0619-E|1601-EQ/i
   },
   {
     path: '/clinic-demo',
     name: 'Kalinaw Dental & Aesthetics',
-    askQuery: 'What is required for Maxicare?'
+    askQuery: 'What is required for Maxicare?',
+    askAnswerMatch: /Maxicare/i
   }
 ] as const
 
@@ -26,7 +29,13 @@ for (const demo of DEMOS) {
     const pageErrors: string[] = []
 
     page.on('console', msg => {
-      if (msg.type() === 'error') consoleErrors.push(msg.text())
+      if (msg.type() !== 'error') return
+      const text = msg.text()
+      const url = msg.location()?.url ?? ''
+
+      // Ignore Vercel runtime-injected analytics scripts that 404 under local `next start`.
+      if (url.includes('/_vercel/') || text.includes('/_vercel/')) return
+      consoleErrors.push(text)
     })
     page.on('pageerror', err => {
       pageErrors.push(err.message)
@@ -68,13 +77,14 @@ for (const demo of DEMOS) {
     await expect(page.getByText('(verified)')).toBeVisible()
 
     // Switch to Ask AI Team tab and verify input works
-    await page.getByRole('button', { name: 'Ask AI Team' }).click()
+    await page.getByRole('tab', { name: 'Ask AI Team' }).click()
     const askInput = page.getByRole('textbox', { name: 'Ask a question grounded in Brain memory' })
 
     await expect(askInput).toBeVisible()
     await askInput.fill(demo.askQuery)
     await page.getByRole('button', { name: /Ask team/i }).click()
-    await expect(page.getByRole('heading', { name: demo.askQuery })).toBeVisible()
+    await expect(page.getByText('Cited Brain Memory Layers')).toBeVisible()
+    await expect(page.locator('#bfs-main-content')).toContainText(demo.askAnswerMatch)
 
     // Open #links -> + Add integration modal and verify at least 1 optional connector renders
     await page.goto(`${demo.path}#links`)
@@ -88,7 +98,7 @@ for (const demo of DEMOS) {
 
     // Open #settings -> Safety & Governance -> Emergency Pause ON -> check banner -> check #agents -> toggle OFF
     await page.goto(`${demo.path}#settings`)
-    await page.getByRole('button', { name: 'Safety & Governance' }).click()
+    await page.getByRole('tab', { name: 'Safety & Governance' }).click()
     const pauseToggle = page.getByRole('switch', { name: 'Emergency Pause All AI Agents' })
 
     await expect(pauseToggle).toBeVisible()
@@ -99,7 +109,7 @@ for (const demo of DEMOS) {
     await expect(page.getByText('Paused').first()).toBeVisible()
 
     await page.goto(`${demo.path}#settings`)
-    await page.getByRole('button', { name: 'Safety & Governance' }).click()
+    await page.getByRole('tab', { name: 'Safety & Governance' }).click()
     await page.getByRole('switch', { name: 'Emergency Pause All AI Agents' }).click()
     await expect(page.getByRole('switch', { name: 'Emergency Pause All AI Agents' })).toHaveAttribute(
       'aria-checked',

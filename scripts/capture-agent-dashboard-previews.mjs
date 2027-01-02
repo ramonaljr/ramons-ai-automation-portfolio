@@ -67,16 +67,26 @@ async function prepareSendBackStep(page, matchText) {
     await page.waitForTimeout(150)
   }
 
+  // Fit the whole workflow graph so the Sent back loop and checks aren't clipped.
+  const fitBtn = page.getByRole('button', { name: /^Fit( view)?$/i })
+
+  if (await fitBtn.isVisible().catch(() => false)) {
+    await fitBtn.click()
+    await page.waitForTimeout(150)
+  }
+
+  // Advance past Step 1 and check only the active step inspector panel (not the static SVG canvas label).
   for (let i = 0; i < 12; i += 1) {
-    const mainText = await page.locator('#bfs-main-content').textContent()
-
-    if (mainText && matchText.test(mainText) && /Sent back/i.test(mainText)) break
-
     const nextBtn = page.getByRole('button', { name: /^Next step$/i })
+    const inspector = page.locator('#bfs-main-content aside, [data-testid="step-inspector"]').last()
+    const panelText = (await inspector.isVisible().catch(() => false))
+      ? (await inspector.textContent()) ?? ''
+      : (await page.locator('#bfs-main-content').textContent()) ?? ''
 
+    if (i > 0 && /sent back|send-back|rejected/i.test(panelText) && matchText.test(panelText)) break
     if (!(await nextBtn.isEnabled().catch(() => false))) break
     await nextBtn.click()
-    await page.waitForTimeout(180)
+    await page.waitForTimeout(200)
   }
 
   await page.waitForTimeout(300)

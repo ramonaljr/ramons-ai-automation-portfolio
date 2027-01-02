@@ -42,6 +42,24 @@ type ParsedHash =
   | { kind: 'swarm'; deptSlug: string }
   | { kind: 'task'; taskId: string; mode: TaskStartMode }
 
+function isAllowedParentOrigin(origin: string): boolean {
+  if (typeof window !== 'undefined' && origin === window.location.origin) return true
+
+  if (
+    origin === 'https://raijuu.ai' ||
+    origin === 'https://www.raijuu.ai' ||
+    origin === 'https://ramonvallejera.com' ||
+    origin === 'https://www.ramonvallejera.com'
+  ) {
+    return true
+  }
+
+  if (/^https:\/\/raijuu-ai-automation(?:-[a-z0-9-]+)?\.vercel\.app$/i.test(origin)) return true
+  if (/^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/i.test(origin)) return true
+
+  return false
+}
+
 function writeHash(hash: string) {
   if (typeof window === 'undefined') return
   const clean = hash.replace(/^#/, '')
@@ -53,7 +71,7 @@ function writeHash(hash: string) {
 
   try {
     if (window.self !== window.top) {
-      window.parent.postMessage({ type: 'bfs:hash', hash: clean }, window.location.origin)
+      window.parent.postMessage({ type: 'bfs:hash', hash: clean }, '*')
     }
   } catch {
     // Ignore cross-origin parent frame access errors.
@@ -372,7 +390,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     }
 
     const onMessage = (event: MessageEvent) => {
-      if (event.origin !== window.location.origin) return
+      if (!isAllowedParentOrigin(event.origin)) return
       const data = event.data
 
       if (
