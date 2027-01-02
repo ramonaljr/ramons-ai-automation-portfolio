@@ -59,7 +59,7 @@
       "from": "finished",
       "to": "writer",
       "title": "Dana's finished job comes in",
-      "detail": "Completed job BF-1042 (Bayside, 5-star review) enters with surname and street address stripped before AI sees it.",
+      "detail": "Completed job BF-1042 (Bayside, 5-star review) enters with surname and street address stripped per Brain Layer 1 privacy rule before AI sees it.",
       "status": "done",
       "at": 0
     },
@@ -69,7 +69,7 @@
       "title": "Content writer drafts the spotlight post",
       "detail": "Writes headline 'Dana from Bayside loves new 6.6 kW solar + battery' and a short post using first name and suburb only.",
       "status": "done",
-      "at": 68
+      "at": 38
     },
     {
       "from": "reviews",
@@ -85,7 +85,7 @@
       "title": "Your turn: approve the post",
       "detail": "All three safety checks pass and Tuesday 19 January 2027 is picked as the next free Instagram weekday slot.",
       "status": "waiting",
-      "at": 68,
+      "at": 70,
       "checks": [
         {
           "label": "No banned savings promises",
@@ -105,7 +105,7 @@
       "from": "owner",
       "to": "social",
       "title": "Draft saved to the social queue",
-      "detail": "Re-checks the queue for conflicts and saves one approved draft row for Tuesday 19 January 2027. Nothing is published automatically.",
+      "detail": "Re-checks the queue for conflicts, saves one approved draft row for Tuesday 19 January 2027, and logs it to Brain Layer 3. Nothing is published automatically.",
       "status": "done"
     }
   ],

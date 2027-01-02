@@ -74,7 +74,7 @@
       "from": "deposit",
       "to": "followup",
       "title": "30% deposit invoice INV-2044 prepared",
-      "detail": "Calculates a $5,310 deposit due Friday 1 January 2027 ($12,390 balance after install) and confirms no duplicate exists.",
+      "detail": "Calculates a $5,310 deposit due Monday 4 January 2027 ($12,390 balance after install), confirms no duplicate exists, and checked Brain Layer 1 rule for weekday due dates.",
       "status": "done",
       "at": 4
     },
@@ -82,7 +82,7 @@
       "from": "followup",
       "to": "expenses",
       "title": "Overdue balances checked",
-      "detail": "Flags INV-2043 for Helen Marsh ($2,790 deposit, 8 days overdue) and ignores paid invoice INV-2041 ($1,770).",
+      "detail": "Flags INV-2043 for Helen Marsh ($2,865 deposit — 30% of $9,550, 8 days overdue) and ignores paid invoice INV-2041 ($1,770).",
       "status": "done",
       "at": 4
     },
@@ -112,12 +112,12 @@
       "from": "owner",
       "to": "accounts",
       "title": "Invoice INV-2044 logged in Accounts",
-      "detail": "Re-checks Accounts for duplicates and appends INV-2044 for quote BF-1042. No email is sent to the customer.",
+      "detail": "Re-checks Accounts for duplicates, appends INV-2044 for quote BF-1042, and logs it to Brain Layer 3. No email is sent to the customer.",
       "status": "done"
     }
   ],
   "reply": {
     "subject": "Deposit invoice INV-2044 for quote BF-1042",
-    "body": "Hi Dana Whitlock,\n\nThank you for booking your Brightfold Solar install (quote BF-1042).\nHere is your 30% deposit invoice:\n- 1 x 6.6 kW solar system, installed: $7,900\n- 1 x 10 kWh battery, installed: $9,800\n\nJob total: $17,700\nDeposit due (30%): $5,310\nRemaining balance after install: $12,390\nInvoice number: INV-2044\nDue date: Friday 1 January 2027\n\nPlease reply if you have any questions before paying.\n\nBrightfold Solar"
+    "body": "Hi Dana Whitlock,\n\nThank you for booking your Brightfold Solar install (quote BF-1042).\nHere is your 30% deposit invoice:\n- 1 x 6.6 kW solar system, installed: $7,900\n- 1 x 10 kWh battery, installed: $9,800\n\nJob total: $17,700\nDeposit due (30%): $5,310\nRemaining balance after install: $12,390\nInvoice number: INV-2044\nDue date: Monday 4 January 2027\n\nPlease reply if you have any questions before paying.\n\nBrightfold Solar"
   }
 }

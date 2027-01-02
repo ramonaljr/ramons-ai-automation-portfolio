@@ -74,7 +74,7 @@
       "from": "support",
       "to": "checkin",
       "title": "The support replies agent drafts the answer",
-      "detail": "Cites exact warranty guide terms: 10 years for the 10 kWh battery, 5 years for the hybrid inverter, and 25 years for solar panels.",
+      "detail": "Cites exact warranty guide terms per Brain Layer 1 rule: 10 years for the 10 kWh battery, 5 years for the hybrid inverter, and 25 years for solar panels.",
       "status": "done",
       "at": 44,
       "checks": [
@@ -118,12 +118,12 @@
       "from": "owner",
       "to": "gmail",
       "title": "The draft reply is saved in Gmail",
-      "detail": "Saves the approved reply as a Gmail draft for dana.whitlock@example.com and appends a row to the Care log. Nothing is sent automatically.",
+      "detail": "Saves the approved reply as a Gmail draft for dana.whitlock@example.com, appends a row to the Care log, and logs to Brain Layer 3. Nothing is sent automatically.",
       "status": "done"
     }
   ],
   "reply": {
     "subject": "Warranty Coverage Confirmation",
-    "body": "Hi Dana, thank you for reaching out. Based on your installation record, your 10 kWh battery is covered for 10 years, your hybrid inverter for 5 years, and your solar panels for 25 years under standard residential conditions. Please let us know if you need anything else.\n\nScheduled 14-day check-in: Wednesday 27 January 2027\nWarranty reminder dates (quote BF-1042):\n- Hybrid inverter: 5 years (2032-01-13)\n- 10 kWh battery: 10 years (2037-01-13)\n- Solar panels: 25 years (2052-01-13)\n\nIf anything else comes up for Dana Whitlock, just reply to this email.\n\nBrightfold Solar"
+    "body": "Hi Dana, thank you for reaching out. Based on your installation record, your 10 kWh battery is covered for 10 years, your hybrid inverter for 5 years, and your solar panels for 25 years under standard residential conditions. Please let us know if you need anything else.\n\nScheduled 14-day check-in: Wednesday 27 January 2027\nWarranty reminder dates (quote BF-1042):\n- Hybrid inverter: 5 years (2032-01-13)\n- 10 kWh battery: 10 years (2037-01-13)\n- Solar panels: 25 years (2052-01-13)\n\nIf anything else comes up, just reply to this email.\n\nBrightfold Solar"
   }
 }

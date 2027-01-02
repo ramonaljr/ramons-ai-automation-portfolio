@@ -74,7 +74,7 @@
       "from": "crew",
       "to": "parts",
       "title": "The crew notes agent writes a job sheet",
-      "detail": "Lists the 6.6 kW solar system and 10 kWh battery, flags the side meter box and dog in the backyard, and notes two open questions.",
+      "detail": "Lists the 6.6 kW solar system and 10 kWh battery, flags the side meter box and dog in the backyard, and notes two open questions. Checked Brain Layer 1 weekday scheduling rule.",
       "status": "done",
       "at": 24,
       "checks": [
@@ -96,7 +96,7 @@
       "from": "permits",
       "to": "booking",
       "title": "Permit reminders get due dates",
-      "detail": "Sets fixed-rule due dates: Battery installation notice (2026-12-30), Building permit (2027-01-04), and Grid connection approval (2027-01-09).",
+      "detail": "Sets fixed-rule due dates: Battery installation notice (2026-12-30), Building permit (2027-01-04), and Grid connection approval (2027-01-08, Friday).",
       "status": "done",
       "at": 24
     },
@@ -104,7 +104,7 @@
       "from": "booking",
       "to": "owner",
       "title": "Your turn: approve the visit plan",
-      "detail": "Skips booked days 11 and 12 January and proposes Wednesday 13 January 2027. Nothing is written until you approve.",
+      "detail": "Skips booked days 11 and 12 January and proposes Wednesday 13 January 2027. Logged short battery note to Brain Layer 3. Nothing is written until you approve.",
       "status": "waiting",
       "at": 24
     },

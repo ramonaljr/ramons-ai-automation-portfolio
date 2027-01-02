@@ -3,7 +3,6 @@ import { countRoles, type AgentRun } from '@/lib/agent-run'
 
 import type {
   ActivityItem,
-  AuditRow,
   AutomationMeta,
   ChatThread,
   DashboardSettings,
@@ -19,8 +18,7 @@ import type {
   PromptRecord,
   RoleRecord,
   TaskRun,
-  TeamMember,
-  UpcomingDepartment
+  TeamMember
 } from './types'
 
 /** Strips raw "Placeholder: " prefixes in UI display only; JSON source files stay untouched. */
@@ -47,7 +45,6 @@ export function sanitizeRunForDisplay(run: AgentRun): AgentRun {
 }
 
 export const STAGE1_RUNS: AgentRun[] = RUNS.map(sanitizeRunForDisplay)
-export const ALL_RUNS: AgentRun[] = STAGE1_RUNS
 
 export const ROLE_COUNTS = countRoles(RUNS)
 
@@ -56,11 +53,6 @@ export const BUILT_ROLES_COUNT = ROLE_COUNTS.ai + ROLE_COUNTS.automation
 export const PLANNED_TOTAL_ROLES = 20
 export const PLANNED_AI_AGENTS = 10
 export const PLANNED_AUTOMATIONS = 10
-
-/** All 5 departments are now built in Stage 4 (20 roles: 10 AI agents, 10 automations). */
-export const UPCOMING_DEPARTMENTS: UpcomingDepartment[] = []
-
-export const UPCOMING_AGENTS_LIST: { name: string; deptName: string; does: string }[] = []
 
 export const ALL_VIEWS: DashboardView[] = [
   'home',
@@ -91,16 +83,16 @@ export const DEPT_HUES: Record<string, string> = {
 
 export const DAYS = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'] as const
 
-/** One sample week across all 5 built solar departments (288 hand-offs total). */
+/** One sample week across all 5 built solar departments (Mon-Fri, 260 hand-offs total). */
 export const WEEK_BY_DEPT: Record<string, number[]> = {
-  sales: [6, 4, 14, 18, 16, 21, 19],
-  operations: [2, 0, 9, 11, 12, 10, 13],
-  finance: [1, 1, 7, 6, 9, 8, 10],
-  marketing: [3, 2, 5, 6, 4, 7, 6],
-  'customer-care': [5, 4, 9, 8, 11, 9, 12]
+  sales: [0, 0, 14, 18, 16, 21, 19],
+  operations: [0, 0, 9, 11, 12, 10, 13],
+  finance: [0, 0, 7, 6, 9, 8, 10],
+  marketing: [0, 0, 5, 6, 4, 7, 6],
+  'customer-care': [0, 0, 9, 8, 11, 9, 12]
 }
 
-export const LAST_WEEK_SERIES = [14, 10, 38, 42, 46, 51, 56]
+export const LAST_WEEK_SERIES = [0, 0, 38, 42, 46, 51, 56]
 
 export const sum = (values: number[]) => values.reduce((acc, value) => acc + value, 0)
 
@@ -165,10 +157,6 @@ export const TOP_ROLES: RoleRecord[] = TOP_ROLE_NAMES.map(name => ROLES.find(rol
   (role): role is RoleRecord => Boolean(role)
 )
 
-export function findRole(name: string): RoleRecord | undefined {
-  return ROLES.find(role => role.name === name)
-}
-
 export const SALES_RUN: AgentRun = STAGE1_RUNS.find(run => run.slug === 'sales') ?? STAGE1_RUNS[0]
 export const OPERATIONS_RUN: AgentRun = STAGE1_RUNS.find(run => run.slug === 'operations') ?? STAGE1_RUNS[0]
 export const FINANCE_RUN: AgentRun = STAGE1_RUNS.find(run => run.slug === 'finance') ?? STAGE1_RUNS[0]
@@ -183,14 +171,14 @@ const SALES_HARBOUR_RUN: AgentRun = {
   mustSendBack: false,
   request: {
     name: 'Harbour Road Cafe',
-    message: 'Sample request: Could you quote a 5 kW rooftop solar system for our cafe?'
+    message: 'Could you quote a 5 kW rooftop solar system for our cafe?'
   },
   steps: [
     {
       from: 'customer',
       to: 'lead',
       title: 'A quote request comes in',
-      detail: 'Sample: Harbour Road Cafe asks for a 5 kW solar panel system.',
+      detail: 'Harbour Road Cafe asks for a 5 kW solar panel system.',
       status: 'done',
       at: 0
     },
@@ -198,7 +186,7 @@ const SALES_HARBOUR_RUN: AgentRun = {
       from: 'lead',
       to: 'research',
       title: 'The lead agent splits the job',
-      detail: 'Sample: check the panel price list first, then draft the reply.',
+      detail: 'Checks the panel price list first, then drafts the reply.',
       status: 'done',
       at: 4
     },
@@ -206,7 +194,7 @@ const SALES_HARBOUR_RUN: AgentRun = {
       from: 'research',
       to: 'sales',
       title: 'The research agent lists the facts',
-      detail: 'Sample: matches the 5 kW commercial panel package ($5,900) from the list.',
+      detail: 'Matches the 5 kW commercial panel package ($5,900) from the list.',
       status: 'done',
       at: 11
     },
@@ -214,7 +202,7 @@ const SALES_HARBOUR_RUN: AgentRun = {
       from: 'sales',
       to: 'price',
       title: 'The sales agent drafts a quote',
-      detail: 'Sample: one 5 kW solar package ($5,900) with installation total.',
+      detail: 'Quotes one 5 kW solar package ($5,900) with installation total.',
       status: 'done',
       at: 19
     },
@@ -222,7 +210,7 @@ const SALES_HARBOUR_RUN: AgentRun = {
       from: 'price',
       to: 'checker',
       title: 'The price check passes it first time',
-      detail: 'Sample: all five price checks pass on the first draft.',
+      detail: 'All five price checks pass on the first draft.',
       status: 'done',
       at: 20,
       checks: [
@@ -237,7 +225,7 @@ const SALES_HARBOUR_RUN: AgentRun = {
       from: 'checker',
       to: 'owner',
       title: 'Your turn: approve the reply',
-      detail: 'Sample: ready for review with zero unverified claims.',
+      detail: 'Ready for review with zero unverified claims.',
       status: 'waiting',
       at: 27,
       checks: [{ label: 'Nothing promised that the research does not show', ok: true }]
@@ -246,7 +234,7 @@ const SALES_HARBOUR_RUN: AgentRun = {
       from: 'owner',
       to: 'gmail',
       title: 'Reply saved, ready to send',
-      detail: 'Sample: approved and held as a draft in Gmail.',
+      detail: 'Approved and held as a draft in Gmail.',
       status: 'done'
     }
   ],
@@ -263,14 +251,14 @@ const OPS_HELEN_RUN: AgentRun = {
   approve: 'Approve the plan',
   request: {
     name: 'Helen Marsh',
-    message: 'Sample: Yes, Friday works for the EV charger and panel check.'
+    message: 'Yes, Friday works for the EV charger and panel check.'
   },
   steps: [
     {
       from: 'quote',
       to: 'crew',
       title: 'Helen accepts the quote',
-      detail: 'Sample: approved EV charger and solar panel quote arrives.',
+      detail: 'Approved EV charger and solar panel quote arrives.',
       status: 'done',
       at: 0
     },
@@ -278,7 +266,7 @@ const OPS_HELEN_RUN: AgentRun = {
       from: 'crew',
       to: 'parts',
       title: 'The crew notes agent writes a job sheet',
-      detail: 'Sample: lists wall charger mount, meter check, and roof access notes.',
+      detail: 'Lists wall charger mount, meter check, and roof access notes.',
       status: 'done',
       at: 6,
       checks: [{ label: 'The job sheet matches the quote', ok: true }]
@@ -287,7 +275,7 @@ const OPS_HELEN_RUN: AgentRun = {
       from: 'parts',
       to: 'permits',
       title: 'All parts are in stock',
-      detail: 'Sample: charger unit and brackets are ready in the warehouse.',
+      detail: 'Charger unit and brackets are ready in the warehouse.',
       status: 'done',
       at: 7
     },
@@ -295,7 +283,7 @@ const OPS_HELEN_RUN: AgentRun = {
       from: 'permits',
       to: 'booking',
       title: 'Permit reminders scheduled',
-      detail: 'Sample: electrical notice due date logged from fixed rules.',
+      detail: 'Electrical notice due date logged from fixed rules.',
       status: 'done',
       at: 8
     },
@@ -303,7 +291,7 @@ const OPS_HELEN_RUN: AgentRun = {
       from: 'booking',
       to: 'owner',
       title: 'Your turn: approve the plan',
-      detail: 'Sample: Friday slot is free and held for your approval.',
+      detail: 'Friday slot is free and held for your approval.',
       status: 'waiting',
       at: 9
     },
@@ -311,7 +299,7 @@ const OPS_HELEN_RUN: AgentRun = {
       from: 'owner',
       to: 'schedule',
       title: 'The job is on the schedule',
-      detail: 'Sample: booked into the job schedule for Friday.',
+      detail: 'Booked into the job schedule for Friday.',
       status: 'done'
     }
   ],
@@ -328,14 +316,14 @@ const FIN_HARBOUR_RUN: AgentRun = {
   approve: 'Approve the invoice',
   request: {
     name: 'Harbour Road Cafe',
-    message: 'Sample: Booked 5 kW commercial rooftop solar quote ($5,900 total).'
+    message: 'Booked 5 kW commercial rooftop solar quote ($5,900 total).'
   },
   steps: [
     {
       from: 'booked',
       to: 'deposit',
       title: 'Booked solar job enters finance',
-      detail: 'Sample: 5 kW solar package ($5,900) matched to the price list.',
+      detail: '5 kW solar package ($5,900) matched to the price list.',
       status: 'done',
       at: 0
     },
@@ -343,7 +331,7 @@ const FIN_HARBOUR_RUN: AgentRun = {
       from: 'deposit',
       to: 'followup',
       title: '30% deposit invoice prepared',
-      detail: 'Sample: INV-2041 sets a $1,770 deposit and passes duplicate checks.',
+      detail: 'INV-2041 sets a $1,770 deposit and passes duplicate checks.',
       status: 'done',
       at: 1
     },
@@ -351,7 +339,7 @@ const FIN_HARBOUR_RUN: AgentRun = {
       from: 'followup',
       to: 'expenses',
       title: 'Payment status verified',
-      detail: 'Sample: INV-2041 marked paid on time; no reminder sent.',
+      detail: 'INV-2041 marked paid on time; no reminder sent.',
       status: 'done',
       at: 2
     },
@@ -359,7 +347,7 @@ const FIN_HARBOUR_RUN: AgentRun = {
       from: 'expenses',
       to: 'summary',
       title: 'Panel and install costs totalled',
-      detail: 'Sample: commercial panels, rails, and inverter logged cleanly.',
+      detail: 'Commercial panels, rails, and inverter logged cleanly.',
       status: 'done',
       at: 3
     },
@@ -367,7 +355,7 @@ const FIN_HARBOUR_RUN: AgentRun = {
       from: 'summary',
       to: 'owner',
       title: 'Your turn: approve the invoice',
-      detail: 'Sample: verified summary numbers ready for approval.',
+      detail: 'Verified summary numbers ready for approval.',
       status: 'waiting',
       at: 9,
       checks: [{ label: 'Every dollar amount matches the finance records', ok: true }]
@@ -376,7 +364,7 @@ const FIN_HARBOUR_RUN: AgentRun = {
       from: 'owner',
       to: 'accounts',
       title: 'Invoice logged in Accounts',
-      detail: 'Sample: INV-2041 recorded as paid in the Accounts log.',
+      detail: 'INV-2041 recorded as paid in the Accounts log.',
       status: 'done'
     }
   ],
@@ -393,14 +381,14 @@ const MKT_PRIYA_RUN: AgentRun = {
   approve: 'Approve the post',
   request: {
     name: 'Priya Nair',
-    message: 'Sample: Five stars, the new solar panels look great and the crew was tidy.'
+    message: 'Five stars, the new solar panels look great and the crew was tidy.'
   },
   steps: [
     {
       from: 'finished',
       to: 'writer',
       title: 'Finished solar job arrives',
-      detail: 'Sample: surname and street address stripped before entering Content writer.',
+      detail: 'Surname and street address stripped before entering Content writer.',
       status: 'done',
       at: 0
     },
@@ -408,7 +396,7 @@ const MKT_PRIYA_RUN: AgentRun = {
       from: 'writer',
       to: 'reviews',
       title: 'Content writer drafts the post',
-      detail: 'Sample: writes a short neighborhood spotlight using first name only.',
+      detail: 'Writes a short neighbourhood spotlight using first name only.',
       status: 'done',
       at: 6
     },
@@ -416,7 +404,7 @@ const MKT_PRIYA_RUN: AgentRun = {
       from: 'reviews',
       to: 'scheduler',
       title: 'Review replies drafts thank-you',
-      detail: 'Sample: polite reply acknowledging the tidy rooftop solar install.',
+      detail: 'Polite reply acknowledging the tidy rooftop solar install.',
       status: 'done',
       at: 11
     },
@@ -424,7 +412,7 @@ const MKT_PRIYA_RUN: AgentRun = {
       from: 'scheduler',
       to: 'owner',
       title: 'Your turn: approve the post',
-      detail: 'Sample: privacy, promise, and length checks all pass.',
+      detail: 'Privacy, promise, and length checks all pass.',
       status: 'waiting',
       at: 12,
       checks: [
@@ -437,7 +425,7 @@ const MKT_PRIYA_RUN: AgentRun = {
       from: 'owner',
       to: 'social',
       title: 'Draft saved to the social queue',
-      detail: 'Sample: queued for the next free weekday slot without auto-posting.',
+      detail: 'Queued for the next free weekday slot without auto-posting.',
       status: 'done'
     }
   ],
@@ -454,14 +442,14 @@ const CARE_TOM_RUN: AgentRun = {
   approve: 'Approve the answer',
   request: {
     name: 'Tom Becker',
-    message: 'Sample: How many years does the hybrid inverter warranty cover?'
+    message: 'How many years does the hybrid inverter warranty cover?'
   },
   steps: [
     {
       from: 'customer',
       to: 'support',
       title: 'Tom asks about inverter coverage',
-      detail: 'Sample: question matched to install record and solar warranty guide.',
+      detail: 'Question matched to install record and solar warranty guide.',
       status: 'done',
       at: 0
     },
@@ -469,7 +457,7 @@ const CARE_TOM_RUN: AgentRun = {
       from: 'support',
       to: 'checkin',
       title: 'Support replies drafts warranty answer',
-      detail: 'Sample: cites 5-year hybrid inverter coverage directly from the guide.',
+      detail: 'Cites 5-year hybrid inverter coverage directly from the guide.',
       status: 'done',
       at: 6,
       checks: [{ label: 'The reply cites only warranty guide coverage years', ok: true }]
@@ -478,7 +466,7 @@ const CARE_TOM_RUN: AgentRun = {
       from: 'checkin',
       to: 'warranty',
       title: 'Follow-up check-in scheduled',
-      detail: 'Sample: 14-day check-in placed on the next weekday slot.',
+      detail: '14-day check-in placed on the next weekday slot.',
       status: 'done',
       at: 7
     },
@@ -486,7 +474,7 @@ const CARE_TOM_RUN: AgentRun = {
       from: 'warranty',
       to: 'feedback',
       title: 'Warranty reminders logged',
-      detail: 'Sample: 5-year inverter, 10-year battery, and 25-year panel reminders noted.',
+      detail: '5-year inverter, 10-year battery, and 25-year panel reminders noted.',
       status: 'done',
       at: 8
     },
@@ -494,7 +482,7 @@ const CARE_TOM_RUN: AgentRun = {
       from: 'feedback',
       to: 'owner',
       title: 'Your turn: approve the answer',
-      detail: 'Sample: topic count matches the question log and pauses for sign-off.',
+      detail: 'Topic count matches the question log and pauses for sign-off.',
       status: 'waiting',
       at: 13,
       checks: [{ label: 'Topic counts match the question log', ok: true }]
@@ -503,7 +491,7 @@ const CARE_TOM_RUN: AgentRun = {
       from: 'owner',
       to: 'gmail',
       title: 'Draft reply saved in Gmail',
-      detail: 'Sample: saved in Gmail drafts for tom.becker@example.com.',
+      detail: 'Saved in Gmail drafts for tom.becker@example.com.',
       status: 'done'
     }
   ],
@@ -530,7 +518,7 @@ export const SUB_NODES_BY_DEPT: Record<string, Record<string, NodeSubNode[]>> = 
     ],
     checker: [
       { id: 'chk-model', label: 'Free model', detail: 'Checks solar claims', kind: 'model', icon: 'cpu' },
-      { id: 'chk-doc', label: 'Research facts', detail: 'Compare against brief', kind: 'memory', icon: 'file' },
+      { id: 'chk-doc', label: 'Brain Layer 1 & 3', detail: 'Rules & reported log', kind: 'memory', icon: 'file' },
       { id: 'chk-rule', label: 'Never sends alone', detail: 'Always pauses at You', kind: 'rule', icon: 'shield' }
     ]
   },
@@ -538,6 +526,7 @@ export const SUB_NODES_BY_DEPT: Record<string, Record<string, NodeSubNode[]>> = 
     crew: [
       { id: 'crew-model', label: 'Free model', detail: 'Drafts solar job sheet', kind: 'model', icon: 'cpu' },
       { id: 'crew-sheet', label: 'Job log', detail: 'Accepted quote items', kind: 'tool', icon: 'sheet' },
+      { id: 'crew-mem', label: 'Brain Layer 1', detail: 'Weekday & permit rules', kind: 'memory', icon: 'file' },
       { id: 'crew-rule', label: 'Quote items only', detail: 'Never sends alone', kind: 'rule', icon: 'shield' }
     ]
   },
@@ -545,13 +534,14 @@ export const SUB_NODES_BY_DEPT: Record<string, Record<string, NodeSubNode[]>> = 
     summary: [
       { id: 'fin-model', label: 'Free model', detail: 'Writes monthly solar recap', kind: 'model', icon: 'cpu' },
       { id: 'fin-sheet', label: 'Accounts log', detail: 'Invoices & job costs', kind: 'tool', icon: 'sheet' },
+      { id: 'fin-mem', label: 'Brain Layer 3', detail: 'Already reported log', kind: 'memory', icon: 'file' },
       { id: 'fin-rule', label: 'Verified sums only', detail: 'Code checks every figure', kind: 'rule', icon: 'shield' }
     ]
   },
   marketing: {
     writer: [
       { id: 'mkt-w-model', label: 'Free model', detail: 'Drafts install spotlight', kind: 'model', icon: 'cpu' },
-      { id: 'mkt-w-doc', label: 'Writing style', detail: 'Plain solar tone guide', kind: 'memory', icon: 'book' },
+      { id: 'mkt-w-doc', label: 'Brain Layer 1', detail: 'Privacy & style guide', kind: 'memory', icon: 'book' },
       { id: 'mkt-w-rule', label: 'No street address', detail: 'First name only', kind: 'rule', icon: 'shield' }
     ],
     reviews: [
@@ -562,7 +552,7 @@ export const SUB_NODES_BY_DEPT: Record<string, Record<string, NodeSubNode[]>> = 
   'customer-care': {
     support: [
       { id: 'care-s-model', label: 'Free model', detail: 'Answers warranty question', kind: 'model', icon: 'cpu' },
-      { id: 'care-s-doc', label: 'Warranty guide', detail: '5y / 10y / 25y terms', kind: 'memory', icon: 'book' },
+      { id: 'care-s-doc', label: 'Brain Layer 1', detail: '5y / 10y / 25y guide', kind: 'memory', icon: 'book' },
       { id: 'care-s-rule', label: 'Guide years only', detail: 'Never sends alone', kind: 'rule', icon: 'shield' }
     ],
     feedback: [
@@ -696,7 +686,7 @@ export const TASK_RUNS: TaskRun[] = [
     deptSlug: 'sales',
     title: 'Quote for Dana Whitlock',
     customer: 'Dana Whitlock',
-    summary: 'Solar + 10 kWh battery. Price check catches $8,200 vs $9,800, fixes it, and pauses at You.',
+    summary: '6.6 kW solar + 10 kWh battery (BF-1042). Price check caught $8,200 vs $9,800 on draft 1, fixed to $17,700, paused at You.',
     status: 'waiting',
     isPrimary: true,
     badgeLabel: 'Needs you',
@@ -845,27 +835,6 @@ export const TASK_RUNS: TaskRun[] = [
 
 export const APPROVAL_TASK_IDS = ['sales-dana', 'ops-dana', 'fin-dana', 'mkt-dana', 'care-dana'] as const
 
-const DEPT_TO_PRIMARY_TASK: Record<string, string> = {
-  sales: 'sales-dana',
-  operations: 'ops-dana',
-  finance: 'fin-dana',
-  marketing: 'mkt-dana',
-  'customer-care': 'care-dana',
-  care: 'care-dana'
-}
-
-export function resolveTaskId(taskIdOrDeptSlug: string): string {
-  return DEPT_TO_PRIMARY_TASK[taskIdOrDeptSlug] ?? taskIdOrDeptSlug
-}
-
-export function getTaskById(taskId: string): TaskRun | undefined {
-  return TASK_RUNS.find(task => task.id === taskId)
-}
-
-export function getTasksByDept(deptSlug: string): TaskRun[] {
-  return TASK_RUNS.filter(task => task.deptSlug === deptSlug)
-}
-
 export const INITIAL_APPROVED_IDS = new Set<string>([
   'sales-harbour',
   'ops-helen',
@@ -946,7 +915,7 @@ export const INITIAL_CHAT_THREADS: ChatThread[] = [
     preview: 'Is the 30% solar deposit invoice ready?',
     time: '24m',
     statusLabel: 'Needs you',
-    statusTone: 'k',
+    statusTone: 'w',
     deptSlug: 'finance',
     canvasId: 'fin-dana',
     channel: 'Email',
@@ -986,7 +955,7 @@ export const INITIAL_CHAT_THREADS: ChatThread[] = [
       },
       {
         sender: 'Review replies',
-        text: 'Thank-you reply and spotlight draft passed privacy checks and are queued for approval.',
+        text: 'Approved and queued in the social schedule.',
         fromCustomer: false
       }
     ]
@@ -1058,10 +1027,10 @@ export const INITIAL_KANBAN_TASKS: KanbanTask[] = [
   {
     id: 'k-w1',
     column: 'w',
-    title: "Write Helen's EV charger & panel notes",
+    title: 'Draft roof layout notes for Bayside duplex',
     roleName: 'Crew notes',
     deptSlug: 'operations',
-    canvasId: 'ops-helen',
+    canvasId: 'ops-dana',
     meta: '60%',
     progress: 60
   },
@@ -1178,13 +1147,22 @@ export const INITIAL_KANBAN_TASKS: KanbanTask[] = [
     deptSlug: 'customer-care',
     canvasId: 'care-tom',
     meta: '11:20'
+  },
+  {
+    id: 'k-d5',
+    column: 'd',
+    title: 'Review reply & spotlight for Priya Nair',
+    roleName: 'Review replies',
+    deptSlug: 'marketing',
+    canvasId: 'mkt-priya',
+    meta: '11:05'
   }
 ]
 
 export const BUSY_STRIPS = [
-  { roleName: 'Sales', doing: 'Fixing Dana quote', progress: 83, status: 'Working', tone: 'g' as const, canvasId: 'sales-dana' },
+  { roleName: 'Sales', doing: 'BF-1042 quote waiting', progress: 92, status: 'Needs you', tone: 'w' as const, canvasId: 'sales-dana' },
   { roleName: 'Price check', doing: '5 of 5 sums checked', progress: 100, status: 'Ready', tone: 'n' as const, canvasId: 'sales-dana' },
-  { roleName: 'Crew notes', doing: 'Writing job sheet', progress: 74, status: 'Working', tone: 'g' as const, canvasId: 'ops-dana' },
+  { roleName: 'Crew notes', doing: 'Job sheet waiting', progress: 90, status: 'Needs you', tone: 'w' as const, canvasId: 'ops-dana' },
   { roleName: 'Monthly summary', doing: 'INV-2044 waiting', progress: 92, status: 'Needs you', tone: 'w' as const, canvasId: 'fin-dana' },
   { roleName: 'Content writer', doing: 'Post draft waiting', progress: 90, status: 'Needs you', tone: 'w' as const, canvasId: 'mkt-dana' },
   { roleName: 'Support replies', doing: 'Battery answer ready', progress: 90, status: 'Needs you', tone: 'w' as const, canvasId: 'care-dana' }
@@ -1247,7 +1225,7 @@ export const INITIAL_NOTIFICATIONS: NotificationItem[] = [
     canvasId: 'sales-dana',
     kind: 'check',
     title: 'A wrong battery price was caught',
-    summary: 'The draft said $8,200, while the price list says $9,800. It was fixed before you saw it.',
+    summary: 'Draft 1 said $8,200, while the price list says $9,800. Price check sent it back and draft 2 fixed quote BF-1042 to $17,700.',
     time: '6 min ago'
   },
   {
@@ -1296,10 +1274,11 @@ export const KNOWLEDGE_SOURCES: KnowledgeSource[] = [
     lastRead: '14 min ago',
     previewColumns: ['Part', 'Needed (Dana)', 'In stock', 'Next arrival'],
     previewRows: [
-      ['10 kWh battery module', '1', '0', 'January 6'],
-      ['6.6 kW roof rack kit', '1', '4', 'In stock'],
-      ['DC isolator switch', '2', '9', 'In stock'],
-      ['EV wall charger mount', '1', '3', 'In stock']
+      ['Battery module, 5 kWh', '2', '1', 'January 6'],
+      ['6.6 kW solar panel kit', '1', '4', 'In stock'],
+      ['Hybrid inverter, 5 kW', '1', '3', 'In stock'],
+      ['Roof rail mounting kit', '1', '5', 'In stock'],
+      ['DC isolator switch', '2', '9', 'In stock']
     ]
   },
   {
@@ -1311,9 +1290,9 @@ export const KNOWLEDGE_SOURCES: KnowledgeSource[] = [
     lastRead: '14 min ago',
     previewColumns: ['Job type', 'Required task', 'Lead time', 'Trigger'],
     previewRows: [
-      ['Solar + battery', 'Grid export notice', '5 business days', 'Quote accepted'],
-      ['Solar + battery', 'Electrical safety sign-off', '3 business days', 'Before visit'],
-      ['EV charger', 'Switchboard load check', '2 business days', 'Quote accepted']
+      ['Solar + battery', 'Battery installation notice', '3 business days', 'Due 2026-12-30'],
+      ['Solar + battery', 'Building permit', '6 business days', 'Due 2027-01-04'],
+      ['Solar + battery', 'Grid connection approval', '10 business days', 'Due 2027-01-08 (Fri)']
     ]
   },
   {
@@ -1325,10 +1304,11 @@ export const KNOWLEDGE_SOURCES: KnowledgeSource[] = [
     lastRead: '14 min ago',
     previewColumns: ['Date', 'Customer', 'Work', 'Status'],
     previewRows: [
-      ['January 9', 'Helen Marsh', 'EV charger + panels', 'Booked'],
-      ['January 10', 'Harbour Road Cafe', 'Roof measure', 'Booked'],
-      ['January 13', 'Dana Whitlock', 'Solar + battery visit', 'Proposed'],
-      ['January 14', 'Open weekday', 'Available slot', 'Free']
+      ['Fri January 8', 'Helen Marsh', 'EV charger + panels', 'Booked'],
+      ['Mon January 11', 'Harbour Road Cafe', 'Roof measure', 'Booked'],
+      ['Tue January 12', 'Mill Lane', 'Switchboard check', 'Booked'],
+      ['Wed January 13', 'Dana Whitlock', 'Solar + battery visit', 'Proposed'],
+      ['Thu January 14', 'Open weekday', 'Available slot', 'Free']
     ]
   },
   {
@@ -1594,7 +1574,7 @@ export const INTEGRATIONS: IntegrationItem[] = [
     name: 'Google Drive',
     summary: 'Roof photos, solar layout PDFs, and permit files',
     group: 'data',
-    defaultConnected: false,
+    defaultConnected: true,
     icon: 'FileText',
     tint: '#eef7d6'
   },
@@ -1612,7 +1592,7 @@ export const INTEGRATIONS: IntegrationItem[] = [
     name: 'WhatsApp',
     summary: 'Homeowner battery and warranty support messages',
     group: 'msg',
-    defaultConnected: false,
+    defaultConnected: true,
     icon: 'MessageCircle',
     tint: '#d7f0dc'
   },
@@ -1745,9 +1725,6 @@ export const INITIAL_TEAM_MEMBERS: TeamMember[] = [
   }
 ]
 
-/** Alias kept for backward compatibility with existing imports. */
-export const TEAM_MEMBERS = INITIAL_TEAM_MEMBERS
-
 export const HELPER_ACCESS_OPTIONS = [
   'View Sales only',
   'View Operations only',
@@ -1781,7 +1758,7 @@ export const AVG_STEP_TIMES = [
   { label: 'Care', seconds: 6, color: DEPT_HUES['customer-care'] }
 ]
 
-/** Exact 14 sidebar navigation pages: API Keys and Billing removed, Settings kept. */
+/** Exact 15 sidebar navigation pages: API Keys and Billing removed, Brain & Memory and Settings included. */
 export const NAV_GROUPS: NavGroup[] = [
   {
     title: 'Main',
@@ -1817,45 +1794,6 @@ export const NAV_GROUPS: NavGroup[] = [
     ]
   }
 ]
-
-/** Audit rows built from all 5 RUNS (Sales, Operations, Finance, Marketing, Customer care). */
-export function buildAuditRows(approvedIds: Set<string>): AuditRow[] {
-  const rows: AuditRow[] = []
-  let index = 0
-
-  for (const run of STAGE1_RUNS) {
-    const taskId = resolveTaskId(run.slug)
-    const waitingIndex = run.steps.findIndex(step => step.status === 'waiting')
-
-    const visibleSteps = approvedIds.has(taskId)
-      ? run.steps
-      : run.steps.slice(0, waitingIndex >= 0 ? waitingIndex + 1 : run.steps.length)
-
-    for (const step of visibleSteps) {
-      const fromPlace = run.places.find(place => place.id === step.from)
-      const minuteTotal = index * 5
-      const hour = 9 + Math.floor(minuteTotal / 60)
-      const minute = String(minuteTotal % 60).padStart(2, '0')
-
-      rows.push({
-        id: `${run.slug}-step-${index}`,
-        time: `${hour}:${minute}`,
-        actorName: fromPlace?.name ?? step.from,
-        actorKind: fromPlace?.kind ?? 'automation',
-        actorIcon: fromPlace?.icon ?? 'clipboard',
-        title: step.title,
-        deptSlug: run.slug,
-        deptName: run.department,
-        resultLabel: step.status === 'rejected' ? 'Sent back' : step.status === 'waiting' ? 'To owner' : 'Done',
-        resultTone: step.status === 'rejected' ? 'w' : step.status === 'waiting' ? 'k' : 'g'
-      })
-
-      index += 1
-    }
-  }
-
-  return rows.reverse()
-}
 
 export const ROLE_KIND_LABEL: Record<'source' | 'ai' | 'automation' | 'person' | 'app', string> = {
   source: 'Where it starts',

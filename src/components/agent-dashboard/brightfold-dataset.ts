@@ -48,7 +48,8 @@ export const BRIGHTFOLD_DATASET: DashboardDataset = {
   storageKey: 'bfs-demo-v3',
   themeClass: '',
   brandName: 'Brightfold Solar',
-  brandSubtitle: `All 5 departments ready: Sales, Operations, Finance, Marketing, and Customer care (${BUILT_ROLES_COUNT} of ${PLANNED_TOTAL_ROLES} roles).`,
+  brandSubtitle:
+    'Sales, Operations, Finance, Marketing, and Customer care — 10 AI agents and 10 fixed automations.',
   brandIcon: 'Sun',
   ownerLabel: 'You, the owner',
   ownerDisplayName: 'You',
@@ -213,7 +214,7 @@ export const BRIGHTFOLD_DATASET: DashboardDataset = {
       swarmDescription:
         'Level 1 overview: see which AI agents work together, which fixed n8n checks guard the output, and open any task to replay its full horizontal workflow.',
       swarmModelBadge: 'Uses free model + rules',
-      swarmFooterTitle: `All ${STAGE1_RUNS.length} Brightfold Solar departments are built`,
+      swarmFooterTitle: `All ${STAGE1_RUNS.length} Brightfold Solar departments work together`,
       swarmFooterBody: `Every department below is modeled as a sample workflow (${BUILT_ROLES_COUNT} roles total: ${ROLE_COUNTS.ai} AI agents and ${ROLE_COUNTS.automation} fixed n8n automations). Nothing runs live or sends to a customer without your approval.`,
       canvasCustomerLabel: 'Customer',
       bookedStatusDeptSlug: 'operations',
@@ -223,7 +224,7 @@ export const BRIGHTFOLD_DATASET: DashboardDataset = {
     },
     kanban: {
       description:
-        'Every Brightfold Solar task from queued to done across all 5 departments. Click any card or Review button to open its n8n canvas.',
+        'Every Brightfold Solar task from queued to done across all 5 departments. Click any card or Review button to open its department workflow.',
       modalTitle: 'New queued task',
       modalDesc: 'Add a sample task to the Queued column. It persists in this browser session and logs to Audit Logs.',
       modalTitlePlaceholder: 'e.g. Check battery stock for Cedar Ave'
@@ -237,10 +238,10 @@ export const BRIGHTFOLD_DATASET: DashboardDataset = {
       keptInDetail: 'Sheets and Docs',
       whyTitle: 'Why this matters',
       whyBody:
-        'Dana mentioned $8,200 for the 10 kWh battery while our price list says $9,800. Checking sent back unsupported claims twice, and Price check flagged the stray $8,200 figure before you reviewed the draft in Slack.',
+        'Dana mentioned $8,200 for the 10 kWh battery while our price list says $9,800. Price check caught the mismatch on draft 1 and sent it back. Draft 2 corrected quote BF-1042 to $17,700 and passed 5/5 checks before pausing for your review in Slack.',
       whyRows: [
         { label: 'Checked against', value: 'Price list' },
-        { label: 'Caught by', value: 'Checking & Price check' },
+        { label: 'Caught by', value: 'Price check' },
         { label: 'Reached Dana', value: 'No' }
       ],
       addModalTitle: 'Add a knowledge source',
@@ -284,7 +285,7 @@ export const BRIGHTFOLD_DATASET: DashboardDataset = {
       caught7dBars: [0, 0, 1, 1, 1, 1, 1],
       caught14dBars: [1, 1, 2, 1, 2, 1, 1],
       avgStepValue: '6 s',
-      avgStepDetail: 'Without waiting for you',
+      avgStepDetail: 'Median rule-check latency',
       rightFirstTime7d: 94,
       rightFirstTime14d: 93,
       rightFirstTimeDelta7d: '2',
@@ -292,9 +293,16 @@ export const BRIGHTFOLD_DATASET: DashboardDataset = {
       workByDeptDesc: 'Share of hand-offs across Sales, Operations, Finance, Marketing, and Customer care.',
       channelsSubtitle7d: 'Sample messages this week',
       channelsSubtitle14d: 'Sample messages over 14 days',
+      channelsHeading: 'Channels',
+      approvalOwnerLabel: 'You (owner)',
       deptShortLabels: {
         'Customer care': 'Care'
       }
+    },
+    brain: {
+      ownerRulesHeading: 'Owner rules',
+      clientIndexHeading: 'Homeowner index',
+      clientNoun: 'homeowner'
     },
     team: {
       description:
