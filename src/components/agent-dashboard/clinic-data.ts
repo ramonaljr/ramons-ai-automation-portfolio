@@ -44,11 +44,11 @@ const DEPT_HUES: Record<string, string> = {
 
 const DAYS = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'] as const
 
-/** One sample week across all 5 clinic departments (236 hand-offs total). */
+/** One sample week across all 5 clinic departments (235 hand-offs total). */
 const WEEK_BY_DEPT: Record<string, number[]> = {
   intake: [6, 3, 14, 15, 13, 16, 14],
   scheduling: [4, 2, 10, 11, 9, 12, 10],
-  'billing-hmo': [2, 1, 7, 8, 6, 9, 7],
+  'billing-hmo': [2, 0, 7, 8, 6, 9, 7],
   'post-care': [2, 1, 6, 7, 6, 8, 6],
   inventory: [1, 0, 3, 4, 3, 5, 5]
 }
@@ -141,7 +141,7 @@ const INTAKE_ANDREA_RUN: AgentRun = {
       from: 'patient',
       to: 'intake-lead',
       title: 'Andrea sends cosmetic & cleaning inquiry',
-      detail: 'Logs WhatsApp message from Andrea Velasco (andrea@example.com) asking about prophylaxis and whitening fees.',
+      detail: 'Logs WhatsApp message from Andrea Velasco (+63 917 000 0104) asking about prophylaxis and whitening fees.',
       status: 'done',
       at: 0
     },
@@ -194,7 +194,7 @@ const INTAKE_ANDREA_RUN: AgentRun = {
       from: 'doctor',
       to: 'whatsapp',
       title: 'Approved reply saved in WhatsApp drafts',
-      detail: 'Draft saved for andrea@example.com with Airtable inquiry row logged.',
+      detail: 'Draft saved for +63 917 000 0104 with Airtable inquiry row logged.',
       status: 'done'
     }
   ],
@@ -218,7 +218,7 @@ const SCHED_ANDREA_RUN: AgentRun = {
       from: 'request',
       to: 'slot-check',
       title: 'Friday booking request received',
-      detail: 'Logs Andrea Velasco (andrea@example.com) requesting Chair 1 on Friday afternoon.',
+      detail: 'Logs Andrea Velasco (+63 917 000 0104) requesting Chair 1 on Friday afternoon.',
       status: 'done',
       at: 0
     },
@@ -342,7 +342,7 @@ const CARE_TRICIA_RUN: AgentRun = {
       from: 'discharge',
       to: 'checkin-schedule',
       title: '24-hour whitening check-in received',
-      detail: 'Captures reply from Tricia Lim (tricia@example.com) with no discomfort reported.',
+      detail: 'Captures reply from Tricia Lim (+63 917 000 0105) with no discomfort reported.',
       status: 'done',
       at: 0
     },
@@ -365,7 +365,7 @@ const CARE_TRICIA_RUN: AgentRun = {
     {
       from: 'recall-rule',
       to: 'feedback-analyst',
-      title: 'Six-month recall set for 2027-06-25',
+      title: 'Six-month recall set for 2027-06-21',
       detail: 'Logs preventive checkup recall date to keep enamel healthy.',
       status: 'done',
       at: 19
@@ -383,18 +383,18 @@ const CARE_TRICIA_RUN: AgentRun = {
       from: 'doctor',
       to: 'whatsapp-care',
       title: 'Care note saved and recall logged',
-      detail: 'Saved draft for tricia@example.com and logged 2027-06-25 recall in Airtable.',
+      detail: 'Saved draft for +63 917 000 0105 and logged 2027-06-21 recall in Airtable.',
       status: 'done'
     }
   ],
   reply: {
-    subject: 'Whitening care reminder & 2027-06-25 recall',
-    body: 'Hi Tricia, thank you for the 5/5 rating! Keep avoiding dark coffee, tea, and red sauces through tomorrow evening. Your next preventive recall is noted for 2027-06-25.'
+    subject: 'Whitening care reminder & 2027-06-21 recall',
+    body: 'Hi Tricia, thank you for the 5/5 rating! Keep avoiding dark coffee, tea, and red sauces through tomorrow evening. Your next preventive recall is noted for 2027-06-21.'
   }
 }
 
-/** Secondary sample run for Inventory & Expiry: Andrea Velasco sterilization pouch check. */
-const INV_ANDREA_RUN: AgentRun = {
+/** Secondary sample run for Inventory & Expiry: mid-week sterilization pouch check. */
+const INV_SPOTCHECK_RUN: AgentRun = {
   ...INVENTORY_RUN,
   title: 'Sterilization consumables mid-week check',
   approve: 'Approve stock report',
@@ -467,16 +467,16 @@ const SUB_NODES_BY_DEPT: Record<string, Record<string, NodeSubNode[]>> = {
     ],
     'policy-research': [
       { id: 'in-r-model', label: 'Free model', detail: 'Reads fees & consent', kind: 'model', icon: 'cpu' },
-      { id: 'in-r-sheet', label: 'BGC rate card', detail: 'Consult + OPG, veneers', kind: 'tool', icon: 'sheet' }
+      { id: 'in-r-sheet', label: 'BGC rate card', detail: 'Preventive & aesthetic', kind: 'tool', icon: 'sheet' }
     ],
     'triage-writer': [
       { id: 'in-w-model', label: 'Free model', detail: 'Drafts WhatsApp reply', kind: 'model', icon: 'cpu' },
-      { id: 'in-w-sheet', label: 'Approved fees', detail: '₱1,500 & ₱18,500/tooth', kind: 'tool', icon: 'sheet' },
+      { id: 'in-w-sheet', label: 'Approved fees', detail: 'Verified rate card', kind: 'tool', icon: 'sheet' },
       { id: 'in-w-rule', label: 'No Rx advice', detail: 'Defer to dentist exam', kind: 'rule', icon: 'shield' }
     ],
     'privacy-check': [
       { id: 'in-p-model', label: 'Free model', detail: 'Checks consent notice', kind: 'model', icon: 'cpu' },
-      { id: 'in-p-doc', label: 'RA 10173 guide', detail: 'Data Privacy Act notice', kind: 'memory', icon: 'file' },
+      { id: 'in-p-doc', label: 'Brain: RA 10173', detail: 'Owner Rule 3 privacy', kind: 'memory', icon: 'file' },
       { id: 'in-p-rule', label: 'Doctor gate', detail: 'Pauses for sign-off', kind: 'rule', icon: 'shield' }
     ]
   },
@@ -484,20 +484,22 @@ const SUB_NODES_BY_DEPT: Record<string, Record<string, NodeSubNode[]>> = {
     'booking-writer': [
       { id: 'sc-w-model', label: 'Free model', detail: 'Drafts slot confirmation', kind: 'model', icon: 'cpu' },
       { id: 'sc-w-sheet', label: 'Chair calendar', detail: '15 min buffer rule', kind: 'tool', icon: 'sheet' },
+      { id: 'sc-w-mem', label: 'Brain: Chair rule', detail: 'Owner Rule 2 & Index', kind: 'memory', icon: 'book' },
       { id: 'sc-w-rule', label: 'Exact times', detail: 'No auto-booking live', kind: 'rule', icon: 'shield' }
     ]
   },
   'billing-hmo': {
     'billing-writer': [
       { id: 'bh-w-model', label: 'Free model', detail: 'Writes itemized bill', kind: 'model', icon: 'cpu' },
-      { id: 'bh-w-sheet', label: 'HMO LOA table', detail: 'Maxicare cap check', kind: 'tool', icon: 'sheet' },
+      { id: 'bh-w-sheet', label: 'HMO LOA table', detail: 'Cap & VAT check', kind: 'tool', icon: 'sheet' },
+      { id: 'bh-w-mem', label: 'Brain: LOA memory', detail: 'PRC ref & QBO lock', kind: 'memory', icon: 'book' },
       { id: 'bh-w-rule', label: 'QBO read-only', detail: 'Never alters ledger', kind: 'rule', icon: 'shield' }
     ]
   },
   'post-care': {
     'aftercare-writer': [
       { id: 'pc-w-model', label: 'Free model', detail: 'Drafts care guidance', kind: 'model', icon: 'cpu' },
-      { id: 'pc-w-doc', label: 'Aftercare sheet', detail: 'Approved comfort tips', kind: 'memory', icon: 'book' }
+      { id: 'pc-w-doc', label: 'Brain: Aftercare', detail: '>6/10 pain escalation', kind: 'memory', icon: 'book' }
     ],
     'feedback-analyst': [
       { id: 'pc-f-model', label: 'Free model', detail: 'Screens red flags', kind: 'model', icon: 'cpu' },
@@ -507,7 +509,8 @@ const SUB_NODES_BY_DEPT: Record<string, Record<string, NodeSubNode[]>> = {
   inventory: {
     'reorder-writer': [
       { id: 'iv-w-model', label: 'Free model', detail: 'Drafts supplier PO', kind: 'model', icon: 'cpu' },
-      { id: 'iv-w-sheet', label: 'Stock sheet', detail: 'Par levels & unit costs', kind: 'tool', icon: 'sheet' }
+      { id: 'iv-w-sheet', label: 'Stock sheet', detail: 'Par levels & unit costs', kind: 'tool', icon: 'sheet' },
+      { id: 'iv-w-mem', label: 'Brain: FEFO rule', detail: 'Owner Rule 4 expiry', kind: 'memory', icon: 'file' }
     ],
     'inventory-checker': [
       { id: 'iv-c-model', label: 'Free model', detail: 'Verifies PO math', kind: 'model', icon: 'cpu' },
@@ -521,7 +524,7 @@ const GROUP_FRAMES_BY_DEPT: Record<string, NodeGroupFrame[]> = {
     {
       id: 'in-swarm',
       title: '1. Intake Agent Swarm',
-      subtitle: 'Scopes inquiry, reads fees, and drafts the WhatsApp reply',
+      subtitle: 'Scopes inquiry, reads approved fees, and drafts the WhatsApp reply',
       placeIds: ['patient', 'intake-lead', 'policy-research', 'triage-writer'],
       tone: 'swarm'
     },
@@ -544,14 +547,14 @@ const GROUP_FRAMES_BY_DEPT: Record<string, NodeGroupFrame[]> = {
     {
       id: 'sc-checks',
       title: '1. Fixed Slot & Turnover Checks',
-      subtitle: 'Verifies Chair 2 window and 15 min sterilization buffer',
+      subtitle: 'Verifies Chair 1-2 window and 15 min sterilization buffer',
       placeIds: ['request', 'slot-check', 'prep-check'],
       tone: 'checks'
     },
     {
       id: 'sc-ai',
       title: '2. AI Booking Writer',
-      subtitle: 'Drafts confirmation with exact time and prep reminder',
+      subtitle: 'Drafts confirmation with exact chair time and prep reminder',
       placeIds: ['booking-writer'],
       tone: 'swarm'
     },
@@ -567,7 +570,7 @@ const GROUP_FRAMES_BY_DEPT: Record<string, NodeGroupFrame[]> = {
     {
       id: 'bh-checks',
       title: '1. VAT, HMO LOA & QBO Preview',
-      subtitle: 'Splits VAT-exempt vs 12% VAT and applies Maxicare LOA cap',
+      subtitle: 'Splits VAT-exempt vs 12% VAT and checks applicable HMO coverage',
       placeIds: ['visit', 'fee-check', 'hmo-check', 'qbo-sync'],
       tone: 'checks'
     },
@@ -590,14 +593,14 @@ const GROUP_FRAMES_BY_DEPT: Record<string, NodeGroupFrame[]> = {
     {
       id: 'pc-flow',
       title: '1. Check-in, Tips & Recall',
-      subtitle: 'Schedules follow-up, drafts gentle tips, sets 2027-06-25',
+      subtitle: 'Schedules 24h & 7d follow-up, drafts tips, sets 6-month recall',
       placeIds: ['discharge', 'checkin-schedule', 'aftercare-writer', 'recall-rule'],
       tone: 'swarm'
     },
     {
       id: 'pc-check',
       title: '2. Red-Flag & CSAT Check',
-      subtitle: 'Confirms routine sensitivity and logs 5/5 score',
+      subtitle: 'Screens pain >6/10 & urgent flags; logs patient CSAT score',
       placeIds: ['feedback-analyst'],
       tone: 'checks'
     },
@@ -613,14 +616,14 @@ const GROUP_FRAMES_BY_DEPT: Record<string, NodeGroupFrame[]> = {
     {
       id: 'iv-checks',
       title: '1. Fixed Par & Expiry Rules',
-      subtitle: 'Computes ₱29,350 PO, flags QUARANTINE & USE_FIRST lots',
+      subtitle: 'Checks par levels, computes draft PO totals, and flags FEFO lots',
       placeIds: ['stock-scan', 'par-check', 'expiry-check'],
       tone: 'checks'
     },
     {
       id: 'iv-ai',
       title: '2. AI PO Draft & Verify',
-      subtitle: 'Prepares vendor PO summary and verifies every unit price',
+      subtitle: 'Prepares vendor PO or spot-check summary and verifies unit counts',
       placeIds: ['reorder-writer', 'inventory-checker'],
       tone: 'swarm'
     },
@@ -693,7 +696,7 @@ const TASK_RUNS: TaskRun[] = [
     groupFrames: GROUP_FRAMES_BY_DEPT.scheduling
   },
   {
-    id: 'bill-tricia',
+    id: 'bill-camille',
     deptSlug: 'billing-hmo',
     title: 'Maxicare LOA & ₱15,200 statement for Camille',
     customer: 'Camille Reyes',
@@ -725,7 +728,7 @@ const TASK_RUNS: TaskRun[] = [
     deptSlug: 'post-care',
     title: 'Cold sensitivity check-in & recall for Paolo',
     customer: 'Paolo Enriquez',
-    summary: 'Routine mild cold sensitivity, zero red flags, recall 2027-06-25, CSAT 5/5.',
+    summary: 'Routine mild cold sensitivity, zero red flags, recall 2027-06-21, CSAT 5/5.',
     status: 'waiting',
     isPrimary: true,
     badgeLabel: 'Needs you',
@@ -739,7 +742,7 @@ const TASK_RUNS: TaskRun[] = [
     deptSlug: 'post-care',
     title: 'Whitening aftercare note for Tricia',
     customer: 'Tricia Lim',
-    summary: 'Zero sensitivity, white-diet reminder queued, recall 2027-06-25, CSAT 5/5.',
+    summary: 'Zero sensitivity, white-diet reminder queued, recall 2027-06-21, CSAT 5/5.',
     status: 'approved',
     isPrimary: false,
     badgeLabel: 'Approved',
@@ -763,7 +766,7 @@ const TASK_RUNS: TaskRun[] = [
     groupFrames: GROUP_FRAMES_BY_DEPT.inventory
   },
   {
-    id: 'inv-andrea',
+    id: 'inv-spotcheck',
     deptSlug: 'inventory',
     title: 'Mid-week autoclave & Composite A2 check',
     customer: 'Nurse Bea Mendoza',
@@ -772,15 +775,15 @@ const TASK_RUNS: TaskRun[] = [
     isPrimary: false,
     badgeLabel: 'Checked',
     startedLabel: 'Today 11:05',
-    run: INV_ANDREA_RUN,
+    run: INV_SPOTCHECK_RUN,
     subNodes: SUB_NODES_BY_DEPT.inventory,
     groupFrames: GROUP_FRAMES_BY_DEPT.inventory
   }
 ]
 
-const APPROVAL_TASK_IDS = ['intake-camille', 'sched-miguel', 'bill-tricia', 'care-paolo', 'inv-bea'] as const
+const APPROVAL_TASK_IDS = ['intake-camille', 'sched-miguel', 'bill-camille', 'care-paolo', 'inv-bea'] as const
 
-const INITIAL_APPROVED_IDS = ['intake-andrea', 'sched-andrea', 'bill-paolo', 'care-tricia', 'inv-andrea'] as const
+const INITIAL_APPROVED_IDS = ['intake-andrea', 'sched-andrea', 'bill-paolo', 'care-tricia', 'inv-spotcheck'] as const
 
 const INITIAL_SETTINGS: DashboardSettings = {
   companyName: 'Kalinaw Dental & Aesthetics',
@@ -850,18 +853,18 @@ const INITIAL_CHAT_THREADS: ChatThread[] = [
     ]
   },
   {
-    id: 'chat-tricia',
+    id: 'chat-camille-bill',
     customer: 'Camille Reyes',
     preview: 'Apply Maxicare LOA-MAX-2026-0914 to today’s bill.',
     time: '21m',
     statusLabel: 'Needs you',
     statusTone: 'k',
     deptSlug: 'billing-hmo',
-    canvasId: 'bill-tricia',
+    canvasId: 'bill-camille',
     channel: 'Gmail',
     handledBy: 'Billing writer',
     avatarColor: '#fceee8',
-    linkedApprovalId: 'bill-tricia',
+    linkedApprovalId: 'bill-camille',
     messages: [
       {
         sender: 'Camille',
@@ -896,7 +899,7 @@ const INITIAL_CHAT_THREADS: ChatThread[] = [
       },
       {
         sender: 'Aftercare writer',
-        text: 'Marked routine (no red flags), CSAT 5/5 logged, and next recall set for 2027-06-25. Care note awaits Dr. Bianca Santos.',
+        text: 'Marked routine (no red flags), CSAT 5/5 logged, and next recall set for 2027-06-21. Care note awaits Dr. Bianca Santos.',
         fromCustomer: false
       }
     ]
@@ -922,7 +925,7 @@ const INITIAL_CHAT_THREADS: ChatThread[] = [
       },
       {
         sender: 'Reorder writer',
-        text: 'Draft PO totals ₱29,350. Lidocaine (exp 2027-01-18, 24d) flagged QUARANTINE and Whitening Gel (exp 2027-02-10, 47d) flagged USE_FIRST.',
+        text: 'Draft PO totals ₱29,350. Lidocaine (exp 2027-01-14, 24d) flagged QUARANTINE and Whitening Gel (exp 2027-02-06, 47d) flagged USE_FIRST.',
         fromCustomer: false
       }
     ]
@@ -968,40 +971,40 @@ const INITIAL_KANBAN_TASKS: KanbanTask[] = [
   {
     id: 'kdc-w1',
     column: 'w',
-    title: 'Verify veneer consult rate card wording',
+    title: 'Reconcile December porcelain veneer fee sheet',
     roleName: 'Policy research',
     deptSlug: 'intake',
-    canvasId: 'intake-camille',
+    canvasId: 'intake-andrea',
     meta: '75%',
     progress: 75
   },
   {
     id: 'kdc-w2',
     column: 'w',
-    title: 'Cross-check supplier PO unit prices',
+    title: 'Compare vendor lead times for Q1 restock',
     roleName: 'Inventory checker',
     deptSlug: 'inventory',
-    canvasId: 'inv-bea',
+    canvasId: 'inv-spotcheck',
     meta: '84%',
     progress: 84
   },
   {
     id: 'kdc-r1',
     column: 'r',
-    title: 'RA 10173 consent check on Camille inquiry',
+    title: 'Audit RA 10173 notice across intake templates',
     roleName: 'Privacy check',
     deptSlug: 'intake',
-    canvasId: 'intake-camille',
-    meta: '2 min ago'
+    canvasId: 'intake-andrea',
+    meta: '12 min ago'
   },
   {
     id: 'kdc-r2',
     column: 'r',
-    title: '15 min sterilization turnover buffer check',
+    title: 'Verify Saturday Chair 1 sterilization gaps',
     roleName: 'Slot & turnover check',
     deptSlug: 'scheduling',
-    canvasId: 'sched-miguel',
-    meta: '14 min ago'
+    canvasId: 'sched-andrea',
+    meta: '18 min ago'
   },
   {
     id: 'kdc-n1',
@@ -1029,14 +1032,14 @@ const INITIAL_KANBAN_TASKS: KanbanTask[] = [
     title: 'Camille statement (₱11,200 net after LOA)',
     roleName: 'Billing writer',
     deptSlug: 'billing-hmo',
-    canvasId: 'bill-tricia',
+    canvasId: 'bill-camille',
     meta: '21 min ago',
-    approvalId: 'bill-tricia'
+    approvalId: 'bill-camille'
   },
   {
     id: 'kdc-n4',
     column: 'n',
-    title: 'Paolo aftercare note & 2027-06-25 recall',
+    title: 'Paolo aftercare note & 2027-06-21 recall',
     roleName: 'Feedback analyst',
     deptSlug: 'post-care',
     canvasId: 'care-paolo',
@@ -1088,6 +1091,15 @@ const INITIAL_KANBAN_TASKS: KanbanTask[] = [
     deptSlug: 'post-care',
     canvasId: 'care-tricia',
     meta: '10:45'
+  },
+  {
+    id: 'kdc-d5',
+    column: 'd',
+    title: 'Mid-week autoclave & Composite A2 spot check',
+    roleName: 'Inventory checker',
+    deptSlug: 'inventory',
+    canvasId: 'inv-spotcheck',
+    meta: '11:05'
   }
 ]
 
@@ -1095,7 +1107,7 @@ const BUSY_STRIPS: BusyStripItem[] = [
   { roleName: 'Triage writer', doing: 'Draft 2 passed checks', progress: 92, status: 'Needs you', tone: 'w', canvasId: 'intake-camille' },
   { roleName: 'Clinical guard', doing: '4 of 4 rules enforced', progress: 100, status: 'Ready', tone: 'n', canvasId: 'intake-camille' },
   { roleName: 'Slot & turnover check', doing: 'Chair 2 buffer clear', progress: 100, status: 'Ready', tone: 'n', canvasId: 'sched-miguel' },
-  { roleName: 'HMO LOA check', doing: 'LOA ₱4,000 applied', progress: 100, status: 'Ready', tone: 'n', canvasId: 'bill-tricia' },
+  { roleName: 'HMO LOA check', doing: 'LOA ₱4,000 applied', progress: 100, status: 'Ready', tone: 'n', canvasId: 'bill-camille' },
   { roleName: 'Feedback analyst', doing: 'CSAT 5/5 verified', progress: 90, status: 'Needs you', tone: 'w', canvasId: 'care-paolo' },
   { roleName: 'Expiry & quarantine check', doing: 'Lidocaine 24d flagged', progress: 100, status: 'Ready', tone: 'n', canvasId: 'inv-bea' }
 ]
@@ -1124,12 +1136,12 @@ const INITIAL_NOTIFICATIONS: NotificationItem[] = [
   {
     id: 'kdc-note-bill',
     deptSlug: 'billing-hmo',
-    canvasId: 'bill-tricia',
+    canvasId: 'bill-camille',
     kind: 'you',
     title: 'Itemized statement for Camille Reyes',
     summary: 'Gross ₱15,200 less ₱4,000 Maxicare LOA-MAX-2026-0914 = ₱11,200 patient balance.',
     time: '21 min ago',
-    approvalId: 'bill-tricia'
+    approvalId: 'bill-camille'
   },
   {
     id: 'kdc-note-care',
@@ -1137,7 +1149,7 @@ const INITIAL_NOTIFICATIONS: NotificationItem[] = [
     canvasId: 'care-paolo',
     kind: 'you',
     title: 'Aftercare note for Paolo Enriquez',
-    summary: 'Routine mild cold sensitivity, recall set to 2027-06-25, CSAT 5/5.',
+    summary: 'Routine mild cold sensitivity, recall set to 2027-06-21, CSAT 5/5.',
     time: '28 min ago',
     approvalId: 'care-paolo'
   },
@@ -1165,7 +1177,7 @@ const INITIAL_NOTIFICATIONS: NotificationItem[] = [
     deptSlug: 'inventory',
     canvasId: 'inv-bea',
     kind: 'check',
-    title: 'Lidocaine lot exp 2027-01-18 quarantined',
+    title: 'Lidocaine lot exp 2027-01-14 quarantined',
     summary: '24 days to expiry triggered QUARANTINE flag and 6-unit reorder (₱8,700).',
     time: '37 min ago'
   },
@@ -1227,27 +1239,28 @@ const KNOWLEDGE_SOURCES: KnowledgeSource[] = [
   {
     id: 'kb-hmo',
     name: 'HMO LOA Coverage Table',
-    summary: 'Active corporate dental plan caps and sample LOA references',
+    summary: 'Active corporate dental plan caps, procedure codes, dentist PRC license refs, and LOA references',
     kind: 'sheet',
     usedBy: 'HMO LOA check',
     lastRead: '21 min ago',
-    previewColumns: ['Provider', 'LOA Reference', 'Applied', 'Annual Cap', 'Remaining'],
+    previewColumns: ['Provider', 'LOA Reference', 'Procedure Code / PRC Ref', 'Applied', 'Annual Cap', 'Remaining'],
     previewRows: [
-      ['Maxicare', 'LOA-MAX-2026-0914', '₱4,000', '₱5,000', '₱1,000']
+      ['Maxicare', 'LOA-MAX-2026-0914', 'PRO-1110 / PRC-0048219', '₱4,000', '₱5,000', '₱1,000']
     ]
   },
   {
     id: 'kb-aftercare',
     name: 'Aftercare & Red-Flag Guide',
-    summary: 'Routine post-cleaning guidance and urgent symptom escalation triggers',
+    summary: 'Routine post-cleaning guidance, >6/10 pain escalation rule, and urgent symptom triggers',
     kind: 'doc',
     usedBy: 'Aftercare writer',
     lastRead: '28 min ago',
     previewColumns: ['Symptom', 'Classification', 'Action'],
     previewRows: [
       ['Mild cold sensitivity', 'Routine', 'Lukewarm rinse + desensitizing paste'],
+      ['Post-op pain >6/10', 'Escalation', 'Route directly to Dr. Bianca Santos'],
       ['Facial swelling or fever', 'Red flag', 'Urgent in-person or ER escalation'],
-      ['Preventive checkup', 'Recall', 'Set 6-month recall (2027-06-25)']
+      ['Preventive checkup', 'Recall', 'Set 6-month recall (2027-06-21)']
     ]
   },
   {
@@ -1259,8 +1272,8 @@ const KNOWLEDGE_SOURCES: KnowledgeSource[] = [
     lastRead: '36 min ago',
     previewColumns: ['SKU', 'Order Qty', 'Line Total', 'Expiry', 'Flag'],
     previewRows: [
-      ['Lidocaine', '6 x ₱1,450', '₱8,700', '2027-01-18 (24d)', 'QUARANTINE'],
-      ['Whitening Gel', '5 x ₱2,800', '₱14,000', '2027-02-10 (47d)', 'USE_FIRST'],
+      ['Lidocaine', '6 boxes x ₱1,450', '₱8,700', '2027-01-14 (24d)', 'QUARANTINE'],
+      ['Whitening Gel', '5 x ₱2,800', '₱14,000', '2027-02-06 (47d)', 'USE_FIRST'],
       ['Composite A2', '0 (14/10)', '₱0', 'Clear', 'OK'],
       ['Sutures 3-0', '7 x ₱950', '₱6,650', 'Clear', 'OK']
     ]
@@ -1450,6 +1463,33 @@ const INTEGRATIONS: IntegrationItem[] = [
     defaultConnected: true,
     icon: 'Cpu',
     tint: '#e2e8ec'
+  },
+  {
+    id: 'PhilHealth eClaims',
+    name: 'PhilHealth eClaims',
+    summary: 'Optional government claim status lookup and eligibility preview',
+    group: 'data',
+    defaultConnected: false,
+    icon: 'ShieldCheck',
+    tint: '#d3e5f7'
+  },
+  {
+    id: 'Viber Business',
+    name: 'Viber Business',
+    summary: 'Optional secondary patient messaging channel for reminders',
+    group: 'msg',
+    defaultConnected: false,
+    icon: 'MessageCircle',
+    tint: '#e9d8f2'
+  },
+  {
+    id: 'Inventory Webhook',
+    name: 'Xero / Inventory Webhook',
+    summary: 'Optional stockroom scan trigger syncing supplier PO drafts externally',
+    group: 'run',
+    defaultConnected: false,
+    icon: 'Webhook',
+    tint: '#fceee8'
   }
 ]
 
@@ -1491,7 +1531,7 @@ const AUTOMATION_META: Record<string, AutomationMeta> = {
   },
   'Recall date rule': {
     trigger: 'Aftercare note drafted',
-    does: 'Sets exact 6-month preventive recall date (2027-06-25)',
+    does: 'Sets exact 6-month preventive recall date (2027-06-21)',
     lastRun: '28 min ago'
   },
   'Par level check': {
@@ -1555,8 +1595,8 @@ const ACTIVITY_FEED: ActivityItem[] = [
   { id: 'kdc-act-1', title: 'Clinical guard blocked 500mg amoxicillin draft', deptSlug: 'intake', deptName: 'Patient Intake & Triage', width: 92 },
   { id: 'kdc-act-2', title: 'Chair 2 Thu 10:00-11:00 AM cleared buffer', deptSlug: 'scheduling', deptName: 'Appointment & Recall', width: 78 },
   { id: 'kdc-act-3', title: 'Maxicare LOA ₱4,000 applied (₱11,200 due)', deptSlug: 'billing-hmo', deptName: 'Billing & HMO', width: 84 },
-  { id: 'kdc-act-4', title: 'Lidocaine exp 2027-01-18 quarantined', deptSlug: 'inventory', deptName: 'Inventory & Expiry', width: 88 },
-  { id: 'kdc-act-5', title: 'Paolo recall set for 2027-06-25 (5/5 CSAT)', deptSlug: 'post-care', deptName: 'Post-Visit Care', width: 72 },
+  { id: 'kdc-act-4', title: 'Lidocaine exp 2027-01-14 quarantined', deptSlug: 'inventory', deptName: 'Inventory & Expiry', width: 88 },
+  { id: 'kdc-act-5', title: 'Paolo recall set for 2027-06-21 (5/5 CSAT)', deptSlug: 'post-care', deptName: 'Post-Visit Care', width: 72 },
   { id: 'kdc-act-6', title: 'Whitening Gel 47d flagged USE_FIRST', deptSlug: 'inventory', deptName: 'Inventory & Expiry', width: 76 }
 ]
 
@@ -1620,8 +1660,8 @@ export const CLINIC_DATASET: DashboardDataset = {
   brandIcon: 'HeartPulse',
   ownerLabel: 'Dr. Bianca Santos',
   ownerDisplayName: 'Dr. Bianca Santos (Medical Director)',
-  backHref: '/demos',
-  backLabel: 'Back to demos',
+  backHref: '/#work-agents',
+  backLabel: 'Back to portfolio',
   sampleNotice:
     'Sample data only for Kalinaw Dental & Aesthetics (BGC). No messages are sent, no orders are placed, and QuickBooks Online stays read-only.',
   exportFilename: 'kalinaw-clinic-audit-sample.csv',
@@ -1641,7 +1681,7 @@ export const CLINIC_DATASET: DashboardDataset = {
   deptToPrimaryTask: {
     intake: 'intake-camille',
     scheduling: 'sched-miguel',
-    'billing-hmo': 'bill-tricia',
+    'billing-hmo': 'bill-camille',
     'post-care': 'care-paolo',
     inventory: 'inv-bea'
   },
@@ -1783,7 +1823,7 @@ export const CLINIC_DATASET: DashboardDataset = {
     },
     chat: {
       description: 'Sample WhatsApp, Gmail, and Slack threads across all 5 Kalinaw Clinic departments.',
-      sampleCustomerLabel: 'Sample patient',
+      sampleCustomerLabel: 'Sample contact',
       ownerLabel: 'Dr. Bianca Santos'
     },
     workflows: {
@@ -1792,7 +1832,7 @@ export const CLINIC_DATASET: DashboardDataset = {
       swarmModelBadge: 'Uses free model + clinic rules',
       swarmFooterTitle: `All ${RUNS.length} Kalinaw Clinic departments are built`,
       swarmFooterBody: `Every department runs as a sample workflow (${BUILT_ROLES_COUNT} roles total: ${ROLE_COUNTS.ai} AI agents and ${ROLE_COUNTS.automation} fixed n8n automations). QuickBooks Online stays read-only and nothing sends without Dr. Bianca Santos approval.`,
-      canvasCustomerLabel: 'Patient',
+      canvasCustomerLabel: 'Patient / Requester',
       bookedStatusDeptSlug: 'scheduling',
       bookedStatusLabel: 'Held',
       defaultAppLabel: 'app',
@@ -1862,7 +1902,7 @@ export const CLINIC_DATASET: DashboardDataset = {
       caught7dBars: [0, 1, 1, 0, 1, 1, 1],
       caught14dBars: [1, 0, 1, 2, 1, 2, 2],
       avgStepValue: '4 s',
-      avgStepDetail: 'Before doctor review',
+      avgStepDetail: 'Rule-check latency before MD review',
       rightFirstTime7d: 96,
       rightFirstTime14d: 95,
       rightFirstTimeDelta7d: '2',
@@ -1870,6 +1910,8 @@ export const CLINIC_DATASET: DashboardDataset = {
       workByDeptDesc: 'Share of hand-offs across Intake, Scheduling, Billing & HMO, Post-Visit Care, and Inventory.',
       channelsSubtitle7d: 'Sample patient touchpoints this week',
       channelsSubtitle14d: 'Sample patient touchpoints over 14 days',
+      channelsHeading: 'Where patients write',
+      approvalOwnerLabel: 'Medical Director approval',
       deptShortLabels: {
         'Patient Intake & Triage': 'Intake',
         'Appointment & Recall': 'Sched',
@@ -1877,6 +1919,11 @@ export const CLINIC_DATASET: DashboardDataset = {
         'Post-Visit Care': 'Care',
         'Inventory & Expiry': 'Stock'
       }
+    },
+    brain: {
+      ownerRulesHeading: 'Medical Director Rules',
+      clientIndexHeading: 'Patient Index',
+      clientNoun: 'patient'
     },
     team: {
       description:
